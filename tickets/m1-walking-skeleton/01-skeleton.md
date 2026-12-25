@@ -8,6 +8,8 @@
 
 - [ ] `boligradar serve` starts the API and the page with one command, and listens on localhost only
 - [ ] The page lists address, home type, price, area and rooms from SQLite
+- [ ] The page has the prototype's header, table style and colours, in light and dark
+- [ ] The table works by keyboard: arrow keys move through the homes, Enter opens one, `?` lists the shortcuts
 - [ ] A command fills the database with invented homes for development
 - [ ] The database lives in a data folder outside the repository, and a setting can move it
 - [ ] The database has versioned migrations

@@ -8,18 +8,20 @@ A person in the household creates a search on the web page, and sees real houses
 
 - One source, danbolig, as index and detail source
 - Regions by postcode and municipality
-- Hard limits, wishes, budget, score with unknown share
+- Hard limits, wishes, budget, score and best score
 - Monthly cost: loan, owner cost, maintenance
-- List, house page, and "new since last visit"
+- Table, search panel, house page with notes, and "new since last visit"
+- Keyboard use and the design rules in the spec
 
 ## Out of scope
 
-Map and lasso, other sources, combining listings, public registers, travel, extraction, alerts, and the other home types.
+Map, lasso, compare view, other sources, combining listings, public registers, travel, extraction, alerts, and the other home types.
 
 ## Done when
 
 - Two very different searches work side by side, for example a terraced house near Aarhus and a house in rural Funen.
 - Changing a limit, a weight or the budget re-ranks the list without a request to danbolig.
+- A person can set up a search, find a home and open it without a mouse.
 - Every number on the house page shows where it comes from, and every estimate is marked.
 - A home with missing data is never shown as if the answer were "no".
 
@@ -27,6 +29,11 @@ Map and lasso, other sources, combining listings, public registers, travel, extr
 
 - Homes from other agents have basic fields and a link only. Their owner cost is unknown until milestone 3 adds the tax estimate, so their monthly cost shows a known part and an unknown part.
 - Heating is unknown for every home.
+- Homes from other agents rank low, because unknown wishes count as 0. Sorting by best score finds them.
+
+## Design
+
+The design follows the prototype on the branch `prototype/ui`. Milestone 1 builds its table view, search panel and house page.
 
 ## Tickets
 

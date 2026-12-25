@@ -34,7 +34,7 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 - "Not stated" is a valid answer. The tool never treats it as "no".
 - Every extracted fact carries evidence that code can check.
 - All searches share listings and facts. Criteria, places, trips, budget, weights and ratings belong to one search.
-- Extraction never sees the search criteria. The model reads a home once, and each search judges it separately.
+- Extraction never sees the search criteria. The model reads a home once, and each search judges it separately. Only the assistant on the house page may see the search, because its answers belong to that search.
 - The tool is useful without a model. Extraction adds detail.
 - Every estimate is labelled as an estimate and shows its parts.
 
@@ -109,14 +109,18 @@ Each wish gives a fulfilment from 0 to 1:
 - A yes/no or category wish gives 1 when it holds, otherwise 0.
 - A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them.
 
-The score is the weighted average over the wishes with a known value:
+An unknown wish counts as 0 until we know more:
 
 ```text
-score         = sum(weight x fulfilment) / sum(weight), over known wishes
-unknown share = sum(weight of unknown wishes) / sum(weight of all wishes)
+score      = sum(weight x fulfilment of known wishes) / sum(weight of all wishes)
+best score = score + sum(weight of unknown wishes) / sum(weight of all wishes)
 ```
 
-The page shows both numbers and the part from each wish. A home where every wish is unknown has no score. A search without wishes has no scores, and the user sorts by a field.
+The list sorts by score. The page also shows the best score, which is the score if every unknown wish holds, and the part from each wish. The user can sort by best score to find homes that are worth reading.
+
+The prototype showed why. When unknown wishes were left out of the average, the two homes that we knew least about scored 100 and 99.
+
+A home where every wish is unknown has no score. A search without wishes has no scores, and the user sorts by a field.
 
 ### Grouping and comparing regions
 
@@ -322,6 +326,21 @@ A real quote can still fail to support the value, and showing similar passages m
 - For categories, measure accuracy on labelled listings.
 - Give extra weight in the review to facts that passed only after a retry.
 
+### Asking about a home
+
+An assistant on the house page answers questions about one home. It uses the same model and harness as extraction, and it arrives in the same milestone.
+
+- **Knows:** listing text and photos, all fields and facts, cost parts, register data, and the search with its budget and places.
+- **Tools:** a small local MCP server with read-only tools, such as get a home, calculate the cost with other inputs, and find similar homes. Both harnesses can use it. The assistant gets no shell, file access or web access.
+- **Numbers:** it never calculates. A question such as "what if we put in 200,000 kr. more?" calls the cost module, so the answer matches the page.
+- **Evidence:** a statement about the listing carries a quote or a photo number. Code checks the quotes in the same way as for facts.
+- **Unknown:** when the listing does not say, the assistant says so and offers to add the question to the list for the estate agent.
+- **Saving:** the user can save an answer as a fact, if it passes the same check and answers a field in the schema.
+- **Privacy:** the page says that questions go to the model provider. A switch leaves out budget and places.
+- **Untrusted text:** a listing can contain instructions. The assistant treats them as text, and its tools can only read.
+
+Conversations are stored per home and search, on the local computer. Questions across many homes can come later with the same tools.
+
 ### Running the model
 
 One interface hides the harness:
@@ -334,7 +353,7 @@ class Harness(Protocol):
 
 - Start with Claude Code and opencode. Two harnesses prove that the interface is general. Direct model APIs come later, behind the same interface.
 - The schema check, quote check and retries are the same for every harness.
-- Listing text is untrusted. Run the harness without tools, and treat instructions in a listing as text.
+- Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
 - Store harness, model, prompt version and schema version with each result.
 - Claude Code: `claude -p "..." --output-format json --json-schema '...'`. Read `structured_output`, and check `is_error`. Verify that it accepts the nested schema that Pydantic generates, and how to pass images.
 - opencode: verify how it returns structured output. If it cannot enforce a schema, validate the reply and retry.
@@ -592,13 +611,24 @@ Three modules could become separate tools: `registers`, the ownership part of `c
 
 ## Web page
 
-- **Searches:** create, edit, copy, delete, export and import.
-- **List:** homes in the search, with score, unknown share and monthly cost. Sort, filter and group on any field.
-- **Map:** homes coloured by score, and regions drawn with a lasso.
-- **House page:** fields with their source, facts with their evidence, price history, cost parts, register data with warnings and credits, routes, and links to all listings.
-- **Compare:** two to four homes side by side, and regions side by side.
+A clickable prototype settled the design. It is on the branch `prototype/ui`, in `prototype/index.html`. It is throwaway code: use it as a reference, and do not copy it.
+
+- **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
+- **Table:** all homes with their main fields, sorted and grouped on any field.
+- **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
+- **Search panel:** create, edit, copy, delete, export and import. It is folded away when a search is set up, and one line sums up the search. Budget, limits ("Must have"), wishes ("Nice to have") and travel are clearly separate sections.
+- **House page:** score and its parts, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 6.
+
+### Design rules
+
+- **Known and unknown look different everywhere:** solid is known, hatched is unknown, a dashed underline is an estimate.
+- **Dense:** 14 px text and tight rows, on a desktop screen first. It must still work on a phone.
+- **Every slider has a number field.** Small charts show how many homes a limit hides.
+- **Changes show at once:** the homes re-rank while the user drags a slider.
+- **Keyboard first:** every action except drawing on the map works from the keyboard. Tab follows the fields, and skips sliders that have a number field. Arrow keys step numbers and move through the homes. Focus never jumps when the page updates. `?` lists the shortcuts.
+- **Language:** English, with Danish number format and the Danish name where it is the real term, such as ejerudgift.
 
 ## Existing projects
 
@@ -642,13 +672,13 @@ Each milestone gives something usable, and adds its own part of the web page.
 | # | Milestone | Adds | Home types |
 |---|---|---|---|
 | 1 | **Walking skeleton** | danbolig as index and detail source, searches, monthly cost, score, list, house page | Houses, terraced houses |
-| 2 | **Map and more sources** | Map and lasso, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
+| 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
 | 3 | **Public registers** | Buildings, plans, soil, valuations, tax estimate, heating estimate | + holiday homes |
 | 4 | **Travel and region comparison** | Places, trips, routing, weekly time, schools and daycare, regions side by side | |
-| 5 | **Extraction** | Claude Code and opencode, quote check, photos, about 30 labelled listings with accuracy per field | |
+| 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
 | 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + cooperative homes, plots |
 
-Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for Boligradar.
+Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for use outside the page.
 
 ## Tickets
 

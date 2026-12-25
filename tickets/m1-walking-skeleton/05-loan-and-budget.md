@@ -16,5 +16,6 @@
 - [ ] Any combination of limits works, including none
 - [ ] A home over a limit shows which limit, and by how much
 - [ ] Enough cash to buy without a loan gives a payment of zero
+- [ ] The budget is its own section in the search panel, with fields and sliders
 - [ ] A changed budget updates several thousand homes in a few seconds. Measure it, and record the result in the PR
 - [ ] Budgets are never logged

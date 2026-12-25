@@ -9,11 +9,12 @@ Guide for coding agents that work on Boligradar. Read [SPEC.md](SPEC.md) first: 
 - **Unknown is not "no":** a missing value stays missing through every filter, score and page.
 - **Model:** the model never supplies price, area, build year, distance, travel time or cost.
 - **Modules:** a module never imports `app` or another module. Shared types live in `model`.
+- **Page:** follow the "Design rules" in the spec. Test every page change by keyboard.
 - **Money:** use `Decimal`, never `float`.
 
 ## Tickets
 
-Tickets live in `tickets/<milestone>/<NN>-<slug>.md`, next to the milestone's `PRD.md`. This replaces the `.scratch/` layout of the global rules.
+Tickets live in `tickets/<milestone>/<NN>-<slug>.md`, next to the milestone's `PRD.md`.
 
 A ticket is free when its status is `ready-for-agent`, every ticket in "Blocked by" is `done` on `main`, and no branch on the remote has its name.
 
@@ -23,7 +24,7 @@ A ticket is free when its status is `ready-for-agent`, every ticket in "Blocked 
 4. **Finish:** tick the criteria and set the status to `done` in the PR that completes the work. Open the PR to `main`.
 5. **Release:** to give up a ticket, delete its remote branch.
 
-These branch names replace the `agent/<date>-<slug>` form of the global rules, because a claim needs a fixed name. Do not add an index of tickets: every PR would edit it.
+Use exactly this branch name, because a claim needs a fixed name. Do not add an index of tickets: every PR would edit it.
 
 ## Commands
 
