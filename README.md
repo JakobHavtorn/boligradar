@@ -7,3 +7,5 @@ Status: specification. There is no application yet.
 - [Specification](SPEC.md)
 - [Milestone 1](tickets/m1-walking-skeleton/PRD.md)
 - [Guide for coding agents](AGENTS.md)
+
+Licence: [MIT](LICENSE).

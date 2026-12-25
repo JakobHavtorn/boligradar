@@ -741,7 +741,6 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 
 | Question | Needed for |
 |---|---|
-| Which licence does the repository get? | Before others use the code |
 | Do people share one bike limit, and does winter differ? Which times of day for car and public transport? | Milestone 4 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
 | Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
