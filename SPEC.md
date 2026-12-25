@@ -653,7 +653,8 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
-  - The sections stack at full width: "Budget and travel", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
+  - The sections stack at full width: "Budget", "Places and trips", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
+  - "Places and trips" arrives in milestone 4. The prototype has only a stand-in for it, one box with one destination. The first step of that milestone is a separate prototype that settles how the user edits places and trips.
   - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.
@@ -716,7 +717,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 1 | **Walking skeleton** | danbolig as index and detail source, searches, monthly cost, score, list, house page | Houses, terraced houses |
 | 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
 | 3 | **Public registers** | Buildings, plans, soil, valuations, tax estimate, heating estimate | + holiday homes |
-| 4 | **Travel and region comparison** | Places, trips, routing, weekly time, schools and daycare, regions side by side | |
+| 4 | **Travel and region comparison** | Prototype of the places and trips editor, then places, trips, routing, weekly time, schools and daycare, regions side by side | |
 | 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
 | 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + cooperative homes, plots |
 
