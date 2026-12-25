@@ -15,7 +15,7 @@ A person in the household creates a search on the web page, and sees real houses
 
 ## Out of scope
 
-Map, lasso, compare view, other sources, combining listings, public registers, travel, extraction, alerts, and the other home types.
+Map, lasso, compare view, other sources, combining listings, public registers, travel, extraction, alerts, red flags, and the other home types.
 
 ## Done when
 

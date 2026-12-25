@@ -75,6 +75,8 @@ regions:                     # one or more, each with a name
 home_types: []               # empty = all
 must: []                     # hard limits
 wishes: []                   # weighted, add to the score
+group_weights: {}            # home, costs, location, condition
+red_flags: {}                # per flag: warn (default) or hide
 budget: {}                   # see "Costs and budget"
 travel: {}                   # see "Places and travel time"
 extract_top: 20
@@ -96,6 +98,9 @@ must:
 wishes:
   - {field: has_covered_parking, op: "=", value: true, weight: 2}
   - {field: living_area, ideal: 180, worst: 110, weight: 3}
+  - {field: road_noise, ideal: 45, worst: 65, weight: 2}               # something to avoid
+  - {field: plot_size, good: [600, 1000], zero: [300, 2000], weight: 2} # a good range
+  - {field: nearest, category: grocery, ideal: 0.5, worst: 4, weight: 2} # km to the nearest
 ```
 
 - Fields come from one registry: listing data, register data, facts and calculated values. A new field becomes available for filters, scores, grouping and the page without special code.
@@ -107,13 +112,20 @@ wishes:
 Each wish gives a fulfilment from 0 to 1:
 
 - A yes/no or category wish gives 1 when it holds, otherwise 0.
-- A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them.
+- A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them. `ideal` can be the lower number, for something to avoid.
+- A range wish gives 1 inside `good`, 0 outside `zero`, and a straight line between them.
+- A `nearest` wish is a number wish on the distance or travel time to the nearest place of a category. It uses the categories under "Places and travel time".
+
+Wishes belong to four groups: **home**, **costs**, **location** and **condition**. The registry gives each field its group. The user weights the groups, and the wishes within each group. Without groups, a search with many wishes gives nearly every home a middle score.
 
 An unknown wish counts as 0 until we know more:
 
 ```text
-score      = sum(weight x fulfilment of known wishes) / sum(weight of all wishes)
-best score = score + sum(weight of unknown wishes) / sum(weight of all wishes)
+share       = group weight / sum(weights of groups with wishes)
+              x wish weight / sum(wish weights in the group)
+score       = sum(share x fulfilment), over known wishes
+best score  = score + sum(share), over unknown wishes
+group score = the same sum, over the wishes of one group
 ```
 
 The list sorts by score. The page also shows the best score, which is the score if every unknown wish holds, and the part from each wish. The user can sort by best score to find homes that are worth reading.
@@ -121,6 +133,30 @@ The list sorts by score. The page also shows the best score, which is the score 
 The prototype showed why. When unknown wishes were left out of the average, the two homes that we knew least about scored 100 and 99.
 
 A home where every wish is unknown has no score. A search without wishes has no scores, and the user sorts by a field.
+
+### Red flags
+
+A red flag is a warning that good points elsewhere must not hide, such as flood risk or a serious remark in the condition report. It stands beside the score and never changes it.
+
+- Each search sets a flag to `warn`, which is the default, or to `hide`.
+- A flag has a source and a rule in code, such as road noise above 65 dB.
+- When the source has not been checked or does not answer, the page says "not checked". It never shows that as "no risk".
+
+### Feature catalogue
+
+Candidate fields, by the milestone that can supply them. A field needs only a registry entry and its source. "Verify" means that we have not checked the source.
+
+| Milestone | Home | Costs | Location | Condition | Red flags |
+|---|---|---|---|---|---|
+| 1 | Area, plot, rooms, floors, bathrooms, garage and carport area, own rating | Price, monthly cost, price per m², days on market, price cuts | | Build year, energy label | |
+| 2 | | Price per m² against similar homes nearby | | | |
+| 3 | Basement, unused attic, allowed to extend, room for solar panels | Heating type | Road, rail and aircraft noise, slope, wind turbines and power lines (verify), planned building nearby, fibre (verify) | Roof material | Flood, groundwater, soil contamination, radon (verify), asbestos roof, heavy noise |
+| 4 | | | Travel time, nearest shop, school, daycare, station, coast, forest and park, safe school route, sports clubs | | |
+| 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
+
+- "Own rating" is the average of the ratings that the household has given.
+- Garden direction comes from coordinates and text, so it is less certain than a register value.
+- Whether we can get condition reports is an open question.
 
 ### Grouping and comparing regions
 
@@ -617,7 +653,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
 - **Search panel:** create, edit, copy, delete, export and import. It is folded away when a search is set up, and one line sums up the search. Budget, limits ("Must have"), wishes ("Nice to have") and travel are clearly separate sections.
-- **House page:** score and its parts, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
+- **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 6.
 
@@ -701,4 +737,5 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 | Which licence does the repository get? | Before others use the code |
 | Do people share one bike limit, and does winter differ? Which times of day for car and public transport? | Milestone 4 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
+| Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
 | Can we get sold prices for nearby homes? The official data needs company access. | Later |

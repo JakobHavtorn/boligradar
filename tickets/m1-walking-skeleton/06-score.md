@@ -6,12 +6,15 @@
 
 **Status:** ready-for-agent
 
-- [ ] Yes/no, category and number wishes work as the spec describes under "Score"
+- [ ] Yes/no, category, number and range wishes work as the spec describes under "Score". `nearest` wishes wait for milestone 4
 - [ ] `ideal` can be above or below `worst`
+- [ ] Each field has a group. The user weights the groups and the wishes in them, and only groups with wishes count
+- [ ] Each person can rate a home, and the average works as a wish
 - [ ] An unknown wish counts as 0. The list shows score and best score, with the unknown part hatched
 - [ ] The user can sort by score or by best score
-- [ ] The weight of a wish can be set by keyboard
-- [ ] The user can open a score and see the part from each wish
+- [ ] Group and wish weights can be set by keyboard
+- [ ] The shares of all wishes add up to 1, and a test checks it
+- [ ] The user can open a score and see the score of each group and the part from each wish
 - [ ] A home where every wish is unknown has no score and sorts last
 - [ ] A search without wishes sorts by a field that the user chooses
 - [ ] A changed weight updates the list without collecting again
