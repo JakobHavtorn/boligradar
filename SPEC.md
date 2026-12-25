@@ -652,7 +652,9 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
-- **Search panel:** create, edit, copy, delete, export and import. It is folded away when a search is set up, and one line sums up the search. Budget, limits ("Must have"), wishes ("Nice to have") and travel are clearly separate sections.
+- **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
+  - The sections stack at full width: "Budget and travel", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
+  - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 6.
@@ -661,9 +663,13 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 
 - **Known and unknown look different everywhere:** solid is known, hatched is unknown, a dashed underline is an estimate.
 - **Dense:** 14 px text and tight rows, on a desktop screen first. It must still work on a phone.
-- **Every slider has a number field.** Small charts show how many homes a limit hides.
-- **Changes show at once:** the homes re-rank while the user drags a slider.
-- **Keyboard first:** every action except drawing on the map works from the keyboard. Tab follows the fields, and skips sliders that have a number field. Arrow keys step numbers and move through the homes. Focus never jumps when the page updates. `?` lists the shortcuts.
+- **One chart and one field per value:** the user drags a handle on the chart or types the number. There is no separate slider.
+  - Bars show how the homes in the regions spread over the value.
+  - For a limit, homes outside it are pale. For a wish, a line shows the points, and a darker bar means more points.
+  - A value without a spread of homes, such as cash, has a plain line with a handle.
+- **Symbols for repeated actions and marks,** such as remove and "read from text and photos". Each has a text label for screen readers.
+- **Changes show at once:** the homes re-rank while the user drags a handle.
+- **Keyboard first:** every action except drawing on the map works from the keyboard. Tab follows the fields, and skips the handles, because each has a field. Arrow keys step numbers and move through the homes. Focus never jumps when the page updates. `?` lists the shortcuts.
 - **Language:** English, with Danish number format and the Danish name where it is the real term, such as ejerudgift.
 
 ## Existing projects

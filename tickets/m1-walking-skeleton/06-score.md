@@ -12,6 +12,7 @@
 - [ ] Each person can rate a home, and the average works as a wish
 - [ ] An unknown wish counts as 0. The list shows score and best score, with the unknown part hatched
 - [ ] The user can sort by score or by best score
+- [ ] Each wish has its own box under its group. Its chart shows the homes and a line for the points, with a handle for each end
 - [ ] Group and wish weights can be set by keyboard
 - [ ] The shares of all wishes add up to 1, and a test checks it
 - [ ] The user can open a score and see the score of each group and the part from each wish

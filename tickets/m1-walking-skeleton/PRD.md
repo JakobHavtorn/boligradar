@@ -10,7 +10,7 @@ A person in the household creates a search on the web page, and sees real houses
 - Regions by postcode and municipality
 - Hard limits, wishes, budget, score and best score
 - Monthly cost: loan, owner cost, maintenance
-- Table, search panel, house page with notes, and "new since last visit"
+- Table, search editor, house page with notes, and "new since last visit"
 - Keyboard use and the design rules in the spec
 
 ## Out of scope
@@ -33,7 +33,7 @@ Map, lasso, compare view, other sources, combining listings, public registers, t
 
 ## Design
 
-The design follows the prototype on the branch `prototype/ui`. Milestone 1 builds its table view, search panel and house page.
+The design follows the prototype on the branch `prototype/ui`. Milestone 1 builds its table view, search editor and house page.
 
 ## Tickets
 
