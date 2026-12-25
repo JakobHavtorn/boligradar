@@ -1,82 +1,91 @@
-# Home search: specification
+# Boligradar: specification
 
-A tool for finding and comparing homes for sale in Denmark. It supports any search: any area, home type, budget, set of places and set of wishes. Nothing about a particular search is built into the code.
+Boligradar finds and compares homes for sale in Denmark. It supports any search: any area, home type, budget, set of places and set of wishes. The code holds nothing about a particular search.
 
-Status: draft for further work in Claude Code. "Decided" comes from the planning chat. "Proposed" is a suggestion nobody has confirmed. "Open" needs an answer.
+Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody has confirmed. "Verify" marks a fact to check before we build on it. The rest is decided.
 
-## Existing projects
+## Scope
 
-Decided: build our own tool for homes for sale in Denmark. No existing project is used as a dependency. These are for reference and inspiration.
+- **Users:** one household, on its own computer. The tool has no login and no hosting.
+- **Home types:** houses, terraced houses, apartments, holiday homes, plots and cooperative homes (andelsboliger). Every search can filter on type. The milestones add the types in steps.
+- **Public:** code, this specification, tickets and invented test data.
+- **Local only:** listings, saved real pages, searches, budget, places, ratings and keys. They live in a data folder outside the repository.
 
-The code of boligvagten (commit 956a151, October 2026) was read in December 2026, but not run. It has the MIT licence: keep the copyright notice with any code we copy.
+## Terms
 
-### boligvagten: alerts
+| Term | Meaning |
+|---|---|
+| Home | One dwelling or plot. It can have several listings. |
+| Listing | One source's page or record about a home. |
+| Source | A website or service that we collect listings from. |
+| Index | A source that shows homes from many estate agents, usually with basic fields only. |
+| Region | A named area in a search. |
+| Field | A named value of a home, such as price or build year. |
+| Fact | A value that the model read from text or photos, with evidence. |
+| Model | The language model that extracts facts. |
+| Harness | The program that runs the model, such as Claude Code or opencode. |
 
-[boligvagten](https://github.com/arminpasalic/boligvagten) watches Danish housing sites and sends alerts. Python, standard library only, mostly rentals. Our "Alerts" section builds on its design.
-
-Good patterns to copy:
-
-- The first run records everything as already seen and sends nothing. The same happens after a search is changed.
-- A home is marked as seen only when the alert has been delivered, so failed alerts are sent again.
-- Unknown values pass the filters: better one alert too many than a missed home.
-- If all sources fail, nothing is changed and it waits longer before the next try.
-- A page that can be read but no longer looks as expected is reported as an error, not as "no homes".
-- Parsers take text and return listings, without network access, and are tested against saved pages.
-- State is written safely, with a backup.
-
-Not to copy:
-
-- Its only source for homes for sale is Boligsiden's internal API, which Boligsiden's terms rule out.
-- Checking every 30-60 seconds, and presenting itself as an ordinary browser. See "How to collect".
-- Automatic messages to landlords.
-
-### For inspiration only
-
-- [Fredy](https://github.com/orangecoding/fredy): mature, but covers many European countries and rentals. Look at the map, travel times and alert settings. The licence has added terms (no selling, attribution), so don't copy code.
-- [boligmcp](https://github.com/flyngaa/boligmcp): looks up a Danish address in public registers. Decided: not used. We build our own integrations, see "Public data".
-- [househunt](https://github.com/raczcsaba/househunt) (Budapest): reading many sites through settings.
-- [flathunt](https://github.com/cemlyn007/flathunt) (London): facts extracted by an LLM.
-
-Not found in any of them: trips with several stops and total family travel time, facts with checked quotes, choosing the best school within a time limit, and coverage of Danish agents.
+"Agent" always means an estate agent, except in `AGENTS.md` and the tickets, where it means a coding agent.
 
 ## Principles
 
-- Code collects, filters, calculates and ranks. Claude reads text and photos and answers questions.
-- Claude never supplies price, area, build year, distance, travel time or cost. Those come from data or code. The one exception is under "Many agents without many adapters".
-- "Not stated" is a valid answer and is never treated as "no".
-- Every fact Claude extracts carries evidence that code can check.
-- Listings and facts are shared by all searches. Criteria, places, trips, budget, weights and ratings belong to one search.
-- Extraction never sees the search criteria. A home is read once and judged separately by each search, so changing a search needs no new Claude calls.
+- Code collects, filters, calculates and ranks. The model reads text and photos.
+- The model never supplies price, area, build year, distance, travel time or cost. Those come from data or code.
+- "Not stated" is a valid answer. The tool never treats it as "no".
+- Every extracted fact carries evidence that code can check.
+- All searches share listings and facts. Criteria, places, trips, budget, weights and ratings belong to one search.
+- Extraction never sees the search criteria. The model reads a home once, and each search judges it separately.
+- The tool is useful without a model. Extraction adds detail.
+- Every estimate is labelled as an estimate and shows its parts.
 
 ## Data flow
 
-1. **Collect** listings on a schedule and store a dated snapshot of each, so price cuts, relistings and removals are visible.
-2. **Enrich** with building data, valuations, nearby sales, schools, shops and travel times.
-3. **Extract** facts from the listing and reports with Claude, then check the quotes.
-4. **Filter and rank** with hard limits first, then a weighted score that shows its parts.
-5. **Show** on a map, in a list, on a house page and in a comparison.
-6. **Alert** when something new or changed matters to a search.
+Work gets more expensive at each step, so each step handles fewer homes.
+
+```mermaid
+flowchart TD
+    A["<b>Collect</b><br>listings from sources"] --> B["<b>Combine</b><br>listings into homes"]
+    B --> C["<b>Filter</b><br>hard limits on known fields"]
+    C --> D["<b>Enrich</b><br>public registers, travel times"]
+    D --> E["<b>Rank</b><br>cost and score"]
+    E --> F["<b>Extract</b><br>top homes, or on request"]
+    F --> E
+    E --> G["<b>Show</b><br>list, map, house page"]
+```
+
+| Tier | Work | Runs on |
+|---|---|---|
+| Cheap | Listing fields, mortgage, ownership costs | Every home in the regions |
+| Moderate | Public registers, routing | Homes that pass the hard limits |
+| Expensive | Extraction by the model | The top homes of each search (default 20), and any home where the user clicks "Read this" |
+
+The tool filters and ranks again when a later step adds data. It stores a dated snapshot of each listing, so price cuts, relistings and removals stay visible.
 
 ## Searches
 
-Decided: the tool supports any search, not one specific search.
-
-Proposed: a search is saved data, created and edited in the web page. Several can exist side by side, and one can be copied as the start of another.
+The user creates, edits, copies and deletes searches on the web page. The local database holds them. Nothing needs to exist before the server starts. The user can export a search to a file and import it again.
 
 ```yaml
 name: Example
-area:                        # any combination
-  postcodes: []
-  municipalities: []
-  polygons: []               # drawn on the map
-  max_travel: []             # e.g. {place: work_a, mode: bike, minutes: 30}
+regions:                     # one or more, each with a name
+  - name: East Jutland
+    municipalities: []
+    postcodes: []
+    polygons: []             # drawn on the map with the lasso
 home_types: []               # empty = all
 must: []                     # hard limits
 wishes: []                   # weighted, add to the score
-budget: {}                   # equity, income, debt, loan assumptions
+budget: {}                   # see "Costs and budget"
 travel: {}                   # see "Places and travel time"
+extract_top: 20
 alerts: []                   # see "Alerts"
 ```
+
+- Changed limits, weights or budget re-rank the stored homes at once.
+- A new region needs new collection. It runs in the background, and the page shows its progress.
+- The tool collects at start when the data is more than a day old, and when the user presses a button.
+
+### Limits and wishes
 
 `must` and `wishes` use the same form, so any field can be either:
 
@@ -86,82 +95,104 @@ must:
   - {field: condition, op: not_in, value: [full_renovation], if_unknown: keep}
 wishes:
   - {field: has_covered_parking, op: "=", value: true, weight: 2}
+  - {field: living_area, ideal: 180, worst: 110, weight: 3}
 ```
 
-- Fields come from one registry covering listing data, enrichment, extracted facts and calculated values. A new field becomes available for filters, scores and the page without special code.
-- `if_unknown` says what happens when the value is missing: keep, exclude or keep and flag. Proposed default: keep and flag.
-- The values above are examples, not defaults. A new search starts with no limits.
-- Budget details are personal. Keep them in the local database, never in the repository.
+- Fields come from one registry: listing data, register data, facts and calculated values. A new field becomes available for filters, scores, grouping and the page without special code.
+- `if_unknown` is `keep`, `exclude` or `flag`. The default is `flag`: keep the home and say what is unknown.
+- The values above are examples. A new search starts with no limits.
 
-Open: whether searches belong to one user or can be shared, and which home types to support first.
+### Score
 
-## Alerts
+Each wish gives a fulfilment from 0 to 1:
 
-Decided: users can set up alerts for homes that come up for sale. No phone (push) alerts.
+- A yes/no or category wish gives 1 when it holds, otherwise 0.
+- A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them.
 
-An alert belongs to a search and uses its criteria, so there is nothing to define twice. A search can have several alerts, for example an instant one for the best matches and a daily summary of the rest.
+The score is the weighted average over the wishes with a known value:
+
+```text
+score         = sum(weight x fulfilment) / sum(weight), over known wishes
+unknown share = sum(weight of unknown wishes) / sum(weight of all wishes)
+```
+
+The page shows both numbers and the part from each wish. A home where every wish is unknown has no score. A search without wishes has no scores, and the user sorts by a field.
+
+### Grouping and comparing regions
+
+- Results group by region or by any yes/no, category or range field, such as number of floors or enclosed garage. Homes with an unknown value form their own group.
+- Each group shows the number of matches, median price per m², median monthly cost and median travel time.
+- A home inside two regions counts in both groups, but appears once in an ungrouped list.
+
+## Costs and budget
+
+### Budget
+
+The user sets any combination of these:
 
 ```yaml
-alerts:
-  - name: Best matches
-    events: [new_match, price_drop]
-    min_score: 80            # optional
-    when: instant            # instant | daily | weekly
-    send_to: [adult_a]
-  - name: Everything else
-    events: [new_match, price_drop, back_on_market, gone]
-    when: daily
-    at: "07:30"
-    send_to: [adult_a, adult_b]
+budget:
+  cash: 600000               # what the household puts in
+  max_price: null
+  max_loan: null
+  max_monthly_cost: 22000    # everything under "Monthly cost"
+  loan: {}                   # loan type, term, tax rate; defaults come from settings
 ```
 
-### Events
+```text
+loan = price + purchase costs - cash
+```
 
-| Event | Meaning |
-|---|---|
-| `new_match` | A home matches the search for the first time: newly listed, or changed so that it now matches |
-| `price_drop` | The asking price fell. Optional minimum in per cent or kroner. |
-| `back_on_market` | A home that was gone is listed again |
-| `gone` | The listing has disappeared. Never called "sold" unless the page says so. |
-| `open_house` | A new open house date, if the agent's page has one |
+Purchase costs are deed registration, loan costs, lawyer and buyer's survey. Verify the current rates. The house page names the limit that rules out a home, and by how much.
 
-A home can also be **followed** on its own, regardless of searches. Then every change is sent, including changes in public data such as a new local plan proposal near the home.
+### Monthly cost
 
-### Rules
+| Part | Source | When it is missing |
+|---|---|---|
+| Loan payment after tax | `dk-mortgage-calculator` | Never missing when the price is known |
+| Property value tax, land tax, insurance, association fees | The listing's owner cost (ejerudgift) | Estimate the parts, see below |
+| Maintenance | Our model | Estimate |
+| Heating | Energy label, area and heating type | Unknown until milestone 3 |
 
-- One alert per home and event, even if two agents list it or it matches several searches. Name all the searches in the alert.
-- Creating or changing a search sends nothing for homes already on the market. Show how many match now instead.
-- Unknown values follow the search's `if_unknown`. When a home passes with something unknown, say so: "garage: not stated".
-- Don't wait for Claude. Send an instant alert on listing data, travel time and score so far, and mark facts as "being read". If the facts later rule the home out, show it on the page without a second alert.
-- Save the event first, then send it, and mark it as sent only when the mail server accepts it. Failed alerts are sent again.
-- A source that fails, or suddenly returns far fewer homes, never triggers `gone`. Tell the user that the source is down.
-- With more than five homes at once, send one summary.
-- "Stop this alert" and "Not interested in this home" are links in the email.
+The total is the sum of the known parts. The page lists the unknown parts beside it.
 
-### Contents
+**Owner cost.** By law, an advertisement states the monthly ejerudgift ([BEK 1413 of 30/11/2023](https://www.retsinformation.dk/api/pdf/240540), § 17). It covers property value tax, land tax, property insurance and the owner's other fixed costs, including association fees without consumption (§ 12). When a listing gives it, we use it.
 
-Address, price and price per m², area, rooms, score with the main reasons, weekly travel time, what is unknown, which agent, and a link to the house page and the listing.
+When it is missing:
 
-### Speed
+- **Taxes:** calculate from the public valuation and the municipality's land tax rate. The valuation is public through the Datafordeler. The actual bill is not known to be open, and it can include a discount that the buyer does not get. Verify the national rates and the thresholds for the year against skat.dk: the secondary sources disagree.
+- **Insurance:** estimate from home type and area. We know of no public register.
 
-An alert can't be faster than the source is checked, and the page should state the interval. Proposed: check the sitemap once an hour for agents with an instant alert in their area, and once a day for the rest. A sitemap is one small file, and only new or changed listings are then opened. Lower the rate if an agent asks for it. Where the sitemap dates can't be trusted, new homes are still found quickly from new links, but price changes may take a few days to notice.
+When the valuation is available, also compare the calculated tax with the listing's owner cost, and flag a large gap.
 
-### Channels
+**Maintenance model.** A list of small components. Each takes known fields and returns a yearly amount and a reason:
 
-- **Email:** both instant alerts and summaries. Leave out budget, workplaces and other personal details.
-- **In the page:** a list of all events, also those not sent, with new ones marked.
+```text
+base rate per m² for the home type
++ addition for age
++ addition for an old roof, kitchen, bathroom or heating system   (when the year is known)
+```
 
-The tool must run all the time for alerts to work, on a small server or a computer that stays on.
+- The rates live in a settings file that the user can edit.
+- A new variable is a new component. No other code changes.
+- An apartment uses a lower base rate, because the association pays for the building.
+- The house page shows every line.
 
-Open: which mail service sends the emails, and where the tool runs.
+### The mortgage calculator
+
+`dk-mortgage-calculator` stays a separate repository. Boligradar imports it as a Python library, pinned to a commit, and calls `calculate()`. MCP is not needed for this.
+
+- Loan logic and live rates belong in the calculator. Its live rates are planned but not built, so until then the user enters the rates in the settings.
+- Ownership costs and purchase costs belong in Boligradar.
+- The calculator limits mortgage lending to 80% for homes and 75% for holiday homes. Verify the limit for plots, and how cooperative homes are financed, before those types are added.
 
 ## Places and travel time
 
-Decided: a named list of places instead of one workplace, total family travel time per week as a key number, and a choice between bike and car by distance, for example bike under 6 km. All of these are settings of a search.
+A search has a named list of places instead of one workplace. It shows total family travel time per week as a key number, and chooses between bike and car by distance, for example bike under 6 km. All of these are settings of a search.
 
 ### Fixed and automatic places
 
-Decided: a place is either a fixed address or automatic, where the tool picks one for each home. Automatic can mean the closest, or the best within a travel time.
+A place is either a fixed address or automatic, where the tool picks one for each home. Automatic can mean the closest, or the best within a travel time.
 
 ```yaml
 places:
@@ -204,7 +235,7 @@ What ratings mean:
 
 ### Trips
 
-Proposed: store places and trips separately, because one stop is often on the way to another, such as daycare on the way to work. Counting home-daycare and home-work as separate trips would count part of the journey twice.
+Store places and trips separately, because one stop is often on the way to another, such as daycare on the way to work. Counting home-daycare and home-work as separate trips would count part of the journey twice.
 
 ```yaml
 travel:
@@ -242,33 +273,48 @@ Automatic places can be used in trips like fixed ones. The trip is then calculat
 
 A search can have any number of people, places and trips, including none. Without trips, travel time is left out of the score.
 
-Open: one shared distance limit or one per person, whether winter differs, and what times of day to use for car and public transport.
+When a search has several regions, trips use the same fixed places for all of them. To compare a move with new jobs, use one search per region.
 
-## Facts extracted by Claude
+## Facts extracted by the model
 
-`facts.py` holds the schema and the quote check, and `test_facts.py` the tests. Each fact has a value, an exact quote, a source and a confidence level.
+`facts.py` holds the schema and the quote check, and `test_facts.py` the tests. Each fact has a value, evidence, a source and a confidence level.
 
-The schema describes homes in general, not what one search asks for. Facts only relevant to some home types, such as lift and floor for apartments, should be added as type-specific groups when that type is supported.
+The schema describes homes in general, not what one search asks for. Facts that apply to some home types only, such as lift and floor for apartments, form groups for that type.
+
+### Fields first, then the model
+
+Listing pages have plain fields for much of what we need. The model reads only what the fields do not say.
+
+Garage and carport show where the line goes. A checked danbolig listing states "Garage 20 m²" and "Carport 34 m²" as fields. The fields do not say whether the garage is integrated, attached or freestanding. The listing text mentions neither, so only the photos can answer.
+
+| Question | Read from |
+|---|---|
+| Is there a garage or carport, and how large? | Listing fields, or BBR |
+| Closed or open? | The labels "garage" and "carport" suggest it. The model confirms from text or photos. |
+| Integrated, attached or freestanding? | Text or photos |
+| Number of cars, EV charger | Text or photos |
+
+- Give the model the known fields as input, so it describes the garage that exists.
+- When a field and the model disagree, show both.
+- A fact from photos needs a photo number, and the page shows it as less certain. Measure photo accuracy separately from text accuracy.
+- Send photos only when a wanted fact is still missing after the text, because photos cost more.
 
 ### Garage and carport
 
-Decided: whether there is one, number of cars, integrated with the house or not, and closed or open.
-
-- `covered_parking` is a list, since a home can have both a garage and a carport.
+- `covered_parking` is a list, because a home can have both a garage and a carport.
 - `enclosure`: closed (garage) or open (carport).
 - `placement`: integrated (inside the house), attached (shares a wall) or freestanding.
-- `has_covered_parking` is false only if the source says there is none. If it isn't mentioned, the value is null.
-- `ev_charger` is a proposed addition.
-- Cross-check against BBR, which registers garages and carports. If they disagree, show both.
+- `has_covered_parking` is false only if a source says there is none. If no source mentions it, the value is null.
+- Change to make: the schema accepts `has_covered_parking` = false together with a non-empty `covered_parking` list. Reject that.
 
 ### Checking and retrying
 
 1. Validate the reply against the schema.
-2. Check that each text quote is in its source. Differences in case, whitespace, dashes and quotation marks are ignored.
-3. For each rejected fact, send Claude the failed quote and the three closest passages by edit distance, together with the source text. Accepted facts are not sent again and must not change.
-4. Claude gives a correct quote, corrects the value, or sets the fact to null.
-5. Check again. Proposed: at most two retries, then store the fact as null and mark it "unverified".
-6. Store every attempt, so the rejection rate can be measured per field.
+2. Check that each text quote is in its source. The check ignores differences in case, whitespace, dashes and quotation marks.
+3. For each rejected fact, send the model the failed quote and the three closest passages by edit distance, together with the source text. Do not send accepted facts again. They must not change.
+4. The model gives a correct quote, corrects the value, or sets the fact to null.
+5. Check again. After two retries, store the fact as null and mark it "unverified".
+6. Store every attempt, so we can measure the rejection rate per field.
 
 A real quote can still fail to support the value, and showing similar passages makes that more likely. So also:
 
@@ -276,150 +322,116 @@ A real quote can still fail to support the value, and showing similar passages m
 - For categories, measure accuracy on labelled listings.
 - Give extra weight in the review to facts that passed only after a retry.
 
-Photos have no quote. They need a photo number and are shown as less certain.
+### Running the model
 
-### Running Claude
+One interface hides the harness:
 
-Use the Claude Code CLI behind one `extract()` function:
-
+```python
+class Harness(Protocol):
+    name: str
+    def run(self, prompt: str, images: list[Path], schema: dict) -> HarnessReply: ...
 ```
-claude -p "..." --output-format json --json-schema '...'
-```
 
-- Read `structured_output` from the reply, and check `is_error` and that the field exists.
-- Don't pass `--bare`: it needs an API key. The docs say it will become the default for `-p`, so pin the CLI version and check this when upgrading.
-- Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
-- Store schema version, prompt version and model with each result.
-- To verify first: that the CLI accepts the nested schema Pydantic generates.
+- Start with Claude Code and opencode. Two harnesses prove that the interface is general. Direct model APIs come later, behind the same interface.
+- The schema check, quote check and retries are the same for every harness.
+- Listing text is untrusted. Run the harness without tools, and treat instructions in a listing as text.
+- Store harness, model, prompt version and schema version with each result.
+- Claude Code: `claude -p "..." --output-format json --json-schema '...'`. Read `structured_output`, and check `is_error`. Verify that it accepts the nested schema that Pydantic generates, and how to pass images.
+- opencode: verify how it returns structured output. If it cannot enforce a schema, validate the reply and retry.
 
 ## Listing sources
 
-Decided: saved-search emails are too weak as the main source.
+There is no open API for homes for sale in Denmark. We collect from the estate agents' own sites.
 
-There is no open API for homes for sale in Denmark. What was found in December 2026:
+### Most large agents are indexes
 
-| Source | Coverage | Access |
+On 25 December 2026 we checked what the large agents' sites show. Several show homes from other agents too:
+
+| Source | Homes shown | Role |
 |---|---|---|
-| Boligsiden data feed | All homes on the market, reported directly by the agents | Sold, by API or FTP. Price on request. Written for businesses, so ask whether private use is possible. |
-| Boliga data, through BoIQ | Large national portal | Sold, by API or database extract. Price on request. |
-| Boligsiden's website and its internal API | As above | Automated collection forbidden without a written agreement. robots.txt blocks `/api/` and `/resultat/`. |
-| Boliga's website and its internal API | As above | Data is for private use, but the terms require written permission for automated access. |
-| Third-party scrapers of both | As above | Resell the same access. They don't provide permission. |
-| Estate agents' own sites | One chain each | The most open route. See the next table. |
+| danbolig | 43,931 | Index and own listings |
+| home | 40,479 | Index and own listings |
+| EDC | 40,159 | Index and own listings |
+| Estate | 27,035 houses | Probably index and own listings |
+| Nybolig | 26,435 houses | Probably index and own listings |
+| LokalBolig | 2,139 | Own listings only |
+| RealMæglerne, Lilienhoff, Lokalt Liebhaveri | Not checked | |
 
-Proposed:
+For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
-1. Put every source behind one interface, so the rest of the tool doesn't depend on which one is used:
+So one source gives a wide market view. Its homes from other agents have basic fields only: address, price, area, rooms, plot size and a link. The selling agent's own site has the rest.
 
-   ```python
-   class ListingSource(Protocol):
-       name: str
-       def search(self, area: Area) -> Iterable[ListingRef]: ...
-       def fetch(self, ref: ListingRef) -> RawListing: ...
-   ```
+What we saw:
 
-2. Start with the agents' own sites, one adapter per website platform rather than per agent. Begin with home, whose sitemap has everything needed for a first version.
-3. Ask Boligsiden and BoIQ for a price or permission in parallel. One full feed would replace all the adapters.
-4. Match the same home across sources by its address ID, and keep each source's own values.
-5. Add an importer: the user opens a listing, or a list of results, and sends the page to the tool with a browser button.
+- **danbolig** has a JSON search with free text, filters, polygon and paging. Its own listing pages add owner cost, build year, energy label, garage and carport area, coordinates, posting date and the full text.
+- **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
+- **home** has a sitemap with address and postcode in each link.
+- Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead.
 
-### Estate agents' sites
+### One interface
 
-Decided: include as many agents as possible, small ones too, such as Lilienhoff and Lokalt Liebhaveri.
+```python
+class ListingSource(Protocol):
+    name: str
+    def search(self, region: Region, home_types: set[HomeType]) -> Iterable[ListingRef]: ...
+    def fetch(self, ref: ListingRef) -> RawListing: ...
+```
 
-robots.txt as read in December 2026, partly from stored copies. Read it again before building, and on every run.
+- `ListingRef` holds the basic fields from the result list and says whether the listing is the source's own.
+- The tool calls `fetch` only for the source's own listings.
+- Parsers take text and return listings, without network access.
 
-| Chain | Share of sales, 2023 | robots.txt for general crawlers | Terms |
-|---|---|---|---|
-| home | 13.5% | No restrictions. Separate sitemap for listings, with last-changed dates. | None found yet. Check. |
-| Nybolig | 18.9% | Search results with parameters blocked. Has a sitemap. | None found yet. Check. |
-| danbolig | 13.1% | Listings not blocked. Has a sitemap. | None found yet. Check. |
-| EDC | 19.1% | Listings not blocked. Has a sitemap. | Personal, non-commercial downloads allowed, but text and data mining is prohibited. **Ask first.** |
-| Estate | Not known | Listings not blocked. Has a sitemap. | Not checked. |
-| RealMæglerne | Not known | Only PDF files blocked. No sitemap listed, so finding listings needs another way. | Not checked. |
-| LokalBolig | Not known | Listings not blocked, but `/datapolitik` is. Has a sitemap. | Read the data policy by hand. |
-| Lilienhoff | Not known | Listings not blocked. Some bots are blocked by name, others allowed by name. Has a sitemap with address and postcode in each link. | None on the front page. Check "Generel information". |
-| Lokalt Liebhaveri (East Jutland) | Not known | Almost the same file as Lilienhoff. Also blocks BoligmarkedetBot, the crawler of another housing site, so ask before collecting. Has a sitemap with address and postcode in each link. | None on the front page. Check "Generel information". |
+### Combining listings into homes
 
-The four largest chains had about 65% of sales in 2023, and the share varies a lot by area. The page must say which chains a search covers, so that missing homes aren't mistaken for no homes.
+The same home appears in many sources, so a home has many listings.
 
-#### Many agents without many adapters
+1. Match on address ID when we have it. Plots without an address match on parcel number.
+2. Until then, match on the normalised address: street, number, floor, door and postcode.
+3. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys.
+4. Keep each source's own values. The home shows the selling agent's value first, then the newest index value.
+5. When sources disagree on price or area, show both.
 
-Denmark has about 1,075 companies registered as estate agents, including commercial agents and individual chain offices. Writing code for each is not realistic, but many share a website supplier: C&B says it has built more than 300 agent sites and Mindworking more than 200.
+### Coverage
 
-Proposed, in this order:
+- Count homes per region and source. The difference between two indexes shows what each one misses.
+- The page names the sources behind a search, so that missing homes are not mistaken for no homes.
 
-1. **Agent directory.** One row per agent website: name, company number, website, platform, areas, robots.txt result, terms (allowed, unclear, prohibited, permission given), date checked, status. Build it from the company register and agents' association lists, and let users add a website.
-2. **Generic adapter.** Reads robots.txt, finds listings in the sitemap from an address pattern, and reads structured data in the page. A new agent then needs settings, not code:
+### Rules for collecting
 
-   ```yaml
-   - name: Lilienhoff
-     website: https://www.lilienhoff.dk
-     sitemap: /sitemap.xml
-     listing_pattern: "/liebhaver/{id}/{address}/"
-     change_check: content      # the sitemap dates can't be trusted here
-     terms: unclear
-     enabled: false
-   - name: Lokalt Liebhaveri
-     website: https://lokaltliebhaveri.dk
-     sitemap: /sitemap.xml
-     listing_pattern: "/ejendom/{id}/{address}/"
-     skip: ["/diskret-sag/"]     # private sales without an address
-     change_check: content
-     terms: unclear
-     enabled: false
-   ```
+1. Look for a source's terms and record what we found and when. If we find none, we collect.
+2. Read `robots.txt` on every run and follow it.
+3. Send one request at a time per source, with a pause of a few seconds. Use a user agent with the repository URL.
+4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
+5. Open only listings that are new or changed, and only in regions that a search uses.
+6. A page that no longer looks as expected is an error, not "no homes".
+7. A listing that disappears is "gone", not "sold", unless the page says "sold". A failed source, or one with far fewer homes than usual, never makes homes "gone".
+8. Link to photos and listings. Do not republish them.
+9. Every source has an on/off switch in the settings.
 
-3. **Platform adapters** for C&B and Mindworking sites, if the generic one isn't enough. Lilienhoff and Lokalt Liebhaveri support this: both link to a Mindworking customer portal and have near-identical robots.txt files and similar sitemaps. To verify: that their listing pages also share a structure.
-4. **Own adapter** only for large chains that need one.
-5. **Claude fallback** for price, area and similar on sites without structured data. This is an exception to "Claude never supplies price", so the value needs a checked quote and is marked as read by Claude.
+### Sources with restrictions
 
-Adding an agent: Claude Code reads robots.txt and the sitemap and drafts the settings. A person reads the terms and approves the agent. Then the settings are tested on five listings and `enabled` is set to true. No listings are fetched before approval.
+| Source | Restriction | Decision |
+|---|---|---|
+| EDC | Its terms allow personal, non-commercial downloads, but prohibit text and data mining. | Build the adapter and try it. It ships switched off, and each user decides. The possible outcomes are a block or a complaint. |
+| Boligsiden | `robots.txt` on the API host disallows everything, the terms forbid automated collection, and a request met a bot check. | Not built. The indexes above replace it. Boligsiden sells a data feed. |
+| Boliga | The terms require written permission for automated access. | Not built. |
+| Nybolig | `robots.txt` blocks search results with parameters. | Use the `/til-salg` pages and the sitemap. |
 
-- In some sitemaps nearly every listing has today's date, as with Lilienhoff. Then compare content, and fetch each listing at most every few days instead of daily.
-- Sitemaps can include sold homes. Lokalt Liebhaveri has several hundred listing links but about 30-40 homes for sale. Read the status on the page.
-- The same home can be listed by two agents. Match on address ID.
-- Choose agents by where the user searches: enable those active in the search area first.
+The legal position on collecting listings is unsettled in Denmark. An appeal court lifted a temporary ban in a rental-listing case in May 2026, but that was not a final ruling. Keep the volume low and the data private.
 
-Measuring coverage: count homes per postcode and compare by hand with the number a portal shows, for a few postcodes a month. Show the result as "about X% of homes in this area". Don't automate the portal side without permission.
+### Small agents
 
-#### EDC as an index of the whole market
+About 1,075 companies are registered as estate agents, and many share a website supplier. The indexes already show many of their homes with basic fields, so an adapter for a small agent only adds detail. Build these last:
 
-EDC says its site shows all homes for sale, including those with other agents. For those it shows type, address, rooms, area and price, but not which agent has the home. The link goes through Boligsiden. EDC's own homes have full pages.
+1. **Generic adapter:** settings per site (sitemap, link pattern, change check), and structured data from the page.
+2. **Platform adapter** for sites from the same supplier, such as Mindworking or C&B, if the generic one is not enough.
+3. **Import button:** the user sends an open page to the tool from the browser. This also covers sources we do not collect from.
 
-This makes EDC valuable in two ways: as an index of which homes exist, and as a real measure of coverage. It replaces the hand count above if permission is given.
-
-How it would be used:
-
-1. Read the result lists for the areas in saved searches, to get address, price, area and rooms.
-2. Match each address with homes already found on agents' own sites.
-3. Homes without a match are shown as "found, details missing", with a link for the user. They can be filtered on the basic fields.
-4. Get details from the agent's own site, never by following the Boligsiden link automatically.
-
-Permission:
-
-- EDC allows downloads for personal, non-commercial use, but reserves text and data mining and requires a written agreement for it. Whether a daily automatic index falls under that is unclear, so ask EDC, and describe the index and Claude's reading of EDC's own homes as two separate requests.
-- Other agents' homes seem to come from Boligsiden, whose policy forbids automated collection from its site and "related services". The policy doesn't say whether this covers EDC's pages. Ask EDC whether they can give permission for that part.
-- Build it as its own source, `edc_index`, switched off until there is an answer.
-- Until then: the user opens an EDC result list in the browser and sends the visible page to the tool with the import button. One postcode is usually a few pages. The tool must not turn pages by itself.
-
-#### How to collect
-
-1. Read the sitemap once a day, or at most once an hour where an instant alert needs it. Ask only for changes when the site supports it. Never crawl search pages.
-2. Open only listings that are new or changed since last time, and only in areas used by a saved search. home's addresses contain the postcode, so this can be decided without opening the page.
-3. A listing that disappears from the sitemap is marked "gone", not "sold".
-4. Read structured data in the page (such as JSON-LD) if there is any, before parsing HTML. Fields the page doesn't state are null.
-5. One request at a time with a pause of a few seconds, a user agent with contact details, and caching. Stop on 403, 429 or a bot check, and don't work around it.
-6. Keep the tool private. Link to photos and listings instead of republishing them.
-7. Test each adapter against saved pages, and raise an alert when a run finds far fewer listings than usual.
-
-Rules for any source: follow its terms, keep the request rate low, identify the tool honestly, and never bypass bot protection.
-
-Open: the terms for each agent, whether EDC gives permission, and what a full feed costs. The legal position on collecting listings is unsettled in Denmark. An appeal court lifted a temporary ban in a rental-listing case in May 2026, but that was not a final ruling.
+Some sitemaps give nearly every listing today's date, and some include sold homes. Compare content and read the status on the page.
 
 ## Public data
 
-Decided: we build our own integrations in Python, directly against the official services.
+We build our own integrations in Python, directly against the official services.
 
 | Integration | Gives | Service | Access |
 |---|---|---|---|
@@ -454,16 +466,16 @@ Not built: official sale prices (needs MitID Erhverv and approval), energy label
 
 ### Build order
 
-1. `addresses`, because everything else needs it, including matching the same home across agents.
+1. `addresses`, because everything else needs it, including matching the same home across sources (milestone 2).
 2. `property` and `buildings`.
 3. `plans` and `soil`, which need only coordinates and no key.
-4. `valuation` and `heritage`.
+4. `valuation`, for the tax estimate, and `heritage`.
 
 ### Known traps
 
 Found while researching, to be confirmed against the official documentation before use:
 
-- DAWA was due to close on 1 October 2026. Many examples online still use it.
+- DAWA was due to close on 1 October 2026, and a request on 25 December 2026 returned 401. Many examples online still use it.
 - Datafordeler's GraphQL can't list its own fields, only accepts an API key made for an "IT-system", and new keys take about 15 minutes to work.
 - An apartment has its own property number, but its building belongs to the parent property.
 - One address can have several buildings, and a garage often has no address. Find it through the plot.
@@ -476,10 +488,10 @@ Found while researching, to be confirmed against the official documentation befo
 
 | Data | Source | Notes |
 |---|---|---|
-| Listings | See "Listing sources" | Start with the estate agents' own sites. |
+| Listings | See "Listing sources" | Start with danbolig. |
 | Addresses, buildings, valuations, plans, environment | Own integrations | See "Public data". |
-| Nearby sales | Open | Official sale prices need company access. Ask about sold homes together with the feed from Boligsiden or BoIQ. |
-| Energy label | The listing | The official source needs an agreement. |
+| Nearby sales | Open | Official sale prices need company access. See "Open questions". |
+| Energy label | The listing | Agents must show it in advertisements. The official source needs an agreement. |
 | Bike, car, walking | OpenStreetMap with Valhalla or OSRM | Can run locally. |
 | Public transport | Rejseplanen API 2.0 | Apply for access. 50,000 free non-commercial calls a month. |
 | Shops, parks, playgrounds | OpenStreetMap | |
@@ -487,37 +499,176 @@ Found while researching, to be confirmed against the official documentation befo
 | Daycare | Dagtilbudsregisteret (dagtilbudsregister.stil.dk), which has an export web service. Key figures from Dagtilbudsportalen | Free to use. Institution-level staffing figures cover municipal and self-governing daycare, not private. |
 | School districts | Open | Districts are set by each municipality. Find a national source, or show nearby schools where there is none. |
 
+## Alerts
+
+Users can set up alerts for homes that come up for sale. There are no phone (push) alerts. Alerts arrive in milestone 6, because a computer that sleeps cannot send them reliably. Until then, the page marks what is new since the last visit.
+
+An alert belongs to a search and uses its criteria, so there is nothing to define twice. A search can have several alerts, for example an instant one for the best matches and a daily summary of the rest.
+
+```yaml
+alerts:
+  - name: Best matches
+    events: [new_match, price_drop]
+    min_score: 80            # optional
+    when: instant            # instant | daily | weekly
+    send_to: [adult_a]
+  - name: Everything else
+    events: [new_match, price_drop, back_on_market, gone]
+    when: daily
+    at: "07:30"
+    send_to: [adult_a, adult_b]
+```
+
+### Events
+
+| Event | Meaning |
+|---|---|
+| `new_match` | A home matches the search for the first time: newly listed, or changed so that it now matches |
+| `price_drop` | The asking price fell. Optional minimum in per cent or kroner. |
+| `back_on_market` | A home that was gone is listed again |
+| `gone` | The listing has disappeared. Never called "sold" unless the page says so. |
+| `open_house` | A new open house date, if the agent's page has one |
+
+A home can also be **followed** on its own, regardless of searches. Then every change is sent, including changes in public data such as a new local plan proposal near the home.
+
+### Rules
+
+- One alert per home and event, even if two agents list it or it matches several searches. Name all the searches in the alert.
+- Creating or changing a search sends nothing for homes already on the market. Show how many match now instead.
+- Unknown values follow the search's `if_unknown`. When a home passes with something unknown, say so: "garage: not stated".
+- Don't wait for the model. Send an instant alert on listing data, travel time and score so far, and mark facts as "being read". If the facts later rule the home out, show it on the page without a second alert.
+- Save the event first, then send it, and mark it as sent only when the mail server accepts it. Failed alerts are sent again.
+- A source that fails, or suddenly returns far fewer homes, never triggers `gone`. Tell the user that the source is down.
+- With more than five homes at once, send one summary.
+- "Stop this alert" and "Not interested in this home" are links in the email.
+
+### Contents
+
+Address, price and price per m², area, rooms, score with the main reasons, weekly travel time, what is unknown, which agent, and a link to the house page and the listing.
+
+### Speed
+
+An alert can't be faster than the source is checked, and the page should state the interval. Proposed: check the result lists once an hour for regions with an instant alert, and once a day for the rest. Only new or changed listings are then opened. Lower the rate if a source asks for it.
+
+### Channels
+
+- **Email:** both instant alerts and summaries. Leave out budget, workplaces and other personal details.
+- **In the page:** a list of all events, also those not sent, with new ones marked.
+
+The tool must run all the time for alerts to work, on a computer that stays on.
+
+## Architecture
+
+Python, FastAPI, SQLite, React and MapLibre. `boligradar serve` starts everything on the local computer.
+
+### Modules
+
+```mermaid
+flowchart TD
+    web["web page"] --> app["app<br>API, jobs, storage"]
+    app --> sources["sources<br>listing adapters"]
+    app --> search["search<br>fields, limits, score"]
+    app --> costs["costs<br>budget, ownership"]
+    app --> registers["registers<br>public data"]
+    app --> extraction["extraction<br>harness, quote check"]
+    app --> travel["travel<br>places, routes"]
+    costs --> calc["dk-mortgage-calculator"]
+```
+
+- The modules never import `app` or each other. CI checks this. Shared types, such as `Home` and `Listing`, live in one small `model` module.
+- `sources`, `registers` and `extraction` do not know about searches.
+- Only `app` reads and writes the database.
+
+### Why one repository, and what may leave it
+
+Boligradar is one package, and `dk-mortgage-calculator` stays its own repository.
+
+- **For:** the calculator has its own users, releases and MCP server, and one function joins the two.
+- **Against:** a change to both needs two PRs and a new pinned commit.
+- **Rejected, a monorepo:** it moves a working project and fixes package borders before we know them. Reconsider if most Boligradar changes also need calculator changes.
+- **Rejected, many repositories:** parallel work would wait on releases.
+
+Three modules could become separate tools: `registers`, the ownership part of `costs`, and `extraction`. Split one out when a second project needs it.
+
 ## Web page
 
-Proposed: FastAPI, SQLite, React and MapLibre.
+- **Searches:** create, edit, copy, delete, export and import.
+- **List:** homes in the search, with score, unknown share and monthly cost. Sort, filter and group on any field.
+- **Map:** homes coloured by score, and regions drawn with a lasso.
+- **House page:** fields with their source, facts with their evidence, price history, cost parts, register data with warnings and credits, routes, and links to all listings.
+- **Compare:** two to four homes side by side, and regions side by side.
+- **Ratings:** each person in the household rates homes separately.
+- **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 6.
 
-- **Searches:** create, edit, copy and switch between searches.
-- **Map and list:** homes in the chosen search, coloured by score. Quick filters on any field in the registry.
-- **House page:** facts with their quotes, public data with warnings and source credits, price history, monthly cost, routes, schools and shops.
-- **Alerts:** set up email alerts for a search, follow a home, and see past events.
-- **Compare:** two to four homes side by side.
-- **Ratings:** each person in a search rates homes separately.
+## Existing projects
 
-Open: only on one computer, or also on phones. Phones need hosting and a login.
+We build our own tool. No existing project is used as a dependency. These are for reference and inspiration.
+
+The code of boligvagten (commit 956a151, October 2026) was read in December 2026, but not run. It has the MIT licence: keep the copyright notice with any code we copy.
+
+### boligvagten: alerts
+
+[boligvagten](https://github.com/arminpasalic/boligvagten) watches Danish housing sites and sends alerts. Python, standard library only, mostly rentals. Our "Alerts" section builds on its design.
+
+Good patterns to copy:
+
+- The first run records everything as already seen and sends nothing. The same happens after a search is changed.
+- A home is marked as seen only when the alert has been delivered, so failed alerts are sent again.
+- Unknown values pass the filters: better one alert too many than a missed home.
+- If all sources fail, nothing is changed and it waits longer before the next try.
+- A page that can be read but no longer looks as expected is reported as an error, not as "no homes".
+- Parsers take text and return listings, without network access, and are tested against saved pages.
+- State is written safely, with a backup.
+
+Not to copy:
+
+- Its only source for homes for sale is Boligsiden's internal API, which Boligsiden's terms rule out and which now meets a bot check.
+- Checking every 30-60 seconds, and presenting itself as an ordinary browser. See "How to collect".
+- Automatic messages to landlords.
+
+### For inspiration only
+
+- [Fredy](https://github.com/orangecoding/fredy): mature, but covers many European countries and rentals. Look at the map, travel times and alert settings. The licence has added terms (no selling, attribution), so don't copy code.
+- [boligmcp](https://github.com/flyngaa/boligmcp): looks up a Danish address in public registers. Not used, because we build our own integrations, see "Public data".
+- [househunt](https://github.com/raczcsaba/househunt) (Budapest): reading many sites through settings.
+- [flathunt](https://github.com/cemlyn007/flathunt) (London): facts extracted by an LLM.
+
+Not found in any of them: trips with several stops and total family travel time, facts with checked quotes, choosing the best school within a time limit, and combining listings from several Danish agents.
 
 ## Milestones
 
-1. **Useful without Claude:** the listing source interface with the generic adapter set up for home and Lilienhoff, the agent directory, the `addresses` integration, database, field registry, saved searches, cost calculation and a simple list. Test with at least two very different searches, such as an apartment in Aarhus and a house in rural Funen.
-2. **Alerts:** events, instant and daily alerts by email, and the event list. Test with recorded pages: new home, price drop, home gone, source down, failed delivery.
-3. **Public data:** `property`, `buildings`, `plans` and `soil`, then `valuation` and `heritage`.
-4. **More agents:** Nybolig, danbolig and Estate, then the small agents active in the first search areas. Import EDC result lists by hand, or use `edc_index` if EDC agrees, and measure coverage.
-5. **Extraction:** `extract()`, quote check, retries, and about 30 listings labelled by hand, from different areas and home types. Report accuracy per field.
-6. **Travel:** fixed and automatic places (closest first), trips, routing and weekly time.
-7. **Web page:** map, house page and comparison.
-8. **Neighbourhood:** school and daycare figures, `choose: best`, shops and parks.
-9. **Claude agent:** MCP tools such as `search_listings`, `get_comparables` (if sale prices are available) and `calc_affordability`.
+Each milestone gives something usable, and adds its own part of the web page.
 
-Not now: price prediction and multi-agent setups.
+| # | Milestone | Adds | Home types |
+|---|---|---|---|
+| 1 | **Walking skeleton** | danbolig as index and detail source, searches, monthly cost, score, list, house page | Houses, terraced houses |
+| 2 | **Map and more sources** | Map and lasso, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
+| 3 | **Public registers** | Buildings, plans, soil, valuations, tax estimate, heating estimate | + holiday homes |
+| 4 | **Travel and region comparison** | Places, trips, routing, weekly time, schools and daycare, regions side by side | |
+| 5 | **Extraction** | Claude Code and opencode, quote check, photos, about 30 labelled listings with accuracy per field | |
+| 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + cooperative homes, plots |
 
-## First session in Claude Code
+Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for Boligradar.
 
-1. Read this file and `facts.py`, and run the tests.
-2. Read the boligvagten code named under "Existing projects".
-3. Ask about the open questions that affect milestone 1.
-4. Write a short `CLAUDE.md` with commands, conventions and the principles above.
-5. Plan milestone 1 and wait for approval before building.
+## Tickets
+
+Work is tracked in this repository, so several coding agents can work in parallel:
+
+```text
+SPEC.md
+tickets/
+└── m1-walking-skeleton/
+    ├── PRD.md
+    └── 01-<slug>.md
+```
+
+Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains how to claim and finish a ticket.
+
+## Open questions
+
+| Question | Needed for |
+|---|---|
+| Which licence does the repository get? | Before others use the code |
+| Do people share one bike limit, and does winter differ? Which times of day for car and public transport? | Milestone 4 |
+| Which mail service sends alerts, and which computer stays on? | Milestone 6 |
+| Can we get sold prices for nearby homes? The official data needs company access. | Later |
