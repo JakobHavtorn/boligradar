@@ -48,10 +48,8 @@ def stated_since(snapshots: Sequence[Snapshot], name: str) -> datetime | None:
 class ChangeKind(StrEnum):
     NEW = "new"
     PRICE = "price"
-    BACK = "back"
-    """For sale again."""
-    GONE = "gone"
-    """Sold, or no longer in the source."""
+    BACK = "back"  # for sale again
+    GONE = "gone"  # sold, or no longer in the source
 
 
 class Change(NamedTuple):

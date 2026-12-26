@@ -18,8 +18,7 @@ from boligradar.search.search import Search
 
 
 class Costs(NamedTuple):
-    financing: Financing | None
-    """None when the price is unknown."""
+    financing: Financing | None  # None when the price is unknown
     maintenance: Maintenance
     monthly: MonthlyCost
 

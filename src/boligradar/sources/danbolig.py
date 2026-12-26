@@ -42,12 +42,9 @@ _TOLERATED_LOSS = 0.05
 
 
 class SearchPage(NamedTuple):
-    total: int
-    """How many homes of any type the whole search has."""
-    shown: int
-    """How many homes of any type this page has."""
-    homes: list[ListingRef]
-    """The homes on this page whose type we know."""
+    total: int  # how many homes of any type the whole search has
+    shown: int  # how many homes of any type this page has
+    homes: list[ListingRef]  # the homes on this page whose type we know
 
 
 class Client(Protocol):

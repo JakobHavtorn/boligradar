@@ -5,14 +5,13 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
+# Parts that we cannot find for any home yet. The total leaves them out, and its name says so.
 NOT_COUNTED = ("heating",)
-"""Parts that we cannot find for any home yet. The total leaves them out, and its name says so."""
 
 
 class Part(NamedTuple):
     label: str
-    amount: Decimal | None
-    """None when we do not know it for this home."""
+    amount: Decimal | None  # None when we do not know it for this home
     is_estimate: bool = False
 
 

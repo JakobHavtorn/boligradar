@@ -24,10 +24,8 @@ class Show(StrEnum):
     """Which homes of a search the page asks for."""
 
     MATCHES = "matches"
-    NEWS = "news"
-    """Only the homes that changed since the last visit."""
-    HIDDEN = "hidden"
-    """The homes that the limits rule out, with the reasons."""
+    NEWS = "news"  # only the homes that changed since the last visit
+    HIDDEN = "hidden"  # the homes that the limits rule out, with the reasons
 
 
 def _checked(search: Search) -> Search:

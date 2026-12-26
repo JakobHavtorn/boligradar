@@ -10,8 +10,7 @@ from boligradar.app.home_store import HomeStore
 from boligradar.search.evaluate import evaluate
 from boligradar.search.search import Search
 
-News = dict[int, list[Change]]
-"""The changes that the user has not seen yet, by home."""
+News = dict[int, list[Change]]  # the changes that the user has not seen yet, by home
 
 
 class NewsDesk:

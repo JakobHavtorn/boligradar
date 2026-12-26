@@ -35,8 +35,7 @@ class Region(Frozen):
 
     name: str
     postcodes: tuple[Annotated[str, Constrained(pattern=r"^\d{4}$")], ...] = ()
-    municipalities: tuple[str, ...] = ()
-    """Official codes."""
+    municipalities: tuple[str, ...] = ()  # official codes
 
     @property
     def areas(self) -> frozenset[Area]:
@@ -52,8 +51,8 @@ class Region(Frozen):
 class Limit(Frozen):
     field: str
     op: Op
+    # None, or an empty list, means that the user has not set the limit yet. It then rules nothing out.
     value: StrictBool | Number | tuple[str, ...] | None = None
-    """None, or an empty list, means that the user has not set the limit yet. It then rules nothing out."""
     if_unknown: IfUnknown = IfUnknown.FLAG
 
 
@@ -71,12 +70,12 @@ class Wish(Frozen):
     weight: Weight = NORMAL_WEIGHT
     op: Op = Op.EQUAL
     value: StrictBool | tuple[str, ...] | None = None
+    # The number with full points. It can be below `worst`, for something to avoid.
     ideal: Number | None = None
-    """The number with full points. It can be below `worst`, for something to avoid."""
     worst: Number | None = None
     good: tuple[Number, Number] | None = None
+    # Where a good range falls to no points. The default is half the lower and double the upper value.
     zero: tuple[Number, Number] | None = None
-    """Where a good range falls to no points. The default is half the lower and double the upper value."""
 
     @model_validator(mode="after")
     def has_one_form(self) -> Wish:
@@ -101,21 +100,17 @@ BEST_SCORE = "best_score"
 
 
 class Sort(Frozen):
-    field: str = "price"
-    """A field, or one of `SCORE` and `BEST_SCORE`."""
+    field: str = "price"  # a field, or one of `SCORE` and `BEST_SCORE`
     descending: bool = False
 
 
 class Search(Frozen):
     name: Annotated[str, Constrained(min_length=1, max_length=80)]
-    regions: tuple[Region, ...] = ()
-    """Empty means every home that we have collected."""
-    home_types: frozenset[HomeType] = frozenset()
-    """Empty means all types."""
+    regions: tuple[Region, ...] = ()  # empty means every home that we have collected
+    home_types: frozenset[HomeType] = frozenset()  # empty means all types
     must: tuple[Limit, ...] = ()
     wishes: tuple[Wish, ...] = ()
-    group_weights: Mapping[Group, Weight] = {}
-    """A group without a weight has the normal weight."""
+    group_weights: Mapping[Group, Weight] = {}  # a group without a weight has the normal weight
     budget: Budget = Budget()
     sort: Sort = Sort()
 

@@ -11,6 +11,7 @@ Guide for coding agents that work on Boligradar. Read [SPEC.md](SPEC.md) first: 
 - **Modules:** a module never imports `app` or another module. Shared types live in `model`.
 - **Page:** follow the "Design rules" in the spec. Test every page change by keyboard.
 - **Money:** use `Decimal`, never `float`.
+- **Comments on attributes:** explain a field, constant or enum member with `#`, on the same line or, when it does not fit, on the line above. Docstrings are for modules, classes and functions.
 
 ## Tickets
 

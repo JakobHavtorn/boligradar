@@ -14,12 +14,11 @@ _OUTLIERS = 0.02
 
 
 class Distribution(NamedTuple):
-    counts: list[int]
-    """Homes per bar. A category has one bar per option, a yes/no field has no and yes."""
+    counts: list[int]  # Homes per bar. A category has one bar per option, a yes/no field has no and yes.
     unknown: int
     low: Decimal = Decimal(0)
+    # The range of a number chart. The outer bars also hold the few homes beyond it.
     high: Decimal = Decimal(0)
-    """The range of a number chart. The outer bars also hold the few homes beyond it."""
 
 
 def distribution(field: Field, values: Sequence[Value | None]) -> Distribution:

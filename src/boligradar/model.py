@@ -23,8 +23,7 @@ Number = Annotated[
 
 
 class IfUnknown(StrEnum):
-    FLAG = "flag"
-    """Keep the home, and say what is unknown."""
+    FLAG = "flag"  # keep the home, and say what is unknown
     KEEP = "keep"
     EXCLUDE = "exclude"
 
@@ -36,10 +35,8 @@ class HomeType(StrEnum):
 
 class Status(StrEnum):
     FOR_SALE = "for_sale"
-    SOLD = "sold"
-    """The source says "sold"."""
-    GONE = "gone"
-    """The listing disappeared. This is not the same as sold."""
+    SOLD = "sold"  # the source says "sold"
+    GONE = "gone"  # The listing disappeared. This is not the same as sold.
 
 
 class Frozen(BaseModel):
@@ -55,8 +52,7 @@ class Area(Frozen):
     """The smallest piece of the country that a source can search: one postcode or one municipality."""
 
     kind: AreaKind
-    code: str
-    """The postcode, or the official municipality code."""
+    code: str  # the postcode, or the official municipality code
 
     def __str__(self) -> str:
         return f"{self.kind}:{self.code}"
@@ -68,8 +64,7 @@ class Area(Frozen):
 
 
 class Address(Frozen):
-    street: str
-    """Street name with number, floor and door, as the source writes it."""
+    street: str  # street name with number, floor and door, as the source writes it
     postcode: str
     city: str
 
@@ -78,8 +73,7 @@ class ListingFields(Frozen):
     """What a source states about a home. None means "not stated", which is different from "no"."""
 
     price: Decimal | None = None
-    owner_cost: Decimal | None = None
-    """Ejerudgift per month: property taxes, insurance and fixed fees."""
+    owner_cost: Decimal | None = None  # Ejerudgift per month: property taxes, insurance and fixed fees.
     living_area: Decimal | None = None
     plot_size: Decimal | None = None
     rooms: int | None = None
@@ -105,10 +99,8 @@ class ListingRef(Frozen):
     source: str
     external_id: str
     url: str
-    own: bool
-    """Whether the source sells the home itself. Only then does it have a page with details."""
-    agent: str | None = None
-    """The selling agent, when the source tells."""
+    own: bool  # Whether the source sells the home itself. Only then does it have a page with details.
+    agent: str | None = None  # the selling agent, when the source tells
     address: Address
     home_type: HomeType
     status: Status = Status.FOR_SALE
@@ -129,19 +121,17 @@ class Home(Frozen):
     address: Address
     home_type: HomeType
     status: Status
-    areas: frozenset[Area]
-    """The areas whose searches showed this home."""
+    areas: frozenset[Area]  # the areas whose searches showed this home
     fields: ListingFields
     source: str
     url: str
     own: bool
     agent: str | None
     text: str | None
+    # Whether we have read the listing's own page since its entry in the result list last changed.
     is_read: bool
-    """Whether we have read the listing's own page since its entry in the result list last changed."""
     first_seen: datetime
-    updated: datetime
-    """When a stored value last changed."""
+    updated: datetime  # when a stored value last changed
 
 
 class LoanType(StrEnum):
@@ -162,18 +152,15 @@ class LoanChoice(Frozen):
 
     type: LoanType | None = None
     term_years: Annotated[int, Field(ge=1, le=40)] | None = None
-    interest_rate: Annotated[Number, Field(ge=0, le=20)] | None = None
-    """Percent per year."""
+    interest_rate: Annotated[Number, Field(ge=0, le=20)] | None = None  # percent per year
     interest_rate_entered: date | None = None
-    tax_rate: Percent | None = None
-    """The tax value of interest, in percent."""
+    tax_rate: Percent | None = None  # the tax value of interest, in percent
 
 
 class Budget(Frozen):
     """What the household can pay. A price limit is an ordinary limit, so it is not here."""
 
-    cash: Amount | None = None
-    """What the household puts in. None counts as nothing."""
+    cash: Amount | None = None  # What the household puts in. None counts as nothing.
     max_loan: Amount | None = None
     max_monthly_cost: Amount | None = None
     if_unknown: IfUnknown = IfUnknown.FLAG

@@ -36,8 +36,8 @@ class Subject:
     home: Home
     today: date
     calculated: Mapping[str, Value | None] = field(default_factory=dict)
+    # For an unknown number: what it is at least, from the parts that we do know.
     at_least: Mapping[str, Decimal] = field(default_factory=dict)
-    """For an unknown number: what it is at least, from the parts that we do know."""
 
 
 @dataclass(frozen=True)
@@ -46,19 +46,16 @@ class Field:
     label: str
     kind: Kind
     group: Group
-    read: Callable[[Subject], Value | None]
-    """The value for one home. None means that it is unknown."""
+    read: Callable[[Subject], Value | None]  # The value for one home. None means that it is unknown.
     unit: str = ""
     step: Decimal = Decimal(1)
+    # The least range that a chart of a number shows, also when we have no homes yet.
     typical: tuple[int, int] = (0, 1)
-    """The least range that a chart of a number shows, also when we have no homes yet."""
     is_estimate: bool = False
-    options: tuple[str, ...] = ()
-    """The values of a category, in order."""
+    options: tuple[str, ...] = ()  # the values of a category, in order
+    # The listing field behind the value. None for a value that we calculate or that the household gives.
     stored: str | None = None
-    """The listing field behind the value. None for a value that we calculate or that the household gives."""
-    needs: tuple[str, ...] = ()
-    """For a calculated value: the keys of the fields without which it is unknown."""
+    needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
 
 
 def _stored(name: str) -> Callable[[Subject], Value | None]:

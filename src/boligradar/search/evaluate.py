@@ -24,36 +24,30 @@ class Failure(NamedTuple):
     """A limit that rules a home out."""
 
     limit: Limit
+    # What the home has. None when it is unknown, and the user hides homes with an unknown value.
     value: Value | None
-    """What the home has. None when it is unknown, and the user hides homes with an unknown value."""
+    # The full value is unknown, but the parts that we do know are already over the limit.
     is_least: bool = False
-    """The full value is unknown, but the parts that we do know are already over the limit."""
 
 
 class Match(NamedTuple):
     subject: Subject
-    score: Score | None
-    """None for a search without wishes."""
+    score: Score | None  # None for a search without wishes
+    # The limited fields that are unknown for this home and that the user wants to hear about.
     unknown: list[str]
-    """The limited fields that are unknown for this home and that the user wants to hear about."""
 
 
 class LimitEffect(NamedTuple):
-    ruled_out: int
-    """Homes in the regions that this limit alone rules out."""
+    ruled_out: int  # homes in the regions that this limit alone rules out
     unknown: int
 
 
 class Evaluation(NamedTuple):
-    considered: int
-    """Homes of the right type in the regions, before the limits."""
+    considered: int  # homes of the right type in the regions, before the limits
     matches: list[Match]
-    regions: list[int]
-    """Considered homes in each region, in the same order as in the search."""
-    limits: list[LimitEffect]
-    """One for each limit in `all_limits`, in the same order."""
-    distributions: dict[str, Distribution]
-    """For each field that the search uses, over the considered homes."""
+    regions: list[int]  # considered homes in each region, in the same order as in the search
+    limits: list[LimitEffect]  # one for each limit in `all_limits`, in the same order
+    distributions: dict[str, Distribution]  # for each field that the search uses, over the considered homes
 
 
 BUDGET_FIELDS = ("loan", "monthly_cost")
