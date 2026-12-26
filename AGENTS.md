@@ -17,7 +17,7 @@ Guide for coding agents that work on Boligradar. Read [SPEC.md](SPEC.md) first: 
 
 Tickets live in `tickets/<milestone>/<NN>-<slug>.md`, next to the milestone's `PRD.md`.
 
-A ticket is free when its status is `ready-for-agent`, every ticket in "Blocked by" is `done` on `main`, and no branch on the remote has its name.
+A ticket is free when its status is `ready-for-agent`, every ticket in "Blocked by" is `done` on `main`, and no branch on the remote has its name. A ticket with the status `needs-detail` is not ready: its open questions come first.
 
 1. **Find:** run `git fetch --prune`, read the tickets on `origin/main`, and list the claims with `git branch -r --list 'origin/ticket/*'`.
 2. **Claim:** create a worktree with the branch `ticket/<milestone>-<NN>`, for example `ticket/m1-02`. Make an empty commit (`git commit --allow-empty -m "feat: claim m1-02"`) and push it. If the push is rejected, another agent has the ticket: take another one. The empty commit makes two claims differ, so the second push fails.

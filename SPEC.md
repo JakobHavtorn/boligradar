@@ -435,7 +435,7 @@ On 25 December 2026 we checked what the large agents' sites show. Several show h
 
 For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
-So one source gives a wide market view. Its homes from other agents have basic fields only: address, price, area, rooms, energy label and a link. danbolig's search gives a plot size only for building plots for sale. For a house, the size of its plot is on the selling agent's page. The selling agent's own site has the rest.
+So one source gives a wide market view. Milestone 1 uses danbolig alone. Milestone 2 adds home as a second index, because one index cannot show what it misses, and its failure would stop all new homes. Its homes from other agents have basic fields only: address, price, area, rooms, energy label and a link. danbolig's search gives a plot size only for building plots for sale. For a house, the size of its plot is on the selling agent's page. The selling agent's own site has the rest.
 
 What we saw:
 
@@ -529,7 +529,7 @@ We build our own integrations in Python, directly against the official services.
 
 | Integration | Gives | Service | Access |
 |---|---|---|---|
-| `addresses` | Address ID, coordinates | Adressevælgeren | Open, with a shared token. User management expected in late 2026 or early 2027. |
+| `addresses` | Address ID, coordinates, municipality | [Bifrost](https://docs.dataforsyningen.dk/bifrost) on Dataforsyningen | Free API key. It lasts at most 14 days on a personal account and 2 years in an organisation. |
 | `property` | Property number (BFE), parcel, plot size | Datafordeler: DAR and MAT | Free API key |
 | `buildings` | Area, build year, use, heating, garages, outbuildings | Datafordeler: BBR | Same key |
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
@@ -569,7 +569,7 @@ Not built: official sale prices (needs MitID Erhverv and approval), energy label
 
 Found while researching, to be confirmed against the official documentation before use:
 
-- DAWA was due to close on 1 October 2026, and a request on 25 December 2026 returned 401. Many examples online still use it.
+- DAWA, the old address service, answered 401 in December 2026. Use Bifrost instead. Many examples online still use DAWA.
 - Datafordeler's GraphQL can't list its own fields, only accepts an API key made for an "IT-system", and new keys take about 15 minutes to work.
 - An apartment has its own property number, but its building belongs to the parent property.
 - One address can have several buildings, and a garage often has no address. Find it through the plot.
@@ -689,7 +689,7 @@ Three modules could become separate tools: `registers`, the ownership part of `c
 
 A clickable prototype settled the design. It is on the branch `prototype/ui`, in `prototype/index.html`. It is throwaway code: use it as a reference, and do not copy it.
 
-- **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
+- **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map. The map provider sees which part of the map is open, but never homes, scores or searches. Proposed provider: OpenFreeMap. The state's own vector tiles were not available in December 2026.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
