@@ -22,6 +22,8 @@ export interface Collection {
   activity: { source: string; area: Area; found: number; pages_read: number; pages: number | null } | null;
   waiting: number;
   problem: string | null;
+  /** Why some homes have not been looked up in the address register. */
+  address_problem: string | null;
   sources: string[];
   areas: AreaState[];
 }

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 from boligradar.model import (
     Address,
@@ -18,11 +19,14 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     ParkingKind,
+    RegisteredAddress,
 )
+from boligradar.registers.base import Answer, Found, NotFound
 from boligradar.sources.base import TermsCheck
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
 _CENTRES = {"8000": (56.15, 10.20), "8700": (55.86, 9.85), "5700": (55.06, 10.61), "5600": (55.10, 10.24)}
+_MUNICIPALITIES = {"8000": "751", "8700": "615", "5700": "479", "5600": "430"}
 _STREETS = ["Prøvevej", "Opdigtet Allé", "Eksempelstien", "Fantasivænget", "Modelbakken"]
 _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
@@ -69,6 +73,31 @@ class InventedAgent:
         fields = details.fields.model_copy(update={"price": price, "living_area": ref.fields.living_area})
         url = f"https://example.com/chain/{number}"
         return details.model_copy(update={"fields": fields, "url": url, "is_sold": number % 13 == 0})
+
+
+class InventedRegister:
+    """An address register that sends no request. It does not know every address, like a real one."""
+
+    name = "Invented register"
+    credit = "Invented data"
+
+    def lookup(self, questions: Sequence[Address]) -> list[Answer[RegisteredAddress]]:
+        return [self._find(address) for address in questions]
+
+    @staticmethod
+    def _find(address: Address) -> Answer[RegisteredAddress]:
+        chance = random.Random(f"{address.street}/{address.postcode}")
+        if chance.random() < 0.08:
+            return NotFound()
+        latitude, longitude = _CENTRES[address.postcode]
+        return Found(
+            RegisteredAddress(
+                register_id=str(UUID(int=chance.getrandbits(128))),
+                municipality=_MUNICIPALITIES[address.postcode],
+                latitude=latitude + chance.uniform(-0.04, 0.04),
+                longitude=longitude + chance.uniform(-0.06, 0.06),
+            )
+        )
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:

@@ -1,4 +1,5 @@
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
+import { AddressSection } from "./AddressSection";
 import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
 import { FieldTable } from "./FieldTable";
@@ -66,6 +67,7 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
               <CostSection home={home} fields={fields} />
               <NoteSection key={home.id} house={home} />
               <PriceHistory house={home} />
+              <AddressSection house={home} />
             </div>
             <div>
               <Ratings search={search.id} house={home} />

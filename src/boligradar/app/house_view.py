@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -12,9 +13,11 @@ from boligradar.app.history import Change, PricePoint, Snapshot, price_history, 
 from boligradar.app.note_store import Notes
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.monthly import NOT_COUNTED
-from boligradar.model import Home, ParkingKind, Status
+from boligradar.model import Home, ParkingKind, Position, Status
+from boligradar.registers.addresses import AddressRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
+from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import Search
 
@@ -159,6 +162,31 @@ class ListingView(BaseModel):
         )
 
 
+class AddressView(BaseModel):
+    """What the address register says, and where the home is."""
+
+    # "not_looked_up" also when the register did not answer. Only "not_found" is an answer.
+    state: Literal["found", "not_found", "not_looked_up"]
+    looked_up: datetime | None
+    municipality: str | None
+    register_name: str
+    credit: str
+    position: Position | None
+
+    @classmethod
+    def of(cls, home: Home) -> AddressView:
+        lookup = home.address_lookup
+        found = lookup.found if lookup else None
+        return cls(
+            state="found" if found else "not_found" if lookup else "not_looked_up",
+            looked_up=lookup.looked_up if lookup else None,
+            municipality=MUNICIPALITIES.get(found.municipality, found.municipality) if found else None,
+            register_name=AddressRegister.name,
+            credit=AddressRegister.credit,
+            position=home.position,
+        )
+
+
 class StatedView(BaseModel):
     """What one source states."""
 
@@ -203,6 +231,7 @@ class HouseView(HomeView):
     failures: list[FailureView]
     costs: CostsView
     listing: ListingView
+    address: AddressView
     # The value that counts, then other sources' values of price and living area that differ. Calculated
     # fields are not in it.
     stated: dict[str, list[StatedView]]
@@ -234,6 +263,7 @@ class HouseView(HomeView):
             failures=FailureView.all_of(search, subject),
             costs=CostsView.of(costs),
             listing=ListingView.of(home),
+            address=AddressView.of(home),
             stated=_stated(home, snapshots),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
             notes=notes,

@@ -17,6 +17,7 @@ from boligradar.app.event_store import store_changes
 from boligradar.app.history import Change, ChangeKind, Snapshot, changes_between, timeline
 from boligradar.model import (
     Address,
+    AddressLookup,
     Area,
     Home,
     HomeType,
@@ -26,6 +27,7 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     Problem,
+    RegisteredAddress,
     Status,
 )
 
@@ -37,8 +39,12 @@ _SELECT = """
            listings.id, listings.source, listings.url, listings.own, listings.agent, listings.status,
            listings.fields, listings.text, listings.has_details, listings.problems, listings.first_seen,
            listings.updated,
-           (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas
+           (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas,
+           lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude
     FROM homes JOIN listings ON listings.home_id = homes.id
+    -- An answer about an earlier address of the home does not count.
+    LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
+        AND lookup.postcode = homes.postcode
 """
 
 
@@ -370,7 +376,18 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
         home_type=HomeType(first["home_type"]),
         areas=frozenset(area for row in rows for area in _areas(row)),
         listings=tuple(_listing(row) for row in rows),
+        address_lookup=_address_lookup(first),
     )
+
+
+def _address_lookup(row: sqlite3.Row) -> AddressLookup | None:
+    if row["looked_up"] is None:
+        return None
+    found = None
+    if row["register_id"] is not None:
+        names = ("register_id", "municipality", "latitude", "longitude")
+        found = RegisteredAddress(**{name: row[name] for name in names})
+    return AddressLookup(looked_up=datetime.fromisoformat(row["looked_up"]), found=found)
 
 
 def _areas(row: sqlite3.Row) -> list[Area]:

@@ -8,13 +8,22 @@ from pathlib import Path
 
 import uvicorn
 
+from boligradar.app.address_store import Addresses, look_up_addresses
 from boligradar.app.api import PAGE_FOLDER, create_api
 from boligradar.app.collector import Activity, Collector, collect_round
 from boligradar.app.database import AlreadyCollecting, Database
-from boligradar.app.demo import DEMO_AREAS, InventedAgent, InventedSource
-from boligradar.app.settings import DATA_FOLDER_VARIABLE, DATABASE_FILE, data_folder, load_settings
+from boligradar.app.demo import DEMO_AREAS, InventedAgent, InventedRegister, InventedSource
+from boligradar.app.home_store import now
+from boligradar.app.settings import (
+    DATA_FOLDER_VARIABLE,
+    DATABASE_FILE,
+    data_folder,
+    load_settings,
+    read_address_key,
+)
 from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.model import Area, AreaKind
+from boligradar.registers.addresses import AddressRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
 
@@ -55,8 +64,8 @@ def _municipality(text: str) -> Area:
     raise argparse.ArgumentTypeError(f"{text} is not a municipality")
 
 
-def _collect(sources: Sources, areas: list[Area], database: Database) -> int:
-    """Collect each area from each source. Returns 1 when something failed."""
+def _collect(sources: Sources, areas: list[Area], database: Database, addresses: Addresses) -> int:
+    """Collect each area from each source, and look up the addresses. Returns 1 when a source failed."""
     failed = False
     try:
         for source, area, result in collect_round(sources, areas, database, _show, stopped={}):
@@ -70,6 +79,8 @@ def _collect(sources: Sources, areas: list[Area], database: Database) -> int:
     except AlreadyCollecting as error:
         print(error, file=sys.stderr)
         return 1
+    if problem := look_up_addresses(addresses, database, now):
+        print(problem, file=sys.stderr)
     return int(failed)
 
 
@@ -94,6 +105,7 @@ def main(arguments: list[str] | None = None) -> int:
     folder = data_folder(options.data)
     settings = load_settings(folder)
     database = Database(folder / DATABASE_FILE)
+    register = AddressRegister(lambda: read_address_key(folder))
     match options.command:
         case "serve":
             if not PAGE_FOLDER.exists():
@@ -103,13 +115,17 @@ def main(arguments: list[str] | None = None) -> int:
                 )
                 return 1
             print(f"Boligradar runs on http://localhost:{options.port}, with data in {folder}")
-            collector = Collector(database, _invented(400) if options.demo else enabled_sources(settings))
+            collector = Collector(
+                database,
+                _invented(400) if options.demo else enabled_sources(settings),
+                addresses=InventedRegister() if options.demo else register,
+            )
             api = create_api(database, settings, collector)
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
-            return _collect(_invented(options.count), DEMO_AREAS, database)
+            return _collect(_invented(options.count), DEMO_AREAS, database, InventedRegister())
         case "collect":
             if not options.areas:
                 parser.error("name at least one --postcode or --municipality")
-            return _collect(enabled_sources(settings), options.areas, database)
+            return _collect(enabled_sources(settings), options.areas, database, register)
     return 0

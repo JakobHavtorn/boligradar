@@ -214,6 +214,17 @@ export interface House extends Home {
     agent: string | null;
     posted: string | null;
   };
+  address: {
+    /** "not_looked_up" also when the register did not answer. Only "not_found" is an answer. */
+    state: "found" | "not_found" | "not_looked_up";
+    looked_up: string | null;
+    municipality: string | null;
+    register_name: string;
+    /** Must stand wherever the data of the register is shown. */
+    credit: string;
+    /** `source` is `null` when the register gives the position, and otherwise the listing's source. */
+    position: { latitude: number; longitude: number; source: string | null } | null;
+  };
   /**
    * By field: the value that counts, then the values of other sources that differ. Only price and living area
    * have others, and calculated fields are not in it.

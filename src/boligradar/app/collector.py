@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
+from boligradar.app.address_store import Addresses, look_up_addresses
 from boligradar.app.collect import Outcome, Progress, collect
 from boligradar.app.database import AlreadyCollecting, Database
 from boligradar.app.home_store import now
@@ -74,9 +75,17 @@ def collect_round(
 class Collector:
     """Collects in the background. The page asks for areas, and reads how far the work is."""
 
-    def __init__(self, database: Database, sources: Sources, clock: Callable[[], datetime] = now) -> None:
+    def __init__(
+        self,
+        database: Database,
+        sources: Sources,
+        clock: Callable[[], datetime] = now,
+        addresses: Addresses | None = None,
+    ) -> None:
+        """Without `addresses`, no home is looked up in the address register."""
         self._database = database
         self._sources = sources
+        self._addresses = addresses
         self._clock = clock
         self._runs = RunStore(database)
         self._lock = threading.Lock()
@@ -87,6 +96,8 @@ class Collector:
         self.activity: Activity | None = None
         self.problem: str | None = None
         """Why the last round could not start or go on, apart from the errors of a source."""
+        self.address_problem: str | None = None
+        """Why some homes have not been looked up in the address register."""
 
     @property
     def source_names(self) -> list[str]:
@@ -107,14 +118,18 @@ class Collector:
         self._add(areas)
 
     def collect_due(self, areas: Iterable[Area]) -> None:
-        """Collect the areas whose last complete run is too old, or that have none."""
+        """Collect the areas whose last complete run is too old, or that have none.
+
+        Homes that wait for the address register are looked up, also when no area is due.
+        """
         results, limit = self._runs.results(), self._clock() - MAX_AGE
 
         def is_due(source: str, area: Area) -> bool:
             result = results.get((source, area))
             return result is None or result.last_complete is None or result.last_complete < limit
 
-        self._add(area for area in areas if any(is_due(name, area) for name in self._sources.indexes))
+        due = [area for area in areas if any(is_due(name, area) for name in self._sources.indexes)]
+        self._add(due, start=self._addresses is not None)
 
     def collect_new(self, areas: Iterable[Area]) -> None:
         """Collect the areas that nobody has tried yet.
@@ -131,17 +146,20 @@ class Collector:
         if thread := self._thread:
             thread.join(seconds)
 
-    def _add(self, areas: Iterable[Area]) -> None:
+    def _add(self, areas: Iterable[Area], *, start: bool = False) -> None:
+        """`start` also starts the work when no area waits."""
         with self._lock:
             now_reading = self.activity.area if self.activity else None
             self._waiting.update((area, None) for area in sorted(areas, key=str) if area != now_reading)
-            if self._waiting and self._sources.indexes and self._thread is None:
+            has_work = start or (self._waiting and self._sources.indexes)
+            if has_work and self._thread is None:
                 self._thread = threading.Thread(target=self._work, name="collector", daemon=True)
                 self._thread.start()
 
     def _work(self) -> None:
         while True:
-            problem = self._run_round()
+            problem = self._run_round() if self._waiting else None
+            self._look_up()
             with self._lock:
                 self.activity, self.problem = None, problem
                 if problem:
@@ -163,6 +181,15 @@ class Collector:
             logging.getLogger(__name__).exception("collecting stopped")
             return f"Collecting stopped because of a fault: {error}"
         return None
+
+    def _look_up(self) -> None:
+        if self._addresses is None:
+            return
+        try:
+            self.address_problem = look_up_addresses(self._addresses, self._database, self._clock)
+        except Exception as error:
+            logging.getLogger(__name__).exception("looking up addresses stopped")
+            self.address_problem = f"Looking up addresses stopped because of a fault: {type(error).__name__}"
 
     def _areas(self) -> Iterator[Area]:
         """The waiting areas, also those that arrive during the round."""
