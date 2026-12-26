@@ -16,6 +16,7 @@ dependencies = [
     "httpx2>=2.18.2",
     "platformdirs>=4.3",
     "pydantic>=2.10",
+    "pyproj>=3.7",
     "rapidfuzz>=3.10",
     "selectolax>=1.0.2",
     "uvicorn>=0.32",

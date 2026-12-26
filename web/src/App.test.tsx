@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -239,6 +239,33 @@ describe("a home", () => {
     });
     show("/searches/1/homes/1");
     expect((await screen.findByRole("row", { name: /^Garage/ })).textContent).toContain("35 m² (20 + 15)");
+  });
+
+  it("tells an address that was not found from one that was not looked up", async () => {
+    const address = {
+      state: "found",
+      looked_up: "2026-06-02T12:00:00Z",
+      municipality: "Aarhus",
+      register_name: "Test register",
+      credit: "Test credit",
+      position: { latitude: 56.1, longitude: 10.2, source: null },
+    } as const;
+    const section = async (changes: object) => {
+      fakeApi([search()], undefined, { address: { ...address, ...changes } });
+      show("/searches/1/homes/1");
+      const text = (await screen.findByRole("heading", { name: "Address" })).parentElement?.textContent;
+      cleanup();
+      return text;
+    };
+    expect(await section({})).toContain(
+      "in Aarhus municipality. Test register, read 2 Jun 2026. Test credit",
+    );
+    const listed = { latitude: 56.1, longitude: 10.2, source: "home" };
+    expect(await section({ state: "not_found", position: listed })).toMatch(
+      /^AddressNot found in the address register.*the position that home states/,
+    );
+    const unknown = { state: "not_looked_up", looked_up: null, position: null };
+    expect(await section(unknown)).toMatch(/Not looked up.*yet.*do not know where the home is/);
   });
 
   it("says that another agent has the details", async () => {

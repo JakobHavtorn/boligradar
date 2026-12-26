@@ -19,6 +19,7 @@ from boligradar.sources.home import HomeAgent
 DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
 DATABASE_FILE = "boligradar.sqlite3"
+ADDRESS_KEY_FILE = "dataforsyningen-key"
 
 TEMPLATE = """\
 # Settings for Boligradar. This file stays on this computer. Restart Boligradar after a change.
@@ -127,6 +128,12 @@ def load_settings(folder: Path) -> Settings:
         folder.mkdir(parents=True, exist_ok=True)
         file.write_text(_default_text(), encoding="utf-8")
     return Settings.model_validate(tomllib.loads(file.read_text(encoding="utf-8"), parse_float=Decimal))
+
+
+def read_address_key(folder: Path) -> str | None:
+    """The key for the address register. It has its own file, so that the settings hold no secret."""
+    file = folder / ADDRESS_KEY_FILE
+    return (file.read_text(encoding="utf-8").strip() or None) if file.exists() else None
 
 
 def _default_text() -> str:

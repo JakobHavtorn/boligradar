@@ -19,10 +19,23 @@ Make a search and add a region. Boligradar then collects its homes from danbolig
 
 Your data lives in a folder outside this repository. `serve` prints where. Set `BOLIGRADAR_DATA` or `--data` to move it.
 
+## Addresses
+
+Boligradar finds each home in the official address register, to know where it is. This needs a free key. Without one, everything else works.
+
+1. Create an account and an API key on [Dataforsyningen](https://docs.dataforsyningen.dk/brugerstyring/brugerkonto).
+2. Save the key as the only text in a file with the name `dataforsyningen-key`, in the data folder that `serve` prints. Never save it in this repository.
+3. Press "Collect now", or restart.
+
+A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so.
+
+The register gets the addresses of the homes, and nothing about your searches.
+
 ## Documents
 
 - [Specification](SPEC.md)
 - [Milestone 1](tickets/m1-walking-skeleton/PRD.md)
+- [Milestone 2](tickets/m2-map-and-more-sources/PRD.md)
 - [Guide for coding agents](AGENTS.md)
 
 Licence: [MIT](LICENSE).

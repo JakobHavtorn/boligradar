@@ -11,3 +11,5 @@ dist/
 src/boligradar/app/page/
 *.sqlite3*
 .data/
+# The key for the address service. It belongs in the data folder, but must never be committed from here.
+*dataforsyningen-key

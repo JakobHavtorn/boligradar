@@ -2,7 +2,14 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from boligradar.app.settings import DATA_FOLDER_VARIABLE, SETTINGS_FILE, data_folder, load_settings
+from boligradar.app.settings import (
+    ADDRESS_KEY_FILE,
+    DATA_FOLDER_VARIABLE,
+    SETTINGS_FILE,
+    data_folder,
+    load_settings,
+    read_address_key,
+)
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
@@ -48,3 +55,11 @@ def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     assert HomeAgent.terms.result in text.partition("[sources.home]")[2]
     (tmp_path / SETTINGS_FILE).write_text("[sources.home]\nenabled = false")
     assert list(enabled_sources(load_settings(tmp_path)).readers) == []
+
+
+def test_the_address_key_has_its_own_file(tmp_path):
+    load_settings(tmp_path)
+    assert read_address_key(tmp_path) is None
+    (tmp_path / ADDRESS_KEY_FILE).write_text(" key \n")
+    assert read_address_key(tmp_path) == "key"
+    assert "key" not in (tmp_path / SETTINGS_FILE).read_text()

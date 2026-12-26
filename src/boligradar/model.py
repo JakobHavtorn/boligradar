@@ -71,6 +71,32 @@ class Address(Frozen):
     city: str
 
 
+class RegisteredAddress(Frozen):
+    """An address in the official register."""
+
+    # The register's own ID. For an address with a floor or a door it names that dwelling, and otherwise the
+    # house number.
+    register_id: str
+    municipality: str  # the official code
+    latitude: float  # WGS84
+    longitude: float
+
+
+class AddressLookup(Frozen):
+    """What the address register answered about a home."""
+
+    looked_up: datetime
+    found: RegisteredAddress | None  # None when the register has no such address
+
+
+class Position(Frozen):
+    """Where a home is."""
+
+    latitude: float  # WGS84
+    longitude: float
+    source: str | None  # The listing's source. None when the address register gives the position.
+
+
 class ParkingKind(StrEnum):
     GARAGE = "garage"
     CARPORT = "carport"
@@ -213,6 +239,18 @@ class Home(Frozen):
     home_type: HomeType
     areas: frozenset[Area]  # the areas whose searches showed this home
     listings: tuple[Listing, ...]
+    address_lookup: AddressLookup | None = None  # None until the address register has answered
+
+    @cached_property
+    def position(self) -> Position | None:
+        """The point of the address register, or else the point that a listing states."""
+        if self.address_lookup and (found := self.address_lookup.found):
+            return Position(latitude=found.latitude, longitude=found.longitude, source=None)
+        for listing in self.ranked:
+            latitude, longitude = listing.fields.latitude, listing.fields.longitude
+            if latitude is not None and longitude is not None:
+                return Position(latitude=latitude, longitude=longitude, source=listing.source)
+        return None
 
     @cached_property
     def ranked(self) -> tuple[Listing, ...]:

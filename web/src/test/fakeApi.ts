@@ -103,6 +103,14 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     agent: null,
     posted: null,
   },
+  address: {
+    state: "not_looked_up",
+    looked_up: null,
+    municipality: null,
+    register_name: "Address register",
+    credit: "Address credit",
+    position: null,
+  },
   stated: {},
   prices: [],
   notes: { text: "", questions: [] },
@@ -137,6 +145,7 @@ export function fakeApi(
     activity: null,
     waiting: 0,
     problem: null,
+    address_problem: null,
     sources: ["danbolig"],
     areas: [],
   };

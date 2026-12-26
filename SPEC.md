@@ -553,17 +553,18 @@ Not built: official sale prices (needs MitID Erhverv and approval), energy label
 - One module per integration behind a shared interface:
 
   ```python
-  class PublicSource(Protocol):
+  class PublicRegister[Q, T](Protocol):
       name: str
       credit: str                      # shown wherever the data is shown
-      def lookup(self, home: HomeIds) -> Found | NotFound | Unavailable: ...
+      def lookup(self, questions: Sequence[Q]) -> list[Found[T] | NotFound | Unavailable]: ...
   ```
 
+- It takes many questions at once, because a service can answer them in one request.
 - `NotFound` means the service answered that there is nothing. `Unavailable` means it didn't answer, or access is missing. The page must never show the second as the first.
 - Shared code for the Datafordeler: key, queries, paging, retries with increasing pauses, and cache.
 - Cache every answer with its date. Proposed: 30 days for buildings and valuations, 7 days for plans and environment, and a fresh lookup for homes someone follows.
 - Look up only homes that match a search or are followed, not every listing.
-- Keep the API key in a local file outside the repository. Never log it, including as part of a web address.
+- Keep the API key in a file of its own in the data folder. Never log it, including as part of a web address.
 - Test each integration against saved replies. A separate test calls the real service for a few fixed addresses, so changes on their side are noticed.
 - If register data and the listing disagree, such as on area, show both.
 
@@ -585,7 +586,7 @@ Found while researching, to be confirmed against the official documentation befo
 - Skip buildings in BBR that are marked as historical or registered by mistake.
 - Look up plans at the building's coordinates, not the address point by the road, and by exact point rather than a surrounding box, which also catches neighbouring plans.
 - Danish services use the coordinate system EPSG:25832. Convert to WGS84 only for the map.
-- An address search can return a neighbour or the same street in another town. Check street, number, floor, door and postcode, and flag anything that isn't exact.
+- An address search can return a neighbour or the same street in another town. Its score does not show that: in Bifrost, a neighbour can score 0.97. Check street, number, floor, door and postcode, and flag anything that isn't exact.
 
 ## Other data sources
 
