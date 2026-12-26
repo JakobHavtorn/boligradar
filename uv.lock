@@ -138,7 +138,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "dk-mortgage-calculator", git = "https://github.com/JakobHavtorn/dk-mortgage-calculator?rev=d869c5275e4bb06a88fb02648227a93fba0498f7" },
+    { name = "dk-mortgage-calculator", git = "https://github.com/JakobHavtorn/dk-mortgage-calculator?rev=eea76fbf785d328b0c5e6bd41361c539469d7573" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx2", specifier = ">=2.18.2" },
     { name = "platformdirs", specifier = ">=4.3" },
@@ -335,7 +335,7 @@ wheels = [
 [[package]]
 name = "dk-mortgage-calculator"
 version = "0.1.0"
-source = { git = "https://github.com/JakobHavtorn/dk-mortgage-calculator?rev=d869c5275e4bb06a88fb02648227a93fba0498f7#d869c5275e4bb06a88fb02648227a93fba0498f7" }
+source = { git = "https://github.com/JakobHavtorn/dk-mortgage-calculator?rev=eea76fbf785d328b0c5e6bd41361c539469d7573#eea76fbf785d328b0c5e6bd41361c539469d7573" }
 dependencies = [
     { name = "fastapi" },
     { name = "jinja2" },

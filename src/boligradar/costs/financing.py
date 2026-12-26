@@ -8,16 +8,19 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from functools import lru_cache
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from boligregner.engine import calculate
 from boligregner.models import (
     LTV_BRACKETS,
+    TAX_NEDSLAG,
+    TAX_NEDSLAG_LIMITS,
     CalculatorInput,
     Ejendomstype,
     FinancingAlternative,
     LoanComponent,
     LoanSpec,
+    TaxDeduction,
 )
 from boligregner.models import LoanType as CalculatorLoanType
 
@@ -25,6 +28,7 @@ from boligradar.model import Frozen, LoanChoice, LoanType
 
 _ZERO = Decimal(0)
 _HUNDRED = Decimal(100)
+_MONTHS = 12
 # How much of the price a mortgage may cover. A bank loan covers the rest.
 MORTGAGE_SHARE = LTV_BRACKETS[Ejendomstype.PRIVATE]
 
@@ -53,7 +57,9 @@ class LoanTerms(Frozen):
     contribution_rate: Decimal = Decimal("0.6")  # bidrag to the mortgage institution
     bank_interest_rate: Decimal = Decimal("5.5")
     bank_term_years: int = 20
-    tax_rate: Decimal = Decimal("33.6")
+    tax_rate: Decimal = Decimal("33.6")  # the tax value of interest and bidrag up to the yearly limit
+    # Whose limit counts. A couple has twice the limit of one person.
+    tax_deduction: Literal["one_person", "couple"] = "couple"
 
     def changed_by(self, choice: LoanChoice) -> LoanTerms:
         """These terms with what a search chose instead."""
@@ -74,7 +80,7 @@ class Financing(NamedTuple):
     costs: list[Cost]
     mortgage: Decimal
     bank_loan: Decimal
-    payment: Decimal  # per month, after tax
+    payment: Decimal  # per month, after tax, in the first year
 
     @property
     def loan(self) -> Decimal:
@@ -111,8 +117,24 @@ def finance(price: Decimal, cash: Decimal, terms: LoanTerms, rates: PurchaseRate
         Cost("Trading of the bonds", mortgage * trading),
     ]
     per_krone = _payment_per_krone(terms)
-    payment = mortgage * per_krone.mortgage + bank_loan * per_krone.bank_loan
+    before_tax = mortgage * per_krone.mortgage + bank_loan * per_krone.bank_loan
+    payment = before_tax - _yearly_tax_value(mortgage, bank_loan, terms) / _MONTHS
     return Financing(costs, mortgage, bank_loan, payment)
+
+
+def _yearly_tax_value(mortgage: Decimal, bank_loan: Decimal, terms: LoanTerms) -> Decimal:
+    """What the interest and bidrag of both loans save in tax, at the rate of the first month.
+
+    Above a yearly limit the tax value is lower. The limit counts for both loans together, so this part does
+    not grow in step with the loan.
+    """
+    deductible = mortgage * (terms.interest_rate + terms.contribution_rate) / _HUNDRED
+    deductible += bank_loan * terms.bank_interest_rate / _HUNDRED
+    rate = terms.tax_rate / _HUNDRED
+    limit = TAX_NEDSLAG_LIMITS[TaxDeduction(terms.tax_deduction)]
+    assert limit is not None
+    above = max(_ZERO, deductible - limit)
+    return deductible * rate - above * min(rate, TAX_NEDSLAG)
 
 
 def _total(costs: list[Cost]) -> Decimal:
@@ -126,11 +148,12 @@ class _PerKrone(NamedTuple):
 
 @lru_cache(maxsize=256)
 def _payment_per_krone(terms: LoanTerms) -> _PerKrone:
-    """Monthly payment after tax for each borrowed krone.
+    """Monthly payment before tax for each borrowed krone.
 
-    A payment grows in step with its loan, so one call to the calculator serves all homes. Without this, a new
-    budget would need one call per home, and the list would not keep up with the user. The calculator rounds
-    each loan up to whole thousands, and we do not. The difference is at most about 10 kr. per month.
+    A payment before tax grows in step with its loan, so one call to the calculator serves all homes. Without
+    this, a new budget would need one call per home, and the list would not keep up with the user. The
+    calculator rounds each loan up to whole thousands, and we do not. The difference is at most about 10 kr.
+    per month.
     """
     share = Decimal("0.5")
     amount = Decimal(100_000_000)
@@ -140,11 +163,10 @@ def _payment_per_krone(terms: LoanTerms) -> _PerKrone:
         start_date=date(2026, 1, 1),  # the monthly payment does not depend on it
         horizon_years=1,
         rate_shocks=[_ZERO],
-        tax_rate=terms.tax_rate / _HUNDRED,
     )
     mortgage, bank_loan = calculate(question).alternatives[0].components
     return _PerKrone(
-        mortgage.ydelse_after_tax / (amount * share), bank_loan.ydelse_after_tax / (amount * share)
+        mortgage.ydelse_before_tax / (amount * share), bank_loan.ydelse_before_tax / (amount * share)
     )
 
 
@@ -162,7 +184,7 @@ def loan_specs(terms: LoanTerms, mortgage_share: Decimal) -> list[LoanSpec]:
             maturity_years=Decimal(terms.term_years),
             bidragssats=terms.contribution_rate / _HUNDRED,
             provenu_share=mortgage_share,
-            payments_per_year=12,
+            payments_per_year=_MONTHS,
         ),
         LoanSpec(
             component=LoanComponent.BANK,
@@ -170,6 +192,6 @@ def loan_specs(terms: LoanTerms, mortgage_share: Decimal) -> list[LoanSpec]:
             rate=terms.bank_interest_rate / _HUNDRED,
             maturity_years=Decimal(terms.bank_term_years),
             provenu_share=1 - mortgage_share,
-            payments_per_year=12,
+            payments_per_year=_MONTHS,
         ),
     ]

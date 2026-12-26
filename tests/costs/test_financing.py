@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 from boligregner.engine import calculate
-from boligregner.models import CalculatorInput, FinancingAlternative
+from boligregner.models import CalculatorInput, FinancingAlternative, TaxDeduction
 
 from boligradar.costs.financing import MORTGAGE_SHARE, LoanTerms, PurchaseRates, finance, loan_specs
 from boligradar.model import LoanChoice, LoanType
@@ -56,21 +56,36 @@ def test_the_payment_agrees_with_the_annuity_formula():
 
     result = buy(cash=100_000)
     mortgage, bank_loan = float(result.mortgage), float(result.bank_loan)
-    by_hand = annuity(mortgage, 0.04 / 12, 360) + mortgage * 0.006 / 12 - mortgage * 0.04 / 12 * 0.336
-    by_hand += annuity(bank_loan, 0.055 / 12, 240) - bank_loan * 0.055 / 12 * 0.336
-    assert float(result.payment) == pytest.approx(by_hand, abs=1)
+    before_tax = annuity(mortgage, 0.04 / 12, 360) + mortgage * 0.006 / 12
+    before_tax += annuity(bank_loan, 0.055 / 12, 240)
+    deductible = mortgage * 0.046 + bank_loan * 0.055
+    assert deductible > 100_000
+    tax_value = 100_000 * 0.336 + (deductible - 100_000) * 0.256
+    assert float(result.payment) == pytest.approx(before_tax - tax_value / 12, abs=1)
 
 
-@pytest.mark.parametrize("cash", [0, 400_000])
-def test_scaling_agrees_with_asking_the_calculator_for_this_home(cash):
-    result = buy(cash=cash)
+def test_one_person_reaches_the_limit_before_a_couple():
+    one_person = TERMS.model_copy(update={"tax_deduction": "one_person"})
+    small, large = {"price": 1_000_000, "cash": 300_000}, {"price": 5_000_000, "cash": 1_000_000}
+    assert buy(**small, terms=one_person).payment == buy(**small).payment
+    extra = buy(**large, terms=one_person).payment - buy(**large).payment
+    assert extra == pytest.approx(50_000 * Decimal("0.08") / 12)
+
+
+@pytest.mark.parametrize("loan_type", LoanType)
+@pytest.mark.parametrize("tax_deduction", ["one_person", "couple"])
+@pytest.mark.parametrize("cash", [0, 400_000, 2_000_000])
+def test_the_payment_agrees_with_asking_the_calculator_for_this_home(cash, tax_deduction, loan_type):
+    terms = TERMS.model_copy(update={"tax_deduction": tax_deduction, "type": loan_type})
+    result = buy(cash=cash, terms=terms)
     question = CalculatorInput(
         desired_provenu=result.loan,
         alternatives=[
-            FinancingAlternative(label="Loan", components=loan_specs(TERMS, result.mortgage / result.loan))
+            FinancingAlternative(label="Loan", components=loan_specs(terms, result.mortgage / result.loan))
         ],
         start_date=date(2026, 1, 1),
-        tax_rate=TERMS.tax_rate / 100,
+        tax_rate=terms.tax_rate / 100,
+        tax_deduction=TaxDeduction(tax_deduction),
     )
     [answer] = calculate(question).alternatives
     assert float(result.payment) == pytest.approx(float(answer.ydelse_after_tax), abs=10)

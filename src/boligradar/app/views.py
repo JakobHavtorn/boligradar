@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -65,6 +66,7 @@ class LoanView(BaseModel):
     interest_rate: float
     interest_rate_entered: date | None
     tax_rate: float
+    tax_deduction: Literal["one_person", "couple"]
 
     @classmethod
     def of(cls, terms: LoanTerms) -> LoanView:
@@ -74,6 +76,7 @@ class LoanView(BaseModel):
             interest_rate=float(terms.interest_rate),
             interest_rate_entered=terms.interest_rate_entered,
             tax_rate=float(terms.tax_rate),
+            tax_deduction=terms.tax_deduction,
         )
 
 
