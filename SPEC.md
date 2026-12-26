@@ -440,7 +440,7 @@ What we saw:
 - **danbolig** has a JSON search with free text, filters, polygon and paging. Its own listing pages add owner cost, build year, energy label, garage and carport area, coordinates, posting date and the full text.
 - **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
 - **home** has a sitemap with address and postcode in each link.
-- Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead.
+- Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
 

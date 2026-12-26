@@ -101,11 +101,12 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
 }
 
 /** Who sells the home, with the link to the listing. The photos stay there. */
-function Seller({ house: { listing, is_read } }: { house: House }) {
+function Seller({ house }: { house: House }) {
+  const { listing, is_read } = house;
   const source = SOURCE_NAMES[listing.source] ?? listing.source;
   const posted = listing.posted ? `, for sale since ${formatDate(listing.posted)}` : "";
-  const link = (text: string) => (
-    <a href={listing.url} target="_blank" rel="noreferrer">
+  const link = (text: string, url = listing.url) => (
+    <a href={url} target="_blank" rel="noreferrer">
       {text}
     </a>
   );
@@ -121,7 +122,14 @@ function Seller({ house: { listing, is_read } }: { house: House }) {
     <p>
       {listing.agent ?? "Another agent"} sells this home{posted}. {source} shows only the basic fields. The
       details and the photos are on that agent&apos;s site, which we do not read yet.{" "}
-      {link("Go to the listing")}
+      {link("Search for the listing", listingSearch(house))} or {link(`try ${source}'s link`)}, which can
+      fail.
     </p>
   );
+}
+
+/** A web search for the listing. The links that an index gives to other agents' homes do not always work. */
+function listingSearch({ street, postcode, city, listing }: House): string {
+  const words = [`"${street}"`, postcode, city, listing.agent ?? "", "til salg"];
+  return `https://www.google.com/search?${new URLSearchParams({ q: words.filter(Boolean).join(" ") })}`;
 }

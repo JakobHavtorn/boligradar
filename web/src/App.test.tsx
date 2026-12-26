@@ -226,7 +226,11 @@ describe("a home", () => {
     });
     show("/searches/1/homes/1");
     expect(await screen.findByText(/^Opdigtet Bolig sells this home.*on that agent's site/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Go to the listing" }).getAttribute("href")).toBe(listing.url);
+    const target = (name: string) => screen.getByRole("link", { name }).getAttribute("href") ?? "";
+    expect(target("try danbolig's link")).toBe(listing.url);
+    expect(new URL(target("Search for the listing")).searchParams.get("q")).toBe(
+      '"Prøvevej 1" 8000 Aarhus C Opdigtet Bolig til salg',
+    );
   });
 
   it("shows where the score comes from, and takes ratings", async () => {
