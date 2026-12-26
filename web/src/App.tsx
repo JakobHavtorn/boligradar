@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { HomePage } from "./HomePage";
+import { moveTo, TOP } from "./place";
 import { goTo, useRoute } from "./route";
 import { SearchPage } from "./SearchPage";
 import { freeName, useSearchChanges, useSearches } from "./searches";
@@ -13,13 +14,13 @@ export function App() {
   const { data: searches, error: searchesError } = useSearches();
   const { data: catalogue, error: catalogueError } = useCatalogue();
   const changes = useSearchChanges();
-  const [lastOpened, setLastOpened] = useState<number | null>(null);
+  const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const fields = useMemo(() => new Map(catalogue?.fields.map((field) => [field.key, field])), [catalogue]);
 
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const openSearch = (one: StoredSearch) => {
-    setLastOpened(null);
+    setPlace(TOP);
     goTo({ view: "list", search: one.id });
   };
   const addAndEdit = async (search: Search | Pick<Search, "name">) => {
@@ -88,11 +89,17 @@ export function App() {
       {chosen && catalogue && route.view === "home" && (
         <HomePage
           key={`${chosen.id}/${route.home}`}
-          search={chosen.id}
+          search={chosen}
           id={route.home}
           fields={fields}
+          place={place}
           onBack={() => {
+            setPlace({ ...place, home: route.home });
             goTo({ view: "list", search: chosen.id });
+          }}
+          onMove={(home, index) => {
+            setPlace(moveTo(place, home, index));
+            goTo({ view: "home", search: chosen.id, home }, { replaces: true });
           }}
         />
       )}
@@ -104,7 +111,8 @@ export function App() {
           fields={fields}
           catalogue={catalogue}
           isEditing={route.view === "edit"}
-          startAt={lastOpened}
+          place={place}
+          onPlace={setPlace}
           onChange={(search) => {
             changes.change(chosen.id, search);
           }}
@@ -119,7 +127,7 @@ export function App() {
             });
           }}
           onOpen={(home) => {
-            setLastOpened(home);
+            setPlace({ ...place, home });
             goTo({ view: "home", search: chosen.id, home });
           }}
         />

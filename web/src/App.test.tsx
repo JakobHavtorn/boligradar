@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { House } from "./api";
 import { App } from "./App";
 import { fakeApi, row, search } from "./test/fakeApi";
 
@@ -109,6 +110,68 @@ describe("collecting", () => {
 });
 
 describe("a home", () => {
+  it("leads to the next and the previous home by keyboard, and back to the same place", async () => {
+    fakeApi([search()]);
+    const user = show("/searches/1");
+    await user.click(await screen.findByText("Prøvevej 1"));
+    expect(await screen.findByText("Number 1 of 3")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous" }).hasAttribute("disabled")).toBe(true);
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+    expect(await screen.findByRole("heading", { name: "Prøvevej 3" })).toBeTruthy();
+    await user.keyboard("k");
+    expect(await screen.findByRole("heading", { name: "Prøvevej 2" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await screen.findByRole("heading", { name: "3 homes" });
+    expect(document.activeElement?.textContent).toContain("Prøvevej 2");
+  });
+
+  it("stores notes and questions, also when the user leaves at once", async () => {
+    const details: Partial<House> = {};
+    fakeApi([search()], undefined, details);
+    const user = show("/searches/1/homes/1");
+    await user.type(await screen.findByRole("textbox", { name: "Notes" }), "Nice garden");
+    await user.type(screen.getByRole("textbox", { name: "New question" }), "How old is the roof?{Enter}");
+    await user.click(screen.getByRole("checkbox", { name: "How old is the roof?" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("button", { name: "Previous" }));
+    const questions = [{ text: "How old is the roof?", is_answered: true }];
+    await waitFor(() => {
+      expect(details.notes).toEqual({ text: "Nice garden", questions });
+    });
+    expect(await screen.findByDisplayValue("Nice garden")).toBeTruthy();
+  });
+
+  it("shows where each value comes from, what is unknown, and what the price did", async () => {
+    fakeApi([search()], undefined, {
+      stated_since: { price: "2026-06-02T12:00:00Z" },
+      prices: [
+        { since: "2026-05-01T12:00:00Z", price: 3_400_000, status: "for_sale" },
+        { since: "2026-06-02T12:00:00Z", price: 3_250_000, status: "for_sale" },
+      ],
+    });
+    show("/searches/1/homes/1");
+    const line = async (name: RegExp) => within(await screen.findByRole("row", { name }));
+    expect((await line(/^Price\s*danbolig/)).getByText("danbolig, read 2 Jun 2026")).toBeTruthy();
+    expect((await line(/^Energy label/)).getByText("not stated")).toBeTruthy();
+    expect((await line(/^2 Jun 2026/)).getByText("Down 150.000 kr.")).toBeTruthy();
+    expect((await line(/^1 May 2026/)).getByText("First seen")).toBeTruthy();
+  });
+
+  it("says that another agent has the details", async () => {
+    const listing = {
+      source: "danbolig",
+      url: "https://listing.example/1",
+      own: false,
+      agent: "Opdigtet Bolig",
+    };
+    fakeApi([search()], undefined, {
+      listing: { ...listing, posted: null, first_seen: "2026-06-01T12:00:00Z" },
+    });
+    show("/searches/1/homes/1");
+    expect(await screen.findByText(/^Opdigtet Bolig sells this home.*on that agent's site/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the listing" }).getAttribute("href")).toBe(listing.url);
+  });
+
   it("shows where the score comes from, and takes ratings", async () => {
     const score = { points: 41.6, best: 74.9 };
     const parts = [

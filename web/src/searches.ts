@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
 
 import { COLLECTION } from "./collection";
 import { send, type Search, type StoredSearch } from "./api";
+import { useDelayed } from "./useDelayed";
 
 const KEY = ["searches"];
-const SAVE_AFTER = 400;
 
 export const useSearches = () =>
   useQuery({ queryKey: KEY, queryFn: () => send<StoredSearch[]>("/api/searches"), staleTime: Infinity });
@@ -16,7 +15,7 @@ export const useSearches = () =>
  */
 export function useSearchChanges() {
   const client = useQueryClient();
-  const waiting = useRef(new Map<number, () => void>());
+  const { later, cancel } = useDelayed();
 
   const store = useMutation({
     mutationFn: ({ id, search }: StoredSearch) => send(`/api/searches/${id}`, "PUT", search),
@@ -42,34 +41,16 @@ export function useSearchChanges() {
     client.setQueryData<StoredSearch[]>(KEY, (all = []) =>
       all.map((one) => (one.id === id ? { id, search } : one)),
     );
-    window.clearTimeout(timers.current.get(id));
-    const storeNow = () => {
-      window.clearTimeout(timers.current.get(id));
-      waiting.current.delete(id);
+    later(id, () => {
       store.mutate({ id, search });
-    };
-    waiting.current.set(id, storeNow);
-    timers.current.set(id, window.setTimeout(storeNow, SAVE_AFTER));
+    });
   };
-  const timers = useRef(new Map<number, number>());
-
-  // Nothing gets lost when the user closes the page right after a change.
-  useEffect(() => {
-    const storeAll = () => {
-      for (const storeNow of [...waiting.current.values()]) storeNow();
-    };
-    window.addEventListener("pagehide", storeAll);
-    return () => {
-      window.removeEventListener("pagehide", storeAll);
-    };
-  }, []);
 
   return {
     change,
     add: add.mutateAsync,
     remove: (id: number) => {
-      window.clearTimeout(timers.current.get(id));
-      waiting.current.delete(id);
+      cancel(id);
       return remove.mutateAsync(id);
     },
     error: store.error ?? add.error ?? remove.error,

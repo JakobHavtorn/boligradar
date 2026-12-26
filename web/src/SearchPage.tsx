@@ -1,16 +1,13 @@
-import { useState } from "react";
-
 import { useEvaluation, type Catalogue, type Field, type Search } from "./api";
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
 import { HomeTable } from "./HomeTable";
 import { useShortcuts } from "./shortcuts";
+import { ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
 import { sumUp } from "./summary";
 import { useDebounced } from "./useDebounced";
-
-const ROWS = 100;
 
 interface Props {
   id: number;
@@ -18,7 +15,8 @@ interface Props {
   fields: Map<string, Field>;
   catalogue: Catalogue;
   isEditing: boolean;
-  startAt: number | null;
+  place: ListPlace;
+  onPlace: (place: ListPlace) => void;
   onChange: (search: Search) => void;
   onEdit: (isEditing: boolean) => void;
   onCopy: () => void;
@@ -28,11 +26,14 @@ interface Props {
 
 /** One search: its homes in a table, or the editor with the ranked homes beside it. */
 export function SearchPage(props: Props) {
-  const { search, fields, isEditing, onChange, onEdit, onOpen } = props;
-  const [shown, setShown] = useState(ROWS);
-  const [isHidden, setIsHidden] = useState(false);
-  const showsHidden = isHidden && !isEditing;
-  const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), shown, showsHidden);
+  const { search, fields, place, isEditing, onChange, onEdit, onOpen, onPlace } = props;
+  const showsHidden = place.hidden && !isEditing;
+  const { data: evaluation, error } = useEvaluation(
+    props.id,
+    useDebounced(search, 60),
+    place.rows,
+    showsHidden,
+  );
   useShortcuts({
     e: () => {
       onEdit(true);
@@ -62,14 +63,14 @@ export function SearchPage(props: Props) {
         : `The limits hide all ${evaluation.considered} homes in these regions.`}
     </p>
   );
-  const more = count !== undefined && count > shown && (
+  const more = count !== undefined && count > place.rows && (
     <div>
       <button
         onClick={() => {
-          setShown(shown + ROWS);
+          onPlace({ ...place, rows: place.rows + ROWS });
         }}
       >
-        Show {Math.min(ROWS, count - shown)} more
+        Show {Math.min(ROWS, count - place.rows)} more
       </button>
     </div>
   );
@@ -114,9 +115,9 @@ export function SearchPage(props: Props) {
           {heading}
           {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
           <button
-            aria-pressed={isHidden}
+            aria-pressed={place.hidden}
             onClick={() => {
-              setIsHidden(!isHidden);
+              onPlace({ ...TOP, hidden: !place.hidden });
             }}
           >
             Show what the limits hide
@@ -130,7 +131,7 @@ export function SearchPage(props: Props) {
             rows={evaluation.rows}
             fields={fields}
             sort={search.sort}
-            startAt={props.startAt}
+            startAt={place.home}
             onSort={setSort}
             onOpen={onOpen}
           />

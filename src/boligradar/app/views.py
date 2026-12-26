@@ -7,12 +7,10 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from boligradar.app.assess import Costs
 from boligradar.costs.financing import LoanTerms
-from boligradar.costs.monthly import NOT_COUNTED
 from boligradar.model import HomeType, LoanType, Status, plain_number
 from boligradar.search.distribution import Distribution
-from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, failures, score_of
+from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind, Subject, Value
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
@@ -141,23 +139,6 @@ class FailureView(BaseModel):
         ]
 
 
-class PartView(BaseModel):
-    """What one wish adds to the score, in points of 100."""
-
-    field: str
-    most: float
-    points: float | None
-
-
-class GroupScoreView(BaseModel):
-    group: Group
-    most: float
-    points: float
-    unknown: float
-    """Points that could still come from unknown values."""
-    parts: list[PartView]
-
-
 class ScoreView(BaseModel):
     """In points of 100. `points` is None when we know nothing about any wish."""
 
@@ -171,101 +152,11 @@ class ScoreView(BaseModel):
         return cls(points=None if score.value is None else score.value * 100, best=score.best * 100)
 
 
-def _by_group(score: Score | None) -> list[GroupScoreView]:
-    views = []
-    for group in Group:
-        parts = [part for part in (score.parts if score else []) if part.group is group]
-        if parts:
-            views.append(
-                GroupScoreView(
-                    group=group,
-                    most=sum(part.share for part in parts) * 100,
-                    points=sum(part.points for part in parts) * 100,
-                    unknown=sum(part.share for part in parts if part.fulfilment is None) * 100,
-                    parts=[
-                        PartView(
-                            field=part.wish.field,
-                            most=part.share * 100,
-                            points=None if part.fulfilment is None else part.points * 100,
-                        )
-                        for part in parts
-                    ],
-                )
-            )
-    return views
-
-
 class RowView(HomeView):
     score: ScoreView | None
     unknown: list[str]
     """The labels of the limited fields that are unknown for this home."""
     failures: list[FailureView]
-
-
-class AmountView(BaseModel):
-    label: str
-    amount: float | None
-    is_estimate: bool = False
-
-
-class CostsView(BaseModel):
-    """What a home costs with the budget of one search. Amounts are in kr."""
-
-    monthly: list[AmountView]
-    monthly_total: float | None
-    monthly_known: float
-    monthly_missing: list[str]
-    not_counted: list[str]
-    purchase: list[AmountView]
-    mortgage: float | None
-    bank_loan: float | None
-
-    @classmethod
-    def of(cls, costs: Costs) -> CostsView:
-        monthly, financing = costs.monthly, costs.financing
-        return cls(
-            monthly=[
-                AmountView(
-                    label=part.label,
-                    amount=None if part.amount is None else float(part.amount),
-                    is_estimate=part.is_estimate,
-                )
-                for part in monthly.parts
-            ],
-            monthly_total=None if monthly.total is None else float(monthly.total),
-            monthly_known=float(monthly.known),
-            monthly_missing=monthly.missing,
-            not_counted=list(NOT_COUNTED),
-            purchase=[
-                AmountView(label=cost.label, amount=float(cost.amount), is_estimate=True)
-                for cost in (financing.costs if financing else [])
-            ],
-            mortgage=float(financing.mortgage) if financing else None,
-            bank_loan=float(financing.bank_loan) if financing else None,
-        )
-
-
-class HouseView(HomeView):
-    score: ScoreView | None
-    score_groups: list[GroupScoreView]
-    ratings: dict[str, int | None]
-    """By person. None means "not rated"."""
-    failures: list[FailureView]
-    costs: CostsView
-
-    @classmethod
-    def with_costs(
-        cls, search: Search, subject: Subject, costs: Costs, ratings: dict[str, int | None]
-    ) -> HouseView:
-        score = score_of(search, subject)
-        return cls(
-            **HomeView.of(subject).model_dump(),
-            score=ScoreView.of(score),
-            score_groups=_by_group(score),
-            ratings=ratings,
-            failures=FailureView.all_of(search, subject),
-            costs=CostsView.of(costs),
-        )
 
 
 class DistributionView(BaseModel):

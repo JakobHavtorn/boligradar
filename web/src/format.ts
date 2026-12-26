@@ -41,6 +41,15 @@ export const OP_NAMES: Record<Op, string> = {
   not_in: "none of",
 };
 
+/** Sources by the name that they use themselves. */
+export const SOURCE_NAMES: Partial<Record<string, string>> = { invented: "Invented source" };
+
+export const STATUS_NAMES: Partial<Record<string, string>> = {
+  for_sale: "For sale",
+  sold: "Sold",
+  gone: "No longer for sale",
+};
+
 export const LOAN_TYPE_NAMES: Record<LoanType, string> = {
   fixed: "Fixed rate",
   f5: "F5",

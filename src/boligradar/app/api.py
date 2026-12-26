@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.database import Database
+from boligradar.app.home_api import home_routes
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_api import search_routes
 from boligradar.app.search_store import SearchStore
@@ -51,13 +52,16 @@ def create_api(
         lifespan=collect_at_start,
     )
 
+    homes = HomeStore(database)
+
     @api.middleware("http")
     async def only_local(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_local_request(request.headers.get("host", ""), request.headers.get("origin")):
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(database, HomeStore(database), settings, collector))
+    api.include_router(search_routes(database, homes, settings, collector))
+    api.include_router(home_routes(database, homes, settings))
     api.include_router(collection_routes(database, collector))
 
     @api.get("/api/{_:path}")
