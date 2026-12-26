@@ -65,7 +65,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
               {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
               {columns.map((field) => (
                 <td key={field.key} className="number">
-                  <FieldValue field={field} value={row.values[field.key]} />
+                  <FieldValue field={field} home={row} fields={fields} />
                 </td>
               ))}
             </tr>

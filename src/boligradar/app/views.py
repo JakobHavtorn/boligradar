@@ -35,6 +35,8 @@ class FieldView(BaseModel):
     low: float
     high: float
     is_estimate: bool
+    needs: list[str]
+    """For a calculated value: the fields without which it is unknown."""
     options: list[str]
     operators: list[Op]
 
@@ -50,6 +52,7 @@ class FieldView(BaseModel):
             low=field.typical[0],
             high=field.typical[1],
             is_estimate=field.is_estimate,
+            needs=list(field.needs),
             options=list(field.options),
             operators=list(OPERATORS[field.kind]),
         )
@@ -103,8 +106,10 @@ class HomeView(BaseModel):
     city: str
     home_type: HomeType
     status: Status
+    is_read: bool
+    """Whether we have read the listing's own page. Until then, an unknown value can still be on it."""
     values: dict[str, PlainValue]
-    """Every field of the registry. None means "not stated"."""
+    """Every field of the registry. None means that it is unknown."""
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -114,6 +119,7 @@ class HomeView(BaseModel):
             **home.address.model_dump(),
             home_type=home.home_type,
             status=home.status,
+            is_read=home.is_read,
             values={key: _plain(field.read(subject)) for key, field in FIELDS.items()},
         )
 

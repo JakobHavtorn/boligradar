@@ -18,6 +18,8 @@ export interface Field {
   low: number;
   high: number;
   is_estimate: boolean;
+  /** For a calculated value: the fields without which it is unknown. */
+  needs: string[];
   options: string[];
   operators: Op[];
 }
@@ -100,7 +102,7 @@ export interface StoredSearch {
   search: Search;
 }
 
-/** A home as the API sends it. A value of `null` means "not stated", which is different from "no". */
+/** A home as the API sends it. A value of `null` is unknown, which is different from "no". */
 export interface Home {
   id: number;
   street: string;
@@ -108,6 +110,8 @@ export interface Home {
   city: string;
   home_type: HomeType;
   status: string;
+  /** Whether we have read the listing's own page. Until then, an unknown value can still be on it. */
+  is_read: boolean;
   values: Record<string, Value | null>;
 }
 

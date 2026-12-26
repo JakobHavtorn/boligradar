@@ -19,7 +19,7 @@ export function PriceHistory({ house }: { house: House }) {
                 <small>{what}</small>
               </th>
               <td>
-                {price === null ? <span className="unknown">not stated</span> : `${formatNumber(price)} kr.`}
+                {price === null ? <span className="unknown">unknown</span> : `${formatNumber(price)} kr.`}
               </td>
             </tr>
           ))}

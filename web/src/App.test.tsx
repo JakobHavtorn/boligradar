@@ -20,7 +20,7 @@ const focusedRow = () => document.activeElement?.querySelector("b")?.textContent
 const box = (name: string) => within(screen.getByRole("group", { name }));
 
 describe("the list of homes", () => {
-  it("shows the fields in Danish number format, and says what is not stated", async () => {
+  it("shows the fields in Danish number format, and says what is unknown", async () => {
     fakeApi([search()], [row(1, { unknown: ["Rooms"] })]);
     show();
     const home = (await screen.findByText("Prøvevej 1")).closest("tr");
@@ -28,7 +28,7 @@ describe("the list of homes", () => {
     expect(home?.textContent).toContain("1972");
     expect(screen.getByTitle("Estimate").textContent).toBe("16.450 kr./month");
     expect(home?.textContent).toContain("Not known: Rooms");
-    expect(screen.getAllByText("not stated").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("not found").length).toBeGreaterThan(0);
   });
 
   it("works by keyboard, and comes back to the same home", async () => {
@@ -196,7 +196,7 @@ describe("a home", () => {
     show("/searches/1/homes/1");
     const line = async (name: RegExp) => within(await screen.findByRole("row", { name }));
     expect((await line(/^Price\s*danbolig/)).getByText("danbolig, read 2 Jun 2026")).toBeTruthy();
-    expect((await line(/^Energy label/)).getByText("not stated")).toBeTruthy();
+    expect((await line(/^Energy label/)).getByText("not found")).toBeTruthy();
     expect((await line(/^2 Jun 2026/)).getByText("Down 150.000 kr.")).toBeTruthy();
     expect((await line(/^1 May 2026/)).getByText("First seen")).toBeTruthy();
   });

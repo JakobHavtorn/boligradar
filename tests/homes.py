@@ -24,6 +24,7 @@ def subject(
         own=True,
         agent=None,
         text=None,
+        is_read=True,
         first_seen=datetime(2026, 5, 1, tzinfo=UTC),
         updated=datetime(2026, 5, 1, tzinfo=UTC),
     )

@@ -24,7 +24,7 @@ from boligradar.model import (
 _SELECT = """
     SELECT homes.id, homes.street, homes.postcode, homes.city, homes.home_type, listings.source, listings.url,
            listings.own, listings.agent, listings.status, listings.fields, listings.text,
-           listings.first_seen, listings.updated,
+           listings.has_details, listings.first_seen, listings.updated,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas
     FROM homes JOIN listings ON listings.home_id = homes.id
 """
@@ -228,6 +228,7 @@ def _home(row: sqlite3.Row) -> Home:
         own=bool(row["own"]),
         agent=row["agent"],
         text=row["text"],
+        is_read=bool(row["has_details"]),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
     )

@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from tests.app.fake_source import AREA, listing
 
-from boligradar.app.home_store import HomeStore
+from boligradar.app.home_store import HomeStore, now
 from boligradar.model import ListingDetails, ListingFields
 
 
@@ -92,3 +92,12 @@ def test_all_searches_share_the_notes_of_a_home(client, save):
         search_id = client.post("/api/searches", json={"name": name}).json()["id"]
         assert client.get(f"/api/searches/{search_id}/homes/1").json()["notes"] == notes
     assert client.put("/api/homes/9/notes", json=notes).status_code == 404
+
+
+def test_a_home_is_read_once_its_own_page_is_stored(client, database, save):
+    save(1)
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    url = f"/api/searches/{search_id}/homes/1"
+    assert client.get(url).json()["is_read"] is False
+    HomeStore(database).save_details(listing(1), ListingDetails(fields=ListingFields()), now())
+    assert client.get(url).json()["is_read"] is True
