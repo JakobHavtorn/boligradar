@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
@@ -34,10 +35,17 @@ def now() -> datetime:
 class HomeStore:
     def __init__(self, database: Database) -> None:
         self._database = database
+        self._watch = database.watch()
+        self._lock = threading.Lock()
+        self._cached: list[Home] = []
 
     def all(self) -> list[Home]:
-        with self._database.connect() as db:
-            return [_home(row) for row in db.execute(f"{_SELECT} ORDER BY homes.id")]
+        """All homes. It reads them again only after a change, also one by another process."""
+        with self._lock:
+            if self._watch.has_changed():
+                with self._database.connect() as db:
+                    self._cached = [_home(row) for row in db.execute(f"{_SELECT} ORDER BY homes.id")]
+            return self._cached
 
     def get(self, home_id: int) -> Home | None:
         with self._database.connect() as db:

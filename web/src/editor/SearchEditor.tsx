@@ -1,0 +1,213 @@
+import { useEffect, useRef, type ReactNode } from "react";
+
+import type { Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
+import { HOME_TYPE_NAMES } from "../format";
+import { AddMenu } from "./AddMenu";
+import { downloadSearch } from "./download";
+import { LimitBox } from "./LimitBox";
+import { RegionBox } from "./RegionBox";
+import { TextField } from "./TextField";
+
+interface Props {
+  search: Search;
+  fields: Map<string, Field>;
+  municipalities: Record<string, string>;
+  evaluation: Evaluation | undefined;
+  onChange: (search: Search) => void;
+  onCopy: () => void;
+  onDelete: () => void;
+  onDone: () => void;
+}
+
+export function SearchEditor(props: Props) {
+  const { search, fields, municipalities, evaluation, onChange, onCopy, onDelete, onDone } = props;
+  const editor = useRef<HTMLElement>(null);
+  const focusNext = useRef<string | null>(null);
+
+  // A new box takes the focus, so that the user can type its value at once.
+  useEffect(() => {
+    if (!focusNext.current) return;
+    const box = [...(editor.current?.querySelectorAll(focusNext.current) ?? [])].at(-1);
+    box?.querySelector<HTMLElement>("input, button:not(.remove)")?.focus();
+    focusNext.current = null;
+  });
+
+  const setRegions = (regions: Region[]) => {
+    onChange({ ...search, regions });
+  };
+  const setLimits = (must: Limit[]) => {
+    onChange({ ...search, must });
+  };
+  const toggleType = (type: HomeType) => {
+    const chosen = search.home_types.includes(type)
+      ? search.home_types.filter((one) => one !== type)
+      : [...search.home_types, type];
+    onChange({ ...search, home_types: chosen });
+  };
+  const count = evaluation?.order.length ?? 0;
+  return (
+    <main className="editor" ref={editor}>
+      <div className="editor-head">
+        <TextField
+          label="Name of the search"
+          className="search-name"
+          value={search.name}
+          isValid={(name) => name !== ""}
+          onChange={(name) => {
+            onChange({ ...search, name });
+          }}
+        />
+        <div className="row" role="group" aria-label="Home types">
+          {(Object.keys(HOME_TYPE_NAMES) as HomeType[]).map((type) => (
+            <button
+              key={type}
+              aria-pressed={search.home_types.includes(type)}
+              onClick={() => {
+                toggleType(type);
+              }}
+            >
+              {HOME_TYPE_NAMES[type]}
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          <button onClick={onCopy}>Copy</button>
+          <button
+            onClick={() => {
+              downloadSearch(search);
+            }}
+          >
+            Export
+          </button>
+          <button onClick={onDelete}>Delete</button>
+        </div>
+        <button className="primary done" onClick={onDone}>
+          Show {count === 1 ? "1 home" : `${count} homes`}
+        </button>
+      </div>
+
+      <Section
+        title="Regions"
+        text={
+          search.regions.length
+            ? "A home in any region counts."
+            : "Without a region, every collected home counts."
+        }
+        action={
+          <button
+            onClick={() => {
+              focusNext.current = ".regions .box";
+              setRegions([
+                ...search.regions,
+                { name: freeRegionName(search), postcodes: [], municipalities: [] },
+              ]);
+            }}
+          >
+            Add a region
+          </button>
+        }
+      >
+        <div className="boxes regions">
+          {search.regions.map((region, index) => (
+            <RegionBox
+              key={index}
+              region={region}
+              municipalities={municipalities}
+              homes={evaluation?.regions[index]}
+              isNameFree={(name) =>
+                search.regions.every(
+                  (one, at) => at === index || one.name.toLowerCase() !== name.toLowerCase(),
+                )
+              }
+              onChange={(changed) => {
+                setRegions(search.regions.with(index, changed));
+              }}
+              onRemove={() => {
+                setRegions(search.regions.toSpliced(index, 1));
+              }}
+            />
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Must have"
+        text="A home outside a limit is hidden."
+        action={
+          <AddMenu
+            label="Add a limit"
+            onAdd={(key) => {
+              const field = fields.get(key);
+              if (!field) return;
+              focusNext.current = ".limits .box";
+              setLimits([...search.must, newLimit(field)]);
+            }}
+          >
+            {[...fields.values()].map((field) => (
+              <option key={field.key} value={field.key}>
+                {field.label}
+              </option>
+            ))}
+          </AddMenu>
+        }
+      >
+        <div className="boxes limits">
+          {search.must.map((limit, index) => {
+            const field = fields.get(limit.field);
+            return (
+              field && (
+                <LimitBox
+                  key={index}
+                  field={field}
+                  limit={limit}
+                  effect={evaluation?.limits[index]}
+                  distribution={evaluation?.distributions[limit.field]}
+                  onChange={(changed) => {
+                    setLimits(search.must.with(index, changed));
+                  }}
+                  onRemove={() => {
+                    setLimits(search.must.toSpliced(index, 1));
+                  }}
+                />
+              )
+            );
+          })}
+        </div>
+      </Section>
+    </main>
+  );
+}
+
+interface SectionProps {
+  title: string;
+  text: string;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+export function Section({ title, text, action, children }: SectionProps) {
+  return (
+    <section aria-label={title}>
+      <div className="band">
+        <h2>{title}</h2>
+        <small>{text}</small>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A limit without a value. For a cost, people want less. For other numbers, more. */
+function newLimit(field: Field): Limit {
+  const wanted = field.group === "costs" ? "<=" : ">=";
+  const op = field.kind === "number" ? wanted : (field.operators[0] ?? "=");
+  return { field: field.key, op, value: null, if_unknown: "flag" };
+}
+
+function freeRegionName(search: Search): string {
+  const taken = new Set(search.regions.map((region) => region.name));
+  let number = search.regions.length + 1;
+  while (taken.has(`Region ${number}`)) number += 1;
+  return `Region ${number}`;
+}

@@ -1,0 +1,98 @@
+import { vi } from "vitest";
+
+import type { Catalogue, Evaluation, Field, Row, Search, StoredSearch } from "../api";
+
+const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
+  key,
+  label,
+  kind: "number",
+  group: "home",
+  unit: "m²",
+  step: 5,
+  low: 0,
+  high: 300,
+  options: [],
+  operators: ["<=", ">=", "="],
+  ...changes,
+});
+
+export const CATALOGUE: Catalogue = {
+  fields: [
+    number("price", "Price", { group: "costs", unit: "kr.", step: 50_000, high: 8_000_000 }),
+    number("living_area", "Living area"),
+    number("build_year", "Build year", { group: "condition", unit: "year" }),
+    number("energy_label", "Energy label", {
+      kind: "category",
+      unit: "",
+      options: ["A", "B", "C"],
+      operators: ["in", "not_in"],
+    }),
+  ],
+  municipalities: { "751": "Aarhus", "615": "Horsens" },
+};
+
+export const search = (changes: Partial<Search> = {}): Search => ({
+  name: "Test search",
+  regions: [],
+  home_types: [],
+  must: [],
+  sort: { field: "price", descending: false },
+  ...changes,
+});
+
+export const row = (id: number, changes: Partial<Row> = {}): Row => ({
+  id,
+  street: `Prøvevej ${id}`,
+  postcode: "8000",
+  city: "Aarhus C",
+  home_type: "house",
+  values: { price: 3_250_000, living_area: 142, build_year: 1972, energy_label: null },
+  unknown: [],
+  ...changes,
+});
+
+/** An API in memory: it stores searches, and gives the same homes for each of them. */
+export function fakeApi(searches: Search[], rows: Row[] = [row(1), row(2), row(3)]) {
+  const stored: StoredSearch[] = searches.map((one, index) => ({ id: index + 1, search: one }));
+  const evaluated: Search[] = [];
+
+  const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
+    const id = Number(/\/(\d+)$/.exec(path)?.[1]);
+    if (path === "/api/catalogue") return [200, CATALOGUE];
+    if (path.startsWith("/api/homes/")) {
+      const home = rows.find((one) => one.id === id);
+      return home ? [200, home] : [404, { detail: "There is no such home." }];
+    }
+    if (path.startsWith("/api/evaluate")) {
+      evaluated.push(body);
+      return [200, evaluationOf(body, rows)];
+    }
+    if (method === "POST") {
+      const made = { id: stored.length + 1, search: { ...search(), ...body } };
+      stored.push(made);
+      return [201, made];
+    }
+    const at = stored.findIndex((one) => one.id === id);
+    if (method === "PUT") stored[at] = { id, search: body };
+    if (method === "DELETE") stored.splice(at, 1);
+    return method === "GET" ? [200, stored] : [204];
+  };
+  vi.stubGlobal("fetch", (path: string, options: RequestInit = {}) => {
+    const body = typeof options.body === "string" ? (JSON.parse(options.body) as Search) : search();
+    const [status, reply] = answer(path, options.method ?? "GET", body);
+    return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
+  });
+  return { stored, evaluated };
+}
+
+function evaluationOf(body: Search, rows: Row[]): Evaluation {
+  const spread = { counts: [1, 0, 2], unknown: 0, low: 0, high: 300 };
+  return {
+    considered: rows.length,
+    order: rows.map((one) => one.id),
+    rows,
+    regions: body.regions.map(() => 1),
+    limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
+    distributions: Object.fromEntries(body.must.map((limit) => [limit.field, spread])),
+  };
+}

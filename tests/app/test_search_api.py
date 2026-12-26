@@ -1,0 +1,77 @@
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from tests.app.fake_source import AREA, listing
+
+from boligradar.app.api import create_api
+from boligradar.app.home_store import HomeStore, now
+from boligradar.model import ListingFields
+
+
+@pytest.fixture
+def client(database, tmp_path):
+    return TestClient(create_api(database, tmp_path / "no-page"), base_url="http://localhost:8765")
+
+
+@pytest.fixture
+def save(database):
+    def save(number, **changes):
+        HomeStore(database).save_ref(listing(number, **changes), AREA, now())
+
+    return save
+
+
+CHEAP = {
+    "name": "Cheap",
+    "must": [{"field": "price", "op": "<=", "value": 2_500_000}, {"field": "rooms", "op": ">=", "value": 3}],
+}
+
+
+def test_a_search_can_be_added_changed_and_deleted(client):
+    made = client.post("/api/searches", json=CHEAP).json()
+    assert made["search"]["must"][0]["value"] == 2_500_000
+    assert client.put(f"/api/searches/{made['id']}", json=CHEAP | {"name": "New name"}).status_code == 204
+    [stored] = client.get("/api/searches").json()
+    assert stored["search"]["name"] == "New name"
+    client.delete(f"/api/searches/{made['id']}")
+    assert client.get("/api/searches").json() == []
+    assert client.put(f"/api/searches/{made['id']}", json=CHEAP).status_code == 404
+
+
+def test_evaluating_gives_the_homes_and_what_each_limit_does(client, save):
+    save(1, price=2_000_000)
+    save(2, price=3_000_000)
+    result = client.post("/api/evaluate", json=CHEAP).json()
+    assert result["considered"] == 2
+    assert result["order"] == [1]
+    assert result["rows"][0]["values"]["price"] == 2_000_000
+    assert result["rows"][0]["unknown"] == ["Rooms"]
+    assert result["limits"][0] == {"ruled_out": 1, "unknown": 0}
+    assert sum(result["distributions"]["price"]["counts"]) == 2
+
+
+def test_a_changed_home_shows_at_once(client, save):
+    save(1, price=2_000_000)
+    assert client.post("/api/evaluate", json=CHEAP).json()["order"] == [1]
+    save(1, fields=ListingFields(price=Decimal(2_600_000)))
+    assert client.post("/api/evaluate", json=CHEAP).json()["order"] == []
+
+
+def test_only_the_first_rows_carry_values(client, save):
+    for number in range(5):
+        save(number)
+    result = client.post("/api/evaluate?rows=2", json={"name": "All"}).json()
+    assert (len(result["order"]), len(result["rows"])) == (5, 2)
+
+
+def test_a_search_that_does_not_fit_is_refused_with_a_reason(client):
+    answer = client.post("/api/searches", json={"name": "X", "must": [{"field": "sauna", "op": "="}]})
+    assert answer.status_code == 422
+    assert "sauna" in answer.json()["detail"]
+
+
+def test_the_catalogue_lists_fields_and_municipalities(client):
+    catalogue = client.get("/api/catalogue").json()
+    assert {"price", "price_per_m2", "days_on_market"} <= {field["key"] for field in catalogue["fields"]}
+    assert catalogue["municipalities"]["751"] == "Aarhus"

@@ -1,0 +1,116 @@
+import { useState } from "react";
+
+import { useEvaluation, type Field, type Search } from "./api";
+import { SearchEditor } from "./editor/SearchEditor";
+import { HomeCards } from "./HomeCards";
+import { HomeTable } from "./HomeTable";
+import { useShortcuts } from "./shortcuts";
+import { SortChoice } from "./SortChoice";
+import { sumUp } from "./summary";
+import { useDebounced } from "./useDebounced";
+
+const ROWS = 100;
+
+interface Props {
+  search: Search;
+  fields: Map<string, Field>;
+  municipalities: Record<string, string>;
+  isEditing: boolean;
+  startAt: number | null;
+  onChange: (search: Search) => void;
+  onEdit: (isEditing: boolean) => void;
+  onCopy: () => void;
+  onDelete: () => void;
+  onOpen: (home: number) => void;
+}
+
+/** One search: its homes in a table, or the editor with the ranked homes beside it. */
+export function SearchPage(props: Props) {
+  const { search, fields, isEditing, onChange, onEdit, onOpen } = props;
+  const [shown, setShown] = useState(ROWS);
+  const { data: evaluation, error } = useEvaluation(useDebounced(search, 60), shown);
+  useShortcuts({
+    e: () => {
+      onEdit(true);
+    },
+    ...(isEditing && {
+      Escape: () => {
+        onEdit(false);
+      },
+    }),
+  });
+
+  const count = evaluation?.order.length;
+  const setSort = (sort: Search["sort"]) => {
+    onChange({ ...search, sort });
+  };
+  const heading = (
+    <h1 aria-live="polite">{count === undefined ? "…" : count === 1 ? "1 home" : `${count} homes`}</h1>
+  );
+  const nothing = evaluation && count === 0 && (
+    <p>
+      {evaluation.considered === 0
+        ? "There are no collected homes in these regions."
+        : `The limits hide all ${evaluation.considered} homes in these regions.`}
+    </p>
+  );
+  const more = count !== undefined && count > shown && (
+    <div>
+      <button
+        onClick={() => {
+          setShown(shown + ROWS);
+        }}
+      >
+        Show {Math.min(ROWS, count - shown)} more
+      </button>
+    </div>
+  );
+
+  if (isEditing) {
+    return (
+      <div className="work">
+        <SearchEditor {...props} evaluation={evaluation} onDone={() => onEdit(false)} />
+        <section className="live" aria-label="Homes">
+          {heading}
+          {error && <p role="alert">{error.message}</p>}
+          <SortChoice fields={fields} sort={search.sort} onSort={setSort} />
+          {nothing}
+          {evaluation && <HomeCards rows={evaluation.rows} fields={fields} onOpen={onOpen} />}
+          {more}
+        </section>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="summary">
+        <button
+          onClick={() => {
+            onEdit(true);
+          }}
+        >
+          Edit search
+        </button>
+        {sumUp(search, fields).map((part) => (
+          <span key={part}>{part}</span>
+        ))}
+      </div>
+      <main>
+        {heading}
+        {error && <p role="alert">{error.message}</p>}
+        {nothing}
+        {evaluation && evaluation.rows.length > 0 && (
+          <HomeTable
+            rows={evaluation.rows}
+            fields={fields}
+            sort={search.sort}
+            startAt={props.startAt}
+            onSort={setSort}
+            onOpen={onOpen}
+          />
+        )}
+        {more}
+      </main>
+    </>
+  );
+}
