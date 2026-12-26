@@ -1,7 +1,7 @@
 import type { Field, Row } from "./api";
-import { formatValue, HOME_TYPE_NAMES } from "./format";
+import { HOME_TYPE_NAMES } from "./format";
+import { FieldValue } from "./FieldValue";
 import { UnknownMarks } from "./HomeTable";
-import { Stated } from "./Unknown";
 import { useRowKeys } from "./useRowKeys";
 
 interface Props {
@@ -19,7 +19,7 @@ export function HomeCards({ rows, fields, onOpen }: Props) {
   );
   const show = (row: Row, key: string) => {
     const field = fields.get(key);
-    return field && <Stated value={row.values[key] ?? null} as={(value) => formatValue(field, value)} />;
+    return field && <FieldValue field={field} value={row.values[key]} />;
   };
   return (
     <ul className="cards" ref={list}>

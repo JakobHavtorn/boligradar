@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from tests.search.homes import ids, subject
+from tests.homes import ids, subject
 
 from boligradar.model import HomeType
 from boligradar.search.evaluate import evaluate

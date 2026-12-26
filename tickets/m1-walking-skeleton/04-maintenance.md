@@ -4,11 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The model is a list of components. Each takes known fields and returns a yearly amount and a reason
-- [ ] The first components are a base rate per m² by home type and an addition by age
-- [ ] The rates live in an editable settings file, with a comment that gives the source of each default
-- [ ] A test adds a new component without changing existing code
-- [ ] Missing build year or area gives an estimate that names what is missing, or no estimate, but never zero
-- [ ] The result is marked as an estimate
+- [x] The model is a list of components. Each takes known fields and returns a yearly amount and a reason
+- [x] The first components are a base rate per m² by home type and an addition by age
+- [x] The rates live in an editable settings file, with a comment that gives the source of each default
+- [x] A test adds a new component without changing existing code
+- [x] Missing build year or area gives an estimate that names what is missing, or no estimate, but never zero
+- [x] The result is marked as an estimate

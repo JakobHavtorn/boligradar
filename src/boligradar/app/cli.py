@@ -91,7 +91,9 @@ def main(arguments: list[str] | None = None) -> int:
                 )
                 return 1
             print(f"Boligradar runs on http://localhost:{options.port}, with data in {folder}")
-            uvicorn.run(create_api(database), host="127.0.0.1", port=options.port, log_level="warning")
+            uvicorn.run(
+                create_api(database, settings), host="127.0.0.1", port=options.port, log_level="warning"
+            )
         case "demo":
             return _collect([InventedSource(options.count)], DEMO_AREAS, database)
         case "collect":

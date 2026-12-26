@@ -1,12 +1,13 @@
 import type { Field, Row, Search } from "./api";
-import { formatValue, HOME_TYPE_NAMES } from "./format";
-import { Stated } from "./Unknown";
+import { FieldValue } from "./FieldValue";
+import { HOME_TYPE_NAMES } from "./format";
 import { useRowKeys } from "./useRowKeys";
 
 const COLUMNS = [
   "price",
   "price_per_m2",
   "owner_cost",
+  "maintenance",
   "living_area",
   "plot_size",
   "rooms",
@@ -70,7 +71,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
               <td>{HOME_TYPE_NAMES[row.home_type]}</td>
               {columns.map((field) => (
                 <td key={field.key} className="number">
-                  <Stated value={row.values[field.key] ?? null} as={(value) => formatValue(field, value)} />
+                  <FieldValue field={field} value={row.values[field.key]} />
                 </td>
               ))}
             </tr>

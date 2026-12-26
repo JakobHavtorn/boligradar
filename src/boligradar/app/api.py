@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_api import search_routes
+from boligradar.app.settings import Settings
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -30,7 +31,7 @@ def is_local_request(host: str, origin: str | None) -> bool:
     return origin is None or urlsplit(origin).netloc.lower() == host.lower()
 
 
-def create_api(database: Database, page_folder: Path = PAGE_FOLDER) -> FastAPI:
+def create_api(database: Database, settings: Settings, page_folder: Path = PAGE_FOLDER) -> FastAPI:
     api = FastAPI(title="Boligradar", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 
     @api.middleware("http")
@@ -39,7 +40,7 @@ def create_api(database: Database, page_folder: Path = PAGE_FOLDER) -> FastAPI:
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(database, HomeStore(database)))
+    api.include_router(search_routes(database, HomeStore(database), settings))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:
