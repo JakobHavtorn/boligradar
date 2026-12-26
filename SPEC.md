@@ -457,6 +457,21 @@ class ListingSource(Protocol):
 - The tool calls `fetch` only for the source's own listings.
 - Parsers take text and return listings, without network access.
 
+### Reading a page
+
+Keep what we can read, and say what we could not. A reader returns facts and problems, so a tolerant reader never hides a broken one.
+
+| Case | What the reader does |
+|---|---|
+| The page does not state a fact | The fact is unknown. No warning. |
+| A part of the page looks changed | Keeps the other facts, and reports the part as a problem |
+| It is not a listing page, or we cannot tell which home it shows | Rejects the page |
+
+- A home that we cannot read in a result list is skipped and reported. It still counts as seen, so it never becomes "gone" for that reason.
+- Compare how often each fact is found, per source and over time. When a fact that most pages had disappears, the site has probably changed. This works for every fact, but it needs some history first.
+
+Until ticket `m2-01` is done, a changed part still rejects the whole page.
+
 ### Combining listings into homes
 
 The same home appears in many sources, so a home has many listings.
@@ -479,7 +494,7 @@ The same home appears in many sources, so a home has many listings.
 3. Send one request at a time per source, with a pause of a few seconds. Use a user agent with the repository URL.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
-6. A page that no longer looks as expected is an error, not "no homes".
+6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
 7. A listing that disappears is "gone", not "sold", unless the page says "sold". A failed source, or one with far fewer homes than usual, never makes homes "gone".
 8. Link to photos and listings. Do not republish them.
 9. Every source has an on/off switch in the settings.
@@ -690,6 +705,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - "Not found": we read the page's fact table, and the value was not there. The text or a photo can still show it.
   - "Needs owner cost": a calculated value names the facts that it lacks.
   - "Not rated": nobody in the household has rated the home.
+  - "Could not be read": the part of the page that holds the value looks changed. This arrives with ticket `m2-01`.
 - **Dense:** 14 px text and tight rows, on a desktop screen first. The layout must still work on a narrow screen.
 - **One chart and one field per value:** the user drags a handle on the chart or types the number. There is no separate slider.
   - Bars show how the homes in the regions spread over the value.
