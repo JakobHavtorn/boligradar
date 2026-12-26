@@ -789,6 +789,10 @@ tbody tr:focus-visible {
 /* What another source says stands on a line of its own, below the value that counts. */
 .other-value {
   display: block;
+  font-weight: 400;
+}
+.lines td .other-value {
+  padding-left: 16px;
 }
 
 .lines {
