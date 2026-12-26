@@ -1,14 +1,15 @@
+import type { Show } from "./api";
+
 /** Where the user is in a list of homes, so that they can come back to it. */
 export interface ListPlace {
   home: number | null;
   /** How many rows the list shows. */
   rows: number;
-  /** Whether the list shows the homes that the limits hide. */
-  hidden: boolean;
+  show: Show;
 }
 
 export const ROWS = 100;
-export const TOP: ListPlace = { home: null, rows: ROWS, hidden: false };
+export const TOP: ListPlace = { home: null, rows: ROWS, show: "matches" };
 
 /** The place with another home, and with enough rows to show it. */
 export const moveTo = (place: ListPlace, home: number, index: number): ListPlace => ({

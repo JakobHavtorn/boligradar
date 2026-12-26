@@ -72,6 +72,15 @@ class RunStore:
             for row in rows
         }
 
+    def has_complete_run(self, source: str, area: Area) -> bool:
+        with self._database.connect() as db:
+            return bool(
+                db.execute(
+                    "SELECT EXISTS (SELECT 1 FROM runs WHERE source = ? AND area = ? AND complete)",
+                    (source, str(area)),
+                ).fetchone()[0]
+            )
+
     def last_found(self, source: str, area: Area) -> int | None:
         """How many homes the last complete result list had."""
         with self._database.connect() as db:

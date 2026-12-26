@@ -5,6 +5,7 @@ import { FieldTable } from "./FieldTable";
 import { FieldValue } from "./FieldValue";
 import { formatDate, HOME_TYPE_NAMES, SOURCE_NAMES, STATUS_NAMES } from "./format";
 import { NoteSection } from "./NoteSection";
+import { NewsTags } from "./NewsTags";
 import type { ListPlace } from "./place";
 import { PriceHistory } from "./PriceHistory";
 import { Ratings } from "./Ratings";
@@ -24,7 +25,7 @@ interface Props {
 
 export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
   const { data: home, error } = useHouse(search.id, id);
-  const { data: evaluation } = useEvaluation(search.id, search.search, place.rows, place.hidden);
+  const { data: evaluation } = useEvaluation(search.id, search.search, place.rows, place.show);
   const order = evaluation?.order ?? [];
   const at = order.indexOf(id);
   const step = (by: number) => {
@@ -87,11 +88,12 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
           {house.postcode} {house.city}, {HOME_TYPE_NAMES[house.home_type].toLowerCase()}
         </p>
       </div>
-      <p className="price">
+      <p className="asking-price">
         {price && <FieldValue field={price} value={house.values.price} />}
         {house.status !== "for_sale" && <small> {STATUS_NAMES[house.status] ?? house.status}</small>}
       </p>
       {house.score && <ScoreBar score={house.score} />}
+      <NewsTags news={house.news} />
       <Failures failures={house.failures} fields={fields} />
       <Seller house={house} />
     </div>

@@ -8,7 +8,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from boligradar.app.collector import Activity, Collector
-from boligradar.app.database import Database
 from boligradar.app.run_store import RunStore
 from boligradar.app.search_store import SearchStore
 from boligradar.model import Area
@@ -46,9 +45,8 @@ class CollectionView(BaseModel):
     areas: list[AreaView]
 
 
-def collection_routes(database: Database, collector: Collector) -> APIRouter:
+def collection_routes(searches: SearchStore, runs: RunStore, collector: Collector) -> APIRouter:
     routes = APIRouter(prefix="/api/collection")
-    searches, runs = SearchStore(database), RunStore(database)
 
     @routes.get("")
     def get_collection() -> CollectionView:

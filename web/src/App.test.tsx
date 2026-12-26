@@ -68,12 +68,40 @@ describe("the list of homes", () => {
 
 it("shows the hidden homes with the reason", async () => {
   const failures = [{ field: "price", op: "<=", limit: 3_000_000, over_by: 250_000 } as const];
-  const { hidden } = fakeApi([search()], [row(1, { failures: [...failures] })]);
+  const { asked } = fakeApi([search()], [row(1, { failures: [...failures] })]);
   const user = show();
   await user.click(await screen.findByRole("button", { name: "Show what the limits hide" }));
   expect(await screen.findByText("1 hidden home")).toBeTruthy();
   expect(screen.getByText("Price is 250.000 kr. over the limit of 3.000.000 kr.")).toBeTruthy();
-  expect(hidden()).toBe(true);
+  expect(asked()).toBe("hidden");
+});
+
+describe("news", () => {
+  it("marks what changed until the user has seen it", async () => {
+    const gone = row(3, { status: "gone", news: [{ kind: "gone", amount: null }] });
+    const { asked } = fakeApi(
+      [search()],
+      [
+        row(1, { news: [{ kind: "new", amount: null }] }),
+        row(2, { news: [{ kind: "price", amount: -150_000 }] }),
+        gone,
+      ],
+    );
+    const user = show();
+    expect(await screen.findByText("3 homes with news since your last visit")).toBeTruthy();
+    expect(screen.getByText("New")).toBeTruthy();
+    expect(screen.getByText("Price down 150.000 kr.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Prøvevej 3, Aarhus C/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show only these" }));
+    expect(await screen.findByText("2 new or changed homes")).toBeTruthy();
+    expect(asked()).toBe("news");
+    await user.click(screen.getByRole("button", { name: "Mark as seen" }));
+    await waitFor(() => {
+      expect(screen.queryByText("New")).toBeNull();
+    });
+    expect(screen.queryByText(/since your last visit/)).toBeNull();
+    expect(asked()).toBe("matches");
+  });
 });
 
 describe("collecting", () => {

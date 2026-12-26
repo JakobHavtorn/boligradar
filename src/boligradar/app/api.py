@@ -11,11 +11,16 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from boligradar.app.assess import Assessor
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.database import Database
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_store import HomeStore
+from boligradar.app.news import NewsDesk
+from boligradar.app.note_store import NoteStore
+from boligradar.app.rating_store import RatingStore
+from boligradar.app.run_store import RunStore
 from boligradar.app.search_api import search_routes
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
@@ -39,9 +44,14 @@ def is_local_request(host: str, origin: str | None) -> bool:
 def create_api(
     database: Database, settings: Settings, collector: Collector, page_folder: Path = PAGE_FOLDER
 ) -> FastAPI:
+    searches, homes = SearchStore(database), HomeStore(database)
+    ratings = RatingStore(database, settings.people)
+    assessor = Assessor(settings, ratings)
+    news = NewsDesk(database, homes, assessor)
+
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
-        collector.collect_due(SearchStore(database).areas())
+        collector.collect_due(searches.areas())
         yield
 
     api = FastAPI(
@@ -52,17 +62,17 @@ def create_api(
         lifespan=collect_at_start,
     )
 
-    homes = HomeStore(database)
-
     @api.middleware("http")
     async def only_local(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_local_request(request.headers.get("host", ""), request.headers.get("origin")):
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(database, homes, settings, collector))
-    api.include_router(home_routes(database, homes, settings))
-    api.include_router(collection_routes(database, collector))
+    api.include_router(search_routes(searches, homes, settings, assessor, news, collector))
+    api.include_router(
+        home_routes(searches, homes, ratings, NoteStore(database), assessor, news, settings.people)
+    )
+    api.include_router(collection_routes(searches, RunStore(database), collector))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:
