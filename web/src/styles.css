@@ -51,6 +51,10 @@ h3 {
   font-weight: 800;
 }
 
+a {
+  color: var(--deep);
+}
+
 small {
   font-size: 12.5px;
   color: var(--mute);
@@ -726,6 +730,128 @@ tbody tr:focus-visible {
   max-width: 1140px;
   margin: 0 auto;
   gap: 18px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 18px 40px;
+}
+
+.columns > div,
+.columns section,
+.house-head {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.columns > div {
+  gap: 24px;
+}
+
+.house .tools .first {
+  margin-inline-end: auto;
+}
+
+.price {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.lines {
+  width: 100%;
+}
+
+.lines th,
+.lines td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  font-size: inherit;
+  vertical-align: top;
+}
+
+.lines th {
+  font-weight: 400;
+  text-align: start;
+}
+
+.lines th small {
+  display: block;
+}
+
+.lines td {
+  font-weight: 700;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.lines tr:hover {
+  background: none;
+}
+
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+}
+
+.stack i {
+  flex-basis: 0;
+  background: var(--deep);
+}
+
+.stack i:nth-child(2) {
+  background: color-mix(in srgb, var(--deep) 55%, var(--land));
+}
+
+.stack i:nth-child(3) {
+  background: var(--brick);
+}
+
+.stack i.hatched {
+  border: 1px solid var(--mute);
+  background: var(--hatch);
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--field, var(--land));
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.questions label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.new-question {
+  display: flex;
+  gap: 6px;
+}
+
+.questions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .facts > div {

@@ -7,6 +7,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
   ["g", "Go to the list of homes"],
   ["↑ ↓ or j k", "Move through the homes"],
   ["Enter", "Open the home"],
+  ["← → or k j", "On the page of a home: the previous or next home"],
   ["↑ ↓", "In a number field: change the number. With Shift: ten steps"],
   ["Esc", "Back to the list"],
   ["?", "Show this list"],

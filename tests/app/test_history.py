@@ -1,0 +1,31 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from boligradar.app.history import Snapshot, price_history, stated_since
+from boligradar.model import ListingFields, Status
+
+
+def snapshot(day, status=Status.FOR_SALE, **fields):
+    return Snapshot(datetime(2026, 1, day, tzinfo=UTC), status, ListingFields(**fields))
+
+
+def test_the_price_history_has_the_first_price_and_each_change():
+    history = price_history(
+        [
+            snapshot(1, price=Decimal(3)),
+            snapshot(2, price=Decimal(3), rooms=4),
+            snapshot(3, price=Decimal(2)),
+            snapshot(4, Status.GONE, price=Decimal(2)),
+        ]
+    )
+    assert [(point.since.day, point.price, point.status) for point in history] == [
+        (1, Decimal(3), Status.FOR_SALE),
+        (3, Decimal(2), Status.FOR_SALE),
+        (4, Decimal(2), Status.GONE),
+    ]
+
+
+def test_a_value_is_as_old_as_its_last_change():
+    snapshots = [snapshot(1, rooms=4), snapshot(2, rooms=5), snapshot(3, rooms=5, floors=1)]
+    assert [stated_since(snapshots, name).day for name in ("rooms", "floors")] == [2, 3]
+    assert stated_since([], "rooms") is None

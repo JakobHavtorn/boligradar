@@ -55,6 +55,8 @@ class Field:
     is_estimate: bool = False
     options: tuple[str, ...] = ()
     """The values of a category, in order."""
+    stored: str | None = None
+    """The listing field behind the value. None for a value that we calculate or that the household gives."""
 
 
 def _stored(name: str) -> Callable[[Subject], Value | None]:
@@ -92,8 +94,11 @@ def _number(
     is_estimate: bool = False,
 ) -> Field:
     """A number that is stored with the home. An estimate is calculated instead, under the same key."""
-    source = read or (_calculated(key) if is_estimate else _stored(key))
-    return Field(key, label, Kind.NUMBER, group, source, unit, Decimal(step), typical, is_estimate)
+    stored = None if read or is_estimate else key
+    read = read or (_calculated(key) if is_estimate else _stored(key))
+    return Field(
+        key, label, Kind.NUMBER, group, read, unit, Decimal(step), typical, is_estimate, stored=stored
+    )
 
 
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
@@ -133,6 +138,7 @@ FIELDS: dict[str, Field] = {
             Group.CONDITION,
             _stored("energy_label"),
             options=_ENERGY_LABELS,
+            stored="energy_label",
         ),
     ]
 }
