@@ -378,6 +378,7 @@ describe("the editor", () => {
     const user = show("/searches/1/edit");
     await user.type(await screen.findByRole("textbox", { name: "We put in" }), "600.000{Enter}");
     expect(box("Interest rate").getByText("From the settings, 1 Jun 2026")).toBeTruthy();
+    expect(box("Tax value of interest").getByText(/above 100.000 kr. \(couple\) a year/)).toBeTruthy();
     const rate = screen.getByRole("textbox", { name: "Interest rate" });
     await user.clear(rate);
     await user.type(rate, "4,125{Enter}");

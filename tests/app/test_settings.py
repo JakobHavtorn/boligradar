@@ -25,6 +25,11 @@ def test_an_edited_rate_counts(tmp_path):
     assert load_settings(tmp_path).maintenance.house_per_m2 == Decimal("120.5")
 
 
+def test_an_older_file_without_the_tax_limit_uses_the_limit_of_a_couple(tmp_path):
+    (tmp_path / SETTINGS_FILE).write_text("[loan]\ntax_rate = 33.6")
+    assert load_settings(tmp_path).loan.tax_deduction == "couple"
+
+
 def test_the_data_folder_can_move(monkeypatch, tmp_path):
     monkeypatch.delenv(DATA_FOLDER_VARIABLE, raising=False)
     repository = Path(__file__).parents[2]

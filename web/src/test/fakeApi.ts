@@ -46,6 +46,7 @@ export const CATALOGUE: Catalogue = {
     interest_rate: 4,
     interest_rate_entered: "2026-06-01",
     tax_rate: 33.6,
+    tax_deduction: "couple",
   },
 };
 

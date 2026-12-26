@@ -84,6 +84,8 @@ export interface LoanDefaults {
   interest_rate: number;
   interest_rate_entered: string | null;
   tax_rate: number;
+  /** Whose yearly limit counts. Above it, the tax value is 8 points lower. */
+  tax_deduction: "one_person" | "couple";
 }
 
 export interface Search {
