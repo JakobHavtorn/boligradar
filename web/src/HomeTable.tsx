@@ -1,55 +1,37 @@
-import { useRef, useState, type KeyboardEvent } from "react";
-
-import type { Home } from "./api";
-import { formatArea, formatKroner, formatNumber, HOME_TYPE_NAMES } from "./format";
-import { useShortcuts } from "./shortcuts";
+import type { Field, Row, Search } from "./api";
+import { formatValue, HOME_TYPE_NAMES } from "./format";
 import { Stated } from "./Unknown";
+import { useRowKeys } from "./useRowKeys";
+
+const COLUMNS = [
+  "price",
+  "price_per_m2",
+  "owner_cost",
+  "living_area",
+  "plot_size",
+  "rooms",
+  "build_year",
+  "energy_label",
+  "days_on_market",
+];
 
 interface Props {
-  homes: Home[];
-  /** The home that gets the focus first, such as the one the user comes back from. */
+  rows: Row[];
+  fields: Map<string, Field>;
+  sort: Search["sort"];
   startAt: number | null;
+  onSort: (sort: Search["sort"]) => void;
   onOpen: (id: number) => void;
 }
 
-/** The list of homes. One row is in the tab order, and the arrow keys move to the others. */
-export function HomeTable({ homes, startAt, onOpen }: Props) {
-  const [current, setCurrent] = useState(startAt);
-  const body = useRef<HTMLTableSectionElement>(null);
-  const position = Math.max(
-    0,
-    homes.findIndex((home) => home.id === current),
+/** All homes with their main fields. A press on a heading sorts by it, and a second press turns the order. */
+export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props) {
+  const { list, itemProps } = useRowKeys<HTMLTableSectionElement>(
+    rows.map((row) => row.id),
+    startAt,
+    onOpen,
   );
-
-  const focusRow = (index: number) => {
-    const row = body.current?.rows[Math.max(0, Math.min(homes.length - 1, index))];
-    row?.focus();
-    row?.scrollIntoView({ block: "nearest" });
-  };
-  const isInside = () => body.current?.contains(document.activeElement) ?? false;
-  const step = (by: number) => {
-    focusRow(isInside() ? position + by : position);
-  };
-  useShortcuts({
-    g: () => {
-      focusRow(position);
-    },
-    j: () => {
-      step(1);
-    },
-    k: () => {
-      step(-1);
-    },
-  });
-
-  const onKeyDown = (event: KeyboardEvent, home: Home) => {
-    if (event.key === "ArrowDown") step(1);
-    else if (event.key === "ArrowUp") step(-1);
-    else if (event.key === "Enter") onOpen(home.id);
-    else return;
-    event.preventDefault();
-  };
-
+  const columns = COLUMNS.flatMap((key) => fields.get(key) ?? []);
   return (
     <div className="scroll">
       <table>
@@ -57,52 +39,50 @@ export function HomeTable({ homes, startAt, onOpen }: Props) {
           <tr>
             <th>Home</th>
             <th>Type</th>
-            <th className="number">Price</th>
-            <th className="number">Area</th>
-            <th className="number">Rooms</th>
+            {columns.map((field) => {
+              const isSorted = sort.field === field.key;
+              const order = sort.descending ? "descending" : "ascending";
+              return (
+                <th key={field.key} className="number" aria-sort={isSorted ? order : undefined}>
+                  <button
+                    onClick={() => {
+                      onSort({ field: field.key, descending: isSorted && !sort.descending });
+                    }}
+                  >
+                    {field.label}
+                    {isSorted && <span aria-hidden="true">{sort.descending ? " ↓" : " ↑"}</span>}
+                  </button>
+                </th>
+              );
+            })}
           </tr>
         </thead>
-        <tbody ref={body}>
-          {homes.map((home, index) => (
-            <tr
-              key={home.id}
-              tabIndex={index === position ? 0 : -1}
-              // The row that the user comes back to keeps its place.
-              ref={(row) => {
-                if (home.id === startAt && !isInside()) row?.focus();
-              }}
-              onFocus={() => {
-                setCurrent(home.id);
-              }}
-              onClick={() => {
-                onOpen(home.id);
-              }}
-              onKeyDown={(event) => {
-                onKeyDown(event, home);
-              }}
-            >
+        <tbody ref={list}>
+          {rows.map((row, index) => (
+            <tr key={row.id} {...itemProps(row.id, index)}>
               <td>
-                <b>{home.street}</b>
+                <b>{row.street}</b>
                 <small>
-                  {home.postcode} {home.city}
+                  {row.postcode} {row.city}
                 </small>
+                <UnknownMarks row={row} />
               </td>
-              <td>{HOME_TYPE_NAMES[home.home_type]}</td>
-              <td className="number">
-                <b>
-                  <Stated value={home.price} as={formatKroner} />
-                </b>
-              </td>
-              <td className="number">
-                <Stated value={home.living_area} as={formatArea} />
-              </td>
-              <td className="number">
-                <Stated value={home.rooms} as={formatNumber} />
-              </td>
+              <td>{HOME_TYPE_NAMES[row.home_type]}</td>
+              {columns.map((field) => (
+                <td key={field.key} className="number">
+                  <Stated value={row.values[field.key] ?? null} as={(value) => formatValue(field, value)} />
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   );
+}
+
+/** Names the limits that we could not check for a home. */
+export function UnknownMarks({ row }: { row: Row }) {
+  if (row.unknown.length === 0) return null;
+  return <small className="unknown-marks">Not known: {row.unknown.join(", ")}</small>;
 }

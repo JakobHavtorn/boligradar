@@ -1,0 +1,24 @@
+import type { Field, Limit, Search } from "./api";
+import { formatValue, HOME_TYPE_NAMES, OP_NAMES } from "./format";
+
+/** The search in a few short parts, for the line above the list. */
+export function sumUp(search: Search, fields: Map<string, Field>): string[] {
+  const types = search.home_types.length
+    ? search.home_types.map((type) => HOME_TYPE_NAMES[type]).join(" or ")
+    : "All types";
+  const regions = search.regions.length
+    ? search.regions.map((region) => region.name).join(" and ")
+    : "every collected region";
+  const limits = search.must.flatMap((limit) => describeLimit(limit, fields) ?? []);
+  return [`${types} in ${regions}`, ...limits];
+}
+
+function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {
+  const field = fields.get(limit.field);
+  const { value } = limit;
+  if (!field || value === null || (Array.isArray(value) && value.length === 0)) return null;
+  const label = field.label.toLowerCase();
+  if (Array.isArray(value)) return `${label} ${OP_NAMES[limit.op]} ${value.join(", ")}`;
+  if (typeof value === "boolean") return `${label}: ${formatValue(field, value).toLowerCase()}`;
+  return `${label} ${OP_NAMES[limit.op]} ${formatValue(field, value)}`;
+}

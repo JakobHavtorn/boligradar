@@ -1,12 +1,48 @@
-import type { HomeType } from "./api";
+import type { Field, HomeType, IfUnknown, Op, Value } from "./api";
 
-const number = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 0 });
+const grouped = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2 });
+const ungrouped = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2, useGrouping: false });
 
-export const formatNumber = (value: number) => number.format(value);
-export const formatKroner = (value: number) => `${number.format(value)} kr.`;
-export const formatArea = (value: number) => `${number.format(value)} m²`;
+/** A number in Danish format. A year has no separators. */
+export const formatNumber = (value: number, unit = "") =>
+  (unit === "year" ? ungrouped : grouped).format(value);
+
+/** The unit to show after a number. A year needs none. */
+export const shownUnit = (unit: string) => (unit === "year" ? "" : unit);
+
+export function formatValue(field: Pick<Field, "unit">, value: Value): string {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "string") return value;
+  return `${formatNumber(value, field.unit)} ${shownUnit(field.unit)}`.trim();
+}
+
+/**
+ * Reads a number as people type it: `3000000`, `3.000.000`, `3 000 000` or `4,5`.
+ * A single point is a decimal point when `decimals` is true, or when it cannot be a thousands separator.
+ */
+export function parseNumber(text: string, decimals = false): number | null {
+  const typed = text.replace(/\s/g, "");
+  const hasThousands =
+    /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(typed) && !(decimals && /^-?\d+\.\d+$/.test(typed));
+  const plain = (hasThousands ? typed.replaceAll(".", "") : typed).replace(",", ".");
+  return /^-?\d+(\.\d+)?$/.test(plain) ? Number(plain) : null;
+}
 
 export const HOME_TYPE_NAMES: Record<HomeType, string> = {
   house: "House",
   terraced_house: "Terraced house",
+};
+
+export const OP_NAMES: Record<Op, string> = {
+  "<=": "at most",
+  ">=": "at least",
+  "=": "exactly",
+  in: "one of",
+  not_in: "none of",
+};
+
+export const IF_UNKNOWN_NAMES: Record<IfUnknown, string> = {
+  flag: "show with a mark",
+  keep: "show",
+  exclude: "hide",
 };

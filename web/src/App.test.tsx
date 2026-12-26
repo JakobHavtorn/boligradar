@@ -1,82 +1,194 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { Home } from "./api";
 import { App } from "./App";
+import { fakeApi, row, search } from "./test/fakeApi";
 
-const home = (id: number, changes: Partial<Home> = {}): Home => ({
-  id,
-  street: `Prøvevej ${id}`,
-  postcode: "8000",
-  city: "Aarhus C",
-  home_type: "house",
-  price: 3_250_000,
-  living_area: 142,
-  rooms: 5,
-  ...changes,
-});
-const HOMES = [home(1), home(2, { rooms: null }), home(3)];
-
-function show(homes = HOMES) {
-  vi.stubGlobal("fetch", (path: string) => {
-    const id = /\/api\/homes\/(\d+)/.exec(path)?.[1];
-    const body = id ? homes.find((one) => one.id === Number(id)) : homes;
-    return Promise.resolve(
-      Response.json(body ?? { detail: "There is no such home." }, { status: body ? 200 : 404 }),
-    );
-  });
+function show(path = "/") {
+  window.history.replaceState(null, "", path);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <App />
     </QueryClientProvider>,
   );
+  return userEvent.setup();
 }
 const focusedRow = () => document.activeElement?.querySelector("b")?.textContent;
+const box = (name: string) => within(screen.getByRole("group", { name }));
 
 describe("the list of homes", () => {
-  beforeEach(async () => {
+  it("shows the fields in Danish number format, and says what is not stated", async () => {
+    fakeApi([search()], [row(1, { unknown: ["Rooms"] })]);
     show();
-    await screen.findByText("3 homes");
-  });
-
-  it("shows the basic fields in Danish number format", () => {
-    const row = screen.getByText("Prøvevej 1").closest("tr");
-    expect(row?.textContent).toContain("3.250.000 kr.");
-    expect(row?.textContent).toContain("142 m²");
-  });
-
-  it("says that a missing value is not stated", () => {
-    expect(screen.getAllByText("not stated")).toHaveLength(1);
+    const home = (await screen.findByText("Prøvevej 1")).closest("tr");
+    expect(home?.textContent).toContain("3.250.000 kr.");
+    expect(home?.textContent).toContain("1972");
+    expect(home?.textContent).toContain("Not known: Rooms");
+    expect(screen.getAllByText("not stated").length).toBeGreaterThan(0);
   });
 
   it("works by keyboard, and comes back to the same home", async () => {
-    const user = userEvent.setup();
+    fakeApi([search()]);
+    const user = show();
+    await screen.findByText("3 homes");
     await user.keyboard("g");
     expect(focusedRow()).toBe("Prøvevej 1");
-    await user.keyboard("{ArrowDown}j{ArrowDown}");
-    expect(focusedRow()).toBe("Prøvevej 3");
-    await user.keyboard("k{Enter}");
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Prøvevej 2");
-    expect(window.location.pathname).toBe("/homes/2");
+    await user.keyboard("{ArrowDown}j{ArrowDown}k{Enter}");
+    await screen.findByRole("heading", { level: 1, name: "Prøvevej 2" });
+    expect(window.location.pathname).toBe("/searches/1/homes/2");
     await user.keyboard("{Escape}");
-    expect(focusedRow()).toBe("Prøvevej 2");
+    await waitFor(() => {
+      expect(focusedRow()).toBe("Prøvevej 2");
+    });
   });
 
-  it("lists the shortcuts", async () => {
-    await userEvent.keyboard("?");
-    expect(screen.getByRole("dialog").textContent).toContain("Move through the homes");
+  it("sorts by a heading, and turns the order on a second press", async () => {
+    const { evaluated } = fakeApi([search()]);
+    const user = show();
+    await user.click(await screen.findByRole("button", { name: "Living area" }));
+    await user.click(screen.getByRole("button", { name: /Living area/ }));
+    await waitFor(() => {
+      expect(evaluated.at(-1)?.sort).toEqual({ field: "living_area", descending: true });
+    });
+  });
+
+  it("sums up the search in one line", async () => {
+    const must = [{ field: "price", op: "<=", value: 5_000_000, if_unknown: "flag" } as const];
+    const regions = [{ name: "East", postcodes: ["8000"], municipalities: [] }];
+    fakeApi([search({ must, regions, home_types: ["house"] })]);
+    show();
+    expect(await screen.findByText("House in East")).toBeTruthy();
+    expect(screen.getByText("price at most 5.000.000 kr.")).toBeTruthy();
   });
 });
 
-it("says so when there are no homes", async () => {
-  show([]);
-  expect(await screen.findByText("There are no homes yet.")).toBeTruthy();
+describe("searches", () => {
+  it("starts with an invitation, and opens the editor for the first search", async () => {
+    const { stored } = fakeApi([]);
+    const user = show();
+    await user.click(await screen.findByRole("button", { name: "New search" }));
+    expect(await screen.findByRole("textbox", { name: "Name of the search" })).toBeTruthy();
+    expect(stored[0]?.search.name).toBe("New search");
+  });
+
+  it("switches by number, and copies under a free name", async () => {
+    const { stored } = fakeApi([search({ name: "A" }), search({ name: "B" })]);
+    const user = show();
+    await screen.findByText("3 homes");
+    await user.keyboard("2");
+    expect(window.location.pathname).toBe("/searches/2");
+    await user.keyboard("e");
+    await user.click(await screen.findByRole("button", { name: "Copy" }));
+    await waitFor(() => {
+      expect(stored.at(-1)?.search.name).toBe("B, copy");
+    });
+    expect(window.location.pathname).toBe("/searches/3/edit");
+  });
+
+  it("deletes after a question", async () => {
+    const { stored } = fakeApi([search({ name: "A" }), search({ name: "B" })]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = show("/searches/2/edit");
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(stored.map((one) => one.search.name)).toEqual(["A"]);
+    });
+  });
+
+  it("imports a search from a file, and refuses another file", async () => {
+    const { stored } = fakeApi([]);
+    const user = show();
+    const input = await screen.findByLabelText("File with a search");
+    await user.upload(input, new File(["not a search"], "notes.json", { type: "application/json" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("notes.json");
+    await user.upload(
+      input,
+      new File([JSON.stringify(search({ name: "Mine" }))], "a.json", { type: "application/json" }),
+    );
+    await waitFor(() => {
+      expect(stored[0]?.search.name).toBe("Mine");
+    });
+  });
+});
+
+describe("the editor", () => {
+  it("adds a limit, puts the focus in its field, and stores the value", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a limit" }), "price");
+    const field = await screen.findByRole("textbox", { name: "Price at most" });
+    expect(document.activeElement).toBe(field);
+    await user.keyboard("4500000{Enter}");
+    expect(await box("Price").findByText("Hides 4")).toBeTruthy();
+    expect(document.activeElement).toBe(field);
+    await waitFor(() => {
+      expect(stored[0]?.search.must[0]?.value).toBe(4_500_000);
+    });
+    await user.selectOptions(box("Price").getByRole("combobox", { name: "2 not known:" }), "exclude");
+    await waitFor(() => {
+      expect(stored[0]?.search.must[0]?.if_unknown).toBe("exclude");
+    });
+  });
+
+  it("reaches the fields of a limit by Tab, and no handles", async () => {
+    fakeApi([search({ must: [{ field: "living_area", op: ">=", value: 100, if_unknown: "flag" }] })]);
+    const user = show("/searches/1/edit");
+    (await screen.findByRole("textbox", { name: "Living area at least" })).focus();
+    await user.tab();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove the limit on Living area");
+  });
+
+  it("limits a category with buttons", async () => {
+    const { stored } = fakeApi([
+      search({ must: [{ field: "energy_label", op: "in", value: null, if_unknown: "flag" }] }),
+    ]);
+    const user = show("/searches/1/edit");
+    await screen.findByRole("button", { name: "Show 3 homes" });
+    await user.click(box("Energy label").getByRole("button", { name: /^C/ }));
+    await user.click(box("Energy label").getByRole("button", { name: /^A/ }));
+    await waitFor(() => {
+      expect(stored[0]?.search.must[0]?.value).toEqual(["A", "C"]);
+    });
+  });
+
+  it("builds a region from postcodes and municipalities", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.click(await screen.findByRole("button", { name: "Add a region" }));
+    const region = box("Region Region 1");
+    await user.type(region.getByRole("textbox", { name: "Postcodes" }), "80{Enter}");
+    expect(region.getByRole("alert").textContent).toContain("80 is not a postcode");
+    await user.clear(region.getByRole("textbox", { name: "Postcodes" }));
+    await user.type(region.getByRole("textbox", { name: "Postcodes" }), "8000 8200{Enter}");
+    await user.selectOptions(region.getByRole("combobox", { name: "Add a municipality" }), "Horsens");
+    await waitFor(() => {
+      expect(stored[0]?.search.regions).toEqual([
+        { name: "Region 1", postcodes: ["8000", "8200"], municipalities: ["615"] },
+      ]);
+    });
+  });
+
+  it("closes with Escape", async () => {
+    fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await screen.findByRole("button", { name: "Show 3 homes" });
+    await user.keyboard("{Escape}");
+    expect(window.location.pathname).toBe("/searches/1");
+  });
+});
+
+it("lists the shortcuts", async () => {
+  fakeApi([search()]);
+  const user = show();
+  await screen.findByText("3 homes");
+  await user.keyboard("?");
+  expect(screen.getByRole("dialog").textContent).toContain("Move through the homes");
 });
 
 it("says so when a home does not exist", async () => {
-  window.history.replaceState(null, "", "/homes/99");
-  show();
+  fakeApi([search()]);
+  show("/searches/1/homes/99");
   expect((await screen.findByRole("alert")).textContent).toContain("There is no such home.");
 });

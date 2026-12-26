@@ -109,6 +109,9 @@ wishes:
 - Fields come from one registry: listing data, register data, facts and calculated values. A new field becomes available for filters, scores, grouping and the page without special code.
 - `if_unknown` is `keep`, `exclude` or `flag`. The default is `flag`: keep the home and say what is unknown.
 - The values above are examples. A new search starts with no limits.
+- A limit without a value is one that the user has not set yet. It rules nothing out.
+- A search without a region covers every collected home.
+- The export file is JSON with the same names as above.
 
 ### Score
 

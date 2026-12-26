@@ -70,6 +70,8 @@ def _collect(sources: list[ListingSource], areas: list[Area], database: Database
 
 
 def _show(progress: Progress) -> None:
+    if not sys.stdout.isatty():
+        return
     pages = f", read {progress.pages_read} of {progress.pages} pages" if progress.pages is not None else ""
     print(f"\r{progress.found} homes{pages}   ", end="", flush=True)
 

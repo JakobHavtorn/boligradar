@@ -1,0 +1,4 @@
+CREATE TABLE searches (
+    id INTEGER PRIMARY KEY,
+    body TEXT NOT NULL
+) STRICT;
