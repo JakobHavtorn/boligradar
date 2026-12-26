@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -134,6 +134,18 @@ describe("collecting", () => {
     await user.keyboard("c");
     expect(await screen.findByText("8000: 12 homes, 3 of 10 pages. Then 1 more region")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Collect now" })).toBeNull();
+  });
+
+  it("shows the homes of a run that ended before the page saw it", async () => {
+    const { collection, evaluated } = fakeApi([search({ regions: [region] })]);
+    const user = show();
+    await screen.findByRole("button", { name: "Collect now" });
+    const before = evaluated.length;
+    collection.areas = [{ ...state, area }];
+    await user.keyboard("c");
+    await waitFor(() => {
+      expect(evaluated.length).toBeGreaterThan(before);
+    });
   });
 });
 
@@ -319,6 +331,24 @@ describe("the editor", () => {
     await user.click(wish.getByRole("button", { name: "Remove the wish for Living area" }));
     await waitFor(() => {
       expect(stored[0]?.search).toMatchObject({ wishes: [], sort: { field: "price" } });
+    });
+  });
+
+  it("keeps both of two changes that follow each other at once", async () => {
+    const { stored } = fakeApi([search()]);
+    show("/searches/1/edit");
+    const cash = await screen.findByRole("textbox", { name: "We put in" });
+    const monthly = await screen.findByRole("textbox", { name: "Per month at most" });
+    const change = (field: HTMLElement, value: string) => {
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    // A browser runs microtasks between two events, but no timer.
+    change(cash, "700000");
+    await Promise.resolve();
+    change(monthly, "20000");
+    await waitFor(() => {
+      expect(stored[0]?.search.budget).toMatchObject({ cash: 700_000, max_monthly_cost: 20_000 });
     });
   });
 

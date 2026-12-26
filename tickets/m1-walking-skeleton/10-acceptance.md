@@ -11,5 +11,5 @@
 - [ ] For ten homes, the stored values are compared by hand with the listing pages
 - [ ] For three homes, the loan payment is compared with a public calculator
 - [ ] The share of homes with a known owner cost is measured, because it decides how urgent the tax estimate is
-- [ ] An automatic end-to-end test covers the same path with invented data
-- [ ] The PR contains no real addresses, budgets or listings
+- [x] An automatic end-to-end test covers the same path with invented data
+- [x] The PR contains no real addresses, budgets or listings
