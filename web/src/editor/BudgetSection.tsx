@@ -123,7 +123,12 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           onChange={(tax_rate) => {
             setLoan({ tax_rate });
           }}
-        />
+        >
+          <small>
+            8 points less above{" "}
+            {defaults.tax_deduction === "couple" ? "100.000 kr. (couple)" : "50.000 kr. (one person)"} a year
+          </small>
+        </PlainBox>
       </div>
     </Section>
   );

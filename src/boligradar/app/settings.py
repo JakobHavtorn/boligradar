@@ -52,9 +52,12 @@ assumed_age = {maintenance.assumed_age}
 type = "{loan.type}"
 term_years = {loan.term_years}
 interest_rate = {loan.interest_rate}
-# The tax value of interest. 33.6 is the default of dk-mortgage-calculator.
-# It is lower for the part of the interest above a yearly limit.
+# The tax value of interest and bidrag, up to a yearly limit. Above the limit it is 8 points lower.
+# 33.6 is close to the average of 2026. Yours depends on your municipality and church tax.
 tax_rate = {loan.tax_rate}
+# "couple": the limit is 100,000 kr. per year, for a married couple. "one_person": it is 50,000 kr.
+# Personskatteloven section 11: https://danskelove.dk/personskatteloven/11
+tax_deduction = "{loan.tax_deduction}"
 interest_rate_entered = {today}
 # Bidrag to the mortgage institution.
 contribution_rate = {loan.contribution_rate}
