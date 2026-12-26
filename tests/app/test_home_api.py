@@ -18,7 +18,7 @@ def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
     assert home["costs"]["monthly_missing"] == ["Owner cost (ejerudgift)"]
     assert home["costs"]["not_counted"] == ["heating"]
     [failure] = home["failures"]
-    assert failure["over_by"] == pytest.approx(home["values"]["loan"] - 2_000_000)
+    assert failure["value"] == home["values"]["loan"]
     assert client.get(f"/api/searches/{search_id}/homes/99").status_code == 404
 
 

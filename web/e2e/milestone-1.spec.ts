@@ -56,7 +56,7 @@ test("two different searches, from the first region to the news of a later run",
   await test.step("a hidden home names the limit", async () => {
     const toggle = page.getByRole("button", { name: "Show what the limits hide" });
     await toggle.click();
-    await expect(page.locator(".failures li").first()).toHaveText(/(over|under) the limit of/);
+    await expect(page.locator(".failures li").first()).toHaveText(/ is .+ (over|under) your limit of/);
     await toggle.click();
   });
 
