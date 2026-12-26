@@ -181,7 +181,7 @@ budget:
   cash: 600000               # what the household puts in
   max_loan: null
   max_monthly_cost: 22000    # the comparable total, see "Monthly cost"
-  if_unknown: flag           # when the monthly cost is unknown
+  if_unknown: flag           # when the loan or the monthly cost is unknown
   loan: {}                   # loan type, term, interest rate, tax rate; defaults come from settings
 ```
 
@@ -191,7 +191,7 @@ loan = price + purchase costs - cash
 
 A price limit is a hard limit under `must`, not part of the budget, so it exists in one place only.
 
-Purchase costs are deed registration, loan costs, lawyer and buyer's survey. Verify the current rates. The house page names the limit that rules out a home, and by how much.
+Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The settings file holds the rates and names their sources. The loan costs depend on the loan, so the tool solves for the loan. A mortgage covers at most 80% of the price, and a bank loan covers the rest. The house page names the limit that rules out a home, and by how much.
 
 ### Monthly cost
 

@@ -1,5 +1,5 @@
 import type { Field, Limit, Search } from "./api";
-import { formatValue, HOME_TYPE_NAMES, OP_NAMES } from "./format";
+import { formatNumber, formatValue, HOME_TYPE_NAMES, OP_NAMES } from "./format";
 
 /** The search in a few short parts, for the line above the list. */
 export function sumUp(search: Search, fields: Map<string, Field>): string[] {
@@ -10,7 +10,13 @@ export function sumUp(search: Search, fields: Map<string, Field>): string[] {
     ? search.regions.map((region) => region.name).join(" and ")
     : "every collected region";
   const limits = search.must.flatMap((limit) => describeLimit(limit, fields) ?? []);
-  return [`${types} in ${regions}`, ...limits];
+  const { cash, max_loan, max_monthly_cost } = search.budget;
+  const budget = [
+    cash && `${formatNumber(cash)} kr. cash`,
+    max_loan && `loan at most ${formatNumber(max_loan)} kr.`,
+    max_monthly_cost && `at most ${formatNumber(max_monthly_cost)} kr. per month`,
+  ].filter((part) => typeof part === "string");
+  return [`${types} in ${regions}`, ...budget, ...limits];
 }
 
 function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {

@@ -11,6 +11,7 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
+    "dk-mortgage-calculator",
     "fastapi>=0.115",
     "httpx2>=2.18.2",
     "platformdirs>=4.3",
@@ -50,6 +51,11 @@ namespace_packages = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
+# The calculator has type hints, but does not declare them.
+module = "boligregner.*"
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
 disallow_untyped_calls = false
@@ -74,3 +80,6 @@ layers = [
     "model",
 ]
 exhaustive = true
+
+[tool.uv.sources]
+dk-mortgage-calculator = { git = "https://github.com/JakobHavtorn/dk-mortgage-calculator", rev = "d869c5275e4bb06a88fb02648227a93fba0498f7" }

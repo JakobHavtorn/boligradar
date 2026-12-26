@@ -7,12 +7,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from boligradar.app.assess import assess
+from boligradar.app.assess import assess, costs_of
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
-from boligradar.app.views import CatalogueView, EvaluationView, HomeView, SearchView
+from boligradar.app.views import CatalogueView, EvaluationView, HouseView, SearchView
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import FIELDS
@@ -34,7 +34,7 @@ def search_routes(database: Database, homes: HomeStore, settings: Settings) -> A
 
     @routes.get("/catalogue")
     def catalogue() -> CatalogueView:
-        return CatalogueView.current()
+        return CatalogueView.current(settings.loan)
 
     @routes.get("/searches")
     def list_searches() -> list[SearchView]:
@@ -55,18 +55,31 @@ def search_routes(database: Database, homes: HomeStore, settings: Settings) -> A
 
     @routes.post("/evaluate")
     def evaluate_search(
-        search: CheckedSearch, rows: Annotated[int, Query(ge=0, le=10_000)] = 100
+        search: CheckedSearch, rows: Annotated[int, Query(ge=0, le=10_000)] = 100, hidden: bool = False
     ) -> EvaluationView:
-        """Apply a search that the user may still be editing, without storing it."""
-        today = date.today()
-        for_sale = [assess(home, settings, today) for home in homes.all() if home.status is Status.FOR_SALE]
-        return EvaluationView.of(evaluate(search, for_sale), rows)
+        """Apply a search that the user may still be editing, without storing it.
 
-    @routes.get("/homes/{home_id}")
-    def get_home(home_id: int) -> HomeView:
-        home = homes.get(home_id)
-        if home is None:
+        With `hidden`, the answer has the homes that the limits rule out, with the reasons.
+        """
+        today = date.today()
+        for_sale = [
+            assess(home, search.budget, settings, today)
+            for home in homes.all()
+            if home.status is Status.FOR_SALE
+        ]
+        return EvaluationView.of(search, evaluate(search, for_sale, hidden=hidden), rows)
+
+    @routes.get("/searches/{search_id}/homes/{home_id}")
+    def get_home(search_id: int, home_id: int) -> HouseView:
+        """A home as this search sees it, because the loan depends on the budget."""
+        search, home = searches.get(search_id), homes.get(home_id)
+        if search is None or home is None:
             raise HTTPException(404, "There is no such home.")
-        return HomeView.of(assess(home, settings, date.today()))
+        today = date.today()
+        return HouseView.with_costs(
+            search,
+            assess(home, search.budget, settings, today),
+            costs_of(home, search.budget, settings, today),
+        )
 
     return routes

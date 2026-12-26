@@ -1,0 +1,222 @@
+import type { Budget, Evaluation, Field, IfUnknown, LoanChoice, LoanDefaults, LoanType } from "../api";
+import { formatDate, LOAN_TYPE_NAMES } from "../format";
+import { Chart, chartRange } from "./Chart";
+import { IfUnknownChoice } from "./IfUnknownChoice";
+import { NumberField } from "./NumberField";
+import { Section } from "./Section";
+
+interface Props {
+  budget: Budget;
+  defaults: LoanDefaults;
+  fields: Map<string, Field>;
+  evaluation: Evaluation | undefined;
+  onChange: (budget: Budget) => void;
+}
+
+/** What the household can pay, in the same boxes as the limits. */
+export function BudgetSection({ budget, defaults, fields, evaluation, onChange }: Props) {
+  const setLoan = (changed: Partial<LoanChoice>) => {
+    onChange({ ...budget, loan: { ...budget.loan, ...changed } });
+  };
+  const loan = budget.loan;
+  const isOwnRate = loan.interest_rate !== null;
+  const entered = isOwnRate ? loan.interest_rate_entered : defaults.interest_rate_entered;
+  return (
+    <Section title="Budget" text="The loan is the price plus purchase costs, minus your cash.">
+      <div className="boxes">
+        <PlainBox
+          label="We put in"
+          value={budget.cash}
+          unit="kr."
+          step={25_000}
+          high={4_000_000}
+          emptyText="0"
+          onChange={(cash) => {
+            onChange({ ...budget, cash });
+          }}
+        />
+        <BudgetLimit
+          label="Loan at most"
+          field={fields.get("loan")}
+          value={budget.max_loan}
+          evaluation={evaluation}
+          ifUnknown={budget.if_unknown}
+          onIfUnknown={(if_unknown) => {
+            onChange({ ...budget, if_unknown });
+          }}
+          onChange={(max_loan) => {
+            onChange({ ...budget, max_loan });
+          }}
+        />
+        <BudgetLimit
+          label="Per month at most"
+          note="without heating"
+          field={fields.get("monthly_cost")}
+          value={budget.max_monthly_cost}
+          evaluation={evaluation}
+          ifUnknown={budget.if_unknown}
+          onIfUnknown={(if_unknown) => {
+            onChange({ ...budget, if_unknown });
+          }}
+          onChange={(max_monthly_cost) => {
+            onChange({ ...budget, max_monthly_cost });
+          }}
+        />
+        <PlainBox
+          label="Interest rate"
+          value={loan.interest_rate ?? defaults.interest_rate}
+          unit="%"
+          step={0.1}
+          high={10}
+          onChange={(rate) => {
+            setLoan({ interest_rate: rate, interest_rate_entered: rate === null ? null : today() });
+          }}
+        >
+          <small>
+            {isOwnRate ? "Entered here" : "From the settings"}
+            {entered && `, ${formatDate(entered)}`}
+          </small>
+          {isOwnRate && (
+            <button
+              className="link"
+              onClick={() => {
+                setLoan({ interest_rate: null, interest_rate_entered: null });
+              }}
+            >
+              Use the settings
+            </button>
+          )}
+        </PlainBox>
+        <PlainBox
+          label="Loan term"
+          value={loan.term_years ?? defaults.term_years}
+          unit="years"
+          step={1}
+          low={1}
+          high={40}
+          onChange={(years) => {
+            setLoan({ term_years: years === null ? null : Math.min(40, Math.max(1, Math.round(years))) });
+          }}
+        >
+          <label className="row">
+            <small>Type</small>
+            <select
+              value={loan.type ?? defaults.type}
+              onChange={(event) => {
+                setLoan({ type: event.target.value as LoanType });
+              }}
+            >
+              {Object.entries(LOAN_TYPE_NAMES).map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </PlainBox>
+        <PlainBox
+          label="Tax value of interest"
+          value={loan.tax_rate ?? defaults.tax_rate}
+          unit="%"
+          step={0.1}
+          high={50}
+          onChange={(tax_rate) => {
+            setLoan({ tax_rate });
+          }}
+        />
+      </div>
+    </Section>
+  );
+}
+
+interface PlainBoxProps {
+  label: string;
+  value: number | null;
+  unit: string;
+  step: number;
+  low?: number;
+  high: number;
+  emptyText?: string;
+  onChange: (value: number | null) => void;
+  children?: React.ReactNode;
+}
+
+/** A value that no homes spread over, so its chart is a plain line. */
+function PlainBox({ label, value, unit, step, low = 0, high, emptyText, onChange, children }: PlainBoxProps) {
+  const change = (next: number | null) => {
+    onChange(next === null ? null : Math.min(next, high * 10));
+  };
+  return (
+    <div className="box" role="group" aria-label={label}>
+      <div className="row">
+        <b>{label}</b>
+        <NumberField
+          label={label}
+          value={value}
+          unit={unit}
+          step={step}
+          emptyText={emptyText}
+          onChange={change}
+        />
+      </div>
+      <Chart
+        low={low}
+        high={high}
+        step={step}
+        handles={[{ value: value ?? 0, at: "bottom", onMove: change }]}
+      />
+      <div className="row effect">{children}</div>
+    </div>
+  );
+}
+
+interface BudgetLimitProps {
+  label: string;
+  note?: string;
+  field: Field | undefined;
+  value: number | null;
+  evaluation: Evaluation | undefined;
+  ifUnknown: IfUnknown;
+  onIfUnknown: (choice: IfUnknown) => void;
+  onChange: (value: number | null) => void;
+}
+
+function BudgetLimit(props: BudgetLimitProps) {
+  const { label, note, field, value, evaluation, ifUnknown, onIfUnknown, onChange } = props;
+  if (!field) return null;
+  const range = chartRange(field, evaluation?.distributions[field.key]);
+  const effect = evaluation?.budget[field.key as "loan" | "monthly_cost"];
+  return (
+    <div className="box" role="group" aria-label={label}>
+      <div className="row">
+        <b>{label}</b>
+        <NumberField
+          label={label}
+          value={value}
+          unit="kr."
+          step={field.step}
+          emptyText="No limit"
+          startAt={range.high}
+          onChange={onChange}
+        />
+      </div>
+      <Chart
+        {...range}
+        step={field.step}
+        strength={(at) => (value === null || at <= value ? 1 : 0)}
+        handles={[{ value, restsAt: "high", at: "bottom", onMove: onChange }]}
+      />
+      <div className="row effect">
+        <small>
+          Hides {effect?.ruled_out ?? 0}
+          {note && `, ${note}`}
+        </small>
+        {effect !== undefined && effect.unknown > 0 && (
+          <IfUnknownChoice count={effect.unknown} value={ifUnknown} onChange={onIfUnknown} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const today = () => new Date().toLocaleDateString("sv-SE");

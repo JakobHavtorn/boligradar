@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import os
 import tomllib
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import platformdirs
 from pydantic import BaseModel, ConfigDict
 
+from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.danbolig import Danbolig
 
@@ -42,6 +44,41 @@ per_year_of_age = {maintenance.per_year_of_age}
 most_for_age = {maintenance.most_for_age}
 # The age to use when the build year is unknown.
 assumed_age = {maintenance.assumed_age}
+
+# The loan that a new search uses. Rates are in percent. A search can change the first four.
+# These are examples, not market rates. Enter the rates of today, and the date.
+[loan]
+# fixed, f5, f3 or f1
+type = "{loan.type}"
+term_years = {loan.term_years}
+interest_rate = {loan.interest_rate}
+# The tax value of interest. 33.6 is the default of dk-mortgage-calculator.
+# It is lower for the part of the interest above a yearly limit.
+tax_rate = {loan.tax_rate}
+interest_rate_entered = {today}
+# Bidrag to the mortgage institution.
+contribution_rate = {loan.contribution_rate}
+# The bank loan covers what the mortgage may not: the part above 80% of the price.
+bank_interest_rate = {loan.bank_interest_rate}
+bank_term_years = {loan.bank_term_years}
+
+# What it costs to buy a home, in kr. and percent.
+[purchase]
+# Tinglysningsafgiftsloven section 4, LBK 307 of 13 March 2025: https://www.retsinformation.dk/api/pdf/247797
+deed_tax_fixed = {purchase.deed_tax_fixed}
+deed_tax_rate = {purchase.deed_tax_rate}
+# Rate from 1 January 2026, per loan. A tax that an earlier owner paid can lower it, and we do not know that.
+# https://skat.dk/erhverv/afgifter-paa-varer-og-ydelser-punktafgifter/nyhedsbrev-afgifter/tinglysningsafgift-ny-afgiftssats-pr-1-januar-2026
+mortgage_tax_fixed = {purchase.mortgage_tax_fixed}
+mortgage_tax_rate = {purchase.mortgage_tax_rate}
+# The rest are prices, so no official source exists. They are the examples of Bolius:
+# https://www.bolius.dk/omkostninger-ved-at-koebe-bolig-18145
+loan_fees = {purchase.loan_fees}
+bank_loan_fee = {purchase.bank_loan_fee}
+# Kurtage and kursskæring, in percent of the mortgage.
+trading_rate = {purchase.trading_rate}
+lawyer = {purchase.lawyer}
+survey = {purchase.survey}
 """
 
 
@@ -57,6 +94,8 @@ class Settings(BaseModel):
     people: list[str] = []
     sources: dict[str, SourceSettings] = {}
     maintenance: MaintenanceRates = MaintenanceRates()
+    loan: LoanTerms = LoanTerms()
+    purchase: PurchaseRates = PurchaseRates()
 
     def is_enabled(self, source: str) -> bool:
         return self.sources.get(source, SourceSettings()).enabled
@@ -76,7 +115,16 @@ def load_settings(folder: Path) -> Settings:
     file = folder / SETTINGS_FILE
     if not file.exists():
         folder.mkdir(parents=True, exist_ok=True)
-        file.write_text(
-            TEMPLATE.format(terms=Danbolig.terms, maintenance=MaintenanceRates()), encoding="utf-8"
-        )
+        file.write_text(_default_text(), encoding="utf-8")
     return Settings.model_validate(tomllib.loads(file.read_text(encoding="utf-8"), parse_float=Decimal))
+
+
+def _default_text() -> str:
+    defaults = Settings()
+    return TEMPLATE.format(
+        terms=Danbolig.terms,
+        maintenance=defaults.maintenance,
+        loan=defaults.loan,
+        purchase=defaults.purchase,
+        today=date.today(),
+    )

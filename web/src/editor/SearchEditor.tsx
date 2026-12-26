@@ -1,17 +1,19 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 
-import type { Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
+import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
 import { HOME_TYPE_NAMES } from "../format";
 import { AddMenu } from "./AddMenu";
+import { BudgetSection } from "./BudgetSection";
 import { downloadSearch } from "./download";
 import { LimitBox } from "./LimitBox";
 import { RegionBox } from "./RegionBox";
+import { Section } from "./Section";
 import { TextField } from "./TextField";
 
 interface Props {
   search: Search;
   fields: Map<string, Field>;
-  municipalities: Record<string, string>;
+  catalogue: Catalogue;
   evaluation: Evaluation | undefined;
   onChange: (search: Search) => void;
   onCopy: () => void;
@@ -20,7 +22,7 @@ interface Props {
 }
 
 export function SearchEditor(props: Props) {
-  const { search, fields, municipalities, evaluation, onChange, onCopy, onDelete, onDone } = props;
+  const { search, fields, catalogue, evaluation, onChange, onCopy, onDelete, onDone } = props;
   const editor = useRef<HTMLElement>(null);
   const focusNext = useRef<string | null>(null);
 
@@ -112,7 +114,7 @@ export function SearchEditor(props: Props) {
             <RegionBox
               key={index}
               region={region}
-              municipalities={municipalities}
+              municipalities={catalogue.municipalities}
               homes={evaluation?.regions[index]}
               isNameFree={(name) =>
                 search.regions.every(
@@ -129,6 +131,16 @@ export function SearchEditor(props: Props) {
           ))}
         </div>
       </Section>
+
+      <BudgetSection
+        budget={search.budget}
+        defaults={catalogue.loan}
+        fields={fields}
+        evaluation={evaluation}
+        onChange={(budget) => {
+          onChange({ ...search, budget });
+        }}
+      />
 
       <Section
         title="Must have"
@@ -175,26 +187,6 @@ export function SearchEditor(props: Props) {
         </div>
       </Section>
     </main>
-  );
-}
-
-interface SectionProps {
-  title: string;
-  text: string;
-  action?: ReactNode;
-  children: ReactNode;
-}
-
-export function Section({ title, text, action, children }: SectionProps) {
-  return (
-    <section aria-label={title}>
-      <div className="band">
-        <h2>{title}</h2>
-        <small>{text}</small>
-        {action}
-      </div>
-      {children}
-    </section>
   );
 }
 
