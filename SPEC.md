@@ -499,7 +499,7 @@ The same home appears in many sources, so a home has many listings.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
-7. A listing that disappears is "gone", not "sold", unless the page says "sold". A failed source, or one with far fewer homes than usual, never makes homes "gone".
+7. A listing that disappears is "gone", not "sold", unless the page says "sold". A home is "gone" when no index shows it any more. A failed source, or one with far fewer homes than usual, never makes homes "gone".
 8. Link to photos and listings. Do not republish them.
 9. Every source has an on/off switch in the settings.
 

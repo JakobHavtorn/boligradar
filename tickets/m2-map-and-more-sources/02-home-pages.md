@@ -1,6 +1,6 @@
 # 02: Read home's own pages
 
-**What to build:** For a home that the chain home sells, the tool reads the page on home.dk. The owner cost, build year, plot size, parking and text then come from there, and the link opens that page. danbolig stays the index that finds the homes.
+**What to build:** For a home that the chain home sells, the tool reads the page on home.dk. The owner cost, build year, plot size, parking and text then come from there, and the link opens that page. danbolig is still the only index that finds homes. A later ticket adds home as the second one.
 
 **Blocked by:** m2-01
 
@@ -49,7 +49,7 @@ Seen on 26 December 2026 on two listing pages, one house and one terraced house.
 - [ ] The page is a second listing of the same home, with its own source, link and values. Nothing from danbolig is overwritten
 - [ ] The home shows the selling agent's value first, then the index's value
 - [ ] When the two disagree on price or living area, the house page shows both with their sources
-- [ ] danbolig decides whether a home is "gone". A page that says "sold" makes it "sold"
+- [ ] A home is "gone" when no index shows it any more. danbolig is the only index today, but the rule must hold for several. A page that is missing or cannot be read never makes a home "gone". A page that says "sold" makes it "sold"
 - [ ] One home with two listings appears once in the list, counts once in the numbers, and gives one "new" and one "changed price" event
 - [ ] The house page links straight to home.dk, instead of a web search and Boligsiden's link
 - [ ] Homes that are already stored get their pages in the next collection, without a first run from scratch
