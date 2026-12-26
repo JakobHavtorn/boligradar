@@ -12,9 +12,11 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
     "fastapi>=0.115",
+    "httpx2>=2.18.2",
     "platformdirs>=4.3",
     "pydantic>=2.10",
     "rapidfuzz>=3.10",
+    "selectolax>=1.0.2",
     "uvicorn>=0.32",
 ]
 
@@ -55,6 +57,7 @@ disallow_incomplete_defs = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 filterwarnings = ["error"]
 

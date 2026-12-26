@@ -1,0 +1,77 @@
+"""Invented answers with the structure that danbolig used on 26 December 2026."""
+
+import json
+
+
+def entry(number=1, **changes):
+    """One home of danbolig's own in a result list."""
+    home = {
+        "address": f"Prøvevej {number}",
+        "city": "Aarhus C",
+        "zipCode": 8000,
+        "type": "Villa",
+        "isDanbolig": True,
+        "isSold": False,
+        "price": 2195000.0,
+        "propertyId": f"055000{number:04}",
+        "brokerId": "055",
+        "url": f"/bolig/aarhus/8000/villa/055000{number:04}-055/",
+        "factsDesktop": [
+            {"name": "Price", "label": "Kontantpris", "value": "2.195.000 kr."},
+            {"name": "LivingAreaM2", "label": "Boligareal", "value": "129 m&sup2;"},
+            {"name": "Rooms", "label": "Rum", "value": "7 rum"},
+            {"name": "EnergyLabel", "label": "Energimærke", "value": "D"},
+        ],
+    }
+    return {"responseType": "property", "data": home | changes}
+
+
+def foreign_entry(number=1, **changes):
+    """One home of another agent, with a link that goes through Boligsiden."""
+    return entry(
+        number,
+        isDanbolig=False,
+        propertyId=f"902000{number:04}hom",
+        brokerId="10013",
+        url=f"https://www.boligsiden.dk/viderestillingekstern/{number}",
+        **changes,
+    )
+
+
+PROMOTION = {"responseType": "promo", "data": {"heading": "Har du råd til denne bolig?"}}
+
+
+def results(*entries, total=None):
+    homes = [one for one in entries if one["responseType"] == "property"]
+    return json.dumps({"totalCount": len(homes) if total is None else total, "data": list(entries)})
+
+
+FACTS = {
+    "Type": "Villa",
+    "Energimærke": "D",
+    "Byggeår": "1937",
+    "Rum": "7",
+    "Bad": "2",
+    "Toilet": "3",
+    "Plan": "2",
+    "Boligareal": "129 m²",
+    "Garage": "24 m²",
+    "Carport": "18,5 m²",
+    "Grundareal": "1.402 m²",
+}
+ECONOMY = {"Kontantpris": "2.195.000 kr.", "Ejerudgift": "2.841 kr."}
+
+
+def _table(title, rows):
+    body = "".join(f"<tr><td>{label}</td>\n<td>{value}</td></tr>" for label, value in rows.items())
+    return f'<table><thead><tr>\n<th colspan="2">{title}</th></tr></thead><tbody>{body}</tbody></table>'
+
+
+def listing_page(facts=FACTS, economy=ECONOMY, text="Et <b>dejligt</b> hus.<br><br>Med garage &amp; have."):
+    blocks = [
+        {"@type": ["product"], "description": text},
+        {"@type": ["RealEstateListing"], "datePosted": "2026-12-08T13:49:50"},
+        {"@type": ["Residence"], "geo": {"latitude": "56.15", "longitude": "10.2"}},
+    ]
+    scripts = "".join(f'<script type="application/ld+json">{json.dumps(block)}</script>' for block in blocks)
+    return f"<html>{scripts}{_table('Boligfakta', facts)}{_table('Økonomi', economy)}</html>"

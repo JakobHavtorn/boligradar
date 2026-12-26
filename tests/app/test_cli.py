@@ -1,13 +1,43 @@
+import pytest
 import uvicorn
+from tests.app.fake_source import FakeSource, listing
 
 from boligradar.app import cli
 from boligradar.app.database import Database
+from boligradar.app.home_store import HomeStore
 from boligradar.app.settings import DATABASE_FILE
+from boligradar.sources.base import SourceBlocked
+
+
+def stored_homes(folder):
+    return HomeStore(Database(folder / DATABASE_FILE)).all()
 
 
 def test_demo_fills_the_database(tmp_path, capsys):
     assert cli.main(["--data", str(tmp_path), "demo", "--count", "5"]) == 0
-    assert len(Database(tmp_path / DATABASE_FILE).homes()) == 5
+    homes = stored_homes(tmp_path)
+    assert len(homes) == 5
+    assert any(home.fields.owner_cost for home in homes)
+
+
+def test_collect_stores_the_homes_of_each_area(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "enabled_sources", lambda settings: [FakeSource(listing(1))])
+    arguments = ["--data", str(tmp_path), "collect", "--postcode", "8000", "--municipality", "aarhus"]
+    assert cli.main(arguments) == 0
+    [home] = stored_homes(tmp_path)
+    assert {str(area) for area in home.areas} == {"postcode:8000", "municipality:751"}
+
+
+def test_collect_reports_a_source_that_refuses(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "enabled_sources", lambda settings: [FakeSource(SourceBlocked("answered 403"))])
+    assert cli.main(["--data", str(tmp_path), "collect", "--postcode", "8000"]) == 1
+    assert "answered 403" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("area", [[], ["--postcode", "80"], ["--municipality", "Atlantis"]])
+def test_collect_needs_a_real_area(tmp_path, area):
+    with pytest.raises(SystemExit):
+        cli.main(["--data", str(tmp_path), "collect", *area])
 
 
 def test_serve_listens_on_localhost_only(tmp_path, monkeypatch):

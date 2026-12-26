@@ -1,0 +1,191 @@
+"""Stores homes, their listings, and what each listing said over time."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterable
+from datetime import UTC, datetime
+
+from boligradar.app.database import Database
+from boligradar.model import (
+    Address,
+    Area,
+    Home,
+    HomeType,
+    ListingDetails,
+    ListingFields,
+    ListingRef,
+    Status,
+)
+
+_SELECT = """
+    SELECT homes.id, homes.street, homes.postcode, homes.city, homes.home_type, listings.source, listings.url,
+           listings.own, listings.agent, listings.status, listings.fields, listings.text,
+           listings.first_seen, listings.updated,
+           (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas
+    FROM homes JOIN listings ON listings.home_id = homes.id
+"""
+
+
+def now() -> datetime:
+    return datetime.now(UTC).replace(microsecond=0)
+
+
+class HomeStore:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def all(self) -> list[Home]:
+        with self._database.connect() as db:
+            return [_home(row) for row in db.execute(f"{_SELECT} ORDER BY homes.id")]
+
+    def get(self, home_id: int) -> Home | None:
+        with self._database.connect() as db:
+            row = db.execute(f"{_SELECT} WHERE homes.id = ?", (home_id,)).fetchone()
+        return _home(row) if row else None
+
+    def save_ref(self, ref: ListingRef, area: Area, at: datetime) -> None:
+        """Store what a result list says about a home. A home that was sold before we knew it is left out."""
+        with self._database.connect() as db:
+            known = db.execute(
+                "SELECT * FROM listings WHERE source = ? AND external_id = ?", (ref.source, ref.external_id)
+            ).fetchone()
+            if known is None and ref.status is Status.SOLD:
+                return
+            listing_id = self._update(db, known, ref, at) if known else self._add(db, ref, at)
+            db.execute(
+                "INSERT OR IGNORE INTO listing_areas (area, listing_id) VALUES (?, ?)",
+                (str(area), listing_id),
+            )
+
+    def _add(self, db: sqlite3.Connection, ref: ListingRef, at: datetime) -> int:
+        home_id = db.execute(
+            "INSERT INTO homes (street, postcode, city, home_type) VALUES (?, ?, ?, ?)", _place(ref)
+        ).lastrowid
+        fields = ref.fields.model_dump_json()
+        listing_id = db.execute(
+            """INSERT INTO listings (home_id, source, external_id, url, own, agent, status, fields,
+                                     list_fields, first_seen, updated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                home_id,
+                ref.source,
+                ref.external_id,
+                ref.url,
+                ref.own,
+                ref.agent,
+                ref.status,
+                fields,
+                fields,
+                at.isoformat(),
+                at.isoformat(),
+            ),
+        ).lastrowid
+        assert listing_id is not None
+        _take_snapshot(db, listing_id, at)
+        return listing_id
+
+    def _update(self, db: sqlite3.Connection, known: sqlite3.Row, ref: ListingRef, at: datetime) -> int:
+        listing_id = int(known["id"])
+        db.execute(
+            "UPDATE homes SET street = ?, postcode = ?, city = ?, home_type = ? WHERE id = ?",
+            (*_place(ref), known["home_id"]),
+        )
+        db.execute(
+            "UPDATE listings SET url = ?, own = ?, agent = ? WHERE id = ?",
+            (ref.url, ref.own, ref.agent, listing_id),
+        )
+        if ListingFields.model_validate_json(known["list_fields"]) != ref.fields:
+            fields = ref.fields.completed_by(ListingFields.model_validate_json(known["fields"]))
+            db.execute(
+                "UPDATE listings SET fields = ?, list_fields = ?, has_details = 0 WHERE id = ?",
+                (fields.model_dump_json(), ref.fields.model_dump_json(), listing_id),
+            )
+        db.execute("UPDATE listings SET status = ? WHERE id = ?", (ref.status, listing_id))
+        _take_snapshot(db, listing_id, at)
+        return listing_id
+
+    def without_details(self, refs: Iterable[ListingRef]) -> list[ListingRef]:
+        """The listings whose own page we have not read since their entry in the result list changed."""
+        with self._database.connect() as db:
+            waiting = {
+                (row["source"], row["external_id"])
+                for row in db.execute(
+                    "SELECT source, external_id FROM listings WHERE own AND NOT has_details AND status = ?",
+                    (Status.FOR_SALE,),
+                )
+            }
+        return [ref for ref in refs if (ref.source, ref.external_id) in waiting]
+
+    def save_details(self, ref: ListingRef, details: ListingDetails, at: datetime) -> None:
+        with self._database.connect() as db:
+            listing_id = db.execute(
+                "SELECT id FROM listings WHERE source = ? AND external_id = ?", (ref.source, ref.external_id)
+            ).fetchone()["id"]
+            fields = details.fields.completed_by(ref.fields)
+            db.execute(
+                "UPDATE listings SET fields = ?, text = ?, has_details = 1 WHERE id = ?",
+                (fields.model_dump_json(), details.text, listing_id),
+            )
+            _take_snapshot(db, listing_id, at)
+
+    def mark_gone(self, source: str, area: Area, seen: set[str], at: datetime) -> int:
+        """Mark the homes for sale in this area that the source no longer shows. Returns how many."""
+        with self._database.connect() as db:
+            rows = db.execute(
+                """SELECT id, external_id FROM listings JOIN listing_areas ON listing_id = id
+                WHERE source = ? AND area = ? AND status = ?""",
+                (source, str(area), Status.FOR_SALE),
+            ).fetchall()
+            gone = [row["id"] for row in rows if row["external_id"] not in seen]
+            for listing_id in gone:
+                db.execute("UPDATE listings SET status = ? WHERE id = ?", (Status.GONE, listing_id))
+                _take_snapshot(db, listing_id, at)
+        return len(gone)
+
+
+def _take_snapshot(db: sqlite3.Connection, listing_id: int, at: datetime) -> None:
+    """Store what the listing says now, if that differs from its last snapshot.
+
+    One run can first read the result list and then the listing's page. That gives one snapshot.
+    """
+    current = db.execute("SELECT status, fields FROM listings WHERE id = ?", (listing_id,)).fetchone()
+    last = db.execute(
+        "SELECT id, taken, status, fields FROM snapshots WHERE listing_id = ? ORDER BY id DESC LIMIT 1",
+        (listing_id,),
+    ).fetchone()
+    if last and (last["status"], last["fields"]) == (current["status"], current["fields"]):
+        return
+    if last and last["taken"] == at.isoformat():
+        db.execute(
+            "UPDATE snapshots SET status = ?, fields = ? WHERE id = ?",
+            (current["status"], current["fields"], last["id"]),
+        )
+    else:
+        db.execute(
+            "INSERT INTO snapshots (listing_id, taken, status, fields) VALUES (?, ?, ?, ?)",
+            (listing_id, at.isoformat(), current["status"], current["fields"]),
+        )
+    db.execute("UPDATE listings SET updated = ? WHERE id = ?", (at.isoformat(), listing_id))
+
+
+def _place(ref: ListingRef) -> tuple[str, str, str, HomeType]:
+    return ref.address.street, ref.address.postcode, ref.address.city, ref.home_type
+
+
+def _home(row: sqlite3.Row) -> Home:
+    return Home(
+        id=row["id"],
+        address=Address(street=row["street"], postcode=row["postcode"], city=row["city"]),
+        home_type=HomeType(row["home_type"]),
+        status=Status(row["status"]),
+        areas=frozenset(Area.parse(area) for area in (row["areas"] or "").split(",") if area),
+        fields=ListingFields.model_validate_json(row["fields"]),
+        source=row["source"],
+        url=row["url"],
+        own=bool(row["own"]),
+        agent=row["agent"],
+        text=row["text"],
+        first_seen=datetime.fromisoformat(row["first_seen"]),
+        updated=datetime.fromisoformat(row["updated"]),
+    )

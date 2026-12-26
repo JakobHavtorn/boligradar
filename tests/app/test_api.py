@@ -1,15 +1,17 @@
 import pytest
 from fastapi.testclient import TestClient
+from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
-from boligradar.app.demo import invented_listings
+from boligradar.app.home_store import HomeStore, now
 
 ADDRESS = "http://localhost:8765"
 
 
 @pytest.fixture
 def client(database, tmp_path):
-    database.save_listings(invented_listings(3))
+    for number in range(1, 4):
+        HomeStore(database).save_ref(listing(number), AREA, now())
     page = tmp_path / "page"
     (page / "assets").mkdir(parents=True)
     (page / "index.html").write_text("<title>Boligradar</title>")
