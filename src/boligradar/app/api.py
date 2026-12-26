@@ -11,7 +11,9 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.database import Database
+from boligradar.app.home_store import HomeStore
 from boligradar.app.views import HomeView
+from boligradar.model import Status
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -32,6 +34,8 @@ def is_local_request(host: str, origin: str | None) -> bool:
 def create_api(database: Database, page_folder: Path = PAGE_FOLDER) -> FastAPI:
     api = FastAPI(title="Boligradar", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 
+    homes = HomeStore(database)
+
     @api.middleware("http")
     async def only_local(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_local_request(request.headers.get("host", ""), request.headers.get("origin")):
@@ -40,11 +44,11 @@ def create_api(database: Database, page_folder: Path = PAGE_FOLDER) -> FastAPI:
 
     @api.get("/api/homes")
     def list_homes() -> list[HomeView]:
-        return [HomeView.of(home) for home in database.homes()]
+        return [HomeView.of(home) for home in homes.all() if home.status is Status.FOR_SALE]
 
     @api.get("/api/homes/{home_id}")
     def get_home(home_id: int) -> HomeView:
-        home = database.home(home_id)
+        home = homes.get(home_id)
         if home is None:
             raise HTTPException(404, "There is no such home.")
         return HomeView.of(home)
