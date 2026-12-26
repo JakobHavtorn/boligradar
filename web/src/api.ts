@@ -25,6 +25,7 @@ export interface Field {
 export interface Catalogue {
   fields: Field[];
   municipalities: Record<string, string>;
+  loan: LoanDefaults;
 }
 
 export interface Region {
@@ -41,11 +42,41 @@ export interface Limit {
   if_unknown: IfUnknown;
 }
 
+export type LoanType = "fixed" | "f5" | "f3" | "f1";
+
+/** What a search changes in the loan. `null` means the value from the settings. */
+export interface LoanChoice {
+  type: LoanType | null;
+  term_years: number | null;
+  /** Percent per year. */
+  interest_rate: number | null;
+  interest_rate_entered: string | null;
+  tax_rate: number | null;
+}
+
+export interface Budget {
+  cash: number | null;
+  max_loan: number | null;
+  max_monthly_cost: number | null;
+  if_unknown: IfUnknown;
+  loan: LoanChoice;
+}
+
+/** The loan from the settings. */
+export interface LoanDefaults {
+  type: LoanType;
+  term_years: number;
+  interest_rate: number;
+  interest_rate_entered: string | null;
+  tax_rate: number;
+}
+
 export interface Search {
   name: string;
   regions: Region[];
   home_types: HomeType[];
   must: Limit[];
+  budget: Budget;
   sort: { field: string; descending: boolean };
 }
 
@@ -64,9 +95,46 @@ export interface Home {
   values: Record<string, Value | null>;
 }
 
+/** A limit that hides a home. */
+export interface Failure {
+  field: string;
+  op: Op;
+  limit: Limit["value"];
+  over_by: number | null;
+}
+
 export interface Row extends Home {
   /** Labels of the limited fields that are unknown for this home. */
   unknown: string[];
+  failures: Failure[];
+}
+
+export interface Amount {
+  label: string;
+  amount: number | null;
+  is_estimate: boolean;
+}
+
+/** What a home costs with the budget of one search. */
+export interface Costs {
+  monthly: Amount[];
+  monthly_total: number | null;
+  monthly_known: number;
+  monthly_missing: string[];
+  not_counted: string[];
+  purchase: Amount[];
+  mortgage: number | null;
+  bank_loan: number | null;
+}
+
+export interface House extends Home {
+  failures: Failure[];
+  costs: Costs;
+}
+
+export interface LimitEffect {
+  ruled_out: number;
+  unknown: number;
 }
 
 export interface Distribution {
@@ -81,7 +149,8 @@ export interface Evaluation {
   order: number[];
   rows: Row[];
   regions: number[];
-  limits: { ruled_out: number; unknown: number }[];
+  limits: LimitEffect[];
+  budget: Record<"loan" | "monthly_cost", LimitEffect>;
   distributions: Record<string, Distribution>;
 }
 
@@ -115,14 +184,18 @@ export const useCatalogue = () =>
     staleTime: Infinity,
   });
 
-export const useHome = (id: number) =>
-  useQuery({ queryKey: ["home", id], queryFn: () => send<Home>(`/api/homes/${id}`) });
+/** A home as one search sees it. */
+export const useHouse = (search: number, home: number) =>
+  useQuery({
+    queryKey: ["house", search, home],
+    queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
+  });
 
 /** The homes for a search. While a new answer is on its way, the old one stays. */
-export const useEvaluation = (search: Search, rows: number) =>
+export const useEvaluation = (search: Search, rows: number, hidden: boolean) =>
   useQuery({
-    queryKey: ["evaluation", search, rows],
-    queryFn: () => send<Evaluation>(`/api/evaluate?rows=${rows}`, "POST", search),
+    queryKey: ["evaluation", search, rows, hidden],
+    queryFn: () => send<Evaluation>(`/api/evaluate?rows=${rows}&hidden=${hidden}`, "POST", search),
     placeholderData: keepPreviousData,
     gcTime: 10_000,
   });

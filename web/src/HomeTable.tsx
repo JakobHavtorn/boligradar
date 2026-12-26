@@ -1,13 +1,13 @@
 import type { Field, Row, Search } from "./api";
+import { Failures } from "./Failures";
 import { FieldValue } from "./FieldValue";
 import { HOME_TYPE_NAMES } from "./format";
 import { useRowKeys } from "./useRowKeys";
 
 const COLUMNS = [
   "price",
+  "monthly_cost",
   "price_per_m2",
-  "owner_cost",
-  "maintenance",
   "living_area",
   "plot_size",
   "rooms",
@@ -67,6 +67,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
                   {row.postcode} {row.city}
                 </small>
                 <UnknownMarks row={row} />
+                <Failures failures={row.failures} fields={fields} />
               </td>
               <td>{HOME_TYPE_NAMES[row.home_type]}</td>
               {columns.map((field) => (

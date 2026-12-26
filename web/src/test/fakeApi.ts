@@ -20,6 +20,12 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
 export const CATALOGUE: Catalogue = {
   fields: [
     number("price", "Price", { group: "costs", unit: "kr.", step: 50_000, high: 8_000_000 }),
+    number("monthly_cost", "Monthly cost without heating", {
+      group: "costs",
+      unit: "kr./month",
+      is_estimate: true,
+    }),
+    number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
     number("living_area", "Living area"),
     number("maintenance", "Maintenance", { group: "costs", unit: "kr./month", is_estimate: true }),
     number("build_year", "Build year", { group: "condition", unit: "year" }),
@@ -31,6 +37,13 @@ export const CATALOGUE: Catalogue = {
     }),
   ],
   municipalities: { "751": "Aarhus", "615": "Horsens" },
+  loan: {
+    type: "fixed",
+    term_years: 30,
+    interest_rate: 4,
+    interest_rate_entered: "2026-06-01",
+    tax_rate: 33.6,
+  },
 };
 
 export const search = (changes: Partial<Search> = {}): Search => ({
@@ -38,6 +51,13 @@ export const search = (changes: Partial<Search> = {}): Search => ({
   regions: [],
   home_types: [],
   must: [],
+  budget: {
+    cash: null,
+    max_loan: null,
+    max_monthly_cost: null,
+    if_unknown: "flag",
+    loan: { type: null, term_years: null, interest_rate: null, interest_rate_entered: null, tax_rate: null },
+  },
   sort: { field: "price", descending: false },
   ...changes,
 });
@@ -48,8 +68,15 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   postcode: "8000",
   city: "Aarhus C",
   home_type: "house",
-  values: { price: 3_250_000, living_area: 142, maintenance: 1650.4, build_year: 1972, energy_label: null },
+  values: {
+    price: 3_250_000,
+    living_area: 142,
+    monthly_cost: 16_450.4,
+    build_year: 1972,
+    energy_label: null,
+  },
   unknown: [],
+  failures: [],
   ...changes,
 });
 
@@ -57,16 +84,18 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
 export function fakeApi(searches: Search[], rows: Row[] = [row(1), row(2), row(3)]) {
   const stored: StoredSearch[] = searches.map((one, index) => ({ id: index + 1, search: one }));
   const evaluated: Search[] = [];
+  let showsHidden = false;
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
     if (path === "/api/catalogue") return [200, CATALOGUE];
-    if (path.startsWith("/api/homes/")) {
+    if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === id);
       return home ? [200, home] : [404, { detail: "There is no such home." }];
     }
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
+      showsHidden = path.includes("hidden=true");
       return [200, evaluationOf(body, rows)];
     }
     if (method === "POST") {
@@ -84,7 +113,7 @@ export function fakeApi(searches: Search[], rows: Row[] = [row(1), row(2), row(3
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated };
+  return { stored, evaluated, hidden: () => showsHidden };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {
@@ -94,6 +123,7 @@ function evaluationOf(body: Search, rows: Row[]): Evaluation {
     order: rows.map((one) => one.id),
     rows,
     regions: body.regions.map(() => 1),
+    budget: { loan: { ruled_out: 1, unknown: 0 }, monthly_cost: { ruled_out: 5, unknown: 2 } },
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
     distributions: Object.fromEntries(body.must.map((limit) => [limit.field, spread])),
   };

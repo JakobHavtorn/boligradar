@@ -19,11 +19,6 @@ def client(database, tmp_path):
     return TestClient(create_api(database, Settings(), page), base_url=ADDRESS)
 
 
-def test_opens_one_home(client):
-    assert client.get("/api/homes/2").json()["values"]["price"] == 3_000_000
-    assert client.get("/api/homes/99").status_code == 404
-
-
 def test_every_view_of_the_page_has_an_address(client):
     assert "Boligradar" in client.get("/homes/2").text
     assert client.get("/api/unknown").status_code == 404

@@ -87,7 +87,8 @@ export function App() {
       {searches && searches.length > 0 && !chosen && <Alert>There is no such search.</Alert>}
       {chosen && catalogue && route.view === "home" && (
         <HomePage
-          key={route.home}
+          key={`${chosen.id}/${route.home}`}
+          search={chosen.id}
           id={route.home}
           fields={fields}
           onBack={() => {
@@ -100,7 +101,7 @@ export function App() {
           key={chosen.id}
           search={chosen.search}
           fields={fields}
-          municipalities={catalogue.municipalities}
+          catalogue={catalogue}
           isEditing={route.view === "edit"}
           startAt={lastOpened}
           onChange={(search) => {

@@ -1,4 +1,4 @@
-import type { Field, HomeType, IfUnknown, Op, Value } from "./api";
+import type { Field, HomeType, IfUnknown, LoanType, Op, Value } from "./api";
 
 const grouped = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2 });
 const ungrouped = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2, useGrouping: false });
@@ -40,6 +40,17 @@ export const OP_NAMES: Record<Op, string> = {
   in: "one of",
   not_in: "none of",
 };
+
+export const LOAN_TYPE_NAMES: Record<LoanType, string> = {
+  fixed: "Fixed rate",
+  f5: "F5",
+  f3: "F3",
+  f1: "F1",
+};
+
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+export const formatDate = (date: string) => day.format(new Date(date));
 
 export const IF_UNKNOWN_NAMES: Record<IfUnknown, string> = {
   flag: "show with a mark",

@@ -4,10 +4,10 @@ from decimal import Decimal
 import pytest
 from tests.homes import ids, subject
 
-from boligradar.model import HomeType
-from boligradar.search.evaluate import evaluate
+from boligradar.model import HomeType, IfUnknown
+from boligradar.search.evaluate import evaluate, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind
-from boligradar.search.search import IfUnknown, Limit, Op, Region, Search, Sort
+from boligradar.search.search import Limit, Op, Region, Search, Sort
 
 
 def search(*limits, **changes):
@@ -64,7 +64,7 @@ def test_an_unknown_value_follows_the_users_choice(if_unknown, passing, flagged)
 def test_each_limit_counts_the_homes_that_it_alone_rules_out():
     homes = [subject(1, rooms=2, price=9), subject(2, rooms=2, price=1), subject(3, rooms=5, price=1)]
     result = evaluate(search(limit("rooms", Op.AT_LEAST, 4), limit("price", Op.AT_MOST, 5)), homes)
-    assert [effect.ruled_out for effect in result.limits] == [2, 1]
+    assert [effect.ruled_out for effect in result.limits[:2]] == [2, 1]
     assert ids(result) == [3]
 
 
@@ -117,3 +117,52 @@ def test_the_chart_of_a_category_has_one_bar_per_option():
     homes = [subject(1, energy_label="A2020"), subject(2, energy_label="G"), subject(3, energy_label="G")]
     chart = evaluate(search(limit("energy_label", Op.IN, ["G"])), homes).distributions["energy_label"]
     assert (chart.counts[0], chart.counts[-1]) == (1, 2)
+
+
+def costing(number, monthly=None, loan=None, at_least=None):
+    known = {"monthly_cost": Decimal(at_least)} if at_least else {}
+    values = {"monthly_cost": monthly, "loan": loan}
+    return subject(
+        number,
+        calculated={key: None if value is None else Decimal(value) for key, value in values.items()},
+        at_least=known,
+    )
+
+
+@pytest.mark.parametrize(
+    ("budget", "passing"),
+    [
+        ({}, [1, 2, 3, 4]),
+        ({"max_loan": 2_000}, [1, 3, 4]),
+        ({"max_monthly_cost": 20}, [1, 3]),
+        ({"max_monthly_cost": 20, "max_loan": 500}, [3]),
+        ({"max_monthly_cost": 20, "if_unknown": "exclude"}, [1]),
+    ],
+)
+def test_the_budget_hides_homes_over_a_limit(budget, passing):
+    homes = [
+        costing(1, monthly=10, loan=1_000),
+        costing(2, monthly=30, loan=3_000),
+        costing(3, at_least=15),
+        costing(4, at_least=25),
+    ]
+    assert ids(evaluate(search(budget=budget), homes)) == passing
+
+
+def test_a_hidden_home_says_which_limit_and_by_how_much():
+    wanted = search(limit("rooms", Op.AT_LEAST, 5), budget={"max_monthly_cost": 20})
+    home = costing(1, at_least=25)
+    assert ids(evaluate(wanted, [home], hidden=True)) == [1]
+    [failure] = failures(wanted, home)
+    assert (failure.limit.field, failure.over_by) == ("monthly_cost", Decimal(5))
+
+
+def test_an_unknown_value_that_hides_a_home_has_no_distance():
+    wanted = search(budget={"max_monthly_cost": 20, "if_unknown": IfUnknown.EXCLUDE})
+    [failure] = failures(wanted, costing(1, at_least=15))
+    assert failure.over_by is None
+
+
+def test_a_number_below_its_limit_gives_the_distance_too():
+    [failure] = failures(search(limit("rooms", Op.AT_LEAST, 5)), subject(1, rooms=3))
+    assert failure.over_by == Decimal(2)

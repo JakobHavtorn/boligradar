@@ -1,7 +1,9 @@
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 from boligradar.app.settings import DATA_FOLDER_VARIABLE, SETTINGS_FILE, data_folder, load_settings
+from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 
 
@@ -14,6 +16,8 @@ def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
 
 def test_the_file_and_the_program_have_the_same_defaults(tmp_path):
     assert load_settings(tmp_path).maintenance == MaintenanceRates()
+    assert load_settings(tmp_path).purchase == PurchaseRates()
+    assert load_settings(tmp_path).loan == LoanTerms(interest_rate_entered=date.today())
 
 
 def test_an_edited_rate_counts(tmp_path):
