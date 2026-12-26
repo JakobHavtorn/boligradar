@@ -1,14 +1,11 @@
-"""Facts that Claude extracts from a listing, and the check that its quotes are real.
-
-Requires Python 3.12+, pydantic 2 and rapidfuzz.
-"""
+"""Facts that a model extracts from a listing, and the check that its quotes are real."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
 from collections.abc import Iterator
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 from rapidfuzz.distance import Levenshtein
@@ -66,6 +63,12 @@ class HomeExtraction(Strict):
     covered_parking: list[CoveredParking]
     red_flags: list[Fact[str]]
     questions_for_agent: list[str]
+
+    @model_validator(mode="after")
+    def parking_agrees(self) -> HomeExtraction:
+        if self.has_covered_parking.value is False and self.covered_parking:
+            raise ValueError("a home without covered parking cannot list a garage or carport")
+        return self
 
 
 # --- Quote check ---------------------------------------------------------------
@@ -127,7 +130,7 @@ def closest_quotes(quote: str, source_text: str, k: int = 3) -> list[Candidate]:
     return [Candidate(text=source_text[s:e], similarity=round(score, 3)) for score, s, e in picked]
 
 
-def iter_facts(node: object, path: str = "") -> Iterator[tuple[str, Fact]]:
+def iter_facts(node: object, path: str = "") -> Iterator[tuple[str, Fact[Any]]]:
     if isinstance(node, Fact):
         yield path, node
     elif isinstance(node, BaseModel):
@@ -141,7 +144,7 @@ def iter_facts(node: object, path: str = "") -> Iterator[tuple[str, Fact]]:
 def check_quotes(extraction: HomeExtraction, sources: dict[str, str]) -> list[Rejection]:
     rejected = []
     for path, fact in iter_facts(extraction):
-        if fact.value is None or fact.source == "photo":
+        if fact.value is None or fact.source == "photo" or fact.source is None or fact.quote is None:
             continue
         text = sources.get(fact.source, "")
         if not quote_exists(fact.quote, text):
@@ -168,6 +171,14 @@ def retry_prompt(rejections: list[Rejection]) -> str:
         "so do not pick one just because it matches.",
     ]
     for r in rejections:
-        lines += ["", f"Fact: {r.path}", f"Value: {r.value!r}", f"Source: {r.source}", f"Failed quote: {r.failed_quote!r}"]
-        lines += [f"Similar ({c.similarity:.0%}): {c.text!r}" for c in r.closest] or ["Similar: none, the source is empty"]
+        lines += [
+            "",
+            f"Fact: {r.path}",
+            f"Value: {r.value!r}",
+            f"Source: {r.source}",
+            f"Failed quote: {r.failed_quote!r}",
+        ]
+        lines += [f"Similar ({c.similarity:.0%}): {c.text!r}" for c in r.closest] or [
+            "Similar: none, the source is empty"
+        ]
     return "\n".join(lines)

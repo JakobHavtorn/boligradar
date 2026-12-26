@@ -28,8 +28,27 @@ Use exactly this branch name, because a claim needs a fixed name. Do not add an 
 
 ## Commands
 
-Ticket `m1-01` adds the project setup and replaces this section. Until then, run the sample tests:
+Set up once in each worktree. This needs [uv](https://docs.astral.sh/uv/) and Node 24 or newer:
 
 ```bash
-uv run --no-project --python 3.12 --with pydantic --with rapidfuzz --with pytest python -m pytest -q
+uv sync
+npm --prefix web ci
 ```
+
+Run the tool with invented homes, in a data folder of its own:
+
+```bash
+npm --prefix web run build
+uv run boligradar --data .data demo
+uv run boligradar --data .data serve      # http://localhost:8765
+npm --prefix web run dev                  # optional: the page with live reload, next to `serve`
+```
+
+Check everything that CI checks:
+
+```bash
+uv run ruff format --check && uv run ruff check && uv run mypy && uv run lint-imports && uv run pytest
+npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test
+```
+
+To change the database, add the next numbered file in `src/boligradar/app/migrations/`. Never change a migration that is on `main`.

@@ -3,7 +3,14 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from facts import Fact, HomeExtraction, check_quotes, closest_quotes, quote_exists, retry_prompt
+from boligradar.extraction.facts import (
+    Fact,
+    HomeExtraction,
+    check_quotes,
+    closest_quotes,
+    quote_exists,
+    retry_prompt,
+)
 
 # Invented listing text.
 LISTING = """Villa fra 1934 i god stand. Taget er udskiftet i 2023, og køkkenet er fra 2019.
@@ -99,3 +106,12 @@ def test_value_and_evidence_must_agree(data):
 
 def test_json_schema_can_be_exported():
     json.dumps(HomeExtraction.model_json_schema())
+
+
+def test_no_covered_parking_excludes_a_garage():
+    with pytest.raises(ValidationError, match="cannot list a garage"):
+        extraction(has_covered_parking=fact(False, "en integreret garage"))
+
+
+def test_no_covered_parking_is_fine_without_a_garage():
+    assert extraction(has_covered_parking=fact(False, "en integreret garage"), covered_parking=[])
