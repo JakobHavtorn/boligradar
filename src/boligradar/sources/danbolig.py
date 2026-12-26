@@ -19,10 +19,12 @@ from boligradar.model import (
     Address,
     Area,
     AreaKind,
+    CoveredParking,
     HomeType,
     ListingDetails,
     ListingFields,
     ListingRef,
+    ParkingKind,
     Status,
 )
 from boligradar.sources.base import PageChanged, SourceError, TermsCheck
@@ -32,6 +34,7 @@ SITE = "https://danbolig.dk"
 _SEARCH = "/api/v1/properties/list"
 _FILTERS = {AreaKind.POSTCODE: "ZipcodeString", AreaKind.MUNICIPALITY: "District"}
 _HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
+_PARKING = {"Garage": ParkingKind.GARAGE, "Carport": ParkingKind.CARPORT}
 # The end of another agent's case number names its chain. Only endings that we have seen are here.
 _AGENTS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
 _ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
@@ -137,7 +140,8 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
 def parse_listing(text: str) -> ListingDetails:
     page = "danbolig's listing page"
     tree = LexborHTMLParser(text)
-    facts = _table(tree, "Boligfakta", page)
+    rows = _table(tree, "Boligfakta", page)
+    facts = dict(rows)
     economy = _economy(tree, text, page)
     linked = _linked_data(tree, page)
     place = _need(linked, "Residence", page).get("geo", {})
@@ -155,8 +159,7 @@ def parse_listing(text: str) -> ListingDetails:
             floors=_whole(facts.get("Plan")),
             build_year=_whole(facts.get("Byggeår")),
             energy_label=_energy_label(facts.get("Energimærke")),
-            garage_area=_number(facts.get("Garage")),
-            carport_area=_number(facts.get("Carport")),
+            covered_parking=_covered_parking(rows),
             latitude=_coordinate(place.get("latitude")),
             longitude=_coordinate(place.get("longitude")),
             posted=datetime.fromisoformat(posted).date() if posted else None,
@@ -184,7 +187,7 @@ def _need(data: dict[str, Any], key: str, page: str) -> Any:
 def _economy(tree: LexborHTMLParser, text: str, page: str) -> dict[str, str]:
     """The economy table. It is empty for a home whose page states no economy, which danbolig allows."""
     try:
-        economy = _table(tree, "Økonomi", page)
+        economy = dict(_table(tree, "Økonomi", page))
     except PageChanged:
         if _ECONOMY_LABEL.search(text) or _shows_amounts(tree):
             raise
@@ -204,13 +207,23 @@ def _shows_amounts(tree: LexborHTMLParser) -> bool:
     return any(_AMOUNT.search(place.text(separator=" ")) for place in places)
 
 
-def _table(tree: LexborHTMLParser, title: str, page: str) -> dict[str, str]:
-    """The rows of the fact table with this title, as label and value."""
+def _covered_parking(rows: list[tuple[str, str]]) -> tuple[CoveredParking, ...] | None:
+    """Each garage and carport has a row of its own, so a label can occur more than once."""
+    found = [
+        CoveredParking(kind=_PARKING[label], area=_number(value))
+        for label, value in rows
+        if label in _PARKING and value.lower() != "nej"
+    ]
+    return tuple(found) or None
+
+
+def _table(tree: LexborHTMLParser, title: str, page: str) -> list[tuple[str, str]]:
+    """The rows of the fact table with this title, as label and value. A label can occur more than once."""
     for table in tree.css("table"):
         heading = table.css_first("th")
         if heading and heading.text(strip=True) == title:
             rows = [[cell.text(strip=True) for cell in row.css("td")] for row in table.css("tr")]
-            return {row[0]: row[1] for row in rows if len(row) == 2}
+            return [(row[0], row[1]) for row in rows if len(row) == 2]
     raise PageChanged(page, f'the table "{title}"')
 
 

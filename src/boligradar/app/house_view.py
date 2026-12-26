@@ -12,7 +12,7 @@ from boligradar.app.history import Change, Snapshot, price_history, stated_since
 from boligradar.app.note_store import Notes
 from boligradar.app.views import ChangeView, FailureView, HomeView, ScoreView
 from boligradar.costs.monthly import NOT_COUNTED
-from boligradar.model import Status
+from boligradar.model import ParkingKind, Status
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
 from boligradar.search.score import Score
@@ -134,7 +134,13 @@ class ListingView(BaseModel):
     first_seen: datetime
 
 
+class ParkingView(BaseModel):
+    kind: ParkingKind
+    area: float | None
+
+
 class HouseView(HomeView):
+    covered_parking: list[ParkingView]  # each garage and carport that the listing states
     score: ScoreView | None
     score_groups: list[GroupScoreView]
     ratings: dict[str, int | None]  # By person. None means "not rated".
@@ -161,6 +167,10 @@ class HouseView(HomeView):
         score, home = score_of(search, subject), subject.home
         return cls(
             **HomeView.of(subject).model_dump(),
+            covered_parking=[
+                ParkingView(kind=one.kind, area=None if one.area is None else float(one.area))
+                for one in home.fields.covered_parking or ()
+            ],
             score=ScoreView.of(score),
             score_groups=_by_group(score),
             ratings=ratings,
@@ -177,9 +187,9 @@ class HouseView(HomeView):
             stated_since={
                 key: since
                 for key, field in FIELDS.items()
-                if field.stored
-                and getattr(home.fields, field.stored) is not None
-                and (since := stated_since(snapshots, field.stored))
+                if field.stated
+                and field.stated(home.fields) is not None
+                and (since := stated_since(snapshots, field.stated))
             },
             prices=[PriceView(**point._asdict()) for point in price_history(snapshots)],
             notes=notes,

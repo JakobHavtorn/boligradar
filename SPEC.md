@@ -353,7 +353,8 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 
 ### Garage and carport
 
-- `covered_parking` is a list, because a home can have both a garage and a carport.
+- `covered_parking` is a list, because a home can have several garages and carports. A search counts the total area of each kind.
+- The listing's fields fill `CoveredParking` in `model.py` (kind and area). The model fills `CoveredParking` in `facts.py` (enclosure, cars, placement, EV charger). **Milestone 5 combines them:** one list, where each garage has its area from the fields and the rest from the model. It must decide how to match the two when a home has several.
 - `enclosure`: closed (garage) or open (carport).
 - `placement`: integrated (inside the house), attached (shares a wall) or freestanding.
 - `has_covered_parking` is false only if a source says there is none. If no source mentions it, the value is null.
@@ -744,7 +745,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
 | 3 | **Public registers** | Buildings, plans, soil, valuations, tax estimate, heating estimate | + holiday homes |
 | 4 | **Travel and region comparison** | Prototype of the places and trips editor, then places, trips, routing, weekly time, schools and daycare, regions side by side | |
-| 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
+| 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, one combined list of garages and carports, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
 | 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + cooperative homes, plots |
 
 Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for use outside the page.
