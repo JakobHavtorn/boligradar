@@ -47,6 +47,9 @@ class Database:
         finally:
             connection.close()
 
+    def watch(self) -> ChangeWatch:
+        return ChangeWatch(self._file)
+
     def _migrate(self) -> None:
         with self.connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
@@ -62,3 +65,22 @@ class Database:
     def version(self) -> int:
         with self.connect() as db:
             return int(db.execute("PRAGMA user_version").fetchone()[0])
+
+
+class ChangeWatch:
+    """Tells whether anyone changed the database since the last question. Use it from one thread at a time."""
+
+    def __init__(self, file: Path) -> None:
+        # SQLite counts the changes that other connections make, so this one stays open and never writes.
+        self._connection = sqlite3.connect(file, check_same_thread=False)
+        self._seen: int | None = None
+
+    def has_changed(self) -> bool:
+        """True the first time, and after each change."""
+        version = int(self._connection.execute("PRAGMA data_version").fetchone()[0])
+        changed = version != self._seen
+        self._seen = version
+        return changed
+
+    def __del__(self) -> None:
+        self._connection.close()

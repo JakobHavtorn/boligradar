@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 
 const SHORTCUTS: [keys: string, action: string][] = [
+  ["1 to 9", "Open a search"],
+  ["e", "Edit the search"],
   ["g", "Go to the list of homes"],
   ["↑ ↓ or j k", "Move through the homes"],
   ["Enter", "Open the home"],
+  ["↑ ↓", "In a number field: change the number. With Shift: ten steps"],
   ["Esc", "Back to the list"],
   ["?", "Show this list"],
 ];

@@ -1,9 +1,15 @@
-import { useHome } from "./api";
-import { formatArea, formatKroner, formatNumber, HOME_TYPE_NAMES } from "./format";
+import { useHome, type Field } from "./api";
+import { formatValue, HOME_TYPE_NAMES } from "./format";
 import { useShortcuts } from "./shortcuts";
 import { Stated } from "./Unknown";
 
-export function HomePage({ id, onBack }: { id: number; onBack: () => void }) {
+interface Props {
+  id: number;
+  fields: Map<string, Field>;
+  onBack: () => void;
+}
+
+export function HomePage({ id, fields, onBack }: Props) {
   const { data: home, error } = useHome(id);
   useShortcuts({ Escape: onBack });
   return (
@@ -25,24 +31,14 @@ export function HomePage({ id, onBack }: { id: number; onBack: () => void }) {
               <dt>Type</dt>
               <dd>{HOME_TYPE_NAMES[home.home_type]}</dd>
             </div>
-            <div>
-              <dt>Price</dt>
-              <dd>
-                <Stated value={home.price} as={formatKroner} />
-              </dd>
-            </div>
-            <div>
-              <dt>Living area</dt>
-              <dd>
-                <Stated value={home.living_area} as={formatArea} />
-              </dd>
-            </div>
-            <div>
-              <dt>Rooms</dt>
-              <dd>
-                <Stated value={home.rooms} as={formatNumber} />
-              </dd>
-            </div>
+            {[...fields.values()].map((field) => (
+              <div key={field.key}>
+                <dt>{field.label}</dt>
+                <dd>
+                  <Stated value={home.values[field.key] ?? null} as={(value) => formatValue(field, value)} />
+                </dd>
+              </div>
+            ))}
           </dl>
         </>
       )}

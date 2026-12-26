@@ -1,16 +1,33 @@
 import { useSyncExternalStore } from "react";
 
-/** Where the user is in the page. */
-export type Route = { view: "list" } | { view: "home"; id: number };
+/** Where the user is in the page. The address holds it, so a reload or a bookmark comes back to it. */
+export type Route =
+  | { view: "start" }
+  | { view: "list"; search: number }
+  | { view: "edit"; search: number }
+  | { view: "home"; search: number; home: number };
 
 const CHANGED = "boligradar:route";
 
 export function parseRoute(path: string): Route {
-  const home = /^\/homes\/(\d+)$/.exec(path);
-  return home ? { view: "home", id: Number(home[1]) } : { view: "list" };
+  const [, search, rest, home] = /^\/searches\/(\d+)(?:\/(edit|homes\/(\d+)))?$/.exec(path) ?? [];
+  if (search === undefined) return { view: "start" };
+  if (home !== undefined) return { view: "home", search: Number(search), home: Number(home) };
+  return { view: rest === "edit" ? "edit" : "list", search: Number(search) };
 }
 
-export const pathOf = (route: Route) => (route.view === "home" ? `/homes/${route.id}` : "/");
+export function pathOf(route: Route): string {
+  switch (route.view) {
+    case "start":
+      return "/";
+    case "list":
+      return `/searches/${route.search}`;
+    case "edit":
+      return `/searches/${route.search}/edit`;
+    case "home":
+      return `/searches/${route.search}/homes/${route.home}`;
+  }
+}
 
 export function goTo(route: Route) {
   window.history.pushState(null, "", pathOf(route));

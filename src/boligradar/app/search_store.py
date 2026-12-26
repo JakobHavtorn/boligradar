@@ -1,0 +1,41 @@
+"""Stores the user's searches."""
+
+from __future__ import annotations
+
+from boligradar.app.database import Database
+from boligradar.search.search import Search
+
+
+class SearchStore:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def all(self) -> dict[int, Search]:
+        with self._database.connect() as db:
+            rows = db.execute("SELECT id, body FROM searches ORDER BY id").fetchall()
+        return {row["id"]: Search.model_validate_json(row["body"]) for row in rows}
+
+    def get(self, search_id: int) -> Search | None:
+        with self._database.connect() as db:
+            row = db.execute("SELECT body FROM searches WHERE id = ?", (search_id,)).fetchone()
+        return Search.model_validate_json(row["body"]) if row else None
+
+    def add(self, search: Search) -> int:
+        with self._database.connect() as db:
+            search_id = db.execute(
+                "INSERT INTO searches (body) VALUES (?)", (search.model_dump_json(),)
+            ).lastrowid
+        assert search_id is not None
+        return search_id
+
+    def replace(self, search_id: int, search: Search) -> bool:
+        """Returns False when there is no such search."""
+        with self._database.connect() as db:
+            changed = db.execute(
+                "UPDATE searches SET body = ? WHERE id = ?", (search.model_dump_json(), search_id)
+            ).rowcount
+        return changed == 1
+
+    def delete(self, search_id: int) -> None:
+        with self._database.connect() as db:
+            db.execute("DELETE FROM searches WHERE id = ?", (search_id,))
