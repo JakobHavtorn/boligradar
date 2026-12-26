@@ -29,8 +29,9 @@ export function pathOf(route: Route): string {
   }
 }
 
-export function goTo(route: Route) {
-  window.history.pushState(null, "", pathOf(route));
+/** With `replaces`, the browser's back button skips the view that the user leaves. */
+export function goTo(route: Route, { replaces = false } = {}) {
+  window.history[replaces ? "replaceState" : "pushState"](null, "", pathOf(route));
   window.dispatchEvent(new Event(CHANGED));
 }
 

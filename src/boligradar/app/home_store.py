@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from boligradar.app.database import Database
+from boligradar.app.history import Snapshot
 from boligradar.model import (
     Address,
     Area,
@@ -51,6 +52,23 @@ class HomeStore:
         with self._database.connect() as db:
             row = db.execute(f"{_SELECT} WHERE homes.id = ?", (home_id,)).fetchone()
         return _home(row) if row else None
+
+    def snapshots(self, home_id: int) -> list[Snapshot]:
+        """What the listing of this home said over time. The oldest comes first."""
+        with self._database.connect() as db:
+            rows = db.execute(
+                """SELECT taken, snapshots.status, snapshots.fields FROM snapshots
+                JOIN listings ON listings.id = listing_id WHERE home_id = ? ORDER BY snapshots.id""",
+                (home_id,),
+            ).fetchall()
+        return [
+            Snapshot(
+                datetime.fromisoformat(row["taken"]),
+                Status(row["status"]),
+                ListingFields.model_validate_json(row["fields"]),
+            )
+            for row in rows
+        ]
 
     def save_ref(self, ref: ListingRef, area: Area, at: datetime) -> None:
         """Store what a result list says about a home. A home that was sold before we knew it is left out."""

@@ -107,6 +107,7 @@ export interface Home {
   postcode: string;
   city: string;
   home_type: HomeType;
+  status: string;
   values: Record<string, Value | null>;
 }
 
@@ -153,12 +154,34 @@ export interface Costs {
   monthly_known: number;
   monthly_missing: string[];
   not_counted: string[];
+  maintenance: { label: string; yearly: number; reason: string }[];
+  maintenance_missing: string[];
+  loan: number | null;
   purchase: Amount[];
   mortgage: number | null;
   bank_loan: number | null;
 }
 
+export interface Notes {
+  text: string;
+  /** For the agent. */
+  questions: { text: string; is_answered: boolean }[];
+}
+
 export interface House extends Home {
+  listing: {
+    source: string;
+    url: string;
+    /** Whether the source sells the home itself, and so has its details. */
+    own: boolean;
+    agent: string | null;
+    posted: string | null;
+    first_seen: string;
+  };
+  /** When we first read each value that the listing states now. Calculated fields are not in it. */
+  stated_since: Record<string, string>;
+  prices: { since: string; price: number | null; status: string }[];
+  notes: Notes;
   score: Score | null;
   score_groups: GroupScore[];
   /** By person: 0 is no, 1 is maybe, 2 is yes, `null` is not rated. */
@@ -248,4 +271,16 @@ export function useRating(search: number, home: number) {
         client.invalidateQueries({ queryKey: ["evaluation", search] }),
       ]),
   });
+}
+
+/** Stores the notes of a home, and keeps them for the next time that the page shows it. */
+export function useNotes(home: number) {
+  const client = useQueryClient();
+  const store = useMutation({ mutationFn: (notes: Notes) => send(`/api/homes/${home}/notes`, "PUT", notes) });
+  const keep = (notes: Notes) => {
+    client.setQueriesData<House>({ queryKey: ["house"] }, (house) =>
+      house?.id === home ? { ...house, notes } : house,
+    );
+  };
+  return { keep, store: store.mutate, error: store.error };
 }

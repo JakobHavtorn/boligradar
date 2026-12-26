@@ -1,57 +1,123 @@
-import { FieldValue } from "./FieldValue";
-import { useHouse, type Field } from "./api";
-import { HOME_TYPE_NAMES } from "./format";
+import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
+import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
+import { FieldTable } from "./FieldTable";
+import { FieldValue } from "./FieldValue";
+import { formatDate, HOME_TYPE_NAMES, SOURCE_NAMES, STATUS_NAMES } from "./format";
+import { NoteSection } from "./NoteSection";
+import type { ListPlace } from "./place";
+import { PriceHistory } from "./PriceHistory";
 import { Ratings } from "./Ratings";
 import { ScoreBar } from "./ScoreBar";
 import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
 
 interface Props {
-  /** The search that the user looks from. Its budget decides the loan. */
-  search: number;
+  /** The search that the user looks from. Its budget decides the loan, and its order the next home. */
+  search: StoredSearch;
   id: number;
   fields: Map<string, Field>;
+  place: ListPlace;
   onBack: () => void;
+  onMove: (home: number, index: number) => void;
 }
 
-export function HomePage({ search, id, fields, onBack }: Props) {
-  const { data: home, error } = useHouse(search, id);
-  useShortcuts({ Escape: onBack });
+export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
+  const { data: home, error } = useHouse(search.id, id);
+  const { data: evaluation } = useEvaluation(search.id, search.search, place.rows, place.hidden);
+  const order = evaluation?.order ?? [];
+  const at = order.indexOf(id);
+  const step = (by: number) => {
+    const next = at < 0 ? undefined : order[at + by];
+    return next === undefined
+      ? undefined
+      : () => {
+          onMove(next, at + by);
+        };
+  };
+  const [previous, next] = [step(-1), step(1)];
+  useShortcuts({ Escape: onBack, ArrowLeft: previous, k: previous, ArrowRight: next, j: next });
   return (
     <main className="house">
-      <div>
-        <button onClick={onBack}>Back to the list</button>
+      <div className="row tools">
+        <button className="first" onClick={onBack}>
+          Back to the list
+        </button>
+        {at >= 0 && (
+          <small>
+            Number {at + 1} of {order.length}
+          </small>
+        )}
+        <button disabled={!previous} onClick={previous}>
+          Previous
+        </button>
+        <button disabled={!next} onClick={next}>
+          Next
+        </button>
       </div>
       {error && <p role="alert">Cannot open this home. {error.message}</p>}
       {home && (
         <>
-          <div>
-            <h1>{home.street}</h1>
-            <p>
-              {home.postcode} {home.city}
-            </p>
-          </div>
-          {home.score && <ScoreBar score={home.score} />}
-          <Failures failures={home.failures} fields={fields} />
-          <Ratings search={search} house={home} />
-          <ScoreDetails house={home} fields={fields} />
-          <dl className="facts">
+          <Head house={home} fields={fields} />
+          <div className="columns">
             <div>
-              <dt>Type</dt>
-              <dd>{HOME_TYPE_NAMES[home.home_type]}</dd>
+              <CostSection costs={home.costs} />
+              <NoteSection key={home.id} house={home} />
+              <PriceHistory house={home} />
             </div>
-            {[...fields.values()].map((field) => (
-              <div key={field.key}>
-                <dt>{field.label}</dt>
-                <dd>
-                  <FieldValue field={field} value={home.values[field.key]} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+            <div>
+              <Ratings search={search.id} house={home} />
+              <ScoreDetails house={home} fields={fields} />
+              <FieldTable house={home} fields={fields} />
+            </div>
+          </div>
         </>
       )}
     </main>
+  );
+}
+
+function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
+  const price = fields.get("price");
+  return (
+    <div className="house-head">
+      <div>
+        <h1>{house.street}</h1>
+        <p>
+          {house.postcode} {house.city}, {HOME_TYPE_NAMES[house.home_type].toLowerCase()}
+        </p>
+      </div>
+      <p className="price">
+        {price && <FieldValue field={price} value={house.values.price} />}
+        {house.status !== "for_sale" && <small> {STATUS_NAMES[house.status] ?? house.status}</small>}
+      </p>
+      {house.score && <ScoreBar score={house.score} />}
+      <Failures failures={house.failures} fields={fields} />
+      <Seller house={house} />
+    </div>
+  );
+}
+
+/** Who sells the home, with the link to the listing. The photos stay there. */
+function Seller({ house: { listing } }: { house: House }) {
+  const source = SOURCE_NAMES[listing.source] ?? listing.source;
+  const posted = listing.posted ? `, for sale since ${formatDate(listing.posted)}` : "";
+  const link = (text: string) => (
+    <a href={listing.url} target="_blank" rel="noreferrer">
+      {text}
+    </a>
+  );
+  if (listing.own) {
+    return (
+      <p>
+        {source} sells this home{posted}. {link("See the listing with photos")}
+      </p>
+    );
+  }
+  return (
+    <p>
+      {listing.agent ?? "Another agent"} sells this home{posted}. {source} shows only the basic fields. The
+      details and the photos are on that agent&apos;s site. {link("Go to the listing")}
+    </p>
   );
 }

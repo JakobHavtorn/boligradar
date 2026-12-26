@@ -1,7 +1,7 @@
 import type { Collection } from "../collection";
 import { vi } from "vitest";
 
-import type { House, Catalogue, Evaluation, Field, Row, Search, StoredSearch } from "../api";
+import type { House, Catalogue, Evaluation, Field, Row, Search, StoredSearch, Notes } from "../api";
 
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
   key,
@@ -71,6 +71,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   postcode: "8000",
   city: "Aarhus C",
   home_type: "house",
+  status: "for_sale",
   values: {
     price: 3_250_000,
     living_area: 142,
@@ -88,6 +89,17 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
   score_groups: [],
+  listing: {
+    source: "danbolig",
+    url: "https://listing.example/1",
+    own: true,
+    agent: null,
+    posted: null,
+    first_seen: "2026-06-01T12:00:00Z",
+  },
+  stated_since: {},
+  prices: [],
+  notes: { text: "", questions: [] },
   ratings: {},
   costs: {
     monthly: [],
@@ -95,6 +107,9 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     monthly_known: 0,
     monthly_missing: [],
     not_counted: [],
+    maintenance: [],
+    maintenance_missing: [],
+    loan: null,
     purchase: [],
     mortgage: null,
     bank_loan: null,
@@ -127,6 +142,10 @@ export function fakeApi(
       const person = decodeURIComponent(path.split("/").at(-1) ?? "");
       const { rating } = body as unknown as { rating: number | null };
       details.ratings = { ...details.ratings, [person]: rating };
+      return [204];
+    }
+    if (path.endsWith("/notes")) {
+      details.notes = body as unknown as Notes;
       return [204];
     }
     if (path.includes("/homes/")) {

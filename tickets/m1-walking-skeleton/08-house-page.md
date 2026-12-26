@@ -4,15 +4,15 @@
 
 **Blocked by:** 02, 04, 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Every value shows its source and date
-- [ ] Unknown values say "not stated"
-- [ ] The monthly cost shows each part, with estimates marked and unknown parts listed
-- [ ] Each maintenance component shows its amount and reason
-- [ ] The price history shows each change with its date
-- [ ] Garage and carport areas are shown, and the page says that placement is not known yet
-- [ ] A home from another agent says that details are on that agent's site
-- [ ] The user can write notes and a list of questions for the agent. Both are stored on the local computer only
-- [ ] Previous, next and back work by keyboard, and back returns to the same place in the list
-- [ ] Photos are linked, not copied
+- [x] Every value shows its source and date
+- [x] Unknown values say "not stated"
+- [x] The monthly cost shows each part, with estimates marked and unknown parts listed
+- [x] Each maintenance component shows its amount and reason
+- [x] The price history shows each change with its date
+- [x] Garage and carport areas are shown, and the page says that placement is not known yet
+- [x] A home from another agent says that details are on that agent's site
+- [x] The user can write notes and a list of questions for the agent. Both are stored on the local computer only
+- [x] Previous, next and back work by keyboard, and back returns to the same place in the list
+- [x] Photos are linked, not copied
