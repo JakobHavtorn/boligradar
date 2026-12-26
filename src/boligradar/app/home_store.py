@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from collections import Counter
 from collections.abc import Iterable
 from datetime import UTC, datetime
+
+from pydantic import TypeAdapter
 
 from boligradar.app.database import Database
 from boligradar.app.event_store import store_changes
@@ -18,13 +21,16 @@ from boligradar.model import (
     ListingDetails,
     ListingFields,
     ListingRef,
+    Problem,
     Status,
 )
+
+_PROBLEMS = TypeAdapter(tuple[Problem, ...])
 
 _SELECT = """
     SELECT homes.id, homes.street, homes.postcode, homes.city, homes.home_type, listings.source, listings.url,
            listings.own, listings.agent, listings.status, listings.fields, listings.text,
-           listings.has_details, listings.first_seen, listings.updated,
+           listings.has_details, listings.problems, listings.first_seen, listings.updated,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas
     FROM homes JOIN listings ON listings.home_id = homes.id
 """
@@ -131,29 +137,62 @@ class HomeStore:
         _take_snapshot(db, listing_id, at)
         return listing_id
 
-    def without_details(self, refs: Iterable[ListingRef]) -> list[ListingRef]:
-        """The listings whose own page we have not read since their entry in the result list changed."""
+    def to_read(self, refs: Iterable[ListingRef], reader_version: int) -> list[ListingRef]:
+        """The listings whose own page we must read.
+
+        We have not read it since its entry in the result list changed, or an older reader could not read a
+        part of it.
+        """
         with self._database.connect() as db:
             waiting = {
                 (row["source"], row["external_id"])
                 for row in db.execute(
-                    "SELECT source, external_id FROM listings WHERE own AND NOT has_details AND status = ?",
-                    (Status.FOR_SALE,),
+                    """SELECT source, external_id FROM listings WHERE own AND status = ?
+                    AND (NOT has_details OR (problems != '[]' AND reader_version < ?))""",
+                    (Status.FOR_SALE, reader_version),
                 )
             }
         return [ref for ref in refs if (ref.source, ref.external_id) in waiting]
 
-    def save_details(self, ref: ListingRef, details: ListingDetails, at: datetime) -> None:
+    def save_details(
+        self, ref: ListingRef, details: ListingDetails, reader_version: int, at: datetime
+    ) -> None:
+        """Store what the page states. A fact in a part that we could not read keeps its earlier value."""
         with self._database.connect() as db:
-            listing_id = db.execute(
-                "SELECT id FROM listings WHERE source = ? AND external_id = ?", (ref.source, ref.external_id)
-            ).fetchone()["id"]
-            fields = details.fields.completed_by(ref.fields)
+            known = db.execute(
+                "SELECT id, fields, text FROM listings WHERE source = ? AND external_id = ?",
+                (ref.source, ref.external_id),
+            ).fetchone()
+            earlier = ListingFields.model_validate_json(known["fields"])
+            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text"}}
+            fields = details.fields.completed_by(ref.fields).completed_by(ListingFields(**kept))
+            text = known["text"] if "text" in details.unreadable else details.text
             db.execute(
-                "UPDATE listings SET fields = ?, text = ?, has_details = 1 WHERE id = ?",
-                (fields.model_dump_json(), details.text, listing_id),
+                """UPDATE listings SET fields = ?, text = ?, has_details = 1, problems = ?, reader_version = ?
+                WHERE id = ?""",
+                (
+                    fields.model_dump_json(),
+                    text,
+                    _PROBLEMS.dump_json(details.problems).decode(),
+                    reader_version,
+                    known["id"],
+                ),
             )
-            _take_snapshot(db, listing_id, at)
+            _take_snapshot(db, known["id"], at)
+
+    def changed_parts(self, refs: Iterable[ListingRef]) -> Counter[str]:
+        """The parts that we could not read on the pages of these listings, with the number of homes."""
+        with self._database.connect() as db:
+            problems = {
+                (row["source"], row["external_id"]): _PROBLEMS.validate_json(row["problems"])
+                for row in db.execute(
+                    """SELECT source, external_id, problems FROM listings
+                    WHERE has_details AND problems != '[]'"""
+                )
+            }
+        return Counter(
+            problem.part for ref in refs for problem in problems.get((ref.source, ref.external_id), ())
+        )
 
     def mark_gone(self, source: str, area: Area, seen: set[str], at: datetime) -> int:
         """Mark the homes for sale in this area that the source no longer shows. Returns how many."""
@@ -216,6 +255,7 @@ def _place(ref: ListingRef) -> tuple[str, str, str, HomeType]:
 
 
 def _home(row: sqlite3.Row) -> Home:
+    problems = _PROBLEMS.validate_json(row["problems"])
     return Home(
         id=row["id"],
         address=Address(street=row["street"], postcode=row["postcode"], city=row["city"]),
@@ -229,6 +269,7 @@ def _home(row: sqlite3.Row) -> Home:
         agent=row["agent"],
         text=row["text"],
         is_read=bool(row["has_details"]),
+        unreadable=frozenset(fact for problem in problems for fact in problem.facts),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
     )

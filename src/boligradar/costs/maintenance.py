@@ -27,13 +27,15 @@ class Line(NamedTuple):
     label: str
     yearly: Decimal
     reason: str
-    missing: str | None = None  # what we did not know, when the amount rests on an assumption
+    missing: str | None = (
+        None  # the listing field that we did not know, when the amount rests on an assumption
+    )
 
 
 class Missing(NamedTuple):
-    """The component cannot give an amount without this."""
+    """The component cannot give an amount without this listing field."""
 
-    what: str
+    field: str
 
 
 type Component = Callable[[Home, MaintenanceRates, int], Line | Missing | None]
@@ -55,7 +57,7 @@ class Maintenance(NamedTuple):
 def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:
     area = home.fields.living_area
     if area is None:
-        return Missing("living area")
+        return Missing("living_area")
     rate, kind = {
         HomeType.HOUSE: (rates.house_per_m2, "a house"),
         HomeType.TERRACED_HOUSE: (rates.terraced_house_per_m2, "a terraced house"),
@@ -66,14 +68,14 @@ def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:
 def age(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing | None:
     area, built = home.fields.living_area, home.fields.build_year
     if area is None:
-        return Missing("living area")
+        return Missing("living_area")
     years = rates.assumed_age if built is None else max(0, year - built)
     rate = min(rates.most_for_age, max(0, years - rates.new_for_years) * rates.per_year_of_age)
     if rate == 0:
         return None
     if built is None:
         reason = f"{rate} kr. per m². The build year is unknown, so we assume {years} years"
-        return Line("Age", rate * area, reason, missing="build year")
+        return Line("Age", rate * area, reason, missing="build_year")
     return Line("Age", rate * area, f"{rate} kr. per m² for a home from {built}")
 
 
@@ -85,7 +87,7 @@ def estimate_maintenance(
 ) -> Maintenance:
     results = [result for component in components if (result := component(home, rates, year)) is not None]
     lines = [result for result in results if isinstance(result, Line)]
-    gaps = [result.what for result in results if isinstance(result, Missing)]
+    gaps = [result.field for result in results if isinstance(result, Missing)]
     missing = list(dict.fromkeys(gaps + [line.missing for line in lines if line.missing]))
     # A sum without one of its components would look complete, so there is none.
     yearly = None if gaps or not lines else sum((line.yearly for line in lines), Decimal(0))

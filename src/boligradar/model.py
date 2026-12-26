@@ -127,11 +127,31 @@ class ListingRef(Frozen):
     fields: ListingFields = ListingFields()
 
 
+class UnreadableEntry(Frozen):
+    """A home in a source's result list that we could not read."""
+
+    external_id: str | None  # None when we cannot tell which home it is
+    reason: str
+
+
+class Problem(Frozen):
+    """A part of a page that looks changed, so we could not read its facts."""
+
+    part: str
+    facts: tuple[str, ...]  # the names of the listing fields that the part gives, or "text"
+
+
 class ListingDetails(Frozen):
     """What a source's own page about a home adds."""
 
     fields: ListingFields
     text: str | None = None
+    problems: tuple[Problem, ...] = ()
+
+    @property
+    def unreadable(self) -> frozenset[str]:
+        """The facts that the page may state, in parts that we could not read."""
+        return frozenset(fact for problem in self.problems for fact in problem.facts)
 
 
 class Home(Frozen):
@@ -150,6 +170,7 @@ class Home(Frozen):
     text: str | None
     # Whether we have read the listing's own page since its entry in the result list last changed.
     is_read: bool
+    unreadable: frozenset[str] = frozenset()  # the facts in changed parts of that page
     first_seen: datetime
     updated: datetime  # when a stored value last changed
 

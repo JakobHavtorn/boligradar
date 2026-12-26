@@ -7,8 +7,8 @@ from tests.app.fake_source import AREA, FakeSource, listing
 
 from boligradar.app.collect import collect
 from boligradar.app.home_store import HomeStore
-from boligradar.model import Status
-from boligradar.sources.base import PageChanged, SourceBlocked, SourceUnavailable
+from boligradar.model import ListingDetails, ListingFields, Problem, Status, UnreadableEntry
+from boligradar.sources.base import PageChanged, SourceBlocked, SourceError, SourceUnavailable
 
 
 @pytest.fixture
@@ -122,7 +122,7 @@ def test_one_bad_page_gives_a_warning_and_is_tried_again(run, homes):
     source = FakeSource(listing(1), listing(2))
     source.pages["1"] = PageChanged("the page", "the price")
     warning = run(source).warning
-    assert warning.startswith("All 2 homes are in the list, but 1 may lack details")
+    assert warning.startswith("1 of 2 homes may lack details")
     assert homes.all()[0].address.street in warning
     assert homes.all()[1].address.street not in warning
     assert "the price" in warning
@@ -145,3 +145,75 @@ def test_a_block_while_reading_pages_stops_at_once(run):
     with pytest.raises(SourceBlocked):
         run(source)
     assert source.fetched == ["1"]
+
+
+def partial(**fields):
+    """A page whose economy we could not read."""
+    return ListingDetails(
+        fields=ListingFields(**fields), problems=(Problem(part="the economy", facts=("owner_cost",)),)
+    )
+
+
+def test_a_changed_part_is_named_in_every_run_and_keeps_the_other_facts(run, homes):
+    source = FakeSource(listing(1), listing(2), listing(3))
+    source.pages = {"1": partial(build_year=1937), "2": partial(build_year=1950)}
+    assert "the economy (2 homes)" in run(source).warning
+    home = homes.all()[0]
+    assert (home.fields.build_year, home.fields.owner_cost, home.is_read) == (1937, None, True)
+    assert home.unreadable == {"owner_cost"}
+    assert "the economy (2 homes)" in run(source).warning
+
+
+def test_a_page_with_a_problem_is_read_again_only_for_a_reason(run, homes):
+    source = FakeSource(listing(1), listing(2))
+    source.pages["1"] = partial()
+    run(source)
+    run(source)
+    assert source.fetched == ["1", "2"]
+    source.homes[0] = listing(1, price=2_800_000)
+    run(source)
+    assert source.fetched == ["1", "2", "1"]
+    source.reader_version = 2
+    source.pages.clear()
+    assert run(source).warning is None
+    assert source.fetched == ["1", "2", "1", "1"]
+    assert homes.all()[0].unreadable == frozenset()
+
+
+def test_a_fact_that_we_can_no_longer_read_keeps_its_earlier_value(run, homes):
+    source = FakeSource(listing(1))
+    run(source)
+    source.homes = [listing(1, price=2_800_000)]
+    source.pages["1"] = partial()
+    run(source)
+    [home] = homes.all()
+    assert (home.fields.price, home.fields.owner_cost) == (Decimal(2_800_000), Decimal(2500))
+
+
+def test_a_home_that_cannot_be_read_is_skipped_and_never_gone(run, homes):
+    source = FakeSource(listing(1), listing(2), listing(3))
+    run(source)
+    source.homes = [listing(1), UnreadableEntry(external_id="2", reason="the city is missing")]
+    outcome = run(source)
+    assert (outcome.found, outcome.gone) == (2, 1)
+    assert "1 home that we could not read: the city is missing" in outcome.warning
+    assert statuses(homes) == [Status.FOR_SALE, Status.FOR_SALE, Status.GONE]
+
+
+def test_a_skipped_home_without_an_id_means_that_no_home_is_gone(run, homes):
+    source = FakeSource(listing(1), listing(2))
+    run(source)
+    source.homes = [listing(1), UnreadableEntry(external_id=None, reason="the ID is missing")]
+    outcome = run(source)
+    assert outcome.gone == 0
+    assert "No home is marked as gone" in outcome.warning
+    assert statuses(homes) == [Status.FOR_SALE, Status.FOR_SALE]
+
+
+def test_a_list_in_which_no_home_can_be_read_fails(run, homes):
+    source = FakeSource(listing(1))
+    run(source)
+    source.homes = [UnreadableEntry(external_id="1", reason="the city is missing")]
+    with pytest.raises(SourceError, match="the city is missing"):
+        run(source)
+    assert statuses(homes) == [Status.FOR_SALE]

@@ -62,6 +62,7 @@ def _by_group(score: Score | None) -> list[GroupScoreView]:
 class AmountView(BaseModel):
     label: str
     amount: float | None
+    needs: str | None = None  # the field without which the amount is unknown
     is_estimate: bool = False
 
 
@@ -80,7 +81,7 @@ class CostsView(BaseModel):
     monthly_missing: list[str]
     not_counted: list[str]
     maintenance: list[MaintenanceLineView]
-    maintenance_missing: list[str]
+    maintenance_missing: list[str]  # the fields that we did not know
     loan: float | None
     purchase: list[AmountView]
     mortgage: float | None
@@ -94,6 +95,7 @@ class CostsView(BaseModel):
                 AmountView(
                     label=part.label,
                     amount=None if part.amount is None else float(part.amount),
+                    needs=part.needs,
                     is_estimate=part.is_estimate,
                 )
                 for part in monthly.parts

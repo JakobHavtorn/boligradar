@@ -59,6 +59,7 @@ FACTS = {
     "Carport": "18,5 m²",
     "Grundareal": "1.402 m²",
 }
+URL = "https://danbolig.dk/bolig/aarhus/8000/villa/0550000001-055/"
 ECONOMY = {"Kontantpris": "2.195.000 kr.", "Ejerudgift": "2.841 kr."}
 
 
@@ -67,12 +68,15 @@ def _table(title, rows):
     return f'<table><thead><tr>\n<th colspan="2">{title}</th></tr></thead><tbody>{body}</tbody></table>'
 
 
-def listing_page(facts=FACTS, economy=ECONOMY, text="Et <b>dejligt</b> hus.<br><br>Med garage &amp; have."):
+def listing_page(
+    facts=FACTS, economy=ECONOMY, text="Et <b>dejligt</b> hus.<br><br>Med garage &amp; have.", url=URL
+):
     blocks = [
         {"@type": ["product"], "description": text},
-        {"@type": ["RealEstateListing"], "datePosted": "2026-12-08T13:49:50"},
+        {"@type": ["RealEstateListing"], "url": url, "datePosted": "2026-12-08T13:49:50"},
         {"@type": ["Residence"], "geo": {"latitude": "56.15", "longitude": "10.2"}},
     ]
     scripts = "".join(f'<script type="application/ld+json">{json.dumps(block)}</script>' for block in blocks)
     tables = _table("Boligfakta", facts) + (_table("Økonomi", economy) if economy else "")
-    return f"<html>{scripts}{tables}</html>"
+    link = f'<link rel="canonical" href="{url}" />'
+    return f"<html>{link}{scripts}{tables}</html>"

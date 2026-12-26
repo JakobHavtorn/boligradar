@@ -12,6 +12,7 @@ NOT_COUNTED = ("heating",)
 class Part(NamedTuple):
     label: str
     amount: Decimal | None  # None when we do not know it for this home
+    needs: str  # the listing field without which the amount is unknown
     is_estimate: bool = False
 
 
@@ -38,8 +39,8 @@ def monthly_cost(
 ) -> MonthlyCost:
     return MonthlyCost(
         [
-            Part("Loan after tax", payment, is_estimate=True),
-            Part("Owner cost (ejerudgift)", owner_cost),
-            Part("Maintenance", maintenance, is_estimate=True),
+            Part("Loan after tax", payment, needs="price", is_estimate=True),
+            Part("Owner cost (ejerudgift)", owner_cost, needs="owner_cost"),
+            Part("Maintenance", maintenance, needs="living_area", is_estimate=True),
         ]
     )
