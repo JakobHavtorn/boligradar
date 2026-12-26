@@ -1,10 +1,13 @@
+import json
 import sqlite3
 
 import pytest
 from tests.app.fake_source import AREA, listing
+from tests.homes import carport, garage
 
 from boligradar.app.database import Database, DatabaseTooNew, migrations
 from boligradar.app.home_store import HomeStore, now
+from boligradar.model import ListingFields
 
 
 def test_new_database_has_the_latest_version(database):
@@ -25,3 +28,33 @@ def test_database_from_a_newer_program_is_refused(tmp_path):
     db.close()
     with pytest.raises(DatabaseTooNew):
         Database(file)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ({"garage_area": "24", "carport_area": "18.5"}, (garage(24), carport("18.5"))),
+        ({"garage_area": None, "carport_area": "12"}, (carport(12),)),
+        ({"garage_area": None, "carport_area": None}, None),
+    ],
+)
+def test_a_stored_garage_and_carport_become_a_list(tmp_path, old, new):
+    file = tmp_path / "homes.sqlite3"
+    with sqlite3.connect(file) as db:
+        for version, sql in migrations()[:7]:
+            db.executescript(f"{sql}; PRAGMA user_version = {version};")
+        fields = json.dumps({"price": "1000", "latitude": 56.15, **old, "posted": None})
+        db.execute("INSERT INTO homes VALUES (1, 'Prøvevej 1', '8000', 'Aarhus C', 'house')")
+        db.execute(
+            """INSERT INTO listings (id, home_id, source, external_id, url, own, status, fields, list_fields,
+                                     has_details, first_seen, updated)
+            VALUES (1, 1, 'fake', '1', '', 1, 'for_sale', ?, ?, 1, '2026-01-01', '2026-01-01')""",
+            (fields, fields),
+        )
+        db.execute("INSERT INTO snapshots VALUES (1, 1, '2026-01-01', 'for_sale', ?)", (fields,))
+    db.close()
+    homes = HomeStore(Database(file))
+    [home] = homes.all()
+    expected = ListingFields(price=1000, latitude=56.15, covered_parking=new)
+    assert (home.fields, homes.snapshots(1)[0].fields) == (expected, expected)
+    assert not home.is_read

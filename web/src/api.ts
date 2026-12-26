@@ -187,6 +187,8 @@ export interface Notes {
 }
 
 export interface House extends Home {
+  /** Each garage and carport that the listing states. */
+  covered_parking: { kind: "garage" | "carport"; area: number | null }[];
   news: Change[];
   listing: {
     source: string;

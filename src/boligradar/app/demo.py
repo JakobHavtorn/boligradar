@@ -11,10 +11,12 @@ from boligradar.model import (
     Address,
     Area,
     AreaKind,
+    CoveredParking,
     HomeType,
     ListingDetails,
     ListingFields,
     ListingRef,
+    ParkingKind,
 )
 from boligradar.sources.base import TermsCheck
 
@@ -75,11 +77,23 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
             toilets=chance.choice([1, 2, 2]),
             floors=chance.choice([1, 1, 2]),
             build_year=chance.randrange(1890, 2024),
-            garage_area=Decimal(chance.randrange(15, 45)) if chance.random() < 0.3 else None,
-            carport_area=Decimal(chance.randrange(12, 36)) if chance.random() < 0.3 else None,
+            covered_parking=_parking(chance),
             latitude=latitude + chance.uniform(-0.04, 0.04),
             longitude=longitude + chance.uniform(-0.06, 0.06),
             posted=today - timedelta(days=chance.randrange(1, 400)),
         ),
     )
     return ref, details
+
+
+def _parking(chance: random.Random) -> tuple[CoveredParking, ...] | None:
+    """Most homes have none, and a few have two garages."""
+    garages, carports = chance.choice([0, 0, 0, 0, 0, 0, 1, 1, 2]), chance.choice([0, 0, 1])
+    found = [
+        CoveredParking(kind=ParkingKind.GARAGE, area=Decimal(chance.randrange(15, 45)))
+        for _ in range(garages)
+    ] + [
+        CoveredParking(kind=ParkingKind.CARPORT, area=Decimal(chance.randrange(12, 36)))
+        for _ in range(carports)
+    ]
+    return tuple(found) or None

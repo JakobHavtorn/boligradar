@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from operator import attrgetter
 
 import pytest
 
@@ -37,8 +38,8 @@ def test_the_price_history_has_the_first_price_and_each_change():
 
 def test_a_value_is_as_old_as_its_last_change():
     snapshots = [snapshot(1, rooms=4), snapshot(2, rooms=5), snapshot(3, rooms=5, floors=1)]
-    assert [stated_since(snapshots, name).day for name in ("rooms", "floors")] == [2, 3]
-    assert stated_since([], "rooms") is None
+    assert [stated_since(snapshots, attrgetter(name)).day for name in ("rooms", "floors")] == [2, 3]
+    assert stated_since([], attrgetter("rooms")) is None
 
 
 NEW, BACK, GONE = Change(ChangeKind.NEW), Change(ChangeKind.BACK), Change(ChangeKind.GONE)

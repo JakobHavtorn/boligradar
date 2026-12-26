@@ -1,6 +1,6 @@
 import type { Field, House } from "./api";
 import { FieldValue } from "./FieldValue";
-import { formatDate, SOURCE_NAMES } from "./format";
+import { formatDate, formatNumber, SOURCE_NAMES } from "./format";
 
 /** Every field of a home, with where its value comes from and since when. */
 export function FieldTable({ house, fields }: { house: House; fields: Map<string, Field> }) {
@@ -17,6 +17,7 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
               </th>
               <td>
                 <FieldValue field={field} home={house} fields={fields} isInWords />
+                {parkingParts(field, house)}
               </td>
             </tr>
           ))}
@@ -29,6 +30,13 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
       </p>
     </section>
   );
+}
+
+/** The area of each one, when a home has several garages or several carports. */
+function parkingParts(field: Field, house: House): string {
+  const own = house.covered_parking.filter(({ kind }) => field.key === `${kind}_area`);
+  if (own.length < 2) return "";
+  return ` (${own.map(({ area }) => (area === null ? "?" : formatNumber(area))).join(" + ")})`;
 }
 
 function originOf(field: Field, house: House): string {

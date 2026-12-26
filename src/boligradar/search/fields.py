@@ -11,9 +11,10 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
-from boligradar.model import Home
+from boligradar.model import Home, ListingFields, ParkingKind
 
 type Value = Decimal | str | bool
+type Stated = Callable[[ListingFields], Value | None]
 
 
 class Kind(StrEnum):
@@ -53,17 +54,25 @@ class Field:
     typical: tuple[int, int] = (0, 1)
     is_estimate: bool = False
     options: tuple[str, ...] = ()  # the values of a category, in order
-    # The listing field behind the value. None for a value that we calculate or that the household gives.
-    stored: str | None = None
+    # Reads the value from what a listing states. None for a value that we calculate or the household gives.
+    stated: Stated | None = None
     needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
 
 
-def _stored(name: str) -> Callable[[Subject], Value | None]:
-    def read(subject: Subject) -> Value | None:
-        value = getattr(subject.home.fields, name)
+def _stored(name: str) -> Stated:
+    def read(fields: ListingFields) -> Value | None:
+        value = getattr(fields, name)
         return Decimal(value) if isinstance(value, int) else value
 
     return read
+
+
+def _parking(kind: ParkingKind) -> Stated:
+    return lambda fields: fields.parking_area(kind)
+
+
+def _from_listing(stated: Stated) -> Callable[[Subject], Value | None]:
+    return lambda subject: stated(subject.home.fields)
 
 
 def _calculated(name: str) -> Callable[[Subject], Value | None]:
@@ -92,10 +101,14 @@ def _number(
     read: Callable[[Subject], Value | None] | None = None,
     is_estimate: bool = False,
     needs: tuple[str, ...] = (),
+    stated: Stated | None = None,
 ) -> Field:
-    """A number that is stored with the home. An estimate is calculated instead, under the same key."""
-    stored = None if read or is_estimate else key
-    read = read or (_calculated(key) if is_estimate else _stored(key))
+    """A number that a listing states, by default under the same key. An estimate is calculated instead."""
+    if read is None and is_estimate:
+        read = _calculated(key)
+    elif read is None:
+        stated = stated or _stored(key)
+        read = _from_listing(stated)
     return Field(
         key,
         label,
@@ -106,7 +119,7 @@ def _number(
         Decimal(step),
         typical,
         is_estimate,
-        stored=stored,
+        stated=stated,
         needs=needs,
     )
 
@@ -159,17 +172,19 @@ FIELDS: dict[str, Field] = {
         _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
         _number("floors", "Floors", Group.HOME, "", (1, 4)),
         _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
-        _number("garage_area", "Garage", Group.HOME, "m²", (0, 80), 5),
-        _number("carport_area", "Carport", Group.HOME, "m²", (0, 80), 5),
+        _number("garage_area", "Garage", Group.HOME, "m²", (0, 80), 5, stated=_parking(ParkingKind.GARAGE)),
+        _number(
+            "carport_area", "Carport", Group.HOME, "m²", (0, 80), 5, stated=_parking(ParkingKind.CARPORT)
+        ),
         _number("build_year", "Build year", Group.CONDITION, "year", (1850, 2026), 5),
         Field(
             "energy_label",
             "Energy label",
             Kind.CATEGORY,
             Group.CONDITION,
-            _stored("energy_label"),
+            _from_listing(_stored("energy_label")),
             options=_ENERGY_LABELS,
-            stored="energy_label",
+            stated=_stored("energy_label"),
         ),
     ]
 }

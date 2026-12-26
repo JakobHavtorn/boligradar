@@ -29,6 +29,7 @@ export const CATALOGUE: Catalogue = {
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
     number("living_area", "Living area"),
+    number("garage_area", "Garage"),
     number("maintenance", "Maintenance", { group: "costs", unit: "kr./month", is_estimate: true }),
     number("build_year", "Build year", { group: "condition", unit: "year" }),
     number("energy_label", "Energy label", {
@@ -92,6 +93,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
   score_groups: [],
+  covered_parking: [],
   listing: {
     source: "danbolig",
     url: "https://listing.example/1",

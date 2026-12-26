@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from tests.homes import carport, garage
 from tests.sources.danbolig_pages import (
     PROMOTION,
     entry,
@@ -90,7 +91,7 @@ def test_the_listing_page_gives_the_details():
     fields = details.fields
     assert (fields.price, fields.owner_cost) == (Decimal(2195000), Decimal(2841))
     assert (fields.living_area, fields.plot_size) == (Decimal(129), Decimal(1402))
-    assert (fields.garage_area, fields.carport_area) == (Decimal(24), Decimal("18.5"))
+    assert fields.covered_parking == (garage(24), carport("18.5"))
     assert (fields.rooms, fields.bathrooms, fields.toilets, fields.floors) == (7, 2, 3, 2)
     assert (fields.build_year, fields.energy_label, fields.posted) == (1937, "D", date(2026, 12, 8))
     assert (fields.latitude, fields.longitude) == (56.15, 10.2)
@@ -100,7 +101,13 @@ def test_the_listing_page_gives_the_details():
 def test_a_missing_row_is_not_stated():
     details = parse_listing(listing_page(facts={"Type": "Villa"}, economy={"Kontantpris": "1 kr."}))
     assert details.fields.owner_cost is None
-    assert details.fields.garage_area is None
+    assert details.fields.covered_parking is None
+
+
+def test_each_garage_has_a_row_of_its_own():
+    row = "<tr><td>Garage</td>\n<td>24 m²</td></tr>"
+    page = listing_page().replace(row, row + "<tr><td>Garage</td>\n<td>15 m²</td></tr>")
+    assert parse_listing(page).fields.covered_parking == (garage(24), garage(15), carport("18.5"))
 
 
 def test_a_page_without_economy_still_gives_the_other_details():
