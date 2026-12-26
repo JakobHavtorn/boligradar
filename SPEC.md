@@ -441,7 +441,8 @@ What we saw:
 
 - **danbolig** has a JSON search with free text, filters, polygon and paging. Its own listing pages add owner cost, build year, energy label, garage and carport area, coordinates, posting date and the full text.
 - **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
-- **home** has a sitemap with address and postcode in each link.
+- **home** has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
+- **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, plot size and energy label. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
@@ -498,7 +499,7 @@ The same home appears in many sources, so a home has many listings.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
-7. A listing that disappears is "gone", not "sold", unless the page says "sold". A failed source, or one with far fewer homes than usual, never makes homes "gone".
+7. A listing that disappears is "gone", not "sold", unless the page says "sold". A home is "gone" when no index shows it any more. A failed source, or one with far fewer homes than usual, never makes homes "gone".
 8. Link to photos and listings. Do not republish them.
 9. Every source has an on/off switch in the settings.
 
