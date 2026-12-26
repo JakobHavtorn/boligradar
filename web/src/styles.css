@@ -517,6 +517,20 @@ tbody tr:focus-visible {
   min-width: 90px;
 }
 
+.collection {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.collection [role="alert"] {
+  color: var(--brick);
+}
+
+.collection progress {
+  width: 120px;
+  accent-color: var(--deep);
+}
+
 .key {
   display: flex;
   flex-wrap: wrap;

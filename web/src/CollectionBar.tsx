@@ -1,0 +1,87 @@
+import type { Search } from "./api";
+import { areasOf, useCollection, type Area, type Collection } from "./collection";
+import { formatMoment } from "./format";
+import { useShortcuts } from "./shortcuts";
+
+interface Props {
+  search: Search;
+  municipalities: Record<string, string>;
+}
+
+/** Where the homes come from and how old they are, with the button to collect again. */
+export function CollectionBar({ search, municipalities }: Props) {
+  const { state, start, error } = useCollection();
+  const canStart = state !== undefined && !state.is_running;
+  useShortcuts({
+    c: () => {
+      if (canStart) start();
+    },
+  });
+  if (!state) return error && <p role="alert">{error.message}</p>;
+
+  const nameOf = ({ kind, code }: Area) => (kind === "postcode" ? code : (municipalities[code] ?? code));
+  const areas = areasOf(search, state.areas);
+  const messages = areas.filter((one) => one.message !== null);
+  return (
+    <div className="collection">
+      <div className="row">
+        <span>
+          Homes from {state.sources.join(" and ") || "no source, because all are off in the settings"}
+          {state.is_running ? "" : `, ${age(areas.map((one) => one.last_complete))}`}
+        </span>
+        {state.is_running ? (
+          <Running state={state} nameOf={nameOf} />
+        ) : (
+          <button
+            onClick={() => {
+              start();
+            }}
+          >
+            Collect now
+          </button>
+        )}
+      </div>
+      {messages.map(({ source, area, message, failed }) => (
+        <p role={failed ? "alert" : "status"} key={`${source} ${area.kind} ${area.code}`}>
+          {nameOf(area)}: {message}
+        </p>
+      ))}
+      {[state.problem, error?.message].map(
+        (text) =>
+          text && (
+            <p role="alert" key={text}>
+              {text}
+            </p>
+          ),
+      )}
+    </div>
+  );
+}
+
+function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) => string }) {
+  const { activity, waiting } = state;
+  if (!activity) return <span>Starts to collect</span>;
+  const { pages, pages_read: read, found } = activity;
+  return (
+    <>
+      <progress
+        aria-label="Collection"
+        {...(pages === null ? {} : { max: Math.max(1, pages), value: pages === 0 ? 1 : read })}
+      />
+      <span>
+        {nameOf(activity.area)}: {found} homes
+        {pages !== null && pages > 0 && `, ${read} of ${pages} pages`}
+        {waiting > 0 && `. Then ${waiting} more ${waiting === 1 ? "region" : "regions"}`}
+      </span>
+    </>
+  );
+}
+
+/** The age of the oldest part, so that the text never promises too much. */
+function age(moments: (string | null)[]): string {
+  if (moments.length === 0) return "no region yet";
+  const known = moments.filter((moment) => moment !== null).sort();
+  const missing = moments.length - known.length;
+  if (known[0] === undefined) return "not collected yet";
+  return `collected ${formatMoment(known[0])}${missing > 0 ? `, ${missing} not collected yet` : ""}`;
+}

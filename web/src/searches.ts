@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
+import { COLLECTION } from "./collection";
 import { send, type Search, type StoredSearch } from "./api";
 
 const KEY = ["searches"];
@@ -19,12 +20,15 @@ export function useSearchChanges() {
 
   const store = useMutation({
     mutationFn: ({ id, search }: StoredSearch) => send(`/api/searches/${id}`, "PUT", search),
+    // A new region starts a collection.
+    onSuccess: () => client.invalidateQueries({ queryKey: COLLECTION }),
   });
   const add = useMutation({
     mutationFn: (search: Search | Pick<Search, "name">) =>
       send<StoredSearch>("/api/searches", "POST", search),
     onSuccess: (made) => {
       client.setQueryData<StoredSearch[]>(KEY, (all = []) => [...all, made]);
+      void client.invalidateQueries({ queryKey: COLLECTION });
     },
   });
   const remove = useMutation({
