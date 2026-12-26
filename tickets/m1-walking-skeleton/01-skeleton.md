@@ -7,6 +7,8 @@
 **Status:** ready-for-agent
 
 - [ ] `boligradar serve` starts the API and the page with one command, and listens on localhost only
+- [ ] The API rejects requests with a foreign `Host` or `Origin` header, and a test checks both
+- [ ] The settings name the people in the household
 - [ ] The page lists address, home type, price, area and rooms from SQLite
 - [ ] The page has the prototype's header, table style and colours, in light and dark
 - [ ] The table works by keyboard: arrow keys move through the homes, Enter opens one, `?` lists the shortcuts

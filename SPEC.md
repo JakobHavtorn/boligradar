@@ -6,10 +6,11 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 
 ## Scope
 
-- **Users:** one household, on its own computer. The tool has no login and no hosting.
+- **Users:** one household, on its own computer. The tool has no login and no hosting. It listens on localhost only.
 - **Home types:** houses, terraced houses, apartments, holiday homes, plots and cooperative homes (andelsboliger). Every search can filter on type. The milestones add the types in steps.
 - **Public:** code, this specification, tickets and invented test data.
 - **Local only:** listings, saved real pages, searches, budget, places, ratings and keys. They live in a data folder outside the repository.
+- **People:** the settings name the people in the household. Ratings, trips and alerts refer to these names.
 
 ## Terms
 
@@ -57,7 +58,9 @@ flowchart TD
 |---|---|---|
 | Cheap | Listing fields, mortgage, ownership costs | Every home in the regions |
 | Moderate | Public registers, routing | Homes that pass the hard limits |
-| Expensive | Extraction by the model | The top homes of each search (default 20), and any home where the user clicks "Read this" |
+| Expensive | Extraction by the model | The unread homes with the highest best score in each search (default 20), and any home where the user clicks "Read this" |
+
+Extraction picks by best score, not by score. An unread home has a low score because its unknown wishes count as 0, so picking by score would keep reading the same kind of home and never find the others. A home counts as unread until the model has read its current text, and only homes whose full text we have can be read.
 
 The tool filters and ranks again when a later step adds data. It stores a dated snapshot of each listing, so price cuts, relistings and removals stay visible.
 
@@ -79,7 +82,7 @@ group_weights: {}            # home, costs, location, condition
 red_flags: {}                # per flag: warn (default) or hide
 budget: {}                   # see "Costs and budget"
 travel: {}                   # see "Places and travel time"
-extract_top: 20
+extract_top: 20              # unread homes, by best score
 alerts: []                   # see "Alerts"
 ```
 
@@ -99,7 +102,7 @@ wishes:
   - {field: has_covered_parking, op: "=", value: true, weight: 2}
   - {field: living_area, ideal: 180, worst: 110, weight: 3}
   - {field: road_noise, ideal: 45, worst: 65, weight: 2}               # something to avoid
-  - {field: plot_size, good: [600, 1000], zero: [300, 2000], weight: 2} # a good range
+  - {field: plot_size, good: [600, 1000], weight: 2}                   # a good range
   - {field: nearest, category: grocery, ideal: 0.5, worst: 4, weight: 2} # km to the nearest
 ```
 
@@ -113,7 +116,7 @@ Each wish gives a fulfilment from 0 to 1:
 
 - A yes/no or category wish gives 1 when it holds, otherwise 0.
 - A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them. `ideal` can be the lower number, for something to avoid.
-- A range wish gives 1 inside `good`, 0 outside `zero`, and a straight line between them.
+- A range wish gives 1 inside `good`, and falls in a straight line to 0 at half the lower value and at double the upper value. An optional `zero: [low, high]` in an exported search overrides these two points. The page shows only the two handles for `good`.
 - A `nearest` wish is a number wish on the distance or travel time to the nearest place of a category. It uses the categories under "Places and travel time".
 
 Wishes belong to four groups: **home**, **costs**, **location** and **condition**. The registry gives each field its group. The user weights the groups, and the wishes within each group. Without groups, a search with many wishes gives nearly every home a middle score.
@@ -173,15 +176,17 @@ The user sets any combination of these:
 ```yaml
 budget:
   cash: 600000               # what the household puts in
-  max_price: null
   max_loan: null
-  max_monthly_cost: 22000    # everything under "Monthly cost"
-  loan: {}                   # loan type, term, tax rate; defaults come from settings
+  max_monthly_cost: 22000    # the comparable total, see "Monthly cost"
+  if_unknown: flag           # when the monthly cost is unknown
+  loan: {}                   # loan type, term, interest rate, tax rate; defaults come from settings
 ```
 
 ```text
 loan = price + purchase costs - cash
 ```
+
+A price limit is a hard limit under `must`, not part of the budget, so it exists in one place only.
 
 Purchase costs are deed registration, loan costs, lawyer and buyer's survey. Verify the current rates. The house page names the limit that rules out a home, and by how much.
 
@@ -194,7 +199,11 @@ Purchase costs are deed registration, loan costs, lawyer and buyer's survey. Ver
 | Maintenance | Our model | Estimate |
 | Heating | Energy label, area and heating type | Unknown until milestone 3 |
 
-The total is the sum of the known parts. The page lists the unknown parts beside it.
+Limits, wishes and sorting use one **comparable total**:
+
+- A part that the tool cannot find for any home yet is left out, and the total names it: "without heating".
+- If any other part is unknown for a home, its total is unknown. The page shows the sum of the known parts and lists what is missing.
+- If the known parts alone are over the limit, the home is over the limit, whatever the unknown part is.
 
 **Owner cost.** By law, an advertisement states the monthly ejerudgift ([BEK 1413 of 30/11/2023](https://www.retsinformation.dk/api/pdf/240540), § 17). It covers property value tax, land tax, property insurance and the owner's other fixed costs, including association fees without consumption (§ 12). When a listing gives it, we use it.
 
@@ -384,7 +393,13 @@ One interface hides the harness:
 ```python
 class Harness(Protocol):
     name: str
-    def run(self, prompt: str, images: list[Path], schema: dict) -> HarnessReply: ...
+    def run(
+        self,
+        prompt: str,
+        images: list[Path],
+        schema: dict | None = None,          # extraction
+        tools: McpServer | None = None,      # the assistant only
+    ) -> HarnessReply: ...
 ```
 
 - Start with Claude Code and opencode. Two harnesses prove that the interface is general. Direct model APIs come later, behind the same interface.
@@ -564,7 +579,7 @@ An alert belongs to a search and uses its criteria, so there is nothing to defin
 alerts:
   - name: Best matches
     events: [new_match, price_drop]
-    min_score: 80            # optional
+    min_best_score: 80       # optional; the score is low until the home is read
     when: instant            # instant | daily | weekly
     send_to: [adult_a]
   - name: Everything else
@@ -633,6 +648,7 @@ flowchart TD
 - The modules never import `app` or each other. CI checks this. Shared types, such as `Home` and `Listing`, live in one small `model` module.
 - `sources`, `registers` and `extraction` do not know about searches.
 - Only `app` reads and writes the database.
+- The API rejects a request with a foreign `Host` or `Origin` header. Without this, a website in the user's browser could read the budget from localhost.
 
 ### Why one repository, and what may leave it
 
@@ -663,7 +679,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 ### Design rules
 
 - **Known and unknown look different everywhere:** solid is known, hatched is unknown, a dashed underline is an estimate.
-- **Dense:** 14 px text and tight rows, on a desktop screen first. It must still work on a phone.
+- **Dense:** 14 px text and tight rows, on a desktop screen first. The layout must still work on a narrow screen.
 - **One chart and one field per value:** the user drags a handle on the chart or types the number. There is no separate slider.
   - Bars show how the homes in the regions spread over the value.
   - For a limit, homes outside it are pale. For a wish, a line shows the points, and a darker bar means more points.
@@ -696,7 +712,7 @@ Good patterns to copy:
 Not to copy:
 
 - Its only source for homes for sale is Boligsiden's internal API, which Boligsiden's terms rule out and which now meets a bot check.
-- Checking every 30-60 seconds, and presenting itself as an ordinary browser. See "How to collect".
+- Checking every 30-60 seconds, and presenting itself as an ordinary browser. See "Rules for collecting".
 - Automatic messages to landlords.
 
 ### For inspiration only
@@ -744,4 +760,5 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 | Do people share one bike limit, and does winter differ? Which times of day for car and public transport? | Milestone 4 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
 | Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
+| How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |
 | Can we get sold prices for nearby homes? The official data needs company access. | Later |
