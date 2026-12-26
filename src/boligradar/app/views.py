@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel
 
+from boligradar.app.history import Change, ChangeKind
 from boligradar.costs.financing import LoanTerms
 from boligradar.model import HomeType, LoanType, Status, plain_number
 from boligradar.search.distribution import Distribution
-from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, failures
+from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind, Subject, Value
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
@@ -152,7 +154,21 @@ class ScoreView(BaseModel):
         return cls(points=None if score.value is None else score.value * 100, best=score.best * 100)
 
 
+class ChangeView(BaseModel):
+    """Something that happened since the last visit."""
+
+    kind: ChangeKind
+    amount: float | None
+    """How much the price went up. Negative when it fell."""
+
+    @classmethod
+    def of(cls, change: Change) -> ChangeView:
+        old, new = change.old_price, change.new_price
+        return cls(kind=change.kind, amount=None if old is None or new is None else float(new - old))
+
+
 class RowView(HomeView):
+    news: list[ChangeView]
     score: ScoreView | None
     unknown: list[str]
     """The labels of the limited fields that are unknown for this home."""
@@ -190,6 +206,10 @@ class EvaluationView(BaseModel):
     """The ids of all matching homes, in order."""
     rows: list[RowView]
     """The first of them, with their values."""
+    gone: list[RowView]
+    """Homes that would fit, and that left the market since the last visit."""
+    news: int
+    """How many of the matching and gone homes have news."""
     regions: list[int]
     limits: list[LimitView]
     """For each limit under "Must have"."""
@@ -198,19 +218,35 @@ class EvaluationView(BaseModel):
     distributions: dict[str, DistributionView]
 
     @classmethod
-    def of(cls, search: Search, evaluation: Evaluation, limit: int) -> EvaluationView:
+    def of(
+        cls,
+        search: Search,
+        evaluation: Evaluation,
+        gone: Sequence[Match],
+        news: Mapping[int, Sequence[Change]],
+        limit: int,
+        *,
+        only_news: bool,
+    ) -> EvaluationView:
+        """`limit` is the number of rows with values. `news` has the changes by home."""
+
+        def row(match: Match) -> RowView:
+            return RowView(
+                **HomeView.of(match.subject).model_dump(),
+                news=[ChangeView.of(change) for change in news.get(match.subject.home.id, [])],
+                score=ScoreView.of(match.score),
+                unknown=[FIELDS[key].label for key in match.unknown],
+                failures=FailureView.all_of(search, match.subject),
+            )
+
+        with_news = [match for match in evaluation.matches if match.subject.home.id in news]
+        matches = with_news if only_news else evaluation.matches
         return cls(
             considered=evaluation.considered,
-            order=[match.subject.home.id for match in evaluation.matches],
-            rows=[
-                RowView(
-                    **HomeView.of(match.subject).model_dump(),
-                    score=ScoreView.of(match.score),
-                    unknown=[FIELDS[key].label for key in match.unknown],
-                    failures=FailureView.all_of(search, match.subject),
-                )
-                for match in evaluation.matches[:limit]
-            ],
+            order=[match.subject.home.id for match in matches],
+            rows=[row(match) for match in matches[:limit]],
+            gone=[row(match) for match in gone],
+            news=len(with_news) + len(gone),
             regions=evaluation.regions,
             limits=[LimitView.of(effect) for effect in evaluation.limits[: len(search.must)]],
             budget={

@@ -563,6 +563,34 @@ tbody tr:focus-visible {
   background: var(--hatch);
 }
 
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--deep);
+  color: var(--land);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tag.gone {
+  background: var(--mute);
+}
+
+.news {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--soft);
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -754,7 +782,7 @@ tbody tr:focus-visible {
   margin-inline-end: auto;
 }
 
-.price {
+.asking-price {
   font-size: 20px;
   font-weight: 800;
 }

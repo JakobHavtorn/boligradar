@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
+from boligradar.app.rating_store import RatingStore
 from boligradar.app.settings import Settings
 from boligradar.costs.financing import Financing, finance
 from boligradar.costs.maintenance import Maintenance, estimate_maintenance
 from boligradar.costs.monthly import MonthlyCost, monthly_cost
 from boligradar.model import Budget, Home
 from boligradar.search.fields import Subject
+from boligradar.search.search import Search
 
 
 class Costs(NamedTuple):
@@ -45,3 +48,20 @@ def assess(
         },
         at_least={"monthly_cost": costs.monthly.known},
     )
+
+
+class Assessor:
+    """Assesses homes for a search with everything that the household has set."""
+
+    def __init__(self, settings: Settings, ratings: RatingStore) -> None:
+        self._settings = settings
+        self._ratings = ratings
+
+    def assess(self, homes: Iterable[Home], search: Search, search_id: int | None) -> list[Subject]:
+        """The ratings belong to the stored search `search_id`."""
+        today = date.today()
+        rated = {} if search_id is None else self._ratings.averages(search_id)
+        return [assess(home, search.budget, self._settings, today, rated.get(home.id)) for home in homes]
+
+    def costs(self, home: Home, search: Search) -> Costs:
+        return costs_of(home, search.budget, self._settings, date.today())

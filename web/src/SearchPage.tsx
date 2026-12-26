@@ -1,9 +1,10 @@
-import { useEvaluation, type Catalogue, type Field, type Search } from "./api";
+import { useEvaluation, type Catalogue, type Field, type Search, type Show } from "./api";
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
 import { HomeTable } from "./HomeTable";
 import { useShortcuts } from "./shortcuts";
+import { NewsBar } from "./NewsBar";
 import { ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
 import { sumUp } from "./summary";
@@ -27,13 +28,9 @@ interface Props {
 /** One search: its homes in a table, or the editor with the ranked homes beside it. */
 export function SearchPage(props: Props) {
   const { search, fields, place, isEditing, onChange, onEdit, onOpen, onPlace } = props;
-  const showsHidden = place.hidden && !isEditing;
-  const { data: evaluation, error } = useEvaluation(
-    props.id,
-    useDebounced(search, 60),
-    place.rows,
-    showsHidden,
-  );
+  const show = isEditing ? "matches" : place.show;
+  const showsHidden = show === "hidden";
+  const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), place.rows, show);
   useShortcuts({
     e: () => {
       onEdit(true);
@@ -49,14 +46,17 @@ export function SearchPage(props: Props) {
   const setSort = (sort: Search["sort"]) => {
     onChange({ ...search, sort });
   };
+  const setShow = (chosen: Show) => {
+    onPlace({ ...TOP, show: chosen });
+  };
   const heading = (
     <h1 aria-live="polite">
       {count === undefined
         ? "…"
-        : `${count} ${showsHidden ? "hidden " : ""}${count === 1 ? "home" : "homes"}`}
+        : `${count} ${showsHidden ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
     </h1>
   );
-  const nothing = evaluation && count === 0 && !showsHidden && (
+  const nothing = evaluation && count === 0 && show === "matches" && (
     <p>
       {evaluation.considered === 0
         ? "There are no collected homes in these regions."
@@ -115,15 +115,25 @@ export function SearchPage(props: Props) {
           {heading}
           {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
           <button
-            aria-pressed={place.hidden}
+            aria-pressed={showsHidden}
             onClick={() => {
-              onPlace({ ...TOP, hidden: !place.hidden });
+              setShow(showsHidden ? "matches" : "hidden");
             }}
           >
             Show what the limits hide
           </button>
         </div>
         <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
+        {evaluation && (
+          <NewsBar
+            search={props.id}
+            evaluation={evaluation}
+            fields={fields}
+            show={show}
+            onShow={setShow}
+            onOpen={onOpen}
+          />
+        )}
         {error && <p role="alert">{error.message}</p>}
         {nothing}
         {evaluation && evaluation.rows.length > 0 && (

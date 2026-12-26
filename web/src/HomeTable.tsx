@@ -2,6 +2,7 @@ import type { Field, Row, Search } from "./api";
 import { Failures } from "./Failures";
 import { FieldValue } from "./FieldValue";
 import { HOME_TYPE_NAMES } from "./format";
+import { NewsTags } from "./NewsTags";
 import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
 
@@ -56,6 +57,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
                 <small>
                   {row.postcode} {row.city}
                 </small>
+                <NewsTags news={row.news} />
                 <UnknownMarks row={row} />
                 <Failures failures={row.failures} fields={fields} />
               </td>
