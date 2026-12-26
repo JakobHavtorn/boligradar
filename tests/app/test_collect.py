@@ -121,7 +121,11 @@ def test_far_fewer_homes_mark_nothing_as_gone_until_it_happens_twice(run, homes)
 def test_one_bad_page_gives_a_warning_and_is_tried_again(run, homes):
     source = FakeSource(listing(1), listing(2))
     source.pages["1"] = PageChanged("the page", "the price")
-    assert "the price" in run(source).warning
+    warning = run(source).warning
+    assert warning.startswith("All 2 homes are in the list, but 1 may lack details")
+    assert homes.all()[0].address.street in warning
+    assert homes.all()[1].address.street not in warning
+    assert "the price" in warning
     source.pages.clear()
     assert run(source).warning is None
     assert source.fetched == ["1", "2", "1"]

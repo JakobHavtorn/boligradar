@@ -80,7 +80,7 @@ def _read_pages(
 ) -> str | None:
     """Read the pages of new and changed listings. A bad page gives a warning, three in a row stop the run."""
     waiting = homes.without_details(refs)
-    failures: list[SourceError] = []
+    failures: list[tuple[ListingRef, SourceError]] = []
     in_a_row = 0
     report(Progress(len(refs), 0, len(waiting)))
     for number, ref in enumerate(waiting, start=1):
@@ -90,14 +90,18 @@ def _read_pages(
         except SourceBlocked:
             raise
         except SourceError as error:
-            failures.append(error)
+            failures.append((ref, error))
             in_a_row += 1
             if in_a_row == _PAGES_THAT_MAY_FAIL_IN_A_ROW:
                 raise
         report(Progress(len(refs), number, len(waiting)))
     if not failures:
         return None
-    return f"{len(failures)} of {len(waiting)} pages could not be read. The first: {failures[0]}"
+    streets = ", ".join(ref.address.street for ref, _ in failures)
+    return (
+        f"All {len(refs)} homes are in the list, but {len(failures)} may lack details, "
+        f"because their own page could not be read: {streets}. The first error: {failures[0][1]}"
+    )
 
 
 def _is_far_fewer(found: int, before: int) -> bool:

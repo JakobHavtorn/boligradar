@@ -34,6 +34,8 @@ _FILTERS = {AreaKind.POSTCODE: "ZipcodeString", AreaKind.MUNICIPALITY: "District
 _HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
 # The end of another agent's case number names its chain. Only endings that we have seen are here.
 _AGENTS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
+# A page with one of these labels states the economy, so there a missing table means a changed page.
+_ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
@@ -139,7 +141,7 @@ def parse_listing(text: str) -> ListingDetails:
     page = "danbolig's listing page"
     tree = LexborHTMLParser(text)
     facts = _table(tree, "Boligfakta", page)
-    economy = _table(tree, "Økonomi", page)
+    economy = _economy(tree, text, page)
     linked = _linked_data(tree, page)
     place = _need(linked, "Residence", page).get("geo", {})
     posted = _need(linked, "RealEstateListing", page).get("datePosted")
@@ -180,6 +182,16 @@ def _need(data: dict[str, Any], key: str, page: str) -> Any:
     if value is None:
         raise PageChanged(page, f'"{key}"')
     return value
+
+
+def _economy(tree: LexborHTMLParser, text: str, page: str) -> dict[str, str]:
+    """The economy table. It is empty for a home whose page states no economy, which danbolig allows."""
+    try:
+        return _table(tree, "Økonomi", page)
+    except PageChanged:
+        if _ECONOMY_LABEL.search(text):
+            raise
+        return {}
 
 
 def _table(tree: LexborHTMLParser, title: str, page: str) -> dict[str, str]:

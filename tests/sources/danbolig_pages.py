@@ -74,4 +74,5 @@ def listing_page(facts=FACTS, economy=ECONOMY, text="Et <b>dejligt</b> hus.<br><
         {"@type": ["Residence"], "geo": {"latitude": "56.15", "longitude": "10.2"}},
     ]
     scripts = "".join(f'<script type="application/ld+json">{json.dumps(block)}</script>' for block in blocks)
-    return f"<html>{scripts}{_table('Boligfakta', facts)}{_table('Økonomi', economy)}</html>"
+    tables = _table("Boligfakta", facts) + (_table("Økonomi", economy) if economy else "")
+    return f"<html>{scripts}{tables}</html>"
