@@ -103,6 +103,32 @@ def test_a_missing_row_is_not_stated():
     assert details.fields.garage_area is None
 
 
+def test_a_page_without_economy_still_gives_the_other_details():
+    fields = parse_listing(listing_page(economy=None)).fields
+    assert (fields.price, fields.owner_cost) == (None, None)
+    assert (fields.build_year, fields.plot_size) == (1937, Decimal(1402))
+
+
+def test_the_prices_of_similar_homes_are_not_the_economy_of_this_home():
+    similar = "<section><h2>Lignende villaer</h2><span>8.995.000 kr.</span></section>"
+    page = listing_page(economy=None).replace("</html>", similar + "</html>")
+    assert parse_listing(page).fields.build_year == 1937
+
+
+@pytest.mark.parametrize(
+    "economy",
+    [
+        "<table><tr><th>Pris</th></tr><tr><td>Pris nu</td><td>2.195.000 kr.</td></tr></table>",
+        "<dl><dt>Udgift</dt><dd>kr. 2.841</dd></dl>",
+    ],
+)
+def test_an_economy_under_other_names_is_a_changed_page(economy):
+    page = listing_page(economy=None).replace("<table>", f"<section>{economy}<table>", 1)
+    page = page.replace("</html>", "</section></html>")
+    with pytest.raises(PageChanged, match="Økonomi"):
+        parse_listing(page)
+
+
 @pytest.mark.parametrize(
     ("read", "missing"),
     [
@@ -112,6 +138,7 @@ def test_a_missing_row_is_not_stated():
         (lambda: parse_search(results(entry(1, zipCode=None))), "zipCode"),
         (lambda: parse_listing(listing_page().replace("Boligfakta", "Fakta")), "Boligfakta"),
         (lambda: parse_listing(listing_page().replace("Økonomi", "Pris")), "Økonomi"),
+        (lambda: parse_listing(listing_page().replace("Ejerudgift", "Udgift")), "Ejerudgift"),
         (lambda: parse_listing(listing_page().replace("Residence", "Place")), "Residence"),
     ],
 )
