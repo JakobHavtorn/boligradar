@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import date
+from enum import StrEnum
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from boligradar.app.assess import assess
+from boligradar.app.assess import Assessor
 from boligradar.app.collector import Collector
-from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
-from boligradar.app.rating_store import RatingStore
+from boligradar.app.news import NewsDesk
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.views import CatalogueView, EvaluationView, SearchView
@@ -19,6 +18,16 @@ from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import FIELDS
 from boligradar.search.search import Search, problems
+
+
+class Show(StrEnum):
+    """Which homes of a search the page asks for."""
+
+    MATCHES = "matches"
+    NEWS = "news"
+    """Only the homes that changed since the last visit."""
+    HIDDEN = "hidden"
+    """The homes that the limits rule out, with the reasons."""
 
 
 def _checked(search: Search) -> Search:
@@ -31,11 +40,14 @@ CheckedSearch = Annotated[Search, Depends(_checked)]
 
 
 def search_routes(
-    database: Database, homes: HomeStore, settings: Settings, collector: Collector
+    searches: SearchStore,
+    homes: HomeStore,
+    settings: Settings,
+    assessor: Assessor,
+    news: NewsDesk,
+    collector: Collector,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
-    searches = SearchStore(database)
-    ratings = RatingStore(database, settings.people)
 
     @routes.get("/catalogue")
     def catalogue() -> CatalogueView:
@@ -48,6 +60,7 @@ def search_routes(
     @routes.post("/searches", status_code=201)
     def add_search(search: CheckedSearch) -> SearchView:
         search_id = searches.add(search)
+        news.mark_seen(search_id, search)
         collector.collect_new(search.areas)
         return SearchView(id=search_id, search=search)
 
@@ -55,31 +68,42 @@ def search_routes(
     def replace_search(search_id: int, search: CheckedSearch) -> None:
         if not searches.replace(search_id, search):
             raise HTTPException(404, "There is no such search.")
+        news.follow(search_id, search)
         collector.collect_new(search.areas)
 
     @routes.delete("/searches/{search_id}", status_code=204)
     def delete_search(search_id: int) -> None:
         searches.delete(search_id)
 
+    @routes.post("/searches/{search_id}/seen", status_code=204)
+    def mark_seen(search_id: int) -> None:
+        search = searches.get(search_id)
+        if search is None:
+            raise HTTPException(404, "There is no such search.")
+        news.mark_seen(search_id, search)
+
     @routes.post("/evaluate")
     def evaluate_search(
         search: CheckedSearch,
         rows: Annotated[int, Query(ge=0, le=10_000)] = 100,
-        hidden: bool = False,
+        show: Show = Show.MATCHES,
         search_id: int | None = None,
     ) -> EvaluationView:
         """Apply a search that the user may still be editing, without storing it.
 
-        With `hidden`, the answer has the homes that the limits rule out, with the reasons.
-        The ratings belong to the stored search `search_id`.
+        The ratings and the news belong to the stored search `search_id`.
         """
-        today = date.today()
-        rated = {} if search_id is None else ratings.averages(search_id)
-        for_sale = [
-            assess(home, search.budget, settings, today, rated.get(home.id))
-            for home in homes.all()
-            if home.status is Status.FOR_SALE
-        ]
-        return EvaluationView.of(search, evaluate(search, for_sale, hidden=hidden), rows)
+        found = {} if search_id is None else news.of(search_id)
+        for_sale, gone = [], []
+        for home in homes.all():
+            if home.status is Status.FOR_SALE:
+                for_sale.append(home)
+            elif home.id in found:
+                gone.append(home)
+        evaluation = evaluate(
+            search, assessor.assess(for_sale, search, search_id), hidden=show is Show.HIDDEN
+        )
+        gone_matches = evaluate(search, assessor.assess(gone, search, search_id)).matches
+        return EvaluationView.of(search, evaluation, gone_matches, found, rows, only_news=show is Show.NEWS)
 
     return routes

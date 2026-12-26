@@ -40,7 +40,7 @@ def test_the_estimates_come_with_the_homes(client, save):
 def test_the_hidden_homes_come_with_the_reason(client, save):
     save(1, price=2_000_000)
     save(2, price=3_000_000)
-    result = client.post("/api/evaluate?hidden=true", json=CHEAP).json()
+    result = client.post("/api/evaluate?show=hidden", json=CHEAP).json()
     assert result["order"] == [2]
     assert result["rows"][0]["failures"] == [
         {"field": "price", "op": "<=", "limit": 2_500_000, "over_by": 500_000}

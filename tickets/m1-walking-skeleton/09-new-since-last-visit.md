@@ -4,10 +4,10 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The marks are new, price change with the amount, back on the market, and gone
-- [ ] The user can show marked homes only
-- [ ] The marks stay until the user presses "Mark as seen", so a page reload does not lose them
-- [ ] A new or changed search marks nothing as new, and shows how many homes match now
-- [ ] Events are stored with their date, so that alerts can use them later
+- [x] The marks are new, price change with the amount, back on the market, and gone
+- [x] The user can show marked homes only
+- [x] The marks stay until the user presses "Mark as seen", so a page reload does not lose them
+- [x] A new or changed search marks nothing as new, and shows how many homes match now
+- [x] Events are stored with their date, so that alerts can use them later

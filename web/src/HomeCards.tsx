@@ -2,6 +2,7 @@ import type { Field, Row } from "./api";
 import { HOME_TYPE_NAMES } from "./format";
 import { FieldValue } from "./FieldValue";
 import { UnknownMarks } from "./HomeTable";
+import { NewsTags } from "./NewsTags";
 import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
 
@@ -35,6 +36,7 @@ export function HomeCards({ rows, fields, onOpen }: Props) {
             <small>{show(row, "monthly_cost")}</small>
           </span>
           {row.score && <ScoreBar score={row.score} />}
+          <NewsTags news={row.news} />
           <UnknownMarks row={row} />
         </li>
       ))}

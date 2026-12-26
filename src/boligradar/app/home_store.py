@@ -8,7 +8,8 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from boligradar.app.database import Database
-from boligradar.app.history import Snapshot
+from boligradar.app.event_store import store_changes
+from boligradar.app.history import Change, ChangeKind, Snapshot, changes_between
 from boligradar.model import (
     Address,
     Area,
@@ -61,30 +62,26 @@ class HomeStore:
                 JOIN listings ON listings.id = listing_id WHERE home_id = ? ORDER BY snapshots.id""",
                 (home_id,),
             ).fetchall()
-        return [
-            Snapshot(
-                datetime.fromisoformat(row["taken"]),
-                Status(row["status"]),
-                ListingFields.model_validate_json(row["fields"]),
-            )
-            for row in rows
-        ]
+        return [_snapshot(row) for row in rows]
 
-    def save_ref(self, ref: ListingRef, area: Area, at: datetime) -> None:
-        """Store what a result list says about a home. A home that was sold before we knew it is left out."""
+    def save_ref(self, ref: ListingRef, area: Area, at: datetime, *, is_first_run: bool = False) -> None:
+        """Store what a result list says about a home. A home that was sold before we knew it is left out.
+
+        In the first run for an area all homes are new to us, but not to the market, so none is a change.
+        """
         with self._database.connect() as db:
             known = db.execute(
                 "SELECT * FROM listings WHERE source = ? AND external_id = ?", (ref.source, ref.external_id)
             ).fetchone()
             if known is None and ref.status is Status.SOLD:
                 return
-            listing_id = self._update(db, known, ref, at) if known else self._add(db, ref, at)
+            listing_id = self._update(db, known, ref, at) if known else self._add(db, ref, at, is_first_run)
             db.execute(
                 "INSERT OR IGNORE INTO listing_areas (area, listing_id) VALUES (?, ?)",
                 (str(area), listing_id),
             )
 
-    def _add(self, db: sqlite3.Connection, ref: ListingRef, at: datetime) -> int:
+    def _add(self, db: sqlite3.Connection, ref: ListingRef, at: datetime, is_first_run: bool) -> int:
         home_id = db.execute(
             "INSERT INTO homes (street, postcode, city, home_type) VALUES (?, ?, ?, ?)", _place(ref)
         ).lastrowid
@@ -107,8 +104,11 @@ class HomeStore:
                 at.isoformat(),
             ),
         ).lastrowid
+        assert home_id is not None
         assert listing_id is not None
         _take_snapshot(db, listing_id, at)
+        if not is_first_run:
+            store_changes(db, home_id, at, [Change(ChangeKind.NEW)])
         return listing_id
 
     def _update(self, db: sqlite3.Connection, known: sqlite3.Row, ref: ListingRef, at: datetime) -> int:
@@ -171,28 +171,44 @@ class HomeStore:
 
 
 def _take_snapshot(db: sqlite3.Connection, listing_id: int, at: datetime) -> None:
-    """Store what the listing says now, if that differs from its last snapshot.
+    """Store what the listing says now, if that differs from its last snapshot, and what changed for a buyer.
 
     One run can first read the result list and then the listing's page. That gives one snapshot.
     """
-    current = db.execute("SELECT status, fields FROM listings WHERE id = ?", (listing_id,)).fetchone()
-    last = db.execute(
-        "SELECT id, taken, status, fields FROM snapshots WHERE listing_id = ? ORDER BY id DESC LIMIT 1",
-        (listing_id,),
+    listing = db.execute(
+        "SELECT home_id, status, fields FROM listings WHERE id = ?", (listing_id,)
     ).fetchone()
-    if last and (last["status"], last["fields"]) == (current["status"], current["fields"]):
+    snapshots = db.execute(
+        "SELECT id, taken, status, fields FROM snapshots WHERE listing_id = ? ORDER BY id DESC LIMIT 2",
+        (listing_id,),
+    ).fetchall()
+    last = snapshots[0] if snapshots else None
+    before = last
+    if last and (last["status"], last["fields"]) == (listing["status"], listing["fields"]):
         return
     if last and last["taken"] == at.isoformat():
+        before = snapshots[1] if len(snapshots) == 2 else None
         db.execute(
             "UPDATE snapshots SET status = ?, fields = ? WHERE id = ?",
-            (current["status"], current["fields"], last["id"]),
+            (listing["status"], listing["fields"], last["id"]),
         )
     else:
         db.execute(
             "INSERT INTO snapshots (listing_id, taken, status, fields) VALUES (?, ?, ?, ?)",
-            (listing_id, at.isoformat(), current["status"], current["fields"]),
+            (listing_id, at.isoformat(), listing["status"], listing["fields"]),
         )
     db.execute("UPDATE listings SET updated = ? WHERE id = ?", (at.isoformat(), listing_id))
+    if before:
+        now = Snapshot(at, Status(listing["status"]), ListingFields.model_validate_json(listing["fields"]))
+        store_changes(db, listing["home_id"], at, changes_between(_snapshot(before), now))
+
+
+def _snapshot(row: sqlite3.Row) -> Snapshot:
+    return Snapshot(
+        datetime.fromisoformat(row["taken"]),
+        Status(row["status"]),
+        ListingFields.model_validate_json(row["fields"]),
+    )
 
 
 def _place(ref: ListingRef) -> tuple[str, str, str, HomeType]:

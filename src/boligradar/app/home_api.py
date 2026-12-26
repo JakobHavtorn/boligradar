@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-from datetime import date
+from collections.abc import Collection
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from boligradar.app.assess import assess, costs_of
-from boligradar.app.database import Database
+from boligradar.app.assess import Assessor
 from boligradar.app.home_store import HomeStore
 from boligradar.app.house_view import HouseView
+from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import Settings
 
 
 class RatingBody(BaseModel):
@@ -23,13 +22,16 @@ class RatingBody(BaseModel):
     """None takes the rating back."""
 
 
-def home_routes(database: Database, homes: HomeStore, settings: Settings) -> APIRouter:
+def home_routes(
+    searches: SearchStore,
+    homes: HomeStore,
+    ratings: RatingStore,
+    notes: NoteStore,
+    assessor: Assessor,
+    news: NewsDesk,
+    people: Collection[str],
+) -> APIRouter:
     routes = APIRouter(prefix="/api")
-    searches, ratings, notes = (
-        SearchStore(database),
-        RatingStore(database, settings.people),
-        NoteStore(database),
-    )
 
     @routes.get("/searches/{search_id}/homes/{home_id}")
     def get_home(search_id: int, home_id: int) -> HouseView:
@@ -37,19 +39,20 @@ def home_routes(database: Database, homes: HomeStore, settings: Settings) -> API
         search, home = searches.get(search_id), homes.get(home_id)
         if search is None or home is None:
             raise HTTPException(404, "There is no such home.")
-        today = date.today()
+        [subject] = assessor.assess([home], search, search_id)
         return HouseView.build(
             search,
-            assess(home, search.budget, settings, today, ratings.averages(search_id).get(home_id)),
-            costs_of(home, search.budget, settings, today),
+            subject,
+            assessor.costs(home, search),
             ratings.of_home(search_id, home_id),
             homes.snapshots(home_id),
             notes.get(home_id),
+            news.of(search_id).get(home_id, []),
         )
 
     @routes.put("/searches/{search_id}/homes/{home_id}/ratings/{person}", status_code=204)
     def rate_home(search_id: int, home_id: int, person: str, body: RatingBody) -> None:
-        if searches.get(search_id) is None or homes.get(home_id) is None or person not in settings.people:
+        if searches.get(search_id) is None or homes.get(home_id) is None or person not in people:
             raise HTTPException(404, "There is no such home or person.")
         ratings.rate(search_id, home_id, person, body.rating)
 

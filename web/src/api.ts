@@ -133,7 +133,18 @@ export interface GroupScore {
   parts: { field: string; most: number; points: number | null }[];
 }
 
+/** Something that happened to a home since the last visit. */
+export interface Change {
+  kind: "new" | "price" | "back" | "gone";
+  /** How much the price went up. Negative when it fell. */
+  amount: number | null;
+}
+
+/** Which homes of a search to show: those that fit, those with news, or those that the limits hide. */
+export type Show = "matches" | "news" | "hidden";
+
 export interface Row extends Home {
+  news: Change[];
   /** `null` for a search without wishes. */
   score: Score | null;
   /** Labels of the limited fields that are unknown for this home. */
@@ -169,6 +180,7 @@ export interface Notes {
 }
 
 export interface House extends Home {
+  news: Change[];
   listing: {
     source: string;
     url: string;
@@ -208,6 +220,10 @@ export interface Evaluation {
   rows: Row[];
   regions: number[];
   limits: LimitEffect[];
+  /** Homes that would fit, and that left the market since the last visit. */
+  gone: Row[];
+  /** How many of the matching and gone homes have news. */
+  news: number;
   budget: Record<"loan" | "monthly_cost", LimitEffect>;
   distributions: Record<string, Distribution>;
 }
@@ -250,11 +266,11 @@ export const useHouse = (search: number, home: number) =>
   });
 
 /** The homes for a search. While a new answer is on its way, the old one stays. */
-export const useEvaluation = (id: number, search: Search, rows: number, hidden: boolean) =>
+export const useEvaluation = (id: number, search: Search, rows: number, show: Show) =>
   useQuery({
-    queryKey: ["evaluation", id, search, rows, hidden],
+    queryKey: ["evaluation", id, search, rows, show],
     queryFn: () =>
-      send<Evaluation>(`/api/evaluate?rows=${rows}&hidden=${hidden}&search_id=${id}`, "POST", search),
+      send<Evaluation>(`/api/evaluate?rows=${rows}&show=${show}&search_id=${id}`, "POST", search),
     placeholderData: keepPreviousData,
     gcTime: 10_000,
   });
@@ -283,4 +299,17 @@ export function useNotes(home: number) {
     );
   };
   return { keep, store: store.mutate, error: store.error };
+}
+
+/** The user has seen the news of a search. */
+export function useMarkSeen(search: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => send(`/api/searches/${search}/seen`, "POST"),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["evaluation", search] }),
+        client.invalidateQueries({ queryKey: ["house", search] }),
+      ]),
+  });
 }

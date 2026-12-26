@@ -8,9 +8,9 @@ from datetime import date, datetime
 from pydantic import BaseModel
 
 from boligradar.app.assess import Costs
-from boligradar.app.history import Snapshot, price_history, stated_since
+from boligradar.app.history import Change, Snapshot, price_history, stated_since
 from boligradar.app.note_store import Notes
-from boligradar.app.views import FailureView, HomeView, ScoreView
+from boligradar.app.views import ChangeView, FailureView, HomeView, ScoreView
 from boligradar.costs.monthly import NOT_COUNTED
 from boligradar.model import Status
 from boligradar.search.evaluate import score_of
@@ -148,6 +148,7 @@ class HouseView(HomeView):
     """When we first read each value that the listing states now. Calculated fields are not in it."""
     prices: list[PriceView]
     notes: Notes
+    news: list[ChangeView]
 
     @classmethod
     def build(
@@ -158,6 +159,7 @@ class HouseView(HomeView):
         ratings: dict[str, int | None],
         snapshots: Sequence[Snapshot],
         notes: Notes,
+        news: Sequence[Change],
     ) -> HouseView:
         score, home = score_of(search, subject), subject.home
         return cls(
@@ -184,4 +186,5 @@ class HouseView(HomeView):
             },
             prices=[PriceView(**point._asdict()) for point in price_history(snapshots)],
             notes=notes,
+            news=[ChangeView.of(change) for change in news],
         )

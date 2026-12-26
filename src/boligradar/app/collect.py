@@ -44,13 +44,14 @@ def collect(
     homes, runs = HomeStore(database), RunStore(database)
     started = clock()
     before = runs.last_found(source.name, area)
+    is_first_run = not runs.has_complete_run(source.name, area)
     run_id = runs.start(source.name, area, started)
     report(Progress(0))
     found: int | None = None
     try:
         refs: dict[str, ListingRef] = {}
         for ref in source.search(area, HOME_TYPES):
-            homes.save_ref(ref, area, started)
+            homes.save_ref(ref, area, started, is_first_run=is_first_run)
             refs[ref.external_id] = ref
             report(Progress(len(refs)))
         found = len(refs)

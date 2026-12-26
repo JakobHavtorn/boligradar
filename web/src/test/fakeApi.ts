@@ -79,6 +79,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
     build_year: 1972,
     energy_label: null,
   },
+  news: [],
   score: null,
   unknown: [],
   failures: [],
@@ -125,7 +126,7 @@ export function fakeApi(
 ) {
   const stored: StoredSearch[] = searches.map((one, index) => ({ id: index + 1, search: one }));
   const evaluated: Search[] = [];
-  let showsHidden = false;
+  let asked: string | null = null;
   const collection: Collection = {
     is_running: false,
     activity: null,
@@ -158,8 +159,12 @@ export function fakeApi(
     }
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
-      showsHidden = path.includes("hidden=true");
+      asked = new URL(path, "http://localhost").searchParams.get("show");
       return [200, evaluationOf(body, rows)];
+    }
+    if (path.endsWith("/seen")) {
+      for (const one of rows) one.news = [];
+      return [204];
     }
     if (method === "POST") {
       const made = { id: stored.length + 1, search: { ...search(), ...body } };
@@ -176,15 +181,19 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, collection, hidden: () => showsHidden };
+  return { stored, evaluated, collection, asked: () => asked };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {
+  const here = rows.filter((one) => one.status === "for_sale");
+  const gone = rows.filter((one) => one.status !== "for_sale");
   const spread = { counts: [1, 0, 2], unknown: 0, low: 0, high: 300 };
   return {
     considered: rows.length,
-    order: rows.map((one) => one.id),
-    rows,
+    order: here.map((one) => one.id),
+    rows: here,
+    gone,
+    news: rows.filter((one) => one.news.length > 0).length,
     regions: body.regions.map(() => 1),
     budget: { loan: { ruled_out: 1, unknown: 0 }, monthly_cost: { ruled_out: 5, unknown: 2 } },
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
