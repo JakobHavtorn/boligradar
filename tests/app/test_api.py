@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
+from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.settings import Settings
 
@@ -16,7 +17,7 @@ def client(database, tmp_path):
     page = tmp_path / "page"
     (page / "assets").mkdir(parents=True)
     (page / "index.html").write_text("<title>Boligradar</title>")
-    return TestClient(create_api(database, Settings(), page), base_url=ADDRESS)
+    return TestClient(create_api(database, Settings(), Collector(database, {}), page), base_url=ADDRESS)
 
 
 def test_every_view_of_the_page_has_an_address(client):

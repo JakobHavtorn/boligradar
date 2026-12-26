@@ -1,0 +1,61 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+
+import { send, type Region, type Search } from "./api";
+
+export interface Area {
+  kind: "postcode" | "municipality";
+  code: string;
+}
+
+/** How the last run for one area of a search went. */
+export interface AreaState {
+  source: string;
+  area: Area;
+  last_complete: string | null;
+  failed: boolean;
+  message: string | null;
+}
+
+export interface Collection {
+  is_running: boolean;
+  activity: { source: string; area: Area; found: number; pages_read: number; pages: number | null } | null;
+  waiting: number;
+  problem: string | null;
+  sources: string[];
+  areas: AreaState[];
+}
+
+export const COLLECTION = ["collection"];
+const POLL_EVERY = 1_000;
+
+/** The state of the collection. While one runs, it asks again each second, and the homes follow. */
+export function useCollection() {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: COLLECTION,
+    queryFn: () => send<Collection>("/api/collection"),
+    refetchInterval: ({ state }) => (state.data?.is_running ? POLL_EVERY : false),
+  });
+  const activity = query.data?.activity;
+  const step = activity ? `${activity.area.code} ${activity.found} ${activity.pages_read}` : "none";
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey: ["evaluation"] });
+    void client.invalidateQueries({ queryKey: ["house"] });
+  }, [client, step]);
+
+  const start = useMutation({
+    mutationFn: () => send<Collection>("/api/collection", "POST"),
+    onSuccess: (state) => {
+      client.setQueryData(COLLECTION, state);
+    },
+  });
+  return { state: query.data, start: start.mutate, error: query.error ?? start.error };
+}
+
+const has = (region: Region, { kind, code }: Area) =>
+  (kind === "postcode" ? region.postcodes : region.municipalities).includes(code);
+
+/** The states of the areas that a search covers. */
+export const areasOf = (search: Search, all: AreaState[]) =>
+  all.filter(({ area }) => search.regions.some((region) => has(region, area)));

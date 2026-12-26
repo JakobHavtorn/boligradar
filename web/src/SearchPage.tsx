@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useEvaluation, type Catalogue, type Field, type Search } from "./api";
+import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
 import { HomeTable } from "./HomeTable";
@@ -79,6 +80,7 @@ export function SearchPage(props: Props) {
         <SearchEditor {...props} evaluation={evaluation} onDone={() => onEdit(false)} />
         <section className="live" aria-label="Homes">
           {heading}
+          <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
           {error && <p role="alert">{error.message}</p>}
           <SortChoice
             fields={fields}
@@ -120,6 +122,7 @@ export function SearchPage(props: Props) {
             Show what the limits hide
           </button>
         </div>
+        <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
         {error && <p role="alert">{error.message}</p>}
         {nothing}
         {evaluation && evaluation.rows.length > 0 && (

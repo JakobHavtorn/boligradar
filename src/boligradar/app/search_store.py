@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from boligradar.app.database import Database
+from boligradar.model import Area
 from boligradar.search.search import Search
 
 
@@ -14,6 +15,10 @@ class SearchStore:
         with self._database.connect() as db:
             rows = db.execute("SELECT id, body FROM searches ORDER BY id").fetchall()
         return {row["id"]: Search.model_validate_json(row["body"]) for row in rows}
+
+    def areas(self) -> list[Area]:
+        """The areas of all searches, each one once, in a fixed order."""
+        return sorted({area for search in self.all().values() for area in search.areas}, key=str)
 
     def get(self, search_id: int) -> Search | None:
         with self._database.connect() as db:

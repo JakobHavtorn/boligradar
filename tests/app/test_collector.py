@@ -1,0 +1,174 @@
+import threading
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from tests.app.fake_source import FakeSource, listing
+
+from boligradar.app.api import create_api
+from boligradar.app.collector import Collector
+from boligradar.app.home_store import HomeStore
+from boligradar.app.run_store import RunStore
+from boligradar.app.settings import Settings
+from boligradar.model import Area, Status
+from boligradar.sources.base import SourceBlocked
+
+FIRST, SECOND = Area.parse("postcode:8000"), Area.parse("postcode:8700")
+REGIONS = [{"name": "Both", "postcodes": ["8000", "8700"]}]
+
+
+class Clock:
+    def __init__(self):
+        self.time = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def __call__(self):
+        return self.time
+
+
+class RecordingSource(FakeSource):
+    """Remembers the areas that it had to search. It waits before each home while `gate` is closed."""
+
+    def __init__(self, *homes):
+        super().__init__(*homes)
+        self.areas = []
+        self.gate = threading.Event()
+        self.gate.set()
+
+    def search(self, area, home_types):
+        self.areas.append(str(area))
+        for home in super().search(area, home_types):
+            assert self.gate.wait(5)
+            yield home
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def source():
+    return RecordingSource(listing(1), listing(2, own=False))
+
+
+@pytest.fixture
+def collector(database, source, clock):
+    return Collector(database, {source.name: lambda: source}, clock)
+
+
+@pytest.fixture
+def client(database, collector, tmp_path):
+    api = create_api(database, Settings(), collector, tmp_path / "no-page")
+    return TestClient(api, base_url="http://localhost:8765")
+
+
+def test_a_new_region_is_collected_once_even_when_two_searches_have_it(client, collector, source):
+    for name in ("A", "B"):
+        client.post("/api/searches", json={"name": name, "regions": REGIONS})
+        collector.wait(5)
+    assert source.areas == [str(FIRST), str(SECOND)]
+    client.post("/api/collection")
+    collector.wait(5)
+    assert source.areas == [str(FIRST), str(SECOND)] * 2
+
+
+def test_a_changed_search_collects_only_its_new_region(client, collector, source):
+    made = client.post(
+        "/api/searches", json={"name": "A", "regions": [{"name": "One", "postcodes": ["8000"]}]}
+    )
+    collector.wait(5)
+    client.put(f"/api/searches/{made.json()['id']}", json={"name": "A", "regions": REGIONS})
+    collector.wait(5)
+    assert source.areas == [str(FIRST), str(SECOND)]
+
+
+@pytest.mark.parametrize(("age", "runs"), [(timedelta(hours=23), 1), (timedelta(hours=25), 2)])
+def test_the_start_collects_data_that_is_more_than_a_day_old(client, collector, source, clock, age, runs):
+    client.post("/api/searches", json={"name": "A", "regions": [{"name": "One", "postcodes": ["8000"]}]})
+    collector.wait(5)
+    clock.time += age
+    with client:
+        collector.wait(5)
+    assert len(source.areas) == runs
+
+
+def test_the_page_can_follow_a_collection_and_see_homes_arrive(client, collector, source):
+    source.gate.clear()
+    client.post("/api/searches", json={"name": "A", "regions": REGIONS})
+    running = client.get("/api/collection").json()
+    assert running["is_running"]
+    assert running["sources"] == ["fake"]
+    source.gate.set()
+    collector.wait(5)
+    done = client.get("/api/collection").json()
+    assert (done["is_running"], done["activity"], done["waiting"]) == (False, None, 0)
+    assert [area["area"]["code"] for area in done["areas"]] == ["8000", "8700"]
+    assert done["areas"][0]["last_complete"].startswith("2026-01-01")
+
+
+def test_a_home_is_in_the_list_before_the_run_is_complete(client, collector, source):
+    waited = threading.Event()
+    fetch = source.fetch
+
+    def slow_fetch(ref):
+        assert waited.wait(5)
+        return fetch(ref)
+
+    source.fetch = slow_fetch
+    search = {"name": "A", "regions": REGIONS}
+    client.post("/api/searches", json=search)
+    for _ in range(500):
+        activity = client.get("/api/collection").json()["activity"]
+        if activity and activity["pages"] is not None:
+            break
+    assert (activity["found"], activity["pages_read"], activity["pages"]) == (2, 0, 1)
+    assert client.post("/api/evaluate", json=search).json()["considered"] == 2
+    waited.set()
+    collector.wait(5)
+
+
+def test_a_source_that_blocks_gets_no_more_requests_until_the_user_asks(client, collector, source, database):
+    collector.collect_all([FIRST])
+    collector.wait(5)
+    source.homes = [SourceBlocked("answered 403")]
+    made = client.post("/api/searches", json={"name": "A", "regions": REGIONS}).json()
+    collector.wait(5)
+    collector.collect_all([FIRST, SECOND])
+    collector.wait(5)
+    tried = len(source.areas)
+    client.put(f"/api/searches/{made['id']}", json={"name": "New name", "regions": REGIONS})
+    collector.wait(5)
+    assert len(source.areas) == tried
+    [first, _] = client.get("/api/collection").json()["areas"]
+    assert (first["failed"], first["message"]) == (True, "answered 403")
+    assert first["last_complete"] is not None
+    assert {home.status for home in HomeStore(database).all()} == {Status.FOR_SALE}
+    client.post("/api/collection")
+    collector.wait(5)
+    assert len(source.areas) == tried + 1
+
+
+def test_another_collection_gives_a_reason_and_no_requests(client, collector, source, database):
+    with database.collecting():
+        client.post("/api/searches", json={"name": "A", "regions": REGIONS})
+        collector.wait(5)
+    state = client.get("/api/collection").json()
+    assert "Another collection runs" in state["problem"]
+    assert (state["is_running"], state["waiting"], source.areas) == (False, 0, [])
+
+
+def test_a_run_that_stopped_with_the_program_starts_again(client, collector, source, database, clock):
+    RunStore(database).start(source.name, FIRST, clock())
+    client.post("/api/searches", json={"name": "A", "regions": [{"name": "One", "postcodes": ["8000"]}]})
+    collector.wait(5)
+    [area] = client.get("/api/collection").json()["areas"]
+    assert (area["failed"], area["last_complete"] is not None) == (False, True)
+
+
+def test_a_fault_ends_the_collection_with_a_message(client, collector, source, caplog):
+    source.homes = [RuntimeError("a bug")]
+    client.post("/api/searches", json={"name": "A", "regions": REGIONS})
+    collector.wait(5)
+    state = client.get("/api/collection").json()
+    assert (state["is_running"], state["waiting"]) == (False, 0)
+    assert "a bug" in state["problem"]

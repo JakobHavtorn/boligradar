@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import NamedTuple
 
 from boligradar.app.database import Database
 from boligradar.model import Area
+
+
+class RunResult(NamedTuple):
+    complete: bool
+    message: str | None
+    """The error, or a warning about a complete run."""
+    last_complete: datetime | None
+    """The end of the last complete run, which can be an earlier one."""
 
 
 class RunStore:
@@ -21,13 +30,47 @@ class RunStore:
         assert run_id is not None
         return run_id
 
-    def finish(self, run_id: int, at: datetime, found: int | None, error: str | None) -> None:
-        """`found` is None when the run did not reach the end of the result list."""
+    def finish(
+        self, run_id: int, at: datetime, found: int | None, message: str | None, *, complete: bool
+    ) -> None:
+        """`found` is None when the run did not reach the end of the result list.
+
+        `message` is the error, or a warning about a complete run.
+        """
         with self._database.connect() as db:
             db.execute(
-                "UPDATE runs SET finished = ?, found = ?, error = ? WHERE id = ?",
-                (at.isoformat(), found, error, run_id),
+                "UPDATE runs SET finished = ?, found = ?, message = ?, complete = ? WHERE id = ?",
+                (at.isoformat(), found, message, complete, run_id),
             )
+
+    def close_interrupted(self, at: datetime) -> None:
+        """Close the runs that stopped with the program. Call it only while no other run can be active."""
+        with self._database.connect() as db:
+            db.execute(
+                "UPDATE runs SET finished = ?, message = ? WHERE finished IS NULL",
+                (at.isoformat(), "Boligradar stopped before this run was complete."),
+            )
+
+    def results(self) -> dict[tuple[str, Area], RunResult]:
+        """The result of the last finished run for each source and area."""
+        with self._database.connect() as db:
+            rows = db.execute(
+                """SELECT source, area, message, complete,
+                    (SELECT max(finished) FROM runs AS earlier
+                     WHERE earlier.source = runs.source AND earlier.area = runs.area AND earlier.complete)
+                    AS last_complete
+                FROM runs WHERE id IN
+                    (SELECT max(id) FROM runs WHERE finished IS NOT NULL GROUP BY source, area)
+                """
+            ).fetchall()
+        return {
+            (row["source"], Area.parse(row["area"])): RunResult(
+                bool(row["complete"]),
+                row["message"],
+                datetime.fromisoformat(row["last_complete"]) if row["last_complete"] else None,
+            )
+            for row in rows
+        }
 
     def last_found(self, source: str, area: Area) -> int | None:
         """How many homes the last complete result list had."""

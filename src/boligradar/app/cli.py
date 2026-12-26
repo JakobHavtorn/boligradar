@@ -9,14 +9,14 @@ from pathlib import Path
 import uvicorn
 
 from boligradar.app.api import PAGE_FOLDER, create_api
-from boligradar.app.collect import Progress, collect
-from boligradar.app.database import Database
+from boligradar.app.collector import Activity, Collector, collect_round
+from boligradar.app.database import AlreadyCollecting, Database
 from boligradar.app.demo import DEMO_AREAS, InventedSource
 from boligradar.app.settings import DATA_FOLDER_VARIABLE, DATABASE_FILE, data_folder, load_settings
-from boligradar.app.source_list import enabled_sources
+from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.model import Area, AreaKind
 from boligradar.search.municipalities import MUNICIPALITIES
-from boligradar.sources.base import ListingSource, SourceError
+from boligradar.sources.base import SourceError
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -29,6 +29,9 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="start the tool on this computer")
     serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument(
+        "--demo", action="store_true", help="collect invented homes, and send no request to a real source"
+    )
     gather = commands.add_parser("collect", help="collect the homes for sale in some areas")
     gather.add_argument("--postcode", type=_postcode, action="append", default=[], dest="areas")
     gather.add_argument(
@@ -52,28 +55,34 @@ def _municipality(text: str) -> Area:
     raise argparse.ArgumentTypeError(f"{text} is not a municipality")
 
 
-def _collect(sources: list[ListingSource], areas: list[Area], database: Database) -> int:
-    """Collect each area from each source. Returns 1 when a source failed."""
+def _collect(sources: Sources, areas: list[Area], database: Database) -> int:
+    """Collect each area from each source. Returns 1 when something failed."""
     failed = False
-    for source in sources:
-        for area in areas:
-            try:
-                outcome = collect(source, area, database, _show)
-                print(f"\r{source.name}, {area}: {outcome.found} homes, {outcome.gone} gone.           ")
-                if outcome.warning:
-                    print(outcome.warning, file=sys.stderr)
-            except SourceError as error:
+    try:
+        for source, area, result in collect_round(sources, areas, database, _show):
+            if isinstance(result, SourceError):
                 failed = True
-                print(f"\n{source.name} gave no usable answer: {error}", file=sys.stderr)
-                break
+                print(f"\n{source} gave no usable answer: {result}", file=sys.stderr)
+                continue
+            print(f"\r{source}, {area}: {result.found} homes, {result.gone} gone.           ")
+            if result.warning:
+                print(result.warning, file=sys.stderr)
+    except AlreadyCollecting as error:
+        print(error, file=sys.stderr)
+        return 1
     return int(failed)
 
 
-def _show(progress: Progress) -> None:
+def _show(activity: Activity) -> None:
     if not sys.stdout.isatty():
         return
-    pages = f", read {progress.pages_read} of {progress.pages} pages" if progress.pages is not None else ""
-    print(f"\r{progress.found} homes{pages}   ", end="", flush=True)
+    found, pages_read, pages = activity.progress
+    read = f", read {pages_read} of {pages} pages" if pages is not None else ""
+    print(f"\r{found} homes{read}   ", end="", flush=True)
+
+
+def _invented(count: int) -> Sources:
+    return {InventedSource.name: lambda: InventedSource(count)}
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -91,11 +100,11 @@ def main(arguments: list[str] | None = None) -> int:
                 )
                 return 1
             print(f"Boligradar runs on http://localhost:{options.port}, with data in {folder}")
-            uvicorn.run(
-                create_api(database, settings), host="127.0.0.1", port=options.port, log_level="warning"
-            )
+            collector = Collector(database, _invented(400) if options.demo else enabled_sources(settings))
+            api = create_api(database, settings, collector)
+            uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
-            return _collect([InventedSource(options.count)], DEMO_AREAS, database)
+            return _collect(_invented(options.count), DEMO_AREAS, database)
         case "collect":
             if not options.areas:
                 parser.error("name at least one --postcode or --municipality")
