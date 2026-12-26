@@ -1,0 +1,79 @@
+import httpx2
+import pytest
+
+from boligradar.sources.base import SourceBlocked, SourceUnavailable
+from boligradar.sources.polite import USER_AGENT, PoliteClient
+
+SITE = "https://source.example"
+
+
+class Site:
+    """An invented website that remembers its requests and the pauses between them."""
+
+    def __init__(self, robots="User-agent: *\nDisallow: /private", answer=None):
+        self.log = []
+        self._robots = robots
+        self._answer = answer or httpx2.Response(200, text="<html>homes</html>")
+
+    def client(self):
+        return PoliteClient(SITE, pause=3, transport=httpx2.MockTransport(self._reply), sleep=self.log.append)
+
+    def _reply(self, request):
+        self.log.append(request.url.path)
+        assert request.headers["User-Agent"] == USER_AGENT
+        return httpx2.Response(200, text=self._robots) if request.url.path == "/robots.txt" else self._answer
+
+
+def test_reads_robots_first_and_pauses_between_requests():
+    site = Site()
+    client = site.client()
+    client.get("/a")
+    client.post("/b", {})
+    assert site.log == ["/robots.txt", 3, "/a", 3, "/b"]
+
+
+def test_the_user_agent_is_the_repository():
+    assert "github.com/JakobHavtorn/boligradar" in USER_AGENT
+    assert "@" not in USER_AGENT
+
+
+def test_follows_robots():
+    site = Site()
+    with pytest.raises(SourceBlocked, match="robots"):
+        site.client().get("/private/homes")
+    assert site.log == ["/robots.txt"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx2.Response(403),
+        httpx2.Response(429),
+        httpx2.Response(200, text="Just a moment..."),
+    ],
+)
+def test_a_refusal_stops_all_later_requests(answer):
+    site = Site(answer=answer)
+    client = site.client()
+    for _ in range(2):
+        with pytest.raises(SourceBlocked):
+            client.get("/a")
+    assert site.log.count("/a") == 1
+
+
+def test_another_error_does_not_mean_blocked():
+    with pytest.raises(SourceUnavailable, match="500"):
+        Site(answer=httpx2.Response(500)).client().get("/a")
+
+
+def test_no_answer_is_unavailable():
+    def fail(request):
+        raise httpx2.ConnectError("no network")
+
+    with pytest.raises(SourceUnavailable, match="no network"):
+        PoliteClient(SITE, transport=httpx2.MockTransport(fail)).get("/a")
+
+
+def test_never_leaves_the_site():
+    with pytest.raises(ValueError, match="outside"):
+        Site().client().get("https://www.boligsiden.dk/home")

@@ -429,7 +429,7 @@ On 25 December 2026 we checked what the large agents' sites show. Several show h
 
 For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
-So one source gives a wide market view. Its homes from other agents have basic fields only: address, price, area, rooms, plot size and a link. The selling agent's own site has the rest.
+So one source gives a wide market view. Its homes from other agents have basic fields only: address, price, area, rooms, energy label and a link. Plot size comes with plots only. The selling agent's own site has the rest.
 
 What we saw:
 
@@ -443,10 +443,12 @@ What we saw:
 ```python
 class ListingSource(Protocol):
     name: str
-    def search(self, region: Region, home_types: set[HomeType]) -> Iterable[ListingRef]: ...
-    def fetch(self, ref: ListingRef) -> RawListing: ...
+    terms: TermsCheck
+    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
+    def fetch(self, ref: ListingRef) -> ListingDetails: ...
 ```
 
+- An `Area` is one postcode or one municipality. `app` turns the regions of all searches into areas, so sources know nothing about searches.
 - `ListingRef` holds the basic fields from the result list and says whether the listing is the source's own.
 - The tool calls `fetch` only for the source's own listings.
 - Parsers take text and return listings, without network access.
