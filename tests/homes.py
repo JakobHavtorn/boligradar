@@ -7,7 +7,9 @@ from boligradar.search.fields import Subject
 TODAY = date(2026, 6, 1)
 
 
-def subject(number=1, postcode="8000", home_type=HomeType.HOUSE, areas=(), calculated=None, **fields):
+def subject(
+    number=1, postcode="8000", home_type=HomeType.HOUSE, areas=(), calculated=None, at_least=None, **fields
+):
     """An invented home. Numbers in `fields` become exact decimals where the model wants them."""
     numbers = {name: Decimal(str(v)) if isinstance(v, int | float) else v for name, v in fields.items()}
     home = Home(
@@ -25,7 +27,7 @@ def subject(number=1, postcode="8000", home_type=HomeType.HOUSE, areas=(), calcu
         first_seen=datetime(2026, 5, 1, tzinfo=UTC),
         updated=datetime(2026, 5, 1, tzinfo=UTC),
     )
-    return Subject(home, TODAY, calculated or {})
+    return Subject(home, TODAY, calculated or {}, at_least or {})
 
 
 def ids(evaluation):

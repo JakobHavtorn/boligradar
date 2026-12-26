@@ -5,9 +5,28 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+
+
+def plain_number(value: Decimal) -> int | float:
+    """A number for JSON. Whole numbers stay whole."""
+    return int(value) if value == value.to_integral_value() else float(value)
+
+
+Number = Annotated[
+    Decimal,
+    Field(allow_inf_nan=False),
+    PlainSerializer(plain_number, return_type=int | float, when_used="json"),
+]
+
+
+class IfUnknown(StrEnum):
+    FLAG = "flag"
+    """Keep the home, and say what is unknown."""
+    KEEP = "keep"
+    EXCLUDE = "exclude"
 
 
 class HomeType(StrEnum):
@@ -121,3 +140,39 @@ class Home(Frozen):
     first_seen: datetime
     updated: datetime
     """When a stored value last changed."""
+
+
+class LoanType(StrEnum):
+    """The Danish mortgage types that a search can choose."""
+
+    FIXED = "fixed"
+    F5 = "f5"
+    F3 = "f3"
+    F1 = "f1"
+
+
+Percent = Annotated[Number, Field(ge=0, le=100)]
+Amount = Annotated[Number, Field(ge=0)]
+
+
+class LoanChoice(Frozen):
+    """What a search changes in the loan. None means the value from the settings."""
+
+    type: LoanType | None = None
+    term_years: Annotated[int, Field(ge=1, le=40)] | None = None
+    interest_rate: Annotated[Number, Field(ge=0, le=20)] | None = None
+    """Percent per year."""
+    interest_rate_entered: date | None = None
+    tax_rate: Percent | None = None
+    """The tax value of interest, in percent."""
+
+
+class Budget(Frozen):
+    """What the household can pay. A price limit is an ordinary limit, so it is not here."""
+
+    cash: Amount | None = None
+    """What the household puts in. None counts as nothing."""
+    max_loan: Amount | None = None
+    max_monthly_cost: Amount | None = None
+    if_unknown: IfUnknown = IfUnknown.FLAG
+    loan: LoanChoice = LoanChoice()

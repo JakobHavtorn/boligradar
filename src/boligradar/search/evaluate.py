@@ -7,15 +7,25 @@ from decimal import Decimal
 from enum import Enum
 from typing import NamedTuple
 
+from boligradar.model import IfUnknown
 from boligradar.search.distribution import Distribution, distribution
 from boligradar.search.fields import FIELDS, Field, Subject, Value
-from boligradar.search.search import IfUnknown, Limit, Op, Search
+from boligradar.search.search import Limit, Op, Search
 
 
 class Verdict(Enum):
     PASSES = 1
     FAILS = 2
     UNKNOWN = 3
+
+
+class Failure(NamedTuple):
+    """A limit that rules a home out."""
+
+    limit: Limit
+    over_by: Decimal | None
+    """How far a number is beyond its limit. For an unknown number, this is the least it can be.
+    None when the limit is not about size, or when the value is unknown."""
 
 
 class Match(NamedTuple):
@@ -37,25 +47,47 @@ class Evaluation(NamedTuple):
     regions: list[int]
     """Considered homes in each region, in the same order as in the search."""
     limits: list[LimitEffect]
-    """One for each limit, in the same order."""
+    """One for each limit in `all_limits`, in the same order."""
     distributions: dict[str, Distribution]
     """For each field that the search uses, over the considered homes."""
 
 
-def evaluate(search: Search, subjects: Iterable[Subject], fields: Mapping[str, Field] = FIELDS) -> Evaluation:
+BUDGET_FIELDS = ("loan", "monthly_cost")
+
+
+def all_limits(search: Search) -> tuple[Limit, ...]:
+    """The limits under "Must have", then the limits of the budget: one for each of `BUDGET_FIELDS`."""
+    budget = search.budget
+    values = (budget.max_loan, budget.max_monthly_cost)
+    return search.must + tuple(
+        Limit(field=key, op=Op.AT_MOST, value=value, if_unknown=budget.if_unknown)
+        for key, value in zip(BUDGET_FIELDS, values, strict=True)
+    )
+
+
+def evaluate(
+    search: Search,
+    subjects: Iterable[Subject],
+    fields: Mapping[str, Field] = FIELDS,
+    hidden: bool = False,
+) -> Evaluation:
+    """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead."""
+    limits = all_limits(search)
     considered = [subject for subject in subjects if is_considered(search, subject)]
-    values = {
-        key: [fields[key].read(subject) for subject in considered] for key in {m.field for m in search.must}
-    }
-    verdicts = [[judge(limit, value) for value in values[limit.field]] for limit in search.must]
+    keys = dict.fromkeys(limit.field for limit in limits)
+    values = {key: [fields[key].read(subject) for subject in considered] for key in keys}
+    verdicts = [
+        [judge(limit, value, one) for value, one in zip(values[limit.field], considered, strict=True)]
+        for limit in limits
+    ]
     matches = []
     for number, subject in enumerate(considered):
         own = [column[number] for column in verdicts]
-        if not any(_rules_out(limit, verdict) for limit, verdict in zip(search.must, own, strict=True)):
-            matches.append(Match(subject, _flagged(search.must, own)))
+        if any(_rules_out(limit, verdict) for limit, verdict in zip(limits, own, strict=True)) == hidden:
+            matches.append(Match(subject, _flagged(limits, own)))
     effects = [
         LimitEffect(sum(_rules_out(limit, verdict) for verdict in column), column.count(Verdict.UNKNOWN))
-        for limit, column in zip(search.must, verdicts, strict=True)
+        for limit, column in zip(limits, verdicts, strict=True)
     ]
     return Evaluation(
         considered=len(considered),
@@ -66,19 +98,37 @@ def evaluate(search: Search, subjects: Iterable[Subject], fields: Mapping[str, F
     )
 
 
+def failures(search: Search, subject: Subject, fields: Mapping[str, Field] = FIELDS) -> list[Failure]:
+    """The limits that rule this home out, and by how much."""
+    found = []
+    for limit in all_limits(search):
+        value = fields[limit.field].read(subject)
+        if not _rules_out(limit, judge(limit, value, subject)):
+            continue
+        number = value if value is not None else subject.at_least.get(limit.field)
+        over_by = None
+        if isinstance(number, Decimal) and limit.op in (Op.AT_MOST, Op.AT_LEAST):
+            distance = number - _number(limit.value)
+            over_by = distance if limit.op is Op.AT_MOST else -distance
+        found.append(Failure(limit, over_by if over_by is not None and over_by > 0 else None))
+    return found
+
+
 def is_considered(search: Search, subject: Subject) -> bool:
     if search.home_types and subject.home.home_type not in search.home_types:
         return False
     return not search.regions or any(region.contains(subject.home) for region in search.regions)
 
 
-def judge(limit: Limit, value: Value | None) -> Verdict:
+def judge(limit: Limit, value: Value | None, subject: Subject) -> Verdict:
     """Whether a value passes a limit. An unknown value is never the same as "no"."""
     wanted = limit.value
     if wanted is None or wanted == ():
         return Verdict.PASSES
     if value is None:
-        return Verdict.UNKNOWN
+        least = subject.at_least.get(limit.field)
+        is_over = limit.op is Op.AT_MOST and least is not None and least > _number(wanted)
+        return Verdict.FAILS if is_over else Verdict.UNKNOWN
     match limit.op:
         case Op.EQUAL:
             passes = value == wanted

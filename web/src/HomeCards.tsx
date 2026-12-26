@@ -29,7 +29,10 @@ export function HomeCards({ rows, fields, onOpen }: Props) {
           <small>
             {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()}, {show(row, "living_area")}
           </small>
-          <b>{show(row, "price")}</b>
+          <span className="row spread">
+            <b>{show(row, "price")}</b>
+            <small>{show(row, "monthly_cost")}</small>
+          </span>
           <UnknownMarks row={row} />
         </li>
       ))}

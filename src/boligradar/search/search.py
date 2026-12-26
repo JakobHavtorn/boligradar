@@ -8,23 +8,11 @@ from enum import StrEnum
 from typing import Annotated
 
 from pydantic import Field as Constrained
-from pydantic import PlainSerializer, StrictBool, model_validator
+from pydantic import StrictBool, model_validator
 
-from boligradar.model import Area, AreaKind, Frozen, Home, HomeType
+from boligradar.model import Area, AreaKind, Budget, Frozen, Home, HomeType, IfUnknown, Number
 from boligradar.search.fields import Field, Kind
 from boligradar.search.municipalities import MUNICIPALITIES
-
-
-def plain_number(value: Decimal) -> int | float:
-    """A number for JSON. Whole numbers stay whole."""
-    return int(value) if value == value.to_integral_value() else float(value)
-
-
-Number = Annotated[
-    Decimal,
-    Constrained(allow_inf_nan=False),
-    PlainSerializer(plain_number, return_type=int | float, when_used="json"),
-]
 
 
 class Op(StrEnum):
@@ -40,13 +28,6 @@ OPERATORS = {
     Kind.CATEGORY: (Op.IN, Op.NOT_IN),
     Kind.YES_NO: (Op.EQUAL,),
 }
-
-
-class IfUnknown(StrEnum):
-    FLAG = "flag"
-    """Keep the home, and say what is unknown."""
-    KEEP = "keep"
-    EXCLUDE = "exclude"
 
 
 class Region(Frozen):
@@ -88,6 +69,7 @@ class Search(Frozen):
     home_types: frozenset[HomeType] = frozenset()
     """Empty means all types."""
     must: tuple[Limit, ...] = ()
+    budget: Budget = Budget()
     sort: Sort = Sort()
 
     @model_validator(mode="after")

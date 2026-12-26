@@ -36,6 +36,8 @@ class Subject:
     home: Home
     today: date
     calculated: Mapping[str, Value | None] = field(default_factory=dict)
+    at_least: Mapping[str, Decimal] = field(default_factory=dict)
+    """For an unknown number: what it is at least, from the parts that we do know."""
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,16 @@ FIELDS: dict[str, Field] = {
         _number("price", "Price", Group.COSTS, "kr.", (0, 8_000_000), 50_000),
         _number("price_per_m2", "Price per m²", Group.COSTS, "kr./m²", (0, 60_000), 500, _price_per_m2),
         _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
+        _number(
+            "monthly_cost",
+            "Monthly cost without heating",
+            Group.COSTS,
+            "kr./month",
+            (0, 40_000),
+            250,
+            is_estimate=True,
+        ),
+        _number("loan", "Loan", Group.COSTS, "kr.", (0, 8_000_000), 50_000, is_estimate=True),
         _number("maintenance", "Maintenance", Group.COSTS, "kr./month", (0, 4_000), 50, is_estimate=True),
         _number("days_on_market", "Days on market", Group.COSTS, "days", (0, 365), 5, _days_on_market),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),

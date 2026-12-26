@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useEvaluation, type Field, type Search } from "./api";
+import { useEvaluation, type Catalogue, type Field, type Search } from "./api";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
 import { HomeTable } from "./HomeTable";
@@ -14,7 +14,7 @@ const ROWS = 100;
 interface Props {
   search: Search;
   fields: Map<string, Field>;
-  municipalities: Record<string, string>;
+  catalogue: Catalogue;
   isEditing: boolean;
   startAt: number | null;
   onChange: (search: Search) => void;
@@ -28,7 +28,9 @@ interface Props {
 export function SearchPage(props: Props) {
   const { search, fields, isEditing, onChange, onEdit, onOpen } = props;
   const [shown, setShown] = useState(ROWS);
-  const { data: evaluation, error } = useEvaluation(useDebounced(search, 60), shown);
+  const [isHidden, setIsHidden] = useState(false);
+  const showsHidden = isHidden && !isEditing;
+  const { data: evaluation, error } = useEvaluation(useDebounced(search, 60), shown, showsHidden);
   useShortcuts({
     e: () => {
       onEdit(true);
@@ -45,9 +47,13 @@ export function SearchPage(props: Props) {
     onChange({ ...search, sort });
   };
   const heading = (
-    <h1 aria-live="polite">{count === undefined ? "…" : count === 1 ? "1 home" : `${count} homes`}</h1>
+    <h1 aria-live="polite">
+      {count === undefined
+        ? "…"
+        : `${count} ${showsHidden ? "hidden " : ""}${count === 1 ? "home" : "homes"}`}
+    </h1>
   );
-  const nothing = evaluation && count === 0 && (
+  const nothing = evaluation && count === 0 && !showsHidden && (
     <p>
       {evaluation.considered === 0
         ? "There are no collected homes in these regions."
@@ -96,7 +102,17 @@ export function SearchPage(props: Props) {
         ))}
       </div>
       <main>
-        {heading}
+        <div className="row tools">
+          {heading}
+          <button
+            aria-pressed={isHidden}
+            onClick={() => {
+              setIsHidden(!isHidden);
+            }}
+          >
+            Show what the limits hide
+          </button>
+        </div>
         {error && <p role="alert">{error.message}</p>}
         {nothing}
         {evaluation && evaluation.rows.length > 0 && (

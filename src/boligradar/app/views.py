@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel
 
-from boligradar.model import HomeType, Status
+from boligradar.app.assess import Costs
+from boligradar.costs.financing import LoanTerms
+from boligradar.costs.monthly import NOT_COUNTED
+from boligradar.model import HomeType, LoanType, Status, plain_number
 from boligradar.search.distribution import Distribution
-from boligradar.search.evaluate import Evaluation, LimitEffect
+from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind, Subject, Value
 from boligradar.search.municipalities import MUNICIPALITIES
-from boligradar.search.search import OPERATORS, Op, Search, plain_number
+from boligradar.search.search import OPERATORS, Op, Search
 
 type PlainValue = bool | int | float | str | None
 
@@ -50,15 +54,40 @@ class FieldView(BaseModel):
         )
 
 
+class LoanView(BaseModel):
+    """The loan that a search uses when it changes nothing."""
+
+    type: LoanType
+    term_years: int
+    interest_rate: float
+    interest_rate_entered: date | None
+    tax_rate: float
+
+    @classmethod
+    def of(cls, terms: LoanTerms) -> LoanView:
+        return cls(
+            type=terms.type,
+            term_years=terms.term_years,
+            interest_rate=float(terms.interest_rate),
+            interest_rate_entered=terms.interest_rate_entered,
+            tax_rate=float(terms.tax_rate),
+        )
+
+
 class CatalogueView(BaseModel):
     """Everything the page needs to build its forms."""
 
     fields: list[FieldView]
     municipalities: dict[str, str]
+    loan: LoanView
 
     @classmethod
-    def current(cls) -> CatalogueView:
-        return cls(fields=[FieldView.of(field) for field in FIELDS.values()], municipalities=MUNICIPALITIES)
+    def current(cls, loan: LoanTerms) -> CatalogueView:
+        return cls(
+            fields=[FieldView.of(field) for field in FIELDS.values()],
+            municipalities=MUNICIPALITIES,
+            loan=LoanView.of(loan),
+        )
 
 
 class SearchView(BaseModel):
@@ -88,9 +117,89 @@ class HomeView(BaseModel):
         )
 
 
+class FailureView(BaseModel):
+    """A limit that hides a home."""
+
+    field: str
+    op: Op
+    limit: PlainValue | list[str]
+    over_by: float | None
+
+    @classmethod
+    def all_of(cls, search: Search, subject: Subject) -> list[FailureView]:
+        return [
+            cls(
+                field=failure.limit.field,
+                op=failure.limit.op,
+                limit=list(failure.limit.value)
+                if isinstance(failure.limit.value, tuple)
+                else _plain(failure.limit.value),
+                over_by=None if failure.over_by is None else float(failure.over_by),
+            )
+            for failure in failures(search, subject)
+        ]
+
+
 class RowView(HomeView):
     unknown: list[str]
     """The labels of the limited fields that are unknown for this home."""
+    failures: list[FailureView]
+
+
+class AmountView(BaseModel):
+    label: str
+    amount: float | None
+    is_estimate: bool = False
+
+
+class CostsView(BaseModel):
+    """What a home costs with the budget of one search. Amounts are in kr."""
+
+    monthly: list[AmountView]
+    monthly_total: float | None
+    monthly_known: float
+    monthly_missing: list[str]
+    not_counted: list[str]
+    purchase: list[AmountView]
+    mortgage: float | None
+    bank_loan: float | None
+
+    @classmethod
+    def of(cls, costs: Costs) -> CostsView:
+        monthly, financing = costs.monthly, costs.financing
+        return cls(
+            monthly=[
+                AmountView(
+                    label=part.label,
+                    amount=None if part.amount is None else float(part.amount),
+                    is_estimate=part.is_estimate,
+                )
+                for part in monthly.parts
+            ],
+            monthly_total=None if monthly.total is None else float(monthly.total),
+            monthly_known=float(monthly.known),
+            monthly_missing=monthly.missing,
+            not_counted=list(NOT_COUNTED),
+            purchase=[
+                AmountView(label=cost.label, amount=float(cost.amount), is_estimate=True)
+                for cost in (financing.costs if financing else [])
+            ],
+            mortgage=float(financing.mortgage) if financing else None,
+            bank_loan=float(financing.bank_loan) if financing else None,
+        )
+
+
+class HouseView(HomeView):
+    failures: list[FailureView]
+    costs: CostsView
+
+    @classmethod
+    def with_costs(cls, search: Search, subject: Subject, costs: Costs) -> HouseView:
+        return cls(
+            **HomeView.of(subject).model_dump(),
+            failures=FailureView.all_of(search, subject),
+            costs=CostsView.of(costs),
+        )
 
 
 class DistributionView(BaseModel):
@@ -126,10 +235,13 @@ class EvaluationView(BaseModel):
     """The first of them, with their values."""
     regions: list[int]
     limits: list[LimitView]
+    """For each limit under "Must have"."""
+    budget: dict[str, LimitView]
+    """For the limits of the budget, by field."""
     distributions: dict[str, DistributionView]
 
     @classmethod
-    def of(cls, evaluation: Evaluation, limit: int) -> EvaluationView:
+    def of(cls, search: Search, evaluation: Evaluation, limit: int) -> EvaluationView:
         return cls(
             considered=evaluation.considered,
             order=[match.subject.home.id for match in evaluation.matches],
@@ -137,10 +249,15 @@ class EvaluationView(BaseModel):
                 RowView(
                     **HomeView.of(match.subject).model_dump(),
                     unknown=[FIELDS[key].label for key in match.unknown],
+                    failures=FailureView.all_of(search, match.subject),
                 )
                 for match in evaluation.matches[:limit]
             ],
             regions=evaluation.regions,
-            limits=[LimitView.of(effect) for effect in evaluation.limits],
+            limits=[LimitView.of(effect) for effect in evaluation.limits[: len(search.must)]],
+            budget={
+                key: LimitView.of(effect)
+                for key, effect in zip(BUDGET_FIELDS, evaluation.limits[len(search.must) :], strict=True)
+            },
             distributions={key: DistributionView.of(one) for key, one in evaluation.distributions.items()},
         )

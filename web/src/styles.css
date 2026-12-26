@@ -193,6 +193,8 @@ td {
 }
 
 th {
+  vertical-align: bottom;
+  white-space: normal;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--mute);
@@ -232,6 +234,22 @@ tbody tr:focus-visible {
 
 .estimate {
   border-bottom: 2px dashed var(--brick);
+}
+
+.failures {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--brick);
+  font-size: 12.5px;
+}
+
+.spread {
+  justify-content: space-between;
+}
+
+.tools h1 {
+  margin-inline-end: auto;
 }
 
 .unknown-marks {
@@ -339,7 +357,12 @@ tbody tr:focus-visible {
 }
 
 .box > .row > small {
+  flex: none;
   white-space: nowrap;
+}
+
+.box > .effect .link {
+  min-height: 0;
 }
 
 .box > .effect {

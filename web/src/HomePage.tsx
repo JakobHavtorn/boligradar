@@ -1,16 +1,19 @@
 import { FieldValue } from "./FieldValue";
-import { useHome, type Field } from "./api";
+import { useHouse, type Field } from "./api";
 import { HOME_TYPE_NAMES } from "./format";
+import { Failures } from "./Failures";
 import { useShortcuts } from "./shortcuts";
 
 interface Props {
+  /** The search that the user looks from. Its budget decides the loan. */
+  search: number;
   id: number;
   fields: Map<string, Field>;
   onBack: () => void;
 }
 
-export function HomePage({ id, fields, onBack }: Props) {
-  const { data: home, error } = useHome(id);
+export function HomePage({ search, id, fields, onBack }: Props) {
+  const { data: home, error } = useHouse(search, id);
   useShortcuts({ Escape: onBack });
   return (
     <main className="house">
@@ -26,6 +29,7 @@ export function HomePage({ id, fields, onBack }: Props) {
               {home.postcode} {home.city}
             </p>
           </div>
+          <Failures failures={home.failures} fields={fields} />
           <dl className="facts">
             <div>
               <dt>Type</dt>

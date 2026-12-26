@@ -60,6 +60,30 @@ def test_the_estimates_come_with_the_homes(client, save):
     assert row["values"]["maintenance"] > 0
 
 
+def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
+    save(1, price=3_000_000)
+    budget = {"cash": 600_000, "max_loan": 2_000_000}
+    search_id = client.post("/api/searches", json={"name": "A", "budget": budget}).json()["id"]
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    purchase = sum(cost["amount"] for cost in home["costs"]["purchase"])
+    assert home["values"]["loan"] == pytest.approx(3_000_000 + purchase - 600_000)
+    assert home["costs"]["monthly_missing"] == ["Owner cost (ejerudgift)"]
+    assert home["costs"]["not_counted"] == ["heating"]
+    [failure] = home["failures"]
+    assert failure["over_by"] == pytest.approx(home["values"]["loan"] - 2_000_000)
+    assert client.get(f"/api/searches/{search_id}/homes/99").status_code == 404
+
+
+def test_the_hidden_homes_come_with_the_reason(client, save):
+    save(1, price=2_000_000)
+    save(2, price=3_000_000)
+    result = client.post("/api/evaluate?hidden=true", json=CHEAP).json()
+    assert result["order"] == [2]
+    assert result["rows"][0]["failures"] == [
+        {"field": "price", "op": "<=", "limit": 2_500_000, "over_by": 500_000}
+    ]
+
+
 def test_a_changed_home_shows_at_once(client, save):
     save(1, price=2_000_000)
     assert client.post("/api/evaluate", json=CHEAP).json()["order"] == [1]

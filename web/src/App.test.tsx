@@ -25,7 +25,7 @@ describe("the list of homes", () => {
     const home = (await screen.findByText("Prøvevej 1")).closest("tr");
     expect(home?.textContent).toContain("3.250.000 kr.");
     expect(home?.textContent).toContain("1972");
-    expect(screen.getByTitle("Estimate").textContent).toBe("1.650 kr./month");
+    expect(screen.getByTitle("Estimate").textContent).toBe("16.450 kr./month");
     expect(home?.textContent).toContain("Not known: Rooms");
     expect(screen.getAllByText("not stated").length).toBeGreaterThan(0);
   });
@@ -63,6 +63,16 @@ describe("the list of homes", () => {
     expect(await screen.findByText("House in East")).toBeTruthy();
     expect(screen.getByText("price at most 5.000.000 kr.")).toBeTruthy();
   });
+});
+
+it("shows the hidden homes with the reason", async () => {
+  const failures = [{ field: "price", op: "<=", limit: 3_000_000, over_by: 250_000 } as const];
+  const { hidden } = fakeApi([search()], [row(1, { failures: [...failures] })]);
+  const user = show();
+  await user.click(await screen.findByRole("button", { name: "Show what the limits hide" }));
+  expect(await screen.findByText("1 hidden home")).toBeTruthy();
+  expect(screen.getByText("Price is 250.000 kr. over the limit of 3.000.000 kr.")).toBeTruthy();
+  expect(hidden()).toBe(true);
 });
 
 describe("searches", () => {
@@ -130,6 +140,26 @@ describe("the editor", () => {
     await user.selectOptions(box("Price").getByRole("combobox", { name: "2 not known:" }), "exclude");
     await waitFor(() => {
       expect(stored[0]?.search.must[0]?.if_unknown).toBe("exclude");
+    });
+  });
+
+  it("sets a budget, and remembers when the user entered the interest rate", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.type(await screen.findByRole("textbox", { name: "We put in" }), "600.000{Enter}");
+    expect(box("Interest rate").getByText("From the settings, 1 Jun 2026")).toBeTruthy();
+    const rate = screen.getByRole("textbox", { name: "Interest rate" });
+    await user.clear(rate);
+    await user.type(rate, "4,125{Enter}");
+    expect(box("Interest rate").getByText(/^Entered here/)).toBeTruthy();
+    await user.type(screen.getByRole("textbox", { name: "Per month at most" }), "20000{Enter}");
+    await waitFor(() => {
+      expect(stored[0]?.search.budget).toMatchObject({ cash: 600_000, max_monthly_cost: 20_000 });
+    });
+    expect(stored[0]?.search.budget.loan.interest_rate).toBe(4.125);
+    await user.click(box("Interest rate").getByRole("button", { name: "Use the settings" }));
+    await waitFor(() => {
+      expect(stored[0]?.search.budget.loan.interest_rate).toBeNull();
     });
   });
 

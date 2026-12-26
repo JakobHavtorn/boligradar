@@ -1,13 +1,14 @@
-import type { Distribution, Evaluation, Field, IfUnknown, Limit, Op } from "../api";
-import { IF_UNKNOWN_NAMES, OP_NAMES } from "../format";
+import type { Distribution, Field, Limit, LimitEffect, Op } from "../api";
+import { OP_NAMES } from "../format";
 import { Chart, chartRange } from "./Chart";
+import { IfUnknownChoice } from "./IfUnknownChoice";
 import { NumberField } from "./NumberField";
 import { RemoveButton } from "./RemoveButton";
 
 interface Props {
   field: Field;
   limit: Limit;
-  effect: Evaluation["limits"][number] | undefined;
+  effect: LimitEffect | undefined;
   distribution: Distribution | undefined;
   onChange: (limit: Limit) => void;
   onRemove: () => void;
@@ -60,21 +61,13 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
       <div className="row effect">
         <small>Hides {effect?.ruled_out ?? 0}</small>
         {effect !== undefined && effect.unknown > 0 && (
-          <label className="row">
-            <small>{effect.unknown} not known:</small>
-            <select
-              value={limit.if_unknown}
-              onChange={(event) => {
-                onChange({ ...limit, if_unknown: event.target.value as IfUnknown });
-              }}
-            >
-              {Object.entries(IF_UNKNOWN_NAMES).map(([key, name]) => (
-                <option key={key} value={key}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <IfUnknownChoice
+            count={effect.unknown}
+            value={limit.if_unknown}
+            onChange={(if_unknown) => {
+              onChange({ ...limit, if_unknown });
+            }}
+          />
         )}
       </div>
     </div>
