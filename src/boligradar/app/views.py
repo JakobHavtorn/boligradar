@@ -124,7 +124,10 @@ class FailureView(BaseModel):
     field: str
     op: Op
     limit: PlainValue | list[str]
-    over_by: float | None
+    value: PlainValue
+    """None when it is unknown, and the user hides homes with an unknown value."""
+    is_least: bool
+    """The full value is unknown, but it is at least `value`."""
 
     @classmethod
     def all_of(cls, search: Search, subject: Subject) -> list[FailureView]:
@@ -135,7 +138,8 @@ class FailureView(BaseModel):
                 limit=list(failure.limit.value)
                 if isinstance(failure.limit.value, tuple)
                 else _plain(failure.limit.value),
-                over_by=None if failure.over_by is None else float(failure.over_by),
+                value=_plain(failure.value),
+                is_least=failure.is_least,
             )
             for failure in failures(search, subject)
         ]

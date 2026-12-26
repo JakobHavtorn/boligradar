@@ -24,9 +24,10 @@ class Failure(NamedTuple):
     """A limit that rules a home out."""
 
     limit: Limit
-    over_by: Decimal | None
-    """How far a number is beyond its limit. For an unknown number, this is the least it can be.
-    None when the limit is not about size, or when the value is unknown."""
+    value: Value | None
+    """What the home has. None when it is unknown, and the user hides homes with an unknown value."""
+    is_least: bool = False
+    """The full value is unknown, but the parts that we do know are already over the limit."""
 
 
 class Match(NamedTuple):
@@ -106,18 +107,17 @@ def evaluate(
 
 
 def failures(search: Search, subject: Subject, fields: Mapping[str, Field] = FIELDS) -> list[Failure]:
-    """The limits that rule this home out, and by how much."""
+    """The limits that rule this home out, with the value of the home."""
     found = []
     for limit in all_limits(search):
         value = fields[limit.field].read(subject)
-        if not _rules_out(limit, judge(limit, value, subject)):
+        verdict = judge(limit, value, subject)
+        if not _rules_out(limit, verdict):
             continue
-        number = value if value is not None else subject.at_least.get(limit.field)
-        over_by = None
-        if isinstance(number, Decimal) and limit.op in (Op.AT_MOST, Op.AT_LEAST):
-            distance = number - _number(limit.value)
-            over_by = distance if limit.op is Op.AT_MOST else -distance
-        found.append(Failure(limit, over_by if over_by is not None and over_by > 0 else None))
+        if value is None and verdict is Verdict.FAILS:
+            found.append(Failure(limit, subject.at_least[limit.field], is_least=True))
+        else:
+            found.append(Failure(limit, value))
     return found
 
 

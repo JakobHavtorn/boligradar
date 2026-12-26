@@ -43,7 +43,7 @@ def test_the_hidden_homes_come_with_the_reason(client, save):
     result = client.post("/api/evaluate?show=hidden", json=CHEAP).json()
     assert result["order"] == [2]
     assert result["rows"][0]["failures"] == [
-        {"field": "price", "op": "<=", "limit": 2_500_000, "over_by": 500_000}
+        {"field": "price", "op": "<=", "limit": 2_500_000, "value": 3_000_000, "is_least": False}
     ]
 
 

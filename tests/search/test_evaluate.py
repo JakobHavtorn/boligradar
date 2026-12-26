@@ -149,20 +149,20 @@ def test_the_budget_hides_homes_over_a_limit(budget, passing):
     assert ids(evaluate(search(budget=budget), homes)) == passing
 
 
-def test_a_hidden_home_says_which_limit_and_by_how_much():
+def test_a_hidden_home_says_which_limit_and_what_it_costs_at_least():
     wanted = search(limit("rooms", Op.AT_LEAST, 5), budget={"max_monthly_cost": 20})
     home = costing(1, at_least=25)
     assert ids(evaluate(wanted, [home], hidden=True)) == [1]
     [failure] = failures(wanted, home)
-    assert (failure.limit.field, failure.over_by) == ("monthly_cost", Decimal(5))
+    assert (failure.limit.field, failure.value, failure.is_least) == ("monthly_cost", Decimal(25), True)
 
 
-def test_an_unknown_value_that_hides_a_home_has_no_distance():
+def test_an_unknown_value_that_hides_a_home_stays_unknown():
     wanted = search(budget={"max_monthly_cost": 20, "if_unknown": IfUnknown.EXCLUDE})
     [failure] = failures(wanted, costing(1, at_least=15))
-    assert failure.over_by is None
+    assert (failure.value, failure.is_least) == (None, False)
 
 
-def test_a_number_below_its_limit_gives_the_distance_too():
+def test_a_number_below_its_limit_gives_the_number_too():
     [failure] = failures(search(limit("rooms", Op.AT_LEAST, 5)), subject(1, rooms=3))
-    assert failure.over_by == Decimal(2)
+    assert (failure.value, failure.is_least) == (Decimal(3), False)
