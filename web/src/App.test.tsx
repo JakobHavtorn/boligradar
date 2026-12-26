@@ -75,6 +75,35 @@ it("shows the hidden homes with the reason", async () => {
   expect(hidden()).toBe(true);
 });
 
+describe("a home", () => {
+  it("shows where the score comes from, and takes ratings", async () => {
+    const score = { points: 41.6, best: 74.9 };
+    const parts = [
+      { field: "living_area", most: 60, points: 41.6 },
+      { field: "build_year", most: 33.3, points: null },
+    ];
+    const group = { group: "home", most: 100, points: 41.6, unknown: 33.3, parts } as const;
+    fakeApi([search()], [row(1, { score })], {
+      score_groups: [group as never],
+      ratings: { Ea: null, Bo: 1 },
+    });
+    const user = show("/searches/1/homes/1");
+    expect(await screen.findByRole("heading", { name: "Why it scores 42" })).toBeTruthy();
+    expect(screen.getByText("It can reach 75 when the unknown wishes hold.")).toBeTruthy();
+    expect(screen.getByText("41,6 of 60")).toBeTruthy();
+    expect(screen.getByText("not known, up to 33,3")).toBeTruthy();
+    const mine = within(screen.getByRole("radiogroup", { name: "Rating by Ea" }));
+    await user.click(mine.getByRole("radio", { name: "Yes" }));
+    await waitFor(() => {
+      expect(mine.getByRole("radio", { name: "Yes" }).getAttribute("aria-checked")).toBe("true");
+    });
+    await user.keyboard("{ArrowLeft}");
+    await waitFor(() => {
+      expect(mine.getByRole("radio", { name: "Maybe" }).getAttribute("aria-checked")).toBe("true");
+    });
+  });
+});
+
 describe("searches", () => {
   it("starts with an invitation, and opens the editor for the first search", async () => {
     const { stored } = fakeApi([]);
@@ -140,6 +169,32 @@ describe("the editor", () => {
     await user.selectOptions(box("Price").getByRole("combobox", { name: "2 not known:" }), "exclude");
     await waitFor(() => {
       expect(stored[0]?.search.must[0]?.if_unknown).toBe("exclude");
+    });
+  });
+
+  it("adds a wish, sorts by score, and sets weights by keyboard", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a wish" }), "living_area");
+    const best = await screen.findByRole("textbox", { name: "Living area: full points" });
+    expect(document.activeElement).toBe(best);
+    await user.clear(best);
+    await user.type(best, "180{Enter}");
+    const wish = box("Wish: Living area");
+    wish.getByRole("radio", { name: "3 of 5" }).focus();
+    await user.keyboard("{ArrowRight}");
+    screen.getByRole("radiogroup", { name: "Weight of the group Home" });
+    await waitFor(() => {
+      expect(stored[0]?.search).toMatchObject({
+        wishes: [{ field: "living_area", ideal: 180, weight: 4 }],
+        sort: { field: "score", descending: true },
+      });
+    });
+    await user.click(wish.getByRole("button", { name: "Use a good range" }));
+    expect(wish.getByRole("textbox", { name: "Living area: good from" })).toBeTruthy();
+    await user.click(wish.getByRole("button", { name: "Remove the wish for Living area" }));
+    await waitFor(() => {
+      expect(stored[0]?.search).toMatchObject({ wishes: [], sort: { field: "price" } });
     });
   });
 

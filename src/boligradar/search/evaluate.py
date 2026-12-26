@@ -10,7 +10,8 @@ from typing import NamedTuple
 from boligradar.model import IfUnknown
 from boligradar.search.distribution import Distribution, distribution
 from boligradar.search.fields import FIELDS, Field, Subject, Value
-from boligradar.search.search import Limit, Op, Search
+from boligradar.search.score import Score, score, shares
+from boligradar.search.search import BEST_SCORE, SCORE, Limit, Op, Search, Sort
 
 
 class Verdict(Enum):
@@ -30,6 +31,8 @@ class Failure(NamedTuple):
 
 class Match(NamedTuple):
     subject: Subject
+    score: Score | None
+    """None for a search without wishes."""
     unknown: list[str]
     """The limited fields that are unknown for this home and that the user wants to hear about."""
 
@@ -74,7 +77,9 @@ def evaluate(
     """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead."""
     limits = all_limits(search)
     considered = [subject for subject in subjects if is_considered(search, subject)]
-    keys = dict.fromkeys(limit.field for limit in limits)
+    wishes = search.scored_wishes
+    wish_shares = shares(search, fields)
+    keys = dict.fromkeys([limit.field for limit in limits] + [wish.field for wish in search.wishes])
     values = {key: [fields[key].read(subject) for subject in considered] for key in keys}
     verdicts = [
         [judge(limit, value, one) for value, one in zip(values[limit.field], considered, strict=True)]
@@ -84,7 +89,9 @@ def evaluate(
     for number, subject in enumerate(considered):
         own = [column[number] for column in verdicts]
         if any(_rules_out(limit, verdict) for limit, verdict in zip(limits, own, strict=True)) == hidden:
-            matches.append(Match(subject, _flagged(limits, own)))
+            wished = [values[wish.field][number] for wish in wishes]
+            own_score = score(search, wish_shares, wished, fields)
+            matches.append(Match(subject, own_score, _flagged(limits, own)))
     effects = [
         LimitEffect(sum(_rules_out(limit, verdict) for verdict in column), column.count(Verdict.UNKNOWN))
         for limit, column in zip(limits, verdicts, strict=True)
@@ -162,14 +169,29 @@ def _flagged(limits: tuple[Limit, ...], verdicts: list[Verdict]) -> list[str]:
     return list(dict.fromkeys(flagged))
 
 
-def _sorted(search: Search, matches: list[Match], fields: Mapping[str, Field]) -> list[Match]:
-    """In the chosen order. Homes with an unknown value come last, in both directions."""
-    field = fields[search.sort.field]
+def score_of(search: Search, subject: Subject, fields: Mapping[str, Field] = FIELDS) -> Score | None:
+    """The score of one home."""
+    values = [fields[wish.field].read(subject) for wish in search.scored_wishes]
+    return score(search, shares(search, fields), values, fields)
 
-    def position(value: Value) -> Decimal | int | str:
+
+def _sorted(search: Search, matches: list[Match], fields: Mapping[str, Field]) -> list[Match]:
+    """In the chosen order. Homes with an unknown value or no score come last, in both directions."""
+    sort = search.sort
+    if sort.field in (SCORE, BEST_SCORE):
+        # The user can remove the last wish while the list sorts by score.
+        sort = sort if search.scored_wishes else Sort()
+
+    def position(match: Match) -> Decimal | float | str | None:
+        if sort.field in (SCORE, BEST_SCORE):
+            if match.score is None or match.score.value is None:
+                return None
+            return match.score.value if sort.field == SCORE else match.score.best
+        field = fields[sort.field]
+        value = field.read(match.subject)
         return field.options.index(value) if isinstance(value, str) and value in field.options else value
 
-    known = [(value, match) for match in matches if (value := field.read(match.subject)) is not None]
-    unknown = [match for match in matches if field.read(match.subject) is None]
-    known.sort(key=lambda pair: position(pair[0]), reverse=search.sort.descending)
+    known = [(place, match) for match in matches if (place := position(match)) is not None]
+    unknown = [match for match in matches if position(match) is None]
+    known.sort(key=lambda pair: pair[0], reverse=sort.descending)
     return [match for _, match in known] + unknown

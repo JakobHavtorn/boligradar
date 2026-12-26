@@ -2,6 +2,9 @@ import { FieldValue } from "./FieldValue";
 import { useHouse, type Field } from "./api";
 import { HOME_TYPE_NAMES } from "./format";
 import { Failures } from "./Failures";
+import { Ratings } from "./Ratings";
+import { ScoreBar } from "./ScoreBar";
+import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
 
 interface Props {
@@ -29,7 +32,10 @@ export function HomePage({ search, id, fields, onBack }: Props) {
               {home.postcode} {home.city}
             </p>
           </div>
+          {home.score && <ScoreBar score={home.score} />}
           <Failures failures={home.failures} fields={fields} />
+          <Ratings search={search} house={home} />
+          <ScoreDetails house={home} fields={fields} />
           <dl className="facts">
             <div>
               <dt>Type</dt>

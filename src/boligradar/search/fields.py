@@ -122,6 +122,7 @@ FIELDS: dict[str, Field] = {
         _number("bathrooms", "Bathrooms", Group.HOME, "", (0, 4)),
         _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
         _number("floors", "Floors", Group.HOME, "", (1, 4)),
+        _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
         _number("garage_area", "Garage", Group.HOME, "m²", (0, 80), 5),
         _number("carport_area", "Carport", Group.HOME, "m²", (0, 80), 5),
         _number("build_year", "Build year", Group.CONDITION, "year", (1850, 2026), 5),

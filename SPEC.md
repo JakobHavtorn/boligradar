@@ -160,7 +160,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 | 4 | | | Travel time, nearest shop, school, daycare, station, coast, forest and park, safe school route, sports clubs | | |
 | 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
-- "Own rating" is the average of the ratings that the household has given.
+- "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - Whether we can get condition reports is an open question.
 

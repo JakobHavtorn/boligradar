@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { Catalogue, Evaluation, Field, Row, Search, StoredSearch } from "../api";
+import type { House, Catalogue, Evaluation, Field, Row, Search, StoredSearch } from "../api";
 
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
   key,
@@ -51,6 +51,8 @@ export const search = (changes: Partial<Search> = {}): Search => ({
   regions: [],
   home_types: [],
   must: [],
+  wishes: [],
+  group_weights: {},
   budget: {
     cash: null,
     max_loan: null,
@@ -75,13 +77,36 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
     build_year: 1972,
     energy_label: null,
   },
+  score: null,
   unknown: [],
   failures: [],
   ...changes,
 });
 
+/** What the page of a home shows, on top of its row. */
+export const house = (home: Row, changes: Partial<House> = {}): House => ({
+  ...home,
+  score_groups: [],
+  ratings: {},
+  costs: {
+    monthly: [],
+    monthly_total: null,
+    monthly_known: 0,
+    monthly_missing: [],
+    not_counted: [],
+    purchase: [],
+    mortgage: null,
+    bank_loan: null,
+  },
+  ...changes,
+});
+
 /** An API in memory: it stores searches, and gives the same homes for each of them. */
-export function fakeApi(searches: Search[], rows: Row[] = [row(1), row(2), row(3)]) {
+export function fakeApi(
+  searches: Search[],
+  rows: Row[] = [row(1), row(2), row(3)],
+  details: Partial<House> = {},
+) {
   const stored: StoredSearch[] = searches.map((one, index) => ({ id: index + 1, search: one }));
   const evaluated: Search[] = [];
   let showsHidden = false;
@@ -89,9 +114,15 @@ export function fakeApi(searches: Search[], rows: Row[] = [row(1), row(2), row(3
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
     if (path === "/api/catalogue") return [200, CATALOGUE];
+    if (path.includes("/ratings/")) {
+      const person = decodeURIComponent(path.split("/").at(-1) ?? "");
+      const { rating } = body as unknown as { rating: number | null };
+      details.ratings = { ...details.ratings, [person]: rating };
+      return [204];
+    }
     if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === id);
-      return home ? [200, home] : [404, { detail: "There is no such home." }];
+      return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
@@ -125,6 +156,6 @@ function evaluationOf(body: Search, rows: Row[]): Evaluation {
     regions: body.regions.map(() => 1),
     budget: { loan: { ruled_out: 1, unknown: 0 }, monthly_cost: { ruled_out: 5, unknown: 2 } },
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
-    distributions: Object.fromEntries(body.must.map((limit) => [limit.field, spread])),
+    distributions: Object.fromEntries([...body.must, ...body.wishes].map((one) => [one.field, spread])),
   };
 }

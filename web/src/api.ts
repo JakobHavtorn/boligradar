@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type HomeType = "house" | "terraced_house";
 export type Kind = "number" | "category" | "yes_no";
@@ -42,6 +42,19 @@ export interface Limit {
   if_unknown: IfUnknown;
 }
 
+/** Something nice to have. It has a value, or `ideal` and `worst`, or a `good` range. */
+export interface Wish {
+  field: string;
+  /** From 1 to 5. */
+  weight: number;
+  op: Op;
+  value: boolean | string[] | null;
+  ideal: number | null;
+  worst: number | null;
+  good: [number, number] | null;
+  zero: [number, number] | null;
+}
+
 export type LoanType = "fixed" | "f5" | "f3" | "f1";
 
 /** What a search changes in the loan. `null` means the value from the settings. */
@@ -76,6 +89,8 @@ export interface Search {
   regions: Region[];
   home_types: HomeType[];
   must: Limit[];
+  wishes: Wish[];
+  group_weights: Partial<Record<Group, number>>;
   budget: Budget;
   sort: { field: string; descending: boolean };
 }
@@ -103,7 +118,23 @@ export interface Failure {
   over_by: number | null;
 }
 
+/** In points of 100. `points` is `null` when we know nothing about any wish. */
+export interface Score {
+  points: number | null;
+  best: number;
+}
+
+export interface GroupScore {
+  group: Group;
+  most: number;
+  points: number;
+  unknown: number;
+  parts: { field: string; most: number; points: number | null }[];
+}
+
 export interface Row extends Home {
+  /** `null` for a search without wishes. */
+  score: Score | null;
   /** Labels of the limited fields that are unknown for this home. */
   unknown: string[];
   failures: Failure[];
@@ -128,6 +159,10 @@ export interface Costs {
 }
 
 export interface House extends Home {
+  score: Score | null;
+  score_groups: GroupScore[];
+  /** By person: 0 is no, 1 is maybe, 2 is yes, `null` is not rated. */
+  ratings: Record<string, number | null>;
   failures: Failure[];
   costs: Costs;
 }
@@ -192,10 +227,25 @@ export const useHouse = (search: number, home: number) =>
   });
 
 /** The homes for a search. While a new answer is on its way, the old one stays. */
-export const useEvaluation = (search: Search, rows: number, hidden: boolean) =>
+export const useEvaluation = (id: number, search: Search, rows: number, hidden: boolean) =>
   useQuery({
-    queryKey: ["evaluation", search, rows, hidden],
-    queryFn: () => send<Evaluation>(`/api/evaluate?rows=${rows}&hidden=${hidden}`, "POST", search),
+    queryKey: ["evaluation", id, search, rows, hidden],
+    queryFn: () =>
+      send<Evaluation>(`/api/evaluate?rows=${rows}&hidden=${hidden}&search_id=${id}`, "POST", search),
     placeholderData: keepPreviousData,
     gcTime: 10_000,
   });
+
+/** Stores what one person thinks of a home. */
+export function useRating(search: number, home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ person, rating }: { person: string; rating: number | null }) =>
+      send(`/api/searches/${search}/homes/${home}/ratings/${encodeURIComponent(person)}`, "PUT", { rating }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["house", search, home] }),
+        client.invalidateQueries({ queryKey: ["evaluation", search] }),
+      ]),
+  });
+}
