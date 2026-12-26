@@ -137,6 +137,8 @@ class Home(Frozen):
     own: bool
     agent: str | None
     text: str | None
+    is_read: bool
+    """Whether we have read the listing's own page since its entry in the result list last changed."""
     first_seen: datetime
     updated: datetime
     """When a stored value last changed."""

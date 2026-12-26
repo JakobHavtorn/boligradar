@@ -57,6 +57,8 @@ class Field:
     """The values of a category, in order."""
     stored: str | None = None
     """The listing field behind the value. None for a value that we calculate or that the household gives."""
+    needs: tuple[str, ...] = ()
+    """For a calculated value: the keys of the fields without which it is unknown."""
 
 
 def _stored(name: str) -> Callable[[Subject], Value | None]:
@@ -92,12 +94,23 @@ def _number(
     step: int = 1,
     read: Callable[[Subject], Value | None] | None = None,
     is_estimate: bool = False,
+    needs: tuple[str, ...] = (),
 ) -> Field:
     """A number that is stored with the home. An estimate is calculated instead, under the same key."""
     stored = None if read or is_estimate else key
     read = read or (_calculated(key) if is_estimate else _stored(key))
     return Field(
-        key, label, Kind.NUMBER, group, read, unit, Decimal(step), typical, is_estimate, stored=stored
+        key,
+        label,
+        Kind.NUMBER,
+        group,
+        read,
+        unit,
+        Decimal(step),
+        typical,
+        is_estimate,
+        stored=stored,
+        needs=needs,
     )
 
 
@@ -107,7 +120,16 @@ FIELDS: dict[str, Field] = {
     entry.key: entry
     for entry in [
         _number("price", "Price", Group.COSTS, "kr.", (0, 8_000_000), 50_000),
-        _number("price_per_m2", "Price per m²", Group.COSTS, "kr./m²", (0, 60_000), 500, _price_per_m2),
+        _number(
+            "price_per_m2",
+            "Price per m²",
+            Group.COSTS,
+            "kr./m²",
+            (0, 60_000),
+            500,
+            _price_per_m2,
+            needs=("price", "living_area"),
+        ),
         _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
         _number(
             "monthly_cost",
@@ -117,9 +139,21 @@ FIELDS: dict[str, Field] = {
             (0, 40_000),
             250,
             is_estimate=True,
+            needs=("price", "owner_cost", "living_area"),
         ),
-        _number("loan", "Loan", Group.COSTS, "kr.", (0, 8_000_000), 50_000, is_estimate=True),
-        _number("maintenance", "Maintenance", Group.COSTS, "kr./month", (0, 4_000), 50, is_estimate=True),
+        _number(
+            "loan", "Loan", Group.COSTS, "kr.", (0, 8_000_000), 50_000, is_estimate=True, needs=("price",)
+        ),
+        _number(
+            "maintenance",
+            "Maintenance",
+            Group.COSTS,
+            "kr./month",
+            (0, 4_000),
+            50,
+            is_estimate=True,
+            needs=("living_area",),
+        ),
         _number("days_on_market", "Days on market", Group.COSTS, "days", (0, 365), 5, _days_on_market),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),
         _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50),

@@ -13,6 +13,7 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   low: 0,
   high: 300,
   is_estimate: false,
+  needs: [],
   options: [],
   operators: ["<=", ">=", "="],
   ...changes,
@@ -72,6 +73,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   city: "Aarhus C",
   home_type: "house",
   status: "for_sale",
+  is_read: true,
   values: {
     price: 3_250_000,
     living_area: 142,

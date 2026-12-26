@@ -51,7 +51,7 @@ export function NewsBar({ search, evaluation, fields, show, onShow, onOpen }: Pr
                 onOpen(home.id);
               }}
             >
-              {home.street}, {home.city}, {price && <FieldValue field={price} value={home.values.price} />}
+              {home.street}, {home.city}, {price && <FieldValue field={price} home={home} fields={fields} />}
             </button>
           ))}
         </div>
