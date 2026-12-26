@@ -1,0 +1,3 @@
+# Written by the package managers. Kept out of diffs: use `git diff --text` to see them.
+uv.lock linguist-generated=true -diff
+web/package-lock.json linguist-generated=true -diff
