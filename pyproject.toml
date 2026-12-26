@@ -1,0 +1,73 @@
+[build-system]
+requires = ["uv_build>=0.9"]
+build-backend = "uv_build"
+
+[project]
+name = "boligradar"
+version = "0.1.0"
+description = "Finds, ranks and compares homes for sale in Denmark, on your own computer"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "fastapi>=0.115",
+    "platformdirs>=4.3",
+    "pydantic>=2.10",
+    "rapidfuzz>=3.10",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+boligradar = "boligradar.app.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "import-linter>=2.1",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "tests"]
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PT", "C4"]
+ignore = ["RUF001", "RUF002", "RUF003"] # Danish text and typographic marks are intended
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+explicit_package_bases = true
+namespace_packages = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+disallow_incomplete_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["error"]
+
+[tool.importlinter]
+root_package = "boligradar"
+
+[[tool.importlinter.contracts]]
+name = "Modules do not import app or each other, and share types through model only"
+type = "layers"
+containers = ["boligradar"]
+layers = [
+    "app",
+    "sources | search | costs | registers | extraction | travel",
+    "model",
+]
+exhaustive = true
