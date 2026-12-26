@@ -56,6 +56,7 @@ class Field:
     options: tuple[str, ...] = ()  # the values of a category, in order
     # Reads the value from what a listing states. None for a value that we calculate or the household gives.
     stated: Stated | None = None
+    facts: tuple[str, ...] = ()  # the names of the listing fields that `read` uses directly
     needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
 
 
@@ -102,12 +103,13 @@ def _number(
     is_estimate: bool = False,
     needs: tuple[str, ...] = (),
     stated: Stated | None = None,
+    facts: tuple[str, ...] = (),
 ) -> Field:
     """A number that a listing states, by default under the same key. An estimate is calculated instead."""
     if read is None and is_estimate:
         read = _calculated(key)
     elif read is None:
-        stated = stated or _stored(key)
+        stated, facts = stated or _stored(key), facts or (key,)
         read = _from_listing(stated)
     return Field(
         key,
@@ -120,6 +122,7 @@ def _number(
         typical,
         is_estimate,
         stated=stated,
+        facts=facts,
         needs=needs,
     )
 
@@ -164,7 +167,16 @@ FIELDS: dict[str, Field] = {
             is_estimate=True,
             needs=("living_area",),
         ),
-        _number("days_on_market", "Days on market", Group.COSTS, "days", (0, 365), 5, _days_on_market),
+        _number(
+            "days_on_market",
+            "Days on market",
+            Group.COSTS,
+            "days",
+            (0, 365),
+            5,
+            _days_on_market,
+            facts=("posted",),
+        ),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),
         _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50),
         _number("rooms", "Rooms", Group.HOME, "", (1, 10)),
@@ -172,9 +184,18 @@ FIELDS: dict[str, Field] = {
         _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
         _number("floors", "Floors", Group.HOME, "", (1, 4)),
         _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
-        _number("garage_area", "Garage", Group.HOME, "m²", (0, 80), 5, stated=_parking(ParkingKind.GARAGE)),
-        _number(
-            "carport_area", "Carport", Group.HOME, "m²", (0, 80), 5, stated=_parking(ParkingKind.CARPORT)
+        *(
+            _number(
+                f"{kind}_area",
+                label,
+                Group.HOME,
+                "m²",
+                (0, 80),
+                5,
+                stated=_parking(kind),
+                facts=("covered_parking",),
+            )
+            for kind, label in [(ParkingKind.GARAGE, "Garage"), (ParkingKind.CARPORT, "Carport")]
         ),
         _number("build_year", "Build year", Group.CONDITION, "year", (1850, 2026), 5),
         Field(
@@ -185,6 +206,7 @@ FIELDS: dict[str, Field] = {
             _from_listing(_stored("energy_label")),
             options=_ENERGY_LABELS,
             stated=_stored("energy_label"),
+            facts=("energy_label",),
         ),
     ]
 }

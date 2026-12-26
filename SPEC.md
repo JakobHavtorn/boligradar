@@ -464,13 +464,14 @@ Keep what we can read, and say what we could not. A reader returns facts and pro
 | Case | What the reader does |
 |---|---|
 | The page does not state a fact | The fact is unknown. No warning. |
-| A part of the page looks changed | Keeps the other facts, and reports the part as a problem |
+| A part of the page looks changed | Keeps the other facts, and reports the part as a problem. A fact in that part keeps its earlier value. Without one, the page says "could not be read" |
 | It is not a listing page, or we cannot tell which home it shows | Rejects the page |
 
-- A home that we cannot read in a result list is skipped and reported. It still counts as seen, so it never becomes "gone" for that reason.
+- The page's own link tells which home it shows. Three rejected pages in a row stop the run.
+- A page with a problem is read again when its listing changes, or when the reader has a new version. Until then, every collection repeats the warning.
+- A home that we cannot read in a result list is skipped and reported. It still counts as seen, so it never becomes "gone" for that reason. When we cannot tell which home it is, that run marks no home as "gone".
+- When no home in a result list can be read, the run fails.
 - Compare how often each fact is found, per source and over time. When a fact that most pages had disappears, the site has probably changed. This works for every fact, but it needs some history first.
-
-Until ticket `m2-01` is done, a changed part still rejects the whole page.
 
 ### Combining listings into homes
 

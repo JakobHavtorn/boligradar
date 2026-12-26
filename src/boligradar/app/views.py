@@ -107,18 +107,25 @@ class HomeView(BaseModel):
     status: Status
     # Whether we have read the listing's own page. Until then, an unknown value can still be on it.
     is_read: bool
+    unreadable: list[str]  # the unknown fields that stand in a part of that page that looks changed
     values: dict[str, PlainValue]  # Every field of the registry. None means that it is unknown.
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
         home = subject.home
+        values = {key: _plain(field.read(subject)) for key, field in FIELDS.items()}
         return cls(
             id=home.id,
             **home.address.model_dump(),
             home_type=home.home_type,
             status=home.status,
             is_read=home.is_read,
-            values={key: _plain(field.read(subject)) for key, field in FIELDS.items()},
+            unreadable=[
+                key
+                for key, field in FIELDS.items()
+                if values[key] is None and not home.unreadable.isdisjoint(field.facts)
+            ],
+            values=values,
         )
 
 

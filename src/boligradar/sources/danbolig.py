@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, NamedTuple, Protocol
@@ -25,9 +25,11 @@ from boligradar.model import (
     ListingFields,
     ListingRef,
     ParkingKind,
+    Problem,
     Status,
+    UnreadableEntry,
 )
-from boligradar.sources.base import PageChanged, SourceError, TermsCheck
+from boligradar.sources.base import PageChanged, SourceError, TermsCheck, WrongPage
 from boligradar.sources.polite import PoliteClient
 
 SITE = "https://danbolig.dk"
@@ -42,12 +44,14 @@ _AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
+# What Python raises when a value has another form than we expect, such as a text in place of a number.
+_UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 
 
 class SearchPage(NamedTuple):
     total: int  # how many homes of any type the whole search has
     shown: int  # how many homes of any type this page has
-    homes: list[ListingRef]  # the homes on this page whose type we know
+    homes: list[ListingRef | UnreadableEntry]  # the homes on this page, without those of a type we do not use
 
 
 class Client(Protocol):
@@ -64,10 +68,12 @@ class Danbolig:
         "robots.txt allows the search and the listing pages.",
     )
 
+    reader_version = 1
+
     def __init__(self, client: Client | None = None) -> None:
         self._client: Client = client or PoliteClient(SITE)
 
-    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
+    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef | UnreadableEntry]:
         seen = 0
         number = 1
         while True:
@@ -77,7 +83,9 @@ class Danbolig:
                 "page": number,
             }
             page = parse_search(self._client.post(_SEARCH, body))
-            yield from (home for home in page.homes if home.home_type in home_types)
+            for home in page.homes:
+                if isinstance(home, UnreadableEntry) or home.home_type in home_types:
+                    yield home
             seen += page.shown
             if seen >= page.total:
                 return
@@ -90,7 +98,7 @@ class Danbolig:
     def fetch(self, ref: ListingRef) -> ListingDetails:
         if not ref.own:
             raise ValueError("only danbolig's own listings have a page there")
-        return parse_listing(self._client.get(ref.url))
+        return parse_listing(self._client.get(ref.url), ref.url)
 
 
 def parse_search(text: str) -> SearchPage:
@@ -100,9 +108,27 @@ def parse_search(text: str) -> SearchPage:
     if total == 0:
         return SearchPage(0, 0, [])
     items = _need(answer, "data", page)
-    homes = [_need(item, "data", page) for item in items if item.get("responseType") == "property"]
-    known = [_listing_ref(home, page) for home in homes]
-    return SearchPage(total, len(homes), [home for home in known if home])
+    entries = [item for item in items if item.get("responseType") == "property"]
+    homes = [_entry(item, page) for item in entries]
+    return SearchPage(total, len(entries), [home for home in homes if home])
+
+
+def _entry(item: dict[str, Any], page: str) -> ListingRef | UnreadableEntry | None:
+    """One home of the result list. None when its type is not one of ours."""
+    try:
+        return _listing_ref(_need(item, "data", page), page)
+    except PageChanged as error:
+        reason = f"{error.missing} is missing"
+    except _UNEXPECTED_FORM:
+        reason = "a value has an unexpected form"
+    try:
+        return UnreadableEntry(external_id=_external_id(item["data"], page), reason=reason)
+    except (PageChanged, *_UNEXPECTED_FORM):
+        return UnreadableEntry(external_id=None, reason=reason)
+
+
+def _external_id(home: dict[str, Any], page: str) -> str:
+    return f"{_need(home, 'propertyId', page)}-{_need(home, 'brokerId', page)}"
 
 
 def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
@@ -116,7 +142,7 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
     case = _need(home, "propertyId", page)
     return ListingRef(
         source=Danbolig.name,
-        external_id=f"{case}-{_need(home, 'brokerId', page)}",
+        external_id=_external_id(home, page),
         url=SITE + url if url.startswith("/") else url,
         own=own,
         agent="danbolig" if own else _AGENTS.get(case[-3:]),
@@ -137,34 +163,110 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
     )
 
 
-def parse_listing(text: str) -> ListingDetails:
-    page = "danbolig's listing page"
+def parse_listing(text: str, url: str) -> ListingDetails:
+    """The facts on the page of the listing with this link, and the parts of the page that look changed."""
     tree = LexborHTMLParser(text)
-    rows = _table(tree, "Boligfakta", page)
+    page = _ListingPage(text, tree, _linked_data(tree))
+    if _case_number(_own_link(page)) != _case_number(url):
+        raise WrongPage("danbolig's page shows another home, or is no longer a listing page")
+    fields, problems = ListingFields(), []
+    for part in _PARTS:
+        try:
+            fields = part.read(page).completed_by(fields)
+        except PageChanged as error:
+            problems.append(Problem(part=error.missing, facts=part.facts))
+        except _UNEXPECTED_FORM:
+            problems.append(Problem(part=part.name, facts=part.facts))
+    if "product" not in page.linked:
+        problems.append(Problem(part='"product"', facts=("text",)))
+    description = page.linked.get("product", {}).get("description")
+    return ListingDetails(fields=fields, text=_plain_text(description), problems=tuple(problems))
+
+
+class _ListingPage(NamedTuple):
+    text: str
+    tree: LexborHTMLParser
+    linked: dict[str, dict[str, Any]]  # the JSON-LD blocks by type
+
+
+_LISTING_PAGE = "danbolig's listing page"
+
+
+def _own_link(page: _ListingPage) -> str:
+    """The link that the page gives for itself. It is empty when the page gives none."""
+    canonical = page.tree.css_first('link[rel="canonical"]')
+    link = canonical.attributes.get("href") if canonical else None
+    return link or str(page.linked.get("RealEstateListing", {}).get("url") or "")
+
+
+def _case_number(url: str) -> str:
+    """The last part of a listing's link."""
+    return url.rstrip("/").rpartition("/")[2]
+
+
+def _read_home(page: _ListingPage) -> ListingFields:
+    rows = _table(page.tree, "Boligfakta", _LISTING_PAGE)
     facts = dict(rows)
-    economy = _economy(tree, text, page)
-    linked = _linked_data(tree, page)
-    place = _need(linked, "Residence", page).get("geo", {})
-    posted = _need(linked, "RealEstateListing", page).get("datePosted")
-    return ListingDetails(
-        text=_plain_text(linked.get("product", {}).get("description")),
-        fields=ListingFields(
-            price=_number(economy.get("Kontantpris")),
-            owner_cost=_number(economy.get("Ejerudgift")),
-            living_area=_number(facts.get("Boligareal")),
-            plot_size=_number(facts.get("Grundareal")),
-            rooms=_whole(facts.get("Rum")),
-            bathrooms=_whole(facts.get("Bad")),
-            toilets=_whole(facts.get("Toilet")),
-            floors=_whole(facts.get("Plan")),
-            build_year=_whole(facts.get("Byggeår")),
-            energy_label=_energy_label(facts.get("Energimærke")),
-            covered_parking=_covered_parking(rows),
-            latitude=_coordinate(place.get("latitude")),
-            longitude=_coordinate(place.get("longitude")),
-            posted=datetime.fromisoformat(posted).date() if posted else None,
-        ),
+    return ListingFields(
+        living_area=_number(facts.get("Boligareal")),
+        plot_size=_number(facts.get("Grundareal")),
+        rooms=_whole(facts.get("Rum")),
+        bathrooms=_whole(facts.get("Bad")),
+        toilets=_whole(facts.get("Toilet")),
+        floors=_whole(facts.get("Plan")),
+        build_year=_whole(facts.get("Byggeår")),
+        energy_label=_energy_label(facts.get("Energimærke")),
+        covered_parking=_covered_parking(rows),
     )
+
+
+def _read_economy(page: _ListingPage) -> ListingFields:
+    economy = _economy(page.tree, page.text, _LISTING_PAGE)
+    return ListingFields(
+        price=_number(economy.get("Kontantpris")), owner_cost=_number(economy.get("Ejerudgift"))
+    )
+
+
+def _read_place(page: _ListingPage) -> ListingFields:
+    place = _need(page.linked, "Residence", _LISTING_PAGE).get("geo") or {}
+    return ListingFields(
+        latitude=_coordinate(place.get("latitude")), longitude=_coordinate(place.get("longitude"))
+    )
+
+
+def _read_posted(page: _ListingPage) -> ListingFields:
+    posted = _need(page.linked, "RealEstateListing", _LISTING_PAGE).get("datePosted")
+    return ListingFields(posted=datetime.fromisoformat(posted).date() if posted else None)
+
+
+class _Part(NamedTuple):
+    """A part of the listing page that can change without the others."""
+
+    name: str
+    read: Callable[[_ListingPage], ListingFields]
+    facts: tuple[str, ...]
+
+
+_PARTS = (
+    _Part(
+        'the table "Boligfakta"',
+        _read_home,
+        (
+            "living_area",
+            "plot_size",
+            "rooms",
+            "bathrooms",
+            "toilets",
+            "floors",
+            "build_year",
+            "energy_label",
+            "covered_parking",
+        ),
+    ),
+    _Part('the table "Økonomi"', _read_economy, ("price", "owner_cost")),
+    _Part('"Residence"', _read_place, ("latitude", "longitude")),
+    _Part('"RealEstateListing"', _read_posted, ("posted",)),
+)
 
 
 def _json(text: str, page: str) -> dict[str, Any]:
@@ -227,11 +329,14 @@ def _table(tree: LexborHTMLParser, title: str, page: str) -> list[tuple[str, str
     raise PageChanged(page, f'the table "{title}"')
 
 
-def _linked_data(tree: LexborHTMLParser, page: str) -> dict[str, dict[str, Any]]:
-    """The first JSON-LD block of each type."""
+def _linked_data(tree: LexborHTMLParser) -> dict[str, dict[str, Any]]:
+    """The first JSON-LD block of each type. A block that we cannot read counts as missing."""
     found: dict[str, dict[str, Any]] = {}
     for script in tree.css('script[type="application/ld+json"]'):
-        block = _json(script.text(), page)
+        try:
+            block = _json(script.text(), _LISTING_PAGE)
+        except PageChanged:
+            continue
         kinds = block.get("@type", [])
         for kind in [kinds] if isinstance(kinds, str) else kinds:
             found.setdefault(kind, block)

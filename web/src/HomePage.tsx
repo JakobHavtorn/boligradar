@@ -62,7 +62,7 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
           <Head house={home} fields={fields} />
           <div className="columns">
             <div>
-              <CostSection home={home} />
+              <CostSection home={home} fields={fields} />
               <NoteSection key={home.id} house={home} />
               <PriceHistory house={home} />
             </div>

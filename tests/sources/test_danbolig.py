@@ -6,18 +6,23 @@ import pytest
 from tests.homes import carport, garage
 from tests.sources.danbolig_pages import (
     PROMOTION,
+    URL,
     entry,
     foreign_entry,
     listing_page,
     results,
 )
 
-from boligradar.model import Area, AreaKind, HomeType, Status
-from boligradar.sources.base import PageChanged, SourceError
+from boligradar.model import Area, AreaKind, HomeType, ListingFields, Status, UnreadableEntry
+from boligradar.sources.base import PageChanged, SourceError, WrongPage
 from boligradar.sources.danbolig import Danbolig, parse_listing, parse_search
 
 AARHUS = Area(kind=AreaKind.MUNICIPALITY, code="751")
 ALL_TYPES = set(HomeType)
+
+
+def read(page, url=URL):
+    return parse_listing(page, url)
 
 
 class FakeClient:
@@ -87,7 +92,7 @@ def test_a_sold_home_is_sold():
 
 
 def test_the_listing_page_gives_the_details():
-    details = parse_listing(listing_page())
+    details = read(listing_page())
     fields = details.fields
     assert (fields.price, fields.owner_cost) == (Decimal(2195000), Decimal(2841))
     assert (fields.living_area, fields.plot_size) == (Decimal(129), Decimal(1402))
@@ -99,7 +104,7 @@ def test_the_listing_page_gives_the_details():
 
 
 def test_a_missing_row_is_not_stated():
-    details = parse_listing(listing_page(facts={"Type": "Villa"}, economy={"Kontantpris": "1 kr."}))
+    details = read(listing_page(facts={"Type": "Villa"}, economy={"Kontantpris": "1 kr."}))
     assert details.fields.owner_cost is None
     assert details.fields.covered_parking is None
 
@@ -107,11 +112,11 @@ def test_a_missing_row_is_not_stated():
 def test_each_garage_has_a_row_of_its_own():
     row = "<tr><td>Garage</td>\n<td>24 m²</td></tr>"
     page = listing_page().replace(row, row + "<tr><td>Garage</td>\n<td>15 m²</td></tr>")
-    assert parse_listing(page).fields.covered_parking == (garage(24), garage(15), carport("18.5"))
+    assert read(page).fields.covered_parking == (garage(24), garage(15), carport("18.5"))
 
 
 def test_a_page_without_economy_still_gives_the_other_details():
-    fields = parse_listing(listing_page(economy=None)).fields
+    fields = read(listing_page(economy=None)).fields
     assert (fields.price, fields.owner_cost) == (None, None)
     assert (fields.build_year, fields.plot_size) == (1937, Decimal(1402))
 
@@ -119,7 +124,7 @@ def test_a_page_without_economy_still_gives_the_other_details():
 def test_the_prices_of_similar_homes_are_not_the_economy_of_this_home():
     similar = "<section><h2>Lignende villaer</h2><span>8.995.000 kr.</span></section>"
     page = listing_page(economy=None).replace("</html>", similar + "</html>")
-    assert parse_listing(page).fields.build_year == 1937
+    assert read(page).fields.build_year == 1937
 
 
 @pytest.mark.parametrize(
@@ -129,30 +134,98 @@ def test_the_prices_of_similar_homes_are_not_the_economy_of_this_home():
         "<dl><dt>Udgift</dt><dd>kr. 2.841</dd></dl>",
     ],
 )
-def test_an_economy_under_other_names_is_a_changed_page(economy):
+def test_an_economy_under_other_names_is_a_changed_part(economy):
     page = listing_page(economy=None).replace("<table>", f"<section>{economy}<table>", 1)
     page = page.replace("</html>", "</section></html>")
-    with pytest.raises(PageChanged, match="Økonomi"):
-        parse_listing(page)
+    details = read(page)
+    assert details.unreadable == {"price", "owner_cost"}
+    assert details.fields.build_year == 1937
 
 
 @pytest.mark.parametrize(
-    ("read", "missing"),
+    ("old", "new", "part", "unreadable"),
     [
-        (lambda: parse_search("<html>"), "JSON"),
-        (lambda: parse_search(json.dumps({"results": []})), "totalCount"),
-        (lambda: parse_search(json.dumps({"totalCount": 3})), "data"),
-        (lambda: parse_search(results(entry(1, zipCode=None))), "zipCode"),
-        (lambda: parse_listing(listing_page().replace("Boligfakta", "Fakta")), "Boligfakta"),
-        (lambda: parse_listing(listing_page().replace("Økonomi", "Pris")), "Økonomi"),
-        (lambda: parse_listing(listing_page().replace("Ejerudgift", "Udgift")), "Ejerudgift"),
-        (lambda: parse_listing(listing_page().replace("Residence", "Place")), "Residence"),
+        ("Økonomi", "Pris", "Økonomi", "owner_cost"),
+        ("Ejerudgift", "Udgift", "Ejerudgift", "owner_cost"),
+        ("Boligfakta", "Fakta", "Boligfakta", "build_year"),
+        ("Residence", "Place", "Residence", "latitude"),
+        ("56.15", "nord", "Residence", "latitude"),
+        ("2026-12-08T13:49:50", "i dag", "RealEstateListing", "posted"),
+        ('"product"', '"thing"', "product", "text"),
     ],
 )
-def test_a_changed_page_names_the_missing_part(read, missing):
-    with pytest.raises(PageChanged) as error:
-        read()
-    assert missing in str(error.value)
+def test_a_changed_part_costs_only_its_own_facts(old, new, part, unreadable):
+    whole, details = read(listing_page()), read(listing_page().replace(old, new))
+    [problem] = details.problems
+    assert part in problem.part
+    assert unreadable in problem.facts
+    for name in ListingFields.model_fields:
+        expected = None if name in problem.facts else getattr(whole.fields, name)
+        assert getattr(details.fields, name) == expected
+    assert details.text == (None if "text" in problem.facts else whole.text)
+
+
+def test_a_part_that_the_page_leaves_out_is_not_a_problem():
+    page = listing_page(facts={"Type": "Villa"}, economy=None, text="")
+    assert read(page).problems == ()
+
+
+def test_each_fact_of_a_part_is_a_listing_field():
+    details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
+    assert details.unreadable == {*ListingFields.model_fields, "text"}
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "<html><h1>Siden findes ikke</h1></html>",
+        '<link rel="canonical" href="https://danbolig.dk/soeg/" />',
+        listing_page(url=URL.replace("0550000001", "0550000002")),
+    ],
+)
+def test_a_page_that_does_not_show_this_home_is_rejected(page):
+    with pytest.raises(WrongPage):
+        read(page)
+
+
+@pytest.mark.parametrize(
+    ("text", "missing"),
+    [
+        ("<html>", "JSON"),
+        (json.dumps({"results": []}), "totalCount"),
+        (json.dumps({"totalCount": 3}), "data"),
+    ],
+)
+def test_a_changed_result_list_names_the_missing_part(text, missing):
+    with pytest.raises(PageChanged, match=missing):
+        parse_search(text)
+
+
+@pytest.mark.parametrize(
+    ("broken", "external_id", "reason"),
+    [
+        (entry(2, zipCode=None), "0550000002-055", '"zipCode" is missing'),
+        (entry(2, price="ring"), "0550000002-055", "unexpected form"),
+        (entry(2, factsDesktop=["7 rum"]), "0550000002-055", "unexpected form"),
+        (entry(2, brokerId=None), None, '"brokerId" is missing'),
+        ({"responseType": "property"}, None, '"data" is missing'),
+        ({"responseType": "property", "data": []}, None, ""),
+    ],
+)
+def test_a_home_that_cannot_be_read_costs_only_that_home(broken, external_id, reason):
+    page = parse_search(results(entry(1), broken, entry(3)))
+    first, skipped, last = page.homes
+    assert (first.external_id, last.external_id) == ("0550000001-055", "0550000003-055")
+    assert isinstance(skipped, UnreadableEntry)
+    assert skipped.external_id == external_id
+    assert reason in skipped.reason
+    assert page.shown == 3
+
+
+def test_the_search_passes_on_a_home_that_cannot_be_read():
+    client = FakeClient(results(entry(1), entry(2, city=None)))
+    _, skipped = Danbolig(client).search(AARHUS, ALL_TYPES)
+    assert isinstance(skipped, UnreadableEntry)
 
 
 def test_an_empty_result_is_not_an_error():
@@ -181,6 +254,7 @@ def test_a_list_that_ends_too_early_is_an_error():
 
 def test_another_agents_link_is_never_opened():
     [home] = parse_search(results(foreign_entry(1))).homes
+    assert not isinstance(home, UnreadableEntry)
     client = FakeClient()
     with pytest.raises(ValueError, match="own listings"):
         Danbolig(client).fetch(home)
