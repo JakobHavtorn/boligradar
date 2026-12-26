@@ -34,8 +34,8 @@ _FILTERS = {AreaKind.POSTCODE: "ZipcodeString", AreaKind.MUNICIPALITY: "District
 _HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
 # The end of another agent's case number names its chain. Only endings that we have seen are here.
 _AGENTS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
-# A page with one of these labels states the economy, so there a missing table means a changed page.
 _ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
+_AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
@@ -187,11 +187,24 @@ def _need(data: dict[str, Any], key: str, page: str) -> Any:
 def _economy(tree: LexborHTMLParser, text: str, page: str) -> dict[str, str]:
     """The economy table. It is empty for a home whose page states no economy, which danbolig allows."""
     try:
-        return _table(tree, "Økonomi", page)
+        economy = _table(tree, "Økonomi", page)
     except PageChanged:
-        if _ECONOMY_LABEL.search(text):
+        if _ECONOMY_LABEL.search(text) or _shows_amounts(tree):
             raise
         return {}
+    if "Ejerudgift" not in economy and economy.keys() - {"Kontantpris"}:
+        # A row that we do not know can be the owner cost under a new name.
+        raise PageChanged(page, 'the row "Ejerudgift"')
+    return economy
+
+
+def _shows_amounts(tree: LexborHTMLParser) -> bool:
+    """Whether a table, or a section with a table, has an amount in kroner, whatever its label says.
+
+    Prices of similar homes are in a section without tables, so they do not count.
+    """
+    places = [*tree.css("table"), *tree.css("section:has(table)")]
+    return any(_AMOUNT.search(place.text(separator=" ")) for place in places)
 
 
 def _table(tree: LexborHTMLParser, title: str, page: str) -> dict[str, str]:
