@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from boligradar.app.assess import assess, costs_of
+from boligradar.app.collector import Collector
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.rating_store import RatingStore
@@ -35,7 +36,9 @@ def _checked(search: Search) -> Search:
 CheckedSearch = Annotated[Search, Depends(_checked)]
 
 
-def search_routes(database: Database, homes: HomeStore, settings: Settings) -> APIRouter:
+def search_routes(
+    database: Database, homes: HomeStore, settings: Settings, collector: Collector
+) -> APIRouter:
     routes = APIRouter(prefix="/api")
     searches = SearchStore(database)
     ratings = RatingStore(database, settings.people)
@@ -50,12 +53,15 @@ def search_routes(database: Database, homes: HomeStore, settings: Settings) -> A
 
     @routes.post("/searches", status_code=201)
     def add_search(search: CheckedSearch) -> SearchView:
-        return SearchView(id=searches.add(search), search=search)
+        search_id = searches.add(search)
+        collector.collect_new(search.areas)
+        return SearchView(id=search_id, search=search)
 
     @routes.put("/searches/{search_id}", status_code=204)
     def replace_search(search_id: int, search: CheckedSearch) -> None:
         if not searches.replace(search_id, search):
             raise HTTPException(404, "There is no such search.")
+        collector.collect_new(search.areas)
 
     @routes.delete("/searches/{search_id}", status_code=204)
     def delete_search(search_id: int) -> None:

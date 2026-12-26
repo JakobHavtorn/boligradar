@@ -1,3 +1,4 @@
+import type { Collection } from "../collection";
 import { vi } from "vitest";
 
 import type { House, Catalogue, Evaluation, Field, Row, Search, StoredSearch } from "../api";
@@ -110,6 +111,14 @@ export function fakeApi(
   const stored: StoredSearch[] = searches.map((one, index) => ({ id: index + 1, search: one }));
   const evaluated: Search[] = [];
   let showsHidden = false;
+  const collection: Collection = {
+    is_running: false,
+    activity: null,
+    waiting: 0,
+    problem: null,
+    sources: ["danbolig"],
+    areas: [],
+  };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
@@ -123,6 +132,10 @@ export function fakeApi(
     if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === id);
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
+    }
+    if (path === "/api/collection") {
+      if (method === "POST") collection.is_running = true;
+      return [method === "POST" ? 202 : 200, collection];
     }
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
@@ -144,7 +157,7 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, hidden: () => showsHidden };
+  return { stored, evaluated, collection, hidden: () => showsHidden };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {

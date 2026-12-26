@@ -50,6 +50,15 @@ export const LOAN_TYPE_NAMES: Record<LoanType, string> = {
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+const moment = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export const formatMoment = (time: string) => moment.format(new Date(time));
+
 export const formatDate = (date: string) => day.format(new Date(date));
 
 export const IF_UNKNOWN_NAMES: Record<IfUnknown, string> = {

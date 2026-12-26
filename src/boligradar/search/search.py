@@ -131,6 +131,11 @@ class Search(Frozen):
         """The wishes that count. One that the user has not filled in yet does not."""
         return tuple(wish for wish in self.wishes if wish.is_set)
 
+    @property
+    def areas(self) -> frozenset[Area]:
+        """What a source must search to find the homes of all regions."""
+        return frozenset(area for region in self.regions for area in region.areas)
+
     def group_weight(self, group: Group) -> int:
         return self.group_weights.get(group, NORMAL_WEIGHT)
 

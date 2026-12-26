@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,9 +11,12 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from boligradar.app.collection_api import collection_routes
+from boligradar.app.collector import Collector
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_api import search_routes
+from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 
 PAGE_FOLDER = Path(__file__).parent / "page"
@@ -31,8 +35,21 @@ def is_local_request(host: str, origin: str | None) -> bool:
     return origin is None or urlsplit(origin).netloc.lower() == host.lower()
 
 
-def create_api(database: Database, settings: Settings, page_folder: Path = PAGE_FOLDER) -> FastAPI:
-    api = FastAPI(title="Boligradar", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+def create_api(
+    database: Database, settings: Settings, collector: Collector, page_folder: Path = PAGE_FOLDER
+) -> FastAPI:
+    @asynccontextmanager
+    async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
+        collector.collect_due(SearchStore(database).areas())
+        yield
+
+    api = FastAPI(
+        title="Boligradar",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+        redoc_url=None,
+        lifespan=collect_at_start,
+    )
 
     @api.middleware("http")
     async def only_local(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -40,7 +57,8 @@ def create_api(database: Database, settings: Settings, page_folder: Path = PAGE_
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(database, HomeStore(database), settings))
+    api.include_router(search_routes(database, HomeStore(database), settings, collector))
+    api.include_router(collection_routes(database, collector))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

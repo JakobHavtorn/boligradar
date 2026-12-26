@@ -27,6 +27,13 @@ def migrations() -> list[tuple[int, str]]:
     return found
 
 
+class AlreadyCollecting(Exception):
+    """Another collection runs, in this program or in another one."""
+
+    def __init__(self) -> None:
+        super().__init__("Another collection runs now. Wait until it ends.")
+
+
 class Database:
     """Opens a connection per unit of work, so threads never share one."""
 
@@ -46,6 +53,19 @@ class Database:
                 yield connection
         finally:
             connection.close()
+
+    @contextmanager
+    def collecting(self) -> Iterator[None]:
+        """Holds the right to collect. The system gives it back when the program stops, however it stops."""
+        lock = sqlite3.connect(self._file.with_name("collecting.lock"), timeout=0, isolation_level=None)
+        try:
+            try:
+                lock.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as error:
+                raise AlreadyCollecting from error
+            yield
+        finally:
+            lock.close()
 
     def watch(self) -> ChangeWatch:
         return ChangeWatch(self._file)

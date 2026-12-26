@@ -75,6 +75,39 @@ it("shows the hidden homes with the reason", async () => {
   expect(hidden()).toBe(true);
 });
 
+describe("collecting", () => {
+  const region = { name: "North", postcodes: ["8000"], municipalities: ["615"] };
+  const area = { kind: "postcode", code: "8000" } as const;
+  const other = { kind: "municipality", code: "615" } as const;
+  const state = { source: "danbolig", last_complete: "2026-06-01T12:00:00Z", failed: false, message: null };
+
+  it("names the source and the age, and shows the errors of this search only", async () => {
+    const { collection } = fakeApi([search({ regions: [region] })]);
+    collection.areas = [
+      { ...state, area },
+      { ...state, area: other, last_complete: null, failed: true, message: "answered 403" },
+      { ...state, area: { ...area, code: "9999" }, failed: true, message: "not mine" },
+    ];
+    show();
+    expect(
+      await screen.findByText(/^Homes from danbolig, collected 1 Jun.*, 1 not collected yet$/),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Horsens: answered 403");
+  });
+
+  it("starts by keyboard and shows the progress", async () => {
+    const { collection } = fakeApi([search({ regions: [region] })]);
+    collection.areas = [{ ...state, area }];
+    const user = show();
+    await screen.findByRole("button", { name: "Collect now" });
+    collection.activity = { source: "danbolig", area, found: 12, pages_read: 3, pages: 10 };
+    collection.waiting = 1;
+    await user.keyboard("c");
+    expect(await screen.findByText("8000: 12 homes, 3 of 10 pages. Then 1 more region")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Collect now" })).toBeNull();
+  });
+});
+
 describe("a home", () => {
   it("shows where the score comes from, and takes ratings", async () => {
     const score = { points: 41.6, best: 74.9 };

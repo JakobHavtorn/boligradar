@@ -45,6 +45,7 @@ def collect(
     started = clock()
     before = runs.last_found(source.name, area)
     run_id = runs.start(source.name, area, started)
+    report(Progress(0))
     found: int | None = None
     try:
         refs: dict[str, ListingRef] = {}
@@ -63,9 +64,9 @@ def collect(
         else:
             gone = homes.mark_gone(source.name, area, set(refs), started)
     except BaseException as error:
-        runs.finish(run_id, clock(), found, str(error) or type(error).__name__)
+        runs.finish(run_id, clock(), found, str(error) or type(error).__name__, complete=False)
         raise
-    runs.finish(run_id, clock(), found, warning)
+    runs.finish(run_id, clock(), found, warning, complete=True)
     return Outcome(found, gone, warning)
 
 
