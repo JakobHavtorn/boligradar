@@ -11,7 +11,7 @@ import uvicorn
 from boligradar.app.api import PAGE_FOLDER, create_api
 from boligradar.app.collector import Activity, Collector, collect_round
 from boligradar.app.database import AlreadyCollecting, Database
-from boligradar.app.demo import DEMO_AREAS, InventedSource
+from boligradar.app.demo import DEMO_AREAS, InventedAgent, InventedSource
 from boligradar.app.settings import DATA_FOLDER_VARIABLE, DATABASE_FILE, data_folder, load_settings
 from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.model import Area, AreaKind
@@ -59,7 +59,7 @@ def _collect(sources: Sources, areas: list[Area], database: Database) -> int:
     """Collect each area from each source. Returns 1 when something failed."""
     failed = False
     try:
-        for source, area, result in collect_round(sources, areas, database, _show):
+        for source, area, result in collect_round(sources, areas, database, _show, stopped={}):
             if isinstance(result, SourceError):
                 failed = True
                 print(f"\n{source} gave no usable answer: {result}", file=sys.stderr)
@@ -82,7 +82,10 @@ def _show(activity: Activity) -> None:
 
 
 def _invented(count: int) -> Sources:
-    return {InventedSource.name: lambda: InventedSource(count)}
+    return Sources(
+        indexes={InventedSource.name: lambda: InventedSource(count)},
+        readers={InventedAgent.name: lambda: InventedAgent(count)},
+    )
 
 
 def main(arguments: list[str] | None = None) -> int:

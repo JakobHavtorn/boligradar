@@ -11,10 +11,11 @@ from typing import NamedTuple
 from boligradar.app.collect import Outcome, Progress, collect
 from boligradar.app.database import AlreadyCollecting, Database
 from boligradar.app.home_store import now
+from boligradar.app.read_pages import PageReading
 from boligradar.app.run_store import RunStore
 from boligradar.app.source_list import Sources
 from boligradar.model import Area
-from boligradar.sources.base import SourceError
+from boligradar.sources.base import PageReader, SourceError
 
 MAX_AGE = timedelta(days=1)
 
@@ -38,26 +39,35 @@ def collect_round(
     areas: Iterable[Area],
     database: Database,
     report: Callable[[Activity], None],
+    stopped: dict[str, SourceError],
     clock: Callable[[], datetime] = now,
 ) -> Iterator[Finished]:
-    """Collect each area from each source, one after the other.
+    """Collect each area from each index, one after the other.
 
-    A source that fails gets no more requests in this round. Raises `AlreadyCollecting` when another round
-    runs, also in another process.
+    `stopped` has the sources that failed, with the reason. They get no requests, and the round adds to it.
+    Raises `AlreadyCollecting` when another round runs, also in another process.
     """
     with database.collecting():
         RunStore(database).close_interrupted(clock())
-        working = {name: create() for name, create in sources.items()}
+        indexes = {name: create() for name, create in sources.indexes.items()}
+        readers: dict[str, PageReader] = {
+            name: index for name, index in indexes.items() if isinstance(index, PageReader)
+        }
+        readers |= {name: create() for name, create in sources.readers.items()}
+        pages = PageReading(readers, stopped)
         for area in areas:
-            for name, source in list(working.items()):
+            for name, index in indexes.items():
+                if name in stopped:
+                    continue
 
                 def tell(progress: Progress, name: str = name, area: Area = area) -> None:
                     report(Activity(name, area, progress))
 
                 try:
-                    yield Finished(name, area, collect(source, area, database, tell, clock))
+                    outcome = collect(index, area, database, pages, tell, clock)
+                    yield Finished(name, area, outcome)
                 except SourceError as error:
-                    del working[name]
+                    stopped[name] = error
                     yield Finished(name, area, error)
 
 
@@ -72,14 +82,16 @@ class Collector:
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._waiting: dict[Area, None] = {}
-        self._failed: set[str] = set()
+        # The sources that failed, with the reason. They get no requests until the user asks.
+        self._stopped: dict[str, SourceError] = {}
         self.activity: Activity | None = None
         self.problem: str | None = None
         """Why the last round could not start or go on, apart from the errors of a source."""
 
     @property
     def source_names(self) -> list[str]:
-        return list(self._sources)
+        """The indexes, because only they find homes."""
+        return list(self._sources.indexes)
 
     @property
     def waiting(self) -> int:
@@ -91,8 +103,7 @@ class Collector:
 
     def collect_all(self, areas: Iterable[Area]) -> None:
         """Collect all these areas, because the user asked for it. Sources that failed get a new chance."""
-        with self._lock:
-            self._failed.clear()
+        self._stopped.clear()
         self._add(areas)
 
     def collect_due(self, areas: Iterable[Area]) -> None:
@@ -103,7 +114,7 @@ class Collector:
             result = results.get((source, area))
             return result is None or result.last_complete is None or result.last_complete < limit
 
-        self._add(area for area in areas if any(is_due(name, area) for name in self._sources))
+        self._add(area for area in areas if any(is_due(name, area) for name in self._sources.indexes))
 
     def collect_new(self, areas: Iterable[Area]) -> None:
         """Collect the areas that nobody has tried yet.
@@ -112,8 +123,7 @@ class Collector:
         do all areas of a source that failed.
         """
         results = self._runs.results()
-        with self._lock:
-            usable = [name for name in self._sources if name not in self._failed]
+        usable = [name for name in self._sources.indexes if name not in self._stopped]
         self._add(area for area in areas if any((name, area) not in results for name in usable))
 
     def wait(self, seconds: float) -> None:
@@ -125,7 +135,7 @@ class Collector:
         with self._lock:
             now_reading = self.activity.area if self.activity else None
             self._waiting.update((area, None) for area in sorted(areas, key=str) if area != now_reading)
-            if self._waiting and self._sources and self._thread is None:
+            if self._waiting and self._sources.indexes and self._thread is None:
                 self._thread = threading.Thread(target=self._work, name="collector", daemon=True)
                 self._thread.start()
 
@@ -142,12 +152,10 @@ class Collector:
 
     def _run_round(self) -> str | None:
         try:
-            for done in collect_round(
-                self._sources, self._areas(), self._database, self._report, self._clock
+            for _ in collect_round(
+                self._sources, self._areas(), self._database, self._report, self._stopped, self._clock
             ):
-                if isinstance(done.result, SourceError):
-                    with self._lock:
-                        self._failed.add(done.source)
+                pass
         except AlreadyCollecting as error:
             return str(error)
         except Exception as error:

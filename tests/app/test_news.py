@@ -1,12 +1,10 @@
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from itertools import count
 
 import pytest
-from tests.app.fake_source import AREA, FakeSource, listing
+from tests.app.fake_source import FakeAgent, FakeSource, listing
 
-from boligradar.app.collect import collect
 from boligradar.model import Area, ListingDetails, ListingFields
+from boligradar.sources.base import WrongPage
 
 HERE = [{"name": "Here", "postcodes": ["8000"]}]
 CHEAP = [{"field": "price", "op": "<=", "value": 2_500_000}]
@@ -18,15 +16,9 @@ def source():
 
 
 @pytest.fixture
-def run(database, source):
-    """Collects from the source, one day later each time."""
-    days = count()
-
-    def run(area=AREA):
-        at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=next(days))
-        collect(source, area, database, clock=lambda: at)
-
-    return run
+def run(run, source):
+    """Collects from the source of this file, one day later each time."""
+    return lambda *agents, **options: run(source, *agents, **options)
 
 
 @pytest.fixture
@@ -136,11 +128,11 @@ def test_a_search_without_news_follows_its_changes(run, add, news, source, clien
 
 
 def test_a_region_that_somebody_collected_before_marks_only_later_homes(run, add, news, source):
-    run(Area.parse("municipality:751"))
+    run(area=Area.parse("municipality:751"))
     search = add(regions=[{"name": "All", "municipalities": ["751"]}])
     assert news(*search) == {}
     source.homes.append(listing(4))
-    run(Area.parse("municipality:751"))
+    run(area=Area.parse("municipality:751"))
     assert news(*search) == {4: [("new", None)]}
 
 
@@ -155,3 +147,49 @@ def test_a_page_that_corrects_the_list_leaves_one_change(run, add, news, source,
     with database.connect() as db:
         [event] = db.execute("SELECT at, kind, new_price FROM events").fetchall()
     assert tuple(event) == ("2026-01-02T00:00:00+00:00", "price", "2800000")
+
+
+def test_a_home_with_two_listings_counts_once_and_gives_one_mark(run, add, news, source, client):
+    agent = FakeAgent()
+    source.homes = [listing(1, seller="chain")]
+    run(agent)
+    search_id, body = add()
+    source.homes = [listing(1, seller="chain", price=2_900_000), listing(2, seller="chain")]
+    agent.pages["home_1"] = FakeAgent.page(price=2_900_000)
+    run(agent)
+    assert news(search_id, body) == {1: [("price", -100_000)], 2: [("new", None)]}
+    found = client.post(f"/api/evaluate?search_id={search_id}", json=body).json()
+    assert (found["considered"], sorted(found["order"])) == (2, [1, 2])
+
+
+def test_a_price_that_we_read_from_the_page_later_is_one_change(run, add, news, source, database):
+    agent = FakeAgent()
+    source.homes = [listing(1, seller="chain")]
+    run(agent)
+    search = add()
+    source.homes = [listing(1, seller="chain", price=2_900_000)]
+    agent.pages["home_1"] = WrongPage("another home")
+    run(agent)
+    agent.pages["home_1"] = FakeAgent.page(price=2_900_000)
+    run(agent)
+    assert news(*search) == {1: [("price", -100_000)]}
+    with database.connect() as db:
+        assert db.execute("SELECT count(*) FROM events").fetchone()[0] == 1
+
+
+def test_another_price_on_a_page_that_is_new_to_us_is_no_news(run, add, news, source):
+    source.homes = [listing(1, seller="chain")]
+    run()
+    search = add()
+    run(FakeAgent(home_1=FakeAgent.page(price=2_900_000)))
+    assert news(*search) == {}
+
+
+def test_a_page_that_says_sold_takes_the_home_off_the_market(run, add, news, source):
+    source.homes = [listing(1, seller="chain")]
+    run()
+    search = add()
+    sold = FakeAgent.page(is_sold=True)
+    source.homes.append(listing(2, seller="chain"))
+    run(FakeAgent(home_1=sold, home_2=sold))
+    assert news(*search) == {1: [("gone", None)]}

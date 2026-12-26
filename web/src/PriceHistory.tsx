@@ -1,12 +1,12 @@
 import type { House } from "./api";
-import { formatDate, formatNumber, STATUS_NAMES } from "./format";
+import { formatDate, formatNumber, sourceName, STATUS_NAMES } from "./format";
 
 /** The prices since we first saw the home. The newest is on top. */
 export function PriceHistory({ house }: { house: House }) {
-  const lines = house.prices.map(({ since, price, status }, index) => {
-    const before = house.prices[index - 1];
-    return { since, price, what: describe(before, { price, status }) };
-  });
+  const lines = house.prices.map((point, index) => ({
+    ...point,
+    what: describe(house.prices[index - 1], point),
+  }));
   return (
     <section>
       <h2>Price history</h2>
@@ -29,14 +29,16 @@ export function PriceHistory({ house }: { house: House }) {
   );
 }
 
-type Point = Pick<House["prices"][number], "price" | "status">;
+type Point = House["prices"][number];
 
 function describe(before: Point | undefined, now: Point): string {
   if (!before) return "First seen";
   if (before.status !== now.status) {
     return now.status === "for_sale" ? "For sale again" : (STATUS_NAMES[now.status] ?? now.status);
   }
-  if (before.price === null || now.price === null) return "The listing changed";
-  const by = now.price - before.price;
-  return `${by < 0 ? "Down" : "Up"} ${formatNumber(Math.abs(by))} kr.`;
+  if (now.change !== null)
+    return `${now.change < 0 ? "Down" : "Up"} ${formatNumber(Math.abs(now.change))} kr.`;
+  // Two sources can state different prices. Nobody changed the price then.
+  if (now.source !== null && now.source !== before.source) return `According to ${sourceName(now.source)}`;
+  return "The listing changed";
 }

@@ -1,0 +1,97 @@
+"""Invented pages with the structure that home used on 26 December 2026."""
+
+import json
+from typing import Any
+
+CASE = "1230004567"
+LINK = f"https://home.dk/salg/huse-villaer/proevevej-7a-8000-aarhus-c/sag-{CASE}/"
+
+
+def money(amount):
+    return {"amount": amount, "displayValue": f"{amount} kr."}
+
+
+def case(number=CASE, **parts):
+    """The data of one case. `parts` replaces values, by path with "__" between the names."""
+    data: dict[str, Any] = {
+        "id": number,
+        "offer": {
+            "cashPrice": money(2_195_000),
+            "technicalPrice": money(0),
+            "ownerCostsTotalMonthlyAmount": money(2841),
+        },
+        "address": {
+            "postalCode": "8000",
+            "city": "Aarhus C",
+            "road": "Prøvevej",
+            "houseNumber": "7A",
+            "floor": None,
+            "door": None,
+            "latitude": 56.15,
+            "longitude": 10.2,
+        },
+        "isUnderSale": False,
+        "isSold": False,
+        "stats": {
+            "energyLabel": "D",
+            "plotArea": 1402,
+            "floorArea": 129,
+            "basementArea": 0,
+            "rooms": 7,
+            "bathrooms": 2,
+            "yearBuilt": "1937-01-01T00:00:00",
+            "floors": 2,
+            "hasGarage": None,
+            "garageArea": None,
+            "carportArea": 25,
+        },
+        "salesPresentationDescription": "<p>Et <b>dejligt</b> hus.</p><div>Med garage &amp; have.</div>",
+        "listingDate": "2026-12-08T13:49:50.4377225Z",
+        "subHeadline": None,
+        "headline": "Hus med have",
+    }
+    for path, value in parts.items():
+        *outer, name = path.split("__")
+        place = data
+        for one in outer:
+            place = place[one]
+        if value is MISSING:
+            del place[name]
+        else:
+            place[name] = value
+    return data
+
+
+MISSING = object()
+
+
+def flatten(value):
+    """Nuxt's format: a flat list, in which each inner value is the position of the real value."""
+    values: list[Any] = []
+
+    def add(one):
+        at = len(values)
+        values.append(None)
+        if isinstance(one, dict):
+            values[at] = {name: add(inner) for name, inner in one.items()}
+        elif isinstance(one, list):
+            values[at] = [add(inner) for inner in one]
+        else:
+            values[at] = one
+        return at
+
+    # The outer object and the data have a wrapper, which names its kind and the position of its value.
+    values += [["ShallowReactive", 1], {"data": 2}, ["ShallowReactive", 3]]
+    add(value)
+    return values
+
+
+def listing_page(data=None, name=f"case-{CASE}"):
+    values = flatten({name: case() if data is None else data, "menu": ["Køb", "Sælg"]})
+    script = f'<script type="application/json" id="__NUXT_DATA__">{json.dumps(values)}</script>'
+    return f"<html><body><h1>Hus</h1>{script}</body></html>"
+
+
+def sitemap(*links):
+    entries = "".join(f"<url><loc>{link}</loc><lastmod>2026-12-22</lastmod></url>" for link in links)
+    return f'<urlset xmlns="https://www.sitemaps.org/schemas/sitemap/0.9">{entries}</urlset>'

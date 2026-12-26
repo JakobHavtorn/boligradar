@@ -42,7 +42,9 @@ export const OP_NAMES: Record<Op, string> = {
 };
 
 /** Sources by the name that they use themselves. */
-export const SOURCE_NAMES: Partial<Record<string, string>> = { invented: "Invented source" };
+const SOURCE_NAMES: Partial<Record<string, string>> = { invented: "Invented source" };
+
+export const sourceName = (source: string) => SOURCE_NAMES[source] ?? source;
 
 export const STATUS_NAMES: Partial<Record<string, string>> = {
   for_sale: "For sale",

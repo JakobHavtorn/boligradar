@@ -1,4 +1,4 @@
-"""A source of invented homes, for development and tests. No street, price or home here is real."""
+"""Sources of invented homes, for development and tests. No street, price or home here is real."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from boligradar.model import (
     HomeType,
     ListingDetails,
     ListingFields,
+    ListingId,
     ListingRef,
     ParkingKind,
 )
@@ -23,7 +24,8 @@ from boligradar.sources.base import TermsCheck
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
 _CENTRES = {"8000": (56.15, 10.20), "8700": (55.86, 9.85), "5700": (55.06, 10.61), "5600": (55.10, 10.24)}
 _STREETS = ["Prøvevej", "Opdigtet Allé", "Eksempelstien", "Fantasivænget", "Modelbakken"]
-_AGENTS = ["Opdigtet Bolig", "Eksempelmægleren"]
+_CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
+_AGENTS = ["Opdigtet Bolig", _CHAIN]
 DEMO_AREAS = [Area(kind=AreaKind.POSTCODE, code=code) for code in _TOWNS]
 
 
@@ -42,8 +44,31 @@ class InventedSource:
             if ref.address.postcode == area.code and ref.home_type in home_types:
                 yield ref
 
-    def fetch(self, ref: ListingRef) -> ListingDetails:
+    def read(self, ref: ListingRef) -> ListingDetails:
         return self._homes[ref]
+
+
+class InventedAgent:
+    """The pages of an invented chain. Some state another price than the index, or say that a home is sold."""
+
+    name = _CHAIN
+    terms = InventedSource.terms
+    reader_version = 1
+
+    def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
+        self._homes = dict(_invent(number, seed, today or date.today()) for number in range(1, count + 1))
+
+    def read(self, ref: ListingRef) -> ListingDetails | None:
+        details = self._homes[ref]
+        number = int(ref.external_id)
+        if number % 11 == 0:
+            return None
+        price = ref.fields.price
+        if price is not None and number % 3 == 0:
+            price -= 50_000
+        fields = details.fields.model_copy(update={"price": price, "living_area": ref.fields.living_area})
+        url = f"https://example.com/chain/{number}"
+        return details.model_copy(update={"fields": fields, "url": url, "is_sold": number % 13 == 0})
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
@@ -53,12 +78,13 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
     area = chance.randrange(70, 230)
     own = chance.random() < 0.6
     street = f"{chance.choice(_STREETS)} {number}"
+    agent = InventedSource.name if own else chance.choice(_AGENTS)
     ref = ListingRef(
         source=InventedSource.name,
         external_id=str(number),
         url=f"https://example.com/homes/{number}",
-        own=own,
-        agent=InventedSource.name if own else chance.choice(_AGENTS),
+        seller_listing=ListingId(source=agent, external_id=str(number)) if own or agent == _CHAIN else None,
+        agent=agent,
         address=Address(street=street, postcode=postcode, city=_TOWNS[postcode]),
         home_type=home_type,
         fields=ListingFields(

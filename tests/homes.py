@@ -7,6 +7,7 @@ from boligradar.model import (
     CoveredParking,
     Home,
     HomeType,
+    Listing,
     ListingFields,
     ParkingKind,
     Status,
@@ -14,6 +15,24 @@ from boligradar.model import (
 from boligradar.search.fields import Subject
 
 TODAY = date(2026, 6, 1)
+
+
+def stated(number=1, day=1, status=Status.FOR_SALE, own=True, in_index=True, is_read=True, **fields):
+    """What one invented listing says."""
+    return Listing(
+        id=number,
+        source=f"source {number}",
+        url="https://source.example/1",
+        own=own,
+        in_index=in_index,
+        agent=None,
+        status=status,
+        fields=ListingFields(**fields),
+        text=None,
+        is_read=is_read,
+        first_seen=datetime(2026, 5, 1, tzinfo=UTC),
+        updated=datetime(2026, 5, day, tzinfo=UTC),
+    )
 
 
 def subject(
@@ -25,17 +44,8 @@ def subject(
         id=number,
         address=Address(street=f"Prøvevej {number}", postcode=postcode, city="Aarhus C"),
         home_type=home_type,
-        status=Status.FOR_SALE,
         areas=frozenset(Area.parse(area) for area in areas),
-        fields=ListingFields(**numbers),
-        source="fake",
-        url="https://source.example/1",
-        own=True,
-        agent=None,
-        text=None,
-        is_read=True,
-        first_seen=datetime(2026, 5, 1, tzinfo=UTC),
-        updated=datetime(2026, 5, 1, tzinfo=UTC),
+        listings=(stated(**numbers),),
     )
     return Subject(home, TODAY, calculated or {}, at_least or {})
 

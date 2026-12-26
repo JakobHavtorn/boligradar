@@ -4,7 +4,7 @@
 
 **Blocked by:** m2-01
 
-**Status:** ready-for-agent
+**Status:** done
 
 This comes before address IDs, because danbolig's case number already names the page. The two listings belong to the same home without comparing addresses.
 
@@ -29,34 +29,36 @@ Seen on 26 December 2026 on two listing pages, one house and one terraced house.
 | Garage, carport | `stats.hasGarage`, `stats.garageArea`, `stats.carportArea` |
 | Coordinates, posting date | `address.latitude`, `address.longitude`, `listingDate` |
 | Text | `headline`, `subHeadline`, `salesPresentationDescription` |
-| Sold | `isSold`, `isUnderSale` |
+| Sold | `isSold`. `isUnderSale` seems to mean that a sale is in progress. We have not seen it as true, so it does not make a home "sold" |
 
 `null` means that the page does not state the fact. On one page `carportArea` was 25 while `hasGarage` was `null`. We have not seen what a missing owner cost looks like: check that a 0 is not stored as a real cost.
 
+The adapter then read 22 pages on 26 December 2026. All state the owner cost, so we still have not seen a missing one. The reader treats `null` and 0 as unknown. home writes 0 for another price that it does not have. `hasGarage` was `null` on all 22 pages, also on the 4 with a garage area. home gives a finer energy label than danbolig, such as A2010 in place of A.
+
 ## Finding and reading the page
 
-- [ ] A source can read pages without being an index. `ListingSource` is split into finding homes and reading pages, and danbolig does both
-- [ ] The adapter for home finds a page by the case number from danbolig, through the sitemap. It reads the sitemap at most once per round of collecting, and only when a page must be read
-- [ ] The page is rejected when its case number or its address is not that of the home
-- [ ] A case that is not in the sitemap keeps the home as it is, and the collection says how many there were
-- [ ] A page is read when it is new, when danbolig's entry changes, or when the reader has a new version. The sitemap's dates are not used
-- [ ] The reader follows "Reading a page" in the spec: a changed part costs only its own facts
-- [ ] home has its own switch in the settings, with the result of the search for terms beside it
-- [ ] When home.dk refuses us or does not answer, danbolig's collection still completes, and the page says that home was not read
+- [x] A source can read pages without being an index. `ListingSource` is split into finding homes and reading pages, and danbolig does both
+- [x] The adapter for home finds a page by the case number from danbolig, through the sitemap. It reads the sitemap at most once per round of collecting, and only when a page must be read
+- [x] The page is rejected when its case number or its address is not that of the home
+- [x] A case that is not in the sitemap keeps the home as it is, and the collection says how many there were
+- [x] A page is read when it is new, when danbolig's entry changes, or when it has a problem and the reader has a new version. The sitemap's dates are not used
+- [x] The reader follows "Reading a page" in the spec: a changed part costs only its own facts
+- [x] home has its own switch in the settings, with the result of the search for terms beside it
+- [x] When home.dk refuses us or does not answer, danbolig's collection still completes, and the page says that home was not read
 
 ## Storing and showing
 
-- [ ] The page is a second listing of the same home, with its own source, link and values. Nothing from danbolig is overwritten
-- [ ] The home shows the selling agent's value first, then the index's value
-- [ ] When the two disagree on price or living area, the house page shows both with their sources
-- [ ] A home is "gone" when no index shows it any more. danbolig is the only index today, but the rule must hold for several. A page that is missing or cannot be read never makes a home "gone". A page that says "sold" makes it "sold"
-- [ ] One home with two listings appears once in the list, counts once in the numbers, and gives one "new" and one "changed price" event
-- [ ] The house page links straight to home.dk, instead of a web search and Boligsiden's link
-- [ ] Homes that are already stored get their pages in the next collection, without a first run from scratch
+- [x] The page is a second listing of the same home, with its own source, link and values. Nothing from danbolig is overwritten
+- [x] The home shows the selling agent's value first, then the index's value. When danbolig's entry has changed and the page is not read again yet, danbolig's value comes first
+- [x] When the two disagree on price or living area, the house page shows both with their sources
+- [x] A home is "gone" when no index shows it any more. danbolig is the only index today, but the rule must hold for several. A page that is missing or cannot be read never makes a home "gone". A page that says "sold" makes it "sold"
+- [x] One home with two listings appears once in the list, counts once in the numbers, and gives one "new" and one "changed price" event
+- [x] The house page links straight to home.dk, instead of a web search and Boligsiden's link
+- [x] Homes that are already stored get their pages in the next collection, without a first run from scratch
 
 ## Checks
 
-- [ ] Tests use invented pages and an invented sitemap with the same structure
-- [ ] After a real collection, the PR says for what share of home's listings the owner cost is known, without addresses or prices
+- [x] Tests use invented pages and an invented sitemap with the same structure
+- [x] After a real collection, the PR says for what share of home's listings the owner cost is known, without addresses or prices
 
 Not in this ticket: using home as an index, Nybolig's pages, matching on addresses, and the basement area.

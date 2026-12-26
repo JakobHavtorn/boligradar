@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
 from pydantic import BaseModel
 
 from boligradar.app.assess import Costs
-from boligradar.app.history import Change, Snapshot, price_history, stated_since
+from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
-from boligradar.app.views import ChangeView, FailureView, HomeView, ScoreView
+from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.monthly import NOT_COUNTED
-from boligradar.model import ParkingKind, Status
+from boligradar.model import Home, ParkingKind, Status
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
 from boligradar.search.score import Score
@@ -123,17 +123,71 @@ class PriceView(BaseModel):
     since: datetime
     price: float | None
     status: Status
+    source: str | None  # the source that states the price
+    # How much the asking price went up. None also when only the source of the price is another one.
+    change: float | None
+
+    @classmethod
+    def of(cls, point: PricePoint) -> PriceView:
+        return cls(
+            since=point.since,
+            price=None if point.price is None else float(point.price),
+            status=point.status,
+            source=point.source,
+            change=float(point.change.new - point.change.old) if point.change else None,
+        )
 
 
 class ListingView(BaseModel):
-    """Where the home is for sale."""
+    """Where the home is for sale: the seller's own listing, or an index's entry while we have none."""
 
     source: str
     url: str
     own: bool  # whether the source sells the home itself, and so has its details
     agent: str | None
     posted: date | None
-    first_seen: datetime
+
+    @classmethod
+    def of(cls, home: Home) -> ListingView:
+        listing = home.seller_listing or home.ranked[0]
+        return cls(
+            source=listing.source,
+            url=listing.url,
+            own=listing.own,
+            agent=listing.agent,
+            posted=home.fields.posted,
+        )
+
+
+class StatedView(BaseModel):
+    """What one source states."""
+
+    source: str
+    value: PlainValue
+    since: datetime  # when we first read this value
+
+
+# The fields for which the page also shows the values of other sources.
+_COMPARED = ("price", "living_area")
+
+
+def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:
+    """What the sources state, by field. The value that counts comes first, then others that differ."""
+    found = {}
+    for key, field in FIELDS.items():
+        read = field.stated
+        if read is None or (value := read(home.fields)) is None:
+            continue
+        views: list[StatedView] = []
+        for listing in home.ranked:
+            stated = read(listing.fields)
+            is_shown = not views and stated == value
+            differs = key in _COMPARED and stated is not None and stated != value
+            since = stated_since(snapshots.get(listing.id, ()), read)
+            if since and (is_shown or differs):
+                views.append(StatedView(source=listing.source, value=plain(stated), since=since))
+        found[key] = views
+    return found
 
 
 class ParkingView(BaseModel):
@@ -149,8 +203,9 @@ class HouseView(HomeView):
     failures: list[FailureView]
     costs: CostsView
     listing: ListingView
-    # When we first read each value that the listing states now. Calculated fields are not in it.
-    stated_since: dict[str, datetime]
+    # The value that counts, then other sources' values of price and living area that differ. Calculated
+    # fields are not in it.
+    stated: dict[str, list[StatedView]]
     prices: list[PriceView]
     notes: Notes
     news: list[ChangeView]
@@ -162,7 +217,7 @@ class HouseView(HomeView):
         subject: Subject,
         costs: Costs,
         ratings: dict[str, int | None],
-        snapshots: Sequence[Snapshot],
+        snapshots: Mapping[int, Sequence[Snapshot]],  # by listing
         notes: Notes,
         news: Sequence[Change],
     ) -> HouseView:
@@ -178,22 +233,9 @@ class HouseView(HomeView):
             ratings=ratings,
             failures=FailureView.all_of(search, subject),
             costs=CostsView.of(costs),
-            listing=ListingView(
-                source=home.source,
-                url=home.url,
-                own=home.own,
-                agent=home.agent,
-                posted=home.fields.posted,
-                first_seen=home.first_seen,
-            ),
-            stated_since={
-                key: since
-                for key, field in FIELDS.items()
-                if field.stated
-                and field.stated(home.fields) is not None
-                and (since := stated_since(snapshots, field.stated))
-            },
-            prices=[PriceView(**point._asdict()) for point in price_history(snapshots)],
+            listing=ListingView.of(home),
+            stated=_stated(home, snapshots),
+            prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
             notes=notes,
             news=[ChangeView.of(change) for change in news],
         )

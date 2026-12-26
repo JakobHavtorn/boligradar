@@ -3,19 +3,32 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from typing import NamedTuple
 
 from boligradar.app.settings import Settings
-from boligradar.sources.base import ListingSource
+from boligradar.sources.base import ListingIndex, PageReader
 from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.home import HomeAgent
 
-# How to make an adapter, by source name. A round of collecting makes new ones, to read robots.txt again.
-Sources = Mapping[str, Callable[[], ListingSource]]
 
-_SOURCES: Sources = {Danbolig.name: Danbolig}
+class Sources(NamedTuple):
+    """How to make the adapters, by source name. A round makes new ones, to read robots.txt again.
+
+    An index that also reads pages is in `indexes` only.
+    """
+
+    indexes: Mapping[str, Callable[[], ListingIndex]]
+    readers: Mapping[str, Callable[[], PageReader]] = {}  # the sources that read pages, and find no homes
+
+
+_ALL = Sources(indexes={Danbolig.name: Danbolig}, readers={HomeAgent.name: HomeAgent})
 
 
 def enabled_sources(settings: Settings) -> Sources:
-    unknown = settings.sources.keys() - _SOURCES.keys()
+    unknown = settings.sources.keys() - _ALL.indexes.keys() - _ALL.readers.keys()
     if unknown:
         raise ValueError(f"settings.toml names unknown sources: {', '.join(sorted(unknown))}")
-    return {name: create for name, create in _SOURCES.items() if settings.is_enabled(name)}
+    return Sources(
+        {name: create for name, create in _ALL.indexes.items() if settings.is_enabled(name)},
+        {name: create for name, create in _ALL.readers.items() if settings.is_enabled(name)},
+    )

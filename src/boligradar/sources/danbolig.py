@@ -1,4 +1,4 @@
-"""danbolig: an index of homes from many agents, and details for the homes it sells itself.
+"""danbolig: an index of homes from many agents, and the pages of the homes that it sells itself.
 
 The parsers take text and return typed values, without network access.
 """
@@ -23,6 +23,7 @@ from boligradar.model import (
     HomeType,
     ListingDetails,
     ListingFields,
+    ListingId,
     ListingRef,
     ParkingKind,
     Problem,
@@ -31,6 +32,7 @@ from boligradar.model import (
 )
 from boligradar.sources.base import PageChanged, SourceError, TermsCheck, WrongPage
 from boligradar.sources.polite import PoliteClient
+from boligradar.sources.values import UNEXPECTED_FORM, energy_label, plain_text, positive
 
 SITE = "https://danbolig.dk"
 _SEARCH = "/api/v1/properties/list"
@@ -39,13 +41,12 @@ _HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
 _PARKING = {"Garage": ParkingKind.GARAGE, "Carport": ParkingKind.CARPORT}
 # The end of another agent's case number names its chain. Only endings that we have seen are here.
 _AGENTS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
+# Where another agent's own case number stands in danbolig's.
+_SELLER_CASES = {"home": re.compile(r"(\d{10})\d*hom")}
 _ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
 _AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
-_ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
-# What Python raises when a value has another form than we expect, such as a text in place of a number.
-_UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 
 
 class SearchPage(NamedTuple):
@@ -95,8 +96,8 @@ class Danbolig:
                 return
             number += 1
 
-    def fetch(self, ref: ListingRef) -> ListingDetails:
-        if not ref.own:
+    def read(self, ref: ListingRef) -> ListingDetails:
+        if not (ref.own and ref.source == self.name):
             raise ValueError("only danbolig's own listings have a page there")
         return parse_listing(self._client.get(ref.url), ref.url)
 
@@ -119,11 +120,11 @@ def _entry(item: dict[str, Any], page: str) -> ListingRef | UnreadableEntry | No
         return _listing_ref(_need(item, "data", page), page)
     except PageChanged as error:
         reason = f"{error.missing} is missing"
-    except _UNEXPECTED_FORM:
+    except UNEXPECTED_FORM:
         reason = "a value has an unexpected form"
     try:
         return UnreadableEntry(external_id=_external_id(item["data"], page), reason=reason)
-    except (PageChanged, *_UNEXPECTED_FORM):
+    except (PageChanged, *UNEXPECTED_FORM):
         return UnreadableEntry(external_id=None, reason=reason)
 
 
@@ -137,15 +138,15 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
     if home_type is None:
         return None
     facts = {fact["name"]: html.unescape(fact["value"]) for fact in _need(home, "factsDesktop", page)}
-    own = _need(home, "isDanbolig", page)
-    url = _need(home, "url", page)
     case = _need(home, "propertyId", page)
+    agent = Danbolig.name if _need(home, "isDanbolig", page) else _AGENTS.get(case[-3:])
+    url = _need(home, "url", page)
     return ListingRef(
         source=Danbolig.name,
         external_id=_external_id(home, page),
         url=SITE + url if url.startswith("/") else url,
-        own=own,
-        agent="danbolig" if own else _AGENTS.get(case[-3:]),
+        seller_listing=_seller_listing(agent, case, _external_id(home, page)),
+        agent=agent,
         address=Address(
             street=_need(home, "address", page).strip(),
             postcode=f"{_need(home, 'zipCode', page):04}",
@@ -154,13 +155,22 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
         home_type=home_type,
         status=Status.SOLD if _need(home, "isSold", page) else Status.FOR_SALE,
         fields=ListingFields(
-            price=_positive(Decimal(f"{_need(home, 'price', page):.0f}")),
+            price=positive(Decimal(f"{_need(home, 'price', page):.0f}")),
             living_area=_number(facts.get("LivingAreaM2")),
             plot_size=_number(facts.get("GroundAreaM2")),
             rooms=_whole(facts.get("Rooms")),
-            energy_label=_energy_label(facts.get("EnergyLabel")),
+            energy_label=energy_label(facts.get("EnergyLabel")),
         ),
     )
+
+
+def _seller_listing(agent: str | None, case: str, external_id: str) -> ListingId | None:
+    """The listing of the selling agent, when danbolig's case number tells which one it is."""
+    if agent == Danbolig.name:
+        return ListingId(source=Danbolig.name, external_id=external_id)
+    pattern = _SELLER_CASES.get(agent or "")
+    match = pattern.fullmatch(case) if pattern else None
+    return ListingId(source=agent, external_id=match[1]) if agent and match else None
 
 
 def parse_listing(text: str, url: str) -> ListingDetails:
@@ -175,12 +185,12 @@ def parse_listing(text: str, url: str) -> ListingDetails:
             fields = part.read(page).completed_by(fields)
         except PageChanged as error:
             problems.append(Problem(part=error.missing, facts=part.facts))
-        except _UNEXPECTED_FORM:
+        except UNEXPECTED_FORM:
             problems.append(Problem(part=part.name, facts=part.facts))
     if "product" not in page.linked:
         problems.append(Problem(part='"product"', facts=("text",)))
     description = page.linked.get("product", {}).get("description")
-    return ListingDetails(fields=fields, text=_plain_text(description), problems=tuple(problems))
+    return ListingDetails(fields=fields, text=plain_text(description), problems=tuple(problems))
 
 
 class _ListingPage(NamedTuple):
@@ -215,7 +225,7 @@ def _read_home(page: _ListingPage) -> ListingFields:
         toilets=_whole(facts.get("Toilet")),
         floors=_whole(facts.get("Plan")),
         build_year=_whole(facts.get("Byggeår")),
-        energy_label=_energy_label(facts.get("Energimærke")),
+        energy_label=energy_label(facts.get("Energimærke")),
         covered_parking=_covered_parking(rows),
     )
 
@@ -343,32 +353,15 @@ def _linked_data(tree: LexborHTMLParser) -> dict[str, dict[str, Any]]:
     return found
 
 
-def _plain_text(source: str | None) -> str | None:
-    if not source:
-        return None
-    with_lines = re.sub(r"<br\s*/?>|</p>", "\n", source)
-    text = LexborHTMLParser(with_lines).text().replace("\xa0", " ")
-    return re.sub(r"\n{3,}", "\n\n", text).strip() or None
-
-
 def _number(text: str | None) -> Decimal | None:
     """A Danish number, such as "2.195.000 kr." or "129,5 m²". Zero means that nothing is stated."""
     match = re.search(r"\d[\d.]*(?:,\d+)?", text or "")
-    return _positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
-
-
-def _positive(value: Decimal) -> Decimal | None:
-    return value if value > 0 else None
+    return positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
 
 
 def _whole(text: str | None) -> int | None:
     value = _number(text)
     return int(value) if value is not None else None
-
-
-def _energy_label(text: str | None) -> str | None:
-    label = (text or "").strip().upper()
-    return label if _ENERGY_LABEL.fullmatch(label) else None
 
 
 def _coordinate(text: str | None) -> float | None:

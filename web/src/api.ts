@@ -171,6 +171,14 @@ export interface Amount {
   is_estimate: boolean;
 }
 
+/** What one source states. */
+export interface Stated {
+  source: string;
+  value: Value;
+  /** When we first read this value. */
+  since: string;
+}
+
 /** What a home costs with the budget of one search. */
 export interface Costs {
   monthly: Amount[];
@@ -197,6 +205,7 @@ export interface House extends Home {
   /** Each garage and carport that the listing states. */
   covered_parking: { kind: "garage" | "carport"; area: number | null }[];
   news: Change[];
+  /** The seller's own listing, or an index's entry while we have none. */
   listing: {
     source: string;
     url: string;
@@ -204,11 +213,21 @@ export interface House extends Home {
     own: boolean;
     agent: string | null;
     posted: string | null;
-    first_seen: string;
   };
-  /** When we first read each value that the listing states now. Calculated fields are not in it. */
-  stated_since: Record<string, string>;
-  prices: { since: string; price: number | null; status: string }[];
+  /**
+   * By field: the value that counts, then the values of other sources that differ. Only price and living area
+   * have others, and calculated fields are not in it.
+   */
+  stated: Record<string, Stated[]>;
+  prices: {
+    since: string;
+    price: number | null;
+    status: string;
+    /** The source that states the price. */
+    source: string | null;
+    /** How much the asking price went up. `null` also when only the source of the price is another one. */
+    change: number | null;
+  }[];
   notes: Notes;
   score: Score | null;
   score_groups: GroupScore[];

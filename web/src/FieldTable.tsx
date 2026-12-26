@@ -1,6 +1,7 @@
 import type { Field, House } from "./api";
 import { FieldValue } from "./FieldValue";
-import { formatDate, formatNumber, SOURCE_NAMES } from "./format";
+import { OtherValues } from "./OtherValues";
+import { formatDate, formatNumber, sourceName } from "./format";
 
 /** Every field of a home, with where its value comes from and since when. */
 export function FieldTable({ house, fields }: { house: House; fields: Map<string, Field> }) {
@@ -18,6 +19,7 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
               <td>
                 <FieldValue field={field} home={house} fields={fields} isInWords />
                 {parkingParts(field, house)}
+                <OtherValues field={field} house={house} />
               </td>
             </tr>
           ))}
@@ -40,9 +42,8 @@ function parkingParts(field: Field, house: House): string {
 }
 
 function originOf(field: Field, house: House): string {
-  const since = house.stated_since[field.key];
-  if (since)
-    return `${SOURCE_NAMES[house.listing.source] ?? house.listing.source}, read ${formatDate(since)}`;
+  const stated = house.stated[field.key]?.[0];
+  if (stated) return `${sourceName(stated.source)}, read ${formatDate(stated.since)}`;
   if ((house.values[field.key] ?? null) === null) return "";
   if (field.key === "own_rating") return "The average of your ratings";
   return field.is_estimate ? "Our estimate of today" : "Calculated today from the listing";

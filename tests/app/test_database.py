@@ -56,5 +56,28 @@ def test_a_stored_garage_and_carport_become_a_list(tmp_path, old, new):
     homes = HomeStore(Database(file))
     [home] = homes.all()
     expected = ListingFields(price=1000, latitude=56.15, covered_parking=new)
-    assert (home.fields, homes.snapshots(1)[0].fields) == (expected, expected)
+    assert (home.fields, homes.snapshots(1)[1][0].fields) == (expected, expected)
     assert not home.is_read
+
+
+def test_a_stored_history_knows_whether_the_page_was_read(tmp_path):
+    file = tmp_path / "homes.sqlite3"
+    with sqlite3.connect(file) as db:
+        for version, sql in migrations()[:9]:
+            db.executescript(f"{sql}; PRAGMA user_version = {version};")
+        db.execute("INSERT INTO homes VALUES (1, 'Prøvevej 1', '8000', 'Aarhus C', 'house')")
+        for number in (0, 1):
+            db.execute(
+                """INSERT INTO listings (id, home_id, source, external_id, url, own, status, fields,
+                                         list_fields, has_details, first_seen, updated)
+                VALUES (?1, 1, 'fake', ?1, '', 1, 'for_sale', '{}', '{}', ?1, '2026-01-01', '2026-01-01')""",
+                (number,),
+            )
+            db.execute(
+                """INSERT INTO snapshots (listing_id, taken, status, fields)
+                VALUES (?, '2026-01-01', 'gone', '{}')""",
+                (number,),
+            )
+    db.close()
+    snapshots = HomeStore(Database(file)).snapshots(1)
+    assert {key: one.is_read for key, [one] in snapshots.items()} == {0: False, 1: True}

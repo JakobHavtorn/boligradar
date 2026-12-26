@@ -3,13 +3,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.app.fake_source import FakeSource, listing
+from tests.app.fake_source import FakeAgent, FakeSource, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.settings import Settings
+from boligradar.app.source_list import Sources
 from boligradar.model import Area, Status
 from boligradar.sources.base import SourceBlocked
 
@@ -53,7 +54,7 @@ def source():
 
 @pytest.fixture
 def collector(database, source, clock):
-    return Collector(database, {source.name: lambda: source}, clock)
+    return Collector(database, Sources({source.name: lambda: source}), clock)
 
 
 @pytest.fixture
@@ -108,13 +109,13 @@ def test_the_page_can_follow_a_collection_and_see_homes_arrive(client, collector
 
 def test_a_home_is_in_the_list_before_the_run_is_complete(client, collector, source):
     waited = threading.Event()
-    fetch = source.fetch
+    read = source.read
 
-    def slow_fetch(ref):
+    def slow_read(ref):
         assert waited.wait(5)
-        return fetch(ref)
+        return read(ref)
 
-    source.fetch = slow_fetch
+    source.read = slow_read
     search = {"name": "A", "regions": REGIONS}
     client.post("/api/searches", json=search)
     for _ in range(500):
@@ -172,3 +173,24 @@ def test_a_fault_ends_the_collection_with_a_message(client, collector, source, c
     state = client.get("/api/collection").json()
     assert (state["is_running"], state["waiting"]) == (False, 0)
     assert "a bug" in state["problem"]
+
+
+def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database, source, clock):
+    source.homes = [listing(1, seller="chain")]
+    agent = FakeAgent(home_1=SourceBlocked("answered 403"))
+    collector = Collector(
+        database, Sources({source.name: lambda: source}, {agent.name: lambda: agent}), clock
+    )
+    assert collector.source_names == ["fake"]
+    for area in (FIRST, SECOND):
+        collector.collect_new([area])
+        collector.wait(5)
+    results = RunStore(database).results()
+    for area in (FIRST, SECOND):
+        result = results[("fake", area)]
+        assert result.complete
+        assert "answered 403" in result.message
+    assert len(agent.asked) == 1
+    collector.collect_all([FIRST])
+    collector.wait(5)
+    assert len(agent.asked) == 2

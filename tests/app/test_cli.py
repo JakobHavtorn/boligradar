@@ -6,6 +6,7 @@ from boligradar.app import cli
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.settings import DATABASE_FILE
+from boligradar.app.source_list import Sources
 from boligradar.sources.base import SourceBlocked
 
 
@@ -21,7 +22,9 @@ def test_demo_fills_the_database(tmp_path, capsys):
 
 
 def test_collect_stores_the_homes_of_each_area(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "enabled_sources", lambda settings: {"fake": lambda: FakeSource(listing(1))})
+    monkeypatch.setattr(
+        cli, "enabled_sources", lambda settings: Sources({"fake": lambda: FakeSource(listing(1))})
+    )
     arguments = ["--data", str(tmp_path), "collect", "--postcode", "8000", "--municipality", "aarhus"]
     assert cli.main(arguments) == 0
     [home] = stored_homes(tmp_path)
@@ -30,14 +33,18 @@ def test_collect_stores_the_homes_of_each_area(tmp_path, monkeypatch, capsys):
 
 def test_collect_reports_a_source_that_refuses(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(
-        cli, "enabled_sources", lambda settings: {"fake": lambda: FakeSource(SourceBlocked("answered 403"))}
+        cli,
+        "enabled_sources",
+        lambda settings: Sources({"fake": lambda: FakeSource(SourceBlocked("answered 403"))}),
     )
     assert cli.main(["--data", str(tmp_path), "collect", "--postcode", "8000"]) == 1
     assert "answered 403" in capsys.readouterr().err
 
 
 def test_collect_waits_for_nobody_when_another_collection_runs(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "enabled_sources", lambda settings: {"fake": lambda: FakeSource(listing(1))})
+    monkeypatch.setattr(
+        cli, "enabled_sources", lambda settings: Sources({"fake": lambda: FakeSource(listing(1))})
+    )
     with Database(tmp_path / DATABASE_FILE).collecting():
         assert cli.main(["--data", str(tmp_path), "collect", "--postcode", "8000"]) == 1
     assert "Another collection runs" in capsys.readouterr().err

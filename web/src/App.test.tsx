@@ -185,12 +185,14 @@ describe("a home", () => {
     expect(await screen.findByDisplayValue("Nice garden")).toBeTruthy();
   });
 
+  const point = { status: "for_sale", source: "danbolig", change: null };
+
   it("shows where each value comes from, what is unknown, and what the price did", async () => {
     fakeApi([search()], undefined, {
-      stated_since: { price: "2026-06-02T12:00:00Z" },
+      stated: { price: [{ source: "danbolig", value: 3_250_000, since: "2026-06-02T12:00:00Z" }] },
       prices: [
-        { since: "2026-05-01T12:00:00Z", price: 3_400_000, status: "for_sale" },
-        { since: "2026-06-02T12:00:00Z", price: 3_250_000, status: "for_sale" },
+        { ...point, since: "2026-05-01T12:00:00Z", price: 3_400_000 },
+        { ...point, since: "2026-06-02T12:00:00Z", price: 3_250_000, change: -150_000 },
       ],
     });
     show("/searches/1/homes/1");
@@ -199,6 +201,31 @@ describe("a home", () => {
     expect((await line(/^Energy label/)).getByText("not found")).toBeTruthy();
     expect((await line(/^2 Jun 2026/)).getByText("Down 150.000 kr.")).toBeTruthy();
     expect((await line(/^1 May 2026/)).getByText("First seen")).toBeTruthy();
+  });
+
+  it("links to the seller's own page, and shows both prices when the sources differ", async () => {
+    const since = "2026-06-02T12:00:00Z";
+    const listing = { source: "home", url: "https://home.example/1", own: true, agent: "home", posted: null };
+    fakeApi([search()], undefined, {
+      listing,
+      stated: {
+        price: [
+          { source: "home", value: 3_250_000, since },
+          { source: "danbolig", value: 3_400_000, since: "2026-05-01T12:00:00Z" },
+        ],
+      },
+      prices: [
+        { ...point, since: "2026-05-01T12:00:00Z", price: 3_400_000 },
+        { ...point, since, price: 3_250_000, source: "home" },
+      ],
+    });
+    show("/searches/1/homes/1");
+    expect(await screen.findByText(/^home sells this home/)).toBeTruthy();
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links).toEqual([listing.url]);
+    const others = screen.getAllByText("danbolig says 3.400.000 kr., read 1 May 2026");
+    expect(others).toHaveLength(2);
+    expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");
   });
 
   it("shows each garage beside their total area", async () => {
@@ -222,7 +249,7 @@ describe("a home", () => {
       agent: "Opdigtet Bolig",
     };
     fakeApi([search()], undefined, {
-      listing: { ...listing, posted: null, first_seen: "2026-06-01T12:00:00Z" },
+      listing: { ...listing, posted: null },
     });
     show("/searches/1/homes/1");
     expect(await screen.findByText(/^Opdigtet Bolig sells this home.*on that agent's site/)).toBeTruthy();
