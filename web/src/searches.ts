@@ -1,10 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { COLLECTION } from "./collection";
 import { send, type Search, type StoredSearch } from "./api";
 import { useDelayed } from "./useDelayed";
 
 const KEY = ["searches"];
+
+// Each change starts from the search on the page. By default the page hears of a change one timer tick later, and a
+// second change within that tick would undo the first. A microtask always runs before the next event.
+notifyManager.setScheduler(queueMicrotask);
 
 export const useSearches = () =>
   useQuery({ queryKey: KEY, queryFn: () => send<StoredSearch[]>("/api/searches"), staleTime: Infinity });

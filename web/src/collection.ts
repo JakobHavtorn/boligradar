@@ -37,8 +37,7 @@ export function useCollection() {
     queryFn: () => send<Collection>("/api/collection"),
     refetchInterval: ({ state }) => (state.data?.is_running ? POLL_EVERY : false),
   });
-  const activity = query.data?.activity;
-  const step = activity ? `${activity.area.code} ${activity.found} ${activity.pages_read}` : "none";
+  const step = stepOf(query.data);
   useEffect(() => {
     void client.invalidateQueries({ queryKey: ["evaluation"] });
     void client.invalidateQueries({ queryKey: ["house"] });
@@ -52,6 +51,10 @@ export function useCollection() {
   });
   return { state: query.data, start: start.mutate, error: query.error ?? start.error };
 }
+
+/** Changes with each new home, and at the end of a run that was too short to be seen running. */
+const stepOf = (state: Collection | undefined) =>
+  JSON.stringify([state?.activity, state?.areas.map((one) => one.last_complete)]);
 
 const has = (region: Region, { kind, code }: Area) =>
   (kind === "postcode" ? region.postcodes : region.municipalities).includes(code);

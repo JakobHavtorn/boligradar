@@ -1,0 +1,30 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { defineConfig } from "@playwright/test";
+
+const PORT = 8766;
+
+// The workers read this file again, so the folder travels to them in the environment.
+const data = (process.env.BOLIGRADAR_E2E_DATA ??= mkdtempSync(join(tmpdir(), "boligradar-e2e-")));
+
+/** Runs the built page against the real server, with invented homes in a new data folder. */
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: join(data, "results"),
+  forbidOnly: Boolean(process.env.CI),
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    actionTimeout: 5_000,
+    trace: "retain-on-failure",
+    // CI installs its own browser. A developer uses the Chrome that is there.
+    channel: process.env.CI ? undefined : "chrome",
+  },
+  webServer: {
+    command: `uv run boligradar --data "${data}" serve --demo --port ${PORT}`,
+    cwd: "..",
+    port: PORT,
+    reuseExistingServer: false,
+  },
+});

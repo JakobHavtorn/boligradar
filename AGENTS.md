@@ -39,9 +39,8 @@ Run the tool with invented homes, in a data folder of its own:
 
 ```bash
 npm --prefix web run build
-uv run boligradar --data .data demo
-uv run boligradar --data .data serve      # http://localhost:8765
-npm --prefix web run dev                  # optional: the page with live reload, next to `serve`
+uv run boligradar --data .data serve --demo   # http://localhost:8765
+npm --prefix web run dev                      # optional: the page with live reload, next to `serve`
 ```
 
 Check everything that CI checks:
@@ -49,6 +48,9 @@ Check everything that CI checks:
 ```bash
 uv run ruff format --check && uv run ruff check && uv run mypy && uv run lint-imports && uv run pytest
 npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test
+npm --prefix web run build && npm --prefix web run e2e    # needs Chrome
 ```
+
+Always pass `--demo` to `serve` during development. Without it, a search with a region sends requests to a real source.
 
 To change the database, add the next numbered file in `src/boligradar/app/migrations/`. Never change a migration that is on `main`.
