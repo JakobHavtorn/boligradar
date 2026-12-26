@@ -1,0 +1,125 @@
+import { execFileSync } from "node:child_process";
+
+import { expect, test, type Page } from "@playwright/test";
+
+/** The path that the user takes through milestone 1, from an empty tool to the news of a later day. */
+test("two different searches, from the first region to the news of a later run", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await page.goto("/");
+  await test.step("a new region collects its homes", async () => {
+    await makeSearch(page, "Jutland", "8000 8700");
+  });
+
+  await test.step("budget and limits hide homes", async () => {
+    const all = await count(page);
+    await fill(page, "We put in", "700000");
+    await fill(page, "Per month at most", "20000");
+    await expect.poll(() => count(page)).toBeLessThan(all);
+    const inBudget = await count(page);
+    await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Living area" });
+    await fill(page, "Living area at least", "110");
+    await expect.poll(() => count(page)).toBeLessThan(inBudget);
+  });
+
+  await test.step("wishes rank the homes", async () => {
+    for (const wish of ["Living area", "Build year"]) {
+      await page.getByRole("combobox", { name: "Add a wish" }).selectOption({ label: wish });
+    }
+    await expect(live(page).getByRole("combobox", { name: "Sort" })).toHaveValue("score");
+    await expect.poll(async () => (await scores(page)).length).toBeGreaterThan(3);
+    const before = await scores(page);
+    expect(before).toEqual([...before].sort((a, b) => b - a));
+    await page
+      .getByRole("radiogroup", { name: "Weight of the group Condition" })
+      .getByRole("radio", { name: "5 of 5" })
+      .click();
+    await expect.poll(() => scores(page)).not.toEqual(before);
+  });
+
+  await test.step("a second search has its own regions, limits and budget", async () => {
+    await makeSearch(page, "Funen", "5700");
+    await fill(page, "Loan at most", "2000000");
+    await expect(live(page).getByRole("heading", { level: 1 })).toHaveText(/^\d+ homes$/);
+    await page.getByRole("button", { name: /^Show \d+ homes$/ }).click();
+    await expect(page.getByText("loan at most 2.000.000 kr.")).toBeVisible();
+    await expect(page.locator("tbody tr").first()).toContainText("5700 Svendborg");
+    await page.getByRole("navigation", { name: "Searches" }).getByRole("button", { name: "Jutland" }).click();
+    await expect(page.getByText("700.000 kr. cash")).toBeVisible();
+    await expect(page.locator("tbody tr").first()).toContainText(/8[07]00/);
+  });
+
+  await test.step("a hidden home names the limit", async () => {
+    const toggle = page.getByRole("button", { name: "Show what the limits hide" });
+    await toggle.click();
+    await expect(page.locator(".failures li").first()).toHaveText(/(over|under) the limit of/);
+    await toggle.click();
+  });
+
+  await test.step("the page of a home explains it, and keeps notes and ratings", async () => {
+    const second = page.locator("tbody tr").nth(1);
+    const street = await second.locator("b").first().innerText();
+    await second.click();
+    await expect(page.getByRole("heading", { level: 1, name: street })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Why it scores \d+$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /kr\. a month, without heating$/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /^Price\s*Invented source, read/ })).toBeVisible();
+    await page.getByRole("textbox", { name: "Notes" }).fill("Look at the roof");
+    await page.getByRole("radio", { name: "Yes" }).first().click();
+    await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Look at the roof");
+    await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText(/^Number 3 of/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("tbody tr").nth(2)).toBeFocused();
+  });
+
+  await test.step("a later run brings news until the user has seen it", async () => {
+    await expect(page.locator(".tag")).toHaveCount(0);
+    const data = process.env.BOLIGRADAR_E2E_DATA ?? "";
+    execFileSync("uv", ["run", "boligradar", "--data", data, "demo", "--count", "500"], { cwd: ".." });
+    await page.reload();
+    await expect(page.locator(".tag").first()).toHaveText("New");
+    await page.getByRole("button", { name: "Show only these" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/new or changed homes?$/);
+    await page.getByRole("button", { name: "Mark as seen" }).click();
+    await expect(page.locator(".tag")).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    await expect(page.locator(".tag")).toHaveCount(0);
+  });
+
+  expect(errors).toEqual([]);
+});
+
+/** The ranked homes beside the open editor. */
+const live = (page: Page) => page.getByRole("region", { name: "Homes" });
+
+const count = async (page: Page) =>
+  Number.parseInt(await live(page).getByRole("heading", { level: 1 }).innerText(), 10);
+
+const scores = async (page: Page) =>
+  (await live(page).locator(".score b").allInnerTexts()).filter((text) => text !== "–").map(Number);
+
+async function fill(page: Page, label: string, value: string) {
+  const field = page.getByRole("textbox", { name: label, exact: true });
+  await field.fill(value);
+  await field.press("Enter");
+}
+
+async function makeSearch(page: Page, name: string, postcodes: string) {
+  await page.getByRole("button", { name: "New search", exact: true }).first().click();
+  await expect(page.getByRole("textbox", { name: "Name of the search" })).toHaveValue("New search");
+  await fill(page, "Name of the search", name);
+  await page.getByRole("button", { name: "Add a region" }).click();
+  await fill(page, "Postcodes", postcodes);
+  await expect(live(page).getByText(/^Homes from invented, collected/)).toBeVisible();
+  await expect(live(page).getByRole("heading", { level: 1 })).toHaveText(/^[1-9]\d* homes$/);
+}
