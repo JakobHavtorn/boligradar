@@ -433,7 +433,7 @@ On 25 December 2026 we checked what the large agents' sites show. Several show h
 
 For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
-So one source gives a wide market view. Its homes from other agents have basic fields only: address, price, area, rooms, energy label and a link. Plot size comes with plots only. The selling agent's own site has the rest.
+So one source gives a wide market view. Its homes from other agents have basic fields only: address, price, area, rooms, energy label and a link. danbolig's search gives a plot size only for building plots for sale. For a house, the size of its plot is on the selling agent's page. The selling agent's own site has the rest.
 
 What we saw:
 
