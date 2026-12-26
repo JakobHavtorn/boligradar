@@ -12,6 +12,7 @@ import { useDebounced } from "./useDebounced";
 const ROWS = 100;
 
 interface Props {
+  id: number;
   search: Search;
   fields: Map<string, Field>;
   catalogue: Catalogue;
@@ -30,7 +31,7 @@ export function SearchPage(props: Props) {
   const [shown, setShown] = useState(ROWS);
   const [isHidden, setIsHidden] = useState(false);
   const showsHidden = isHidden && !isEditing;
-  const { data: evaluation, error } = useEvaluation(useDebounced(search, 60), shown, showsHidden);
+  const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), shown, showsHidden);
   useShortcuts({
     e: () => {
       onEdit(true);
@@ -79,7 +80,12 @@ export function SearchPage(props: Props) {
         <section className="live" aria-label="Homes">
           {heading}
           {error && <p role="alert">{error.message}</p>}
-          <SortChoice fields={fields} sort={search.sort} onSort={setSort} />
+          <SortChoice
+            fields={fields}
+            sort={search.sort}
+            hasScores={search.wishes.length > 0}
+            onSort={setSort}
+          />
           {nothing}
           {evaluation && <HomeCards rows={evaluation.rows} fields={fields} onOpen={onOpen} />}
           {more}
@@ -104,6 +110,7 @@ export function SearchPage(props: Props) {
       <main>
         <div className="row tools">
           {heading}
+          {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
           <button
             aria-pressed={isHidden}
             onClick={() => {
@@ -130,3 +137,16 @@ export function SearchPage(props: Props) {
     </>
   );
 }
+
+/** Explains the marks: solid is known, hatched is unknown, dashed is an estimate. */
+const ScoreKey = () => (
+  <span className="key">
+    <span>
+      <i className="solid" /> Known
+    </span>
+    <span>
+      <i className="hatched" /> Unknown, could add points
+    </span>
+    <span className="estimate">Estimate</span>
+  </span>
+);

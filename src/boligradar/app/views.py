@@ -12,9 +12,10 @@ from boligradar.costs.financing import LoanTerms
 from boligradar.costs.monthly import NOT_COUNTED
 from boligradar.model import HomeType, LoanType, Status, plain_number
 from boligradar.search.distribution import Distribution
-from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, failures
+from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, failures, score_of
 from boligradar.search.fields import FIELDS, Field, Group, Kind, Subject, Value
 from boligradar.search.municipalities import MUNICIPALITIES
+from boligradar.search.score import Score
 from boligradar.search.search import OPERATORS, Op, Search
 
 type PlainValue = bool | int | float | str | None
@@ -140,7 +141,62 @@ class FailureView(BaseModel):
         ]
 
 
+class PartView(BaseModel):
+    """What one wish adds to the score, in points of 100."""
+
+    field: str
+    most: float
+    points: float | None
+
+
+class GroupScoreView(BaseModel):
+    group: Group
+    most: float
+    points: float
+    unknown: float
+    """Points that could still come from unknown values."""
+    parts: list[PartView]
+
+
+class ScoreView(BaseModel):
+    """In points of 100. `points` is None when we know nothing about any wish."""
+
+    points: float | None
+    best: float
+
+    @classmethod
+    def of(cls, score: Score | None) -> ScoreView | None:
+        if score is None:
+            return None
+        return cls(points=None if score.value is None else score.value * 100, best=score.best * 100)
+
+
+def _by_group(score: Score | None) -> list[GroupScoreView]:
+    views = []
+    for group in Group:
+        parts = [part for part in (score.parts if score else []) if part.group is group]
+        if parts:
+            views.append(
+                GroupScoreView(
+                    group=group,
+                    most=sum(part.share for part in parts) * 100,
+                    points=sum(part.points for part in parts) * 100,
+                    unknown=sum(part.share for part in parts if part.fulfilment is None) * 100,
+                    parts=[
+                        PartView(
+                            field=part.wish.field,
+                            most=part.share * 100,
+                            points=None if part.fulfilment is None else part.points * 100,
+                        )
+                        for part in parts
+                    ],
+                )
+            )
+    return views
+
+
 class RowView(HomeView):
+    score: ScoreView | None
     unknown: list[str]
     """The labels of the limited fields that are unknown for this home."""
     failures: list[FailureView]
@@ -190,13 +246,23 @@ class CostsView(BaseModel):
 
 
 class HouseView(HomeView):
+    score: ScoreView | None
+    score_groups: list[GroupScoreView]
+    ratings: dict[str, int | None]
+    """By person. None means "not rated"."""
     failures: list[FailureView]
     costs: CostsView
 
     @classmethod
-    def with_costs(cls, search: Search, subject: Subject, costs: Costs) -> HouseView:
+    def with_costs(
+        cls, search: Search, subject: Subject, costs: Costs, ratings: dict[str, int | None]
+    ) -> HouseView:
+        score = score_of(search, subject)
         return cls(
             **HomeView.of(subject).model_dump(),
+            score=ScoreView.of(score),
+            score_groups=_by_group(score),
+            ratings=ratings,
             failures=FailureView.all_of(search, subject),
             costs=CostsView.of(costs),
         )
@@ -248,6 +314,7 @@ class EvaluationView(BaseModel):
             rows=[
                 RowView(
                     **HomeView.of(match.subject).model_dump(),
+                    score=ScoreView.of(match.score),
                     unknown=[FIELDS[key].label for key in match.unknown],
                     failures=FailureView.all_of(search, match.subject),
                 )

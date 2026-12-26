@@ -30,7 +30,9 @@ def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Cos
     return Costs(financing, maintenance, monthly_cost(payment, home.fields.owner_cost, maintenance.monthly))
 
 
-def assess(home: Home, budget: Budget, settings: Settings, today: date) -> Subject:
+def assess(
+    home: Home, budget: Budget, settings: Settings, today: date, own_rating: Decimal | None = None
+) -> Subject:
     costs = costs_of(home, budget, settings, today)
     return Subject(
         home,
@@ -39,6 +41,7 @@ def assess(home: Home, budget: Budget, settings: Settings, today: date) -> Subje
             "maintenance": costs.maintenance.monthly,
             "loan": costs.financing.loan if costs.financing else None,
             "monthly_cost": costs.monthly.total,
+            "own_rating": own_rating,
         },
         at_least={"monthly_cost": costs.monthly.known},
     )

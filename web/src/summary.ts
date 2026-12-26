@@ -16,7 +16,9 @@ export function sumUp(search: Search, fields: Map<string, Field>): string[] {
     max_loan && `loan at most ${formatNumber(max_loan)} kr.`,
     max_monthly_cost && `at most ${formatNumber(max_monthly_cost)} kr. per month`,
   ].filter((part) => typeof part === "string");
-  return [`${types} in ${regions}`, ...budget, ...limits];
+  const count = search.wishes.length;
+  const wishes = count ? [`score from ${count} ${count === 1 ? "wish" : "wishes"}`] : [];
+  return [`${types} in ${regions}`, ...budget, ...limits, ...wishes];
 }
 
 function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {

@@ -3,6 +3,7 @@ import { OP_NAMES } from "../format";
 import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
 import { NumberField } from "./NumberField";
+import { OptionButtons } from "./OptionButtons";
 import { RemoveButton } from "./RemoveButton";
 
 interface Props {
@@ -41,7 +42,14 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
         <LimitChart field={field} limit={limit} distribution={distribution} onChange={onChange} />
       )}
       {field.kind === "category" && (
-        <Options field={field} limit={limit} distribution={distribution} onChange={onChange} />
+        <OptionButtons
+          options={field.options}
+          counts={distribution?.counts}
+          chosen={Array.isArray(limit.value) ? limit.value : []}
+          onChange={(value) => {
+            onChange({ ...limit, value });
+          }}
+        />
       )}
       {field.kind === "yes_no" && (
         <div className="row">
@@ -120,25 +128,5 @@ function LimitChart({ field, limit, distribution, onChange }: PartProps & Pick<P
         },
       ]}
     />
-  );
-}
-
-function Options({ field, limit, distribution, onChange }: PartProps & Pick<Props, "distribution">) {
-  const chosen = Array.isArray(limit.value) ? limit.value : [];
-  return (
-    <div className="row options">
-      {field.options.map((option, index) => (
-        <button
-          key={option}
-          aria-pressed={chosen.includes(option)}
-          onClick={() => {
-            const next = field.options.filter((one) => chosen.includes(one) !== (one === option));
-            onChange({ ...limit, value: next });
-          }}
-        >
-          {option} <small>{distribution?.counts[index] ?? 0}</small>
-        </button>
-      ))}
-    </div>
   );
 }

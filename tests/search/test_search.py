@@ -15,6 +15,12 @@ FULL = {
         {"field": "rooms", "op": ">=", "value": 1},
         {"field": "energy_label", "op": "in", "value": ["A", "B"]},
     ],
+    "wishes": [
+        {"field": "living_area", "ideal": 180, "worst": 110, "weight": 5},
+        {"field": "plot_size", "good": [600, 1000.5], "zero": [100, 3000]},
+        {"field": "energy_label", "op": "in", "value": ["A"]},
+    ],
+    "group_weights": {"home": 5, "costs": 1},
     "sort": {"field": "price", "descending": True},
 }
 
@@ -39,6 +45,19 @@ def test_a_search_survives_export_and_import():
 def test_a_limit_must_fit_its_field(must, problem):
     [found] = problems(Search(name="X", must=[must]), FIELDS)
     assert problem in found
+
+
+@pytest.mark.parametrize(
+    "wish",
+    [
+        {"field": "sauna"},
+        {"field": "price", "value": ["A"]},
+        {"field": "energy_label", "ideal": 1, "worst": 2},
+        {"field": "energy_label", "value": ["Z"], "op": "in"},
+    ],
+)
+def test_a_wish_must_fit_its_field(wish):
+    assert len(problems(Search(name="X", wishes=[wish]), FIELDS)) == 1
 
 
 def test_a_municipality_must_exist():

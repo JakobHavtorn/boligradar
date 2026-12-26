@@ -2,6 +2,7 @@ import type { Field, Row, Search } from "./api";
 import { Failures } from "./Failures";
 import { FieldValue } from "./FieldValue";
 import { HOME_TYPE_NAMES } from "./format";
+import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
 
 const COLUMNS = [
@@ -32,6 +33,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
     startAt,
     onOpen,
   );
+  const hasScores = rows.some((row) => row.score !== null);
   const columns = COLUMNS.flatMap((key) => fields.get(key) ?? []);
   return (
     <div className="scroll">
@@ -40,22 +42,10 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
           <tr>
             <th>Home</th>
             <th>Type</th>
-            {columns.map((field) => {
-              const isSorted = sort.field === field.key;
-              const order = sort.descending ? "descending" : "ascending";
-              return (
-                <th key={field.key} className="number" aria-sort={isSorted ? order : undefined}>
-                  <button
-                    onClick={() => {
-                      onSort({ field: field.key, descending: isSorted && !sort.descending });
-                    }}
-                  >
-                    {field.label}
-                    {isSorted && <span aria-hidden="true">{sort.descending ? " ↓" : " ↑"}</span>}
-                  </button>
-                </th>
-              );
-            })}
+            {hasScores && <SortHeading name="score" label="Score" sort={sort} onSort={onSort} isBestFirst />}
+            {columns.map((field) => (
+              <SortHeading key={field.key} name={field.key} label={field.label} sort={sort} onSort={onSort} />
+            ))}
           </tr>
         </thead>
         <tbody ref={list}>
@@ -70,6 +60,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
                 <Failures failures={row.failures} fields={fields} />
               </td>
               <td>{HOME_TYPE_NAMES[row.home_type]}</td>
+              {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
               {columns.map((field) => (
                 <td key={field.key} className="number">
                   <FieldValue field={field} value={row.values[field.key]} />
@@ -80,6 +71,30 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
         </tbody>
       </table>
     </div>
+  );
+}
+
+interface HeadingProps extends Pick<Props, "sort" | "onSort"> {
+  name: string;
+  label: string;
+  /** The first press puts the highest value first. */
+  isBestFirst?: boolean;
+}
+
+function SortHeading({ name, label, sort, onSort, isBestFirst = false }: HeadingProps) {
+  const isSorted = sort.field === name;
+  const order = sort.descending ? "descending" : "ascending";
+  return (
+    <th className={isBestFirst ? undefined : "number"} aria-sort={isSorted ? order : undefined}>
+      <button
+        onClick={() => {
+          onSort({ field: name, descending: isSorted ? !sort.descending : isBestFirst });
+        }}
+      >
+        {label}
+        {isSorted && <span aria-hidden="true">{sort.descending ? " ↓" : " ↑"}</span>}
+      </button>
+    </th>
   );
 }
 
