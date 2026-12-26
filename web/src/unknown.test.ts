@@ -21,3 +21,12 @@ it.each([
 ])("says why a value is unknown", (one, is_read, why) => {
   expect(whyUnknown(one, row(1, { is_read, values: { price: 3_000_000 } }), fields)).toBe(why);
 });
+
+it("tells a changed part of the page from a fact that the page does not state", () => {
+  const home = row(1, { unreadable: ["owner_cost"], values: {} });
+  expect(whyUnknown(ownerCost, home, fields)).toBe("could not be read");
+  expect(whyUnknown(plot, home, fields)).toBe("not found");
+  expect(whyUnknown(monthly, home, fields)).toBe(
+    "needs price, not found; owner cost (ejerudgift), could not be read",
+  );
+});

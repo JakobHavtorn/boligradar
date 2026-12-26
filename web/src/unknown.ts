@@ -1,15 +1,26 @@
 import type { Field, Home } from "./api";
 
-/** What we did to find the facts of a home. A fact table can leave out what the text or a photo shows. */
-export const readState = (home: Pick<Home, "is_read">) => (home.is_read ? "not found" : "not read yet");
+/** What we did to find this fact. A fact table can leave out what the text or a photo shows. */
+export function readState(home: Pick<Home, "is_read" | "unreadable">, key: string): string {
+  if (!home.is_read) return "not read yet";
+  return home.unreadable.includes(key) ? "could not be read" : "not found";
+}
+
+/** These fields by name, with the reason why they are unknown, such as "price and rooms, not found". */
+export function missingFields(keys: string[], home: Home, fields: Map<string, Field>): string {
+  const names = new Map<string, string[]>();
+  for (const key of keys) {
+    const state = readState(home, key);
+    names.set(state, [...(names.get(state) ?? []), lowerFirst(fields.get(key)?.label ?? key)]);
+  }
+  return [...names].map(([state, labels]) => `${labels.join(" and ")}, ${state}`).join("; ");
+}
 
 /** Why the value of this field is unknown. It claims no more than we know. */
 export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>): string {
   if (field.key === "own_rating") return "not rated";
   const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);
-  if (missing.length === 0) return readState(home);
-  const names = missing.map((key) => lowerFirst(fields.get(key)?.label ?? key));
-  return `needs ${names.join(" and ")}, ${readState(home)}`;
+  return missing.length === 0 ? readState(home, field.key) : `needs ${missingFields(missing, home, fields)}`;
 }
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

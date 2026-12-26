@@ -75,6 +75,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   home_type: "house",
   status: "for_sale",
   is_read: true,
+  unreadable: [],
   values: {
     price: 3_250_000,
     living_area: 142,

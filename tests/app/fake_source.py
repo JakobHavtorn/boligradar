@@ -32,6 +32,7 @@ class FakeSource:
 
     name = "fake"
     terms = TermsCheck(date(2026, 1, 1), "invented")
+    reader_version = 1
 
     def __init__(self, *homes):
         self.homes = list(homes)

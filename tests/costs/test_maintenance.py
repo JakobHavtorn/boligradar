@@ -38,14 +38,14 @@ def test_each_line_gives_its_reason():
 
 def test_an_unknown_build_year_assumes_an_age_and_says_so():
     result = estimate(living_area=100)
-    assert result.missing == ["build year"]
+    assert result.missing == ["build_year"]
     assert result.yearly == Decimal(13_000)
 
 
 def test_an_unknown_area_gives_no_estimate_and_not_zero():
     result = estimate(build_year=1976)
     assert (result.yearly, result.monthly) == (None, None)
-    assert result.missing == ["living area"]
+    assert result.missing == ["living_area"]
 
 
 def test_the_user_can_change_a_rate():

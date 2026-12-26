@@ -32,6 +32,7 @@ class InventedSource:
 
     name = "invented"
     terms = TermsCheck(date(2026, 12, 26), "Invented data has no terms.")
+    reader_version = 1
 
     def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
         self._homes = dict(_invent(number, seed, today or date.today()) for number in range(1, count + 1))

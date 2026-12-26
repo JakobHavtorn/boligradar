@@ -5,7 +5,7 @@ import pytest
 from tests.app.fake_source import AREA, listing
 
 from boligradar.app.home_store import HomeStore, now
-from boligradar.model import ListingDetails, ListingFields
+from boligradar.model import ListingDetails, ListingFields, Problem
 
 
 def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
@@ -58,7 +58,7 @@ def test_values_say_when_we_first_read_them(client, database):
     first, second = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
     details = ListingDetails(fields=ListingFields(rooms=5, posted=date(2025, 12, 1)))
     homes.save_ref(listing(1), AREA, first)
-    homes.save_details(listing(1), details, first)
+    homes.save_details(listing(1), details, 1, first)
     homes.save_ref(listing(1, price=2_900_000), AREA, second)
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
@@ -81,7 +81,7 @@ def test_the_maintenance_has_lines_with_reasons(client, save):
     costs = client.get(f"/api/searches/{search_id}/homes/1").json()["costs"]
     assert [line["label"] for line in costs["maintenance"]] == ["Upkeep", "Age"]
     assert "100 m²" in costs["maintenance"][0]["reason"]
-    assert costs["maintenance_missing"] == ["build year"]
+    assert costs["maintenance_missing"] == ["build_year"]
 
 
 def test_all_searches_share_the_notes_of_a_home(client, save):
@@ -99,5 +99,19 @@ def test_a_home_is_read_once_its_own_page_is_stored(client, database, save):
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
     url = f"/api/searches/{search_id}/homes/1"
     assert client.get(url).json()["is_read"] is False
-    HomeStore(database).save_details(listing(1), ListingDetails(fields=ListingFields()), now())
+    HomeStore(database).save_details(listing(1), ListingDetails(fields=ListingFields()), 1, now())
     assert client.get(url).json()["is_read"] is True
+
+
+def test_a_field_in_a_changed_part_is_unreadable_only_while_it_is_unknown(client, database, save):
+    save(1)
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    problems = (
+        Problem(part="the economy", facts=("price", "owner_cost")),
+        Problem(part="the facts", facts=("covered_parking", "posted")),
+    )
+    details = ListingDetails(fields=ListingFields(), problems=problems)
+    HomeStore(database).save_details(listing(1), details, 1, now())
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    assert home["values"]["price"] == 3_000_000
+    assert home["unreadable"] == ["owner_cost", "days_on_market", "garage_area", "carport_area"]

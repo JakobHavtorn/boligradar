@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from datetime import date
 from typing import NamedTuple, Protocol
 
-from boligradar.model import Area, HomeType, ListingDetails, ListingRef
+from boligradar.model import Area, HomeType, ListingDetails, ListingRef, UnreadableEntry
 
 
 class TermsCheck(NamedTuple):
@@ -19,13 +19,18 @@ class TermsCheck(NamedTuple):
 class ListingSource(Protocol):
     name: str
     terms: TermsCheck
+    # Raise it when the reader learns to read a changed page. Then pages with problems are read once more.
+    reader_version: int
 
-    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
+    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef | UnreadableEntry]:
         """All homes of these types in the area, one page of results at a time."""
         ...
 
     def fetch(self, ref: ListingRef) -> ListingDetails:
-        """The details of one of the source's own listings."""
+        """The details of one of the source's own listings. A changed part of the page is a problem in them.
+
+        Raises `WrongPage` when the page is not the page of this listing.
+        """
         ...
 
 
@@ -39,6 +44,10 @@ class SourceBlocked(SourceError):
 
 class SourceUnavailable(SourceError):
     """The source did not answer, or answered with an error."""
+
+
+class WrongPage(SourceError):
+    """The page is not a listing page, or it shows another home."""
 
 
 class PageChanged(SourceError):

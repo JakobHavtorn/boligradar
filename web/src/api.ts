@@ -112,6 +112,8 @@ export interface Home {
   status: string;
   /** Whether we have read the listing's own page. Until then, an unknown value can still be on it. */
   is_read: boolean;
+  /** The unknown fields that stand in a part of that page that looks changed. */
+  unreadable: string[];
   values: Record<string, Value | null>;
 }
 
@@ -162,6 +164,8 @@ export interface Row extends Home {
 export interface Amount {
   label: string;
   amount: number | null;
+  /** The field without which the amount is unknown. */
+  needs: string | null;
   is_estimate: boolean;
 }
 
@@ -173,6 +177,7 @@ export interface Costs {
   monthly_missing: string[];
   not_counted: string[];
   maintenance: { label: string; yearly: number; reason: string }[];
+  /** The fields that we did not know. */
   maintenance_missing: string[];
   loan: number | null;
   purchase: Amount[];

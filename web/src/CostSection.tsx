@@ -1,9 +1,9 @@
-import type { House } from "./api";
+import type { Field, House } from "./api";
 import { formatNumber } from "./format";
-import { readState, upperFirst } from "./unknown";
+import { missingFields, readState, upperFirst } from "./unknown";
 
 /** The monthly cost by part, and what is behind the loan and the maintenance. */
-export function CostSection({ home }: { home: House }) {
+export function CostSection({ home, fields }: { home: House; fields: Map<string, Field> }) {
   const { costs } = home;
   const missing = costs.monthly_missing.length > 0;
   const known = `${kr(costs.monthly_known)} a month`;
@@ -24,12 +24,12 @@ export function CostSection({ home }: { home: House }) {
       </div>
       <table className="lines">
         <tbody>
-          {costs.monthly.map(({ label, amount, is_estimate }) => (
+          {costs.monthly.map(({ label, amount, needs, is_estimate }) => (
             <tr key={label}>
               <th scope="row">{label}</th>
               <td>
                 {amount === null ? (
-                  <span className="unknown">{readState(home)}</span>
+                  <span className="unknown">{readState(home, needs ?? "")}</span>
                 ) : (
                   <span className={is_estimate ? "estimate" : undefined}>{kr(amount)}</span>
                 )}
@@ -72,9 +72,7 @@ export function CostSection({ home }: { home: House }) {
           </tbody>
         </table>
         {costs.maintenance_missing.length > 0 && (
-          <p>
-            {upperFirst(readState(home))}: {costs.maintenance_missing.join(", ")}.
-          </p>
+          <p>{upperFirst(missingFields(costs.maintenance_missing, home, fields))}.</p>
         )}
       </details>
     </section>
