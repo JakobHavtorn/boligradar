@@ -103,6 +103,12 @@ def test_a_missing_row_is_not_stated():
     assert details.fields.garage_area is None
 
 
+def test_a_page_without_economy_still_gives_the_other_details():
+    fields = parse_listing(listing_page(economy=None)).fields
+    assert (fields.price, fields.owner_cost) == (None, None)
+    assert (fields.build_year, fields.plot_size) == (1937, Decimal(1402))
+
+
 @pytest.mark.parametrize(
     ("read", "missing"),
     [
