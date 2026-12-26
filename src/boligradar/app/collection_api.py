@@ -18,8 +18,7 @@ class ActivityView(BaseModel):
     area: Area
     found: int
     pages_read: int
-    pages: int | None
-    """None until the list of homes is complete."""
+    pages: int | None  # None until the list of homes is complete
 
     @classmethod
     def of(cls, activity: Activity) -> ActivityView:

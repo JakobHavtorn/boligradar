@@ -40,8 +40,7 @@ class Visit(NamedTuple):
     """What the user had seen of a search."""
 
     last_event: int
-    search: Search
-    """The search as it was then."""
+    search: Search  # the search as it was then
 
 
 class EventStore:

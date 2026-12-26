@@ -11,10 +11,8 @@ from boligradar.model import Area
 
 class RunResult(NamedTuple):
     complete: bool
-    message: str | None
-    """The error, or a warning about a complete run."""
-    last_complete: datetime | None
-    """The end of the last complete run, which can be an earlier one."""
+    message: str | None  # the error, or a warning about a complete run
+    last_complete: datetime | None  # the end of the last complete run, which can be an earlier one
 
 
 class RunStore:

@@ -20,16 +20,14 @@ class MaintenanceRates(Frozen):
     new_for_years: int = 10
     per_year_of_age: Decimal = Decimal(1)
     most_for_age: Decimal = Decimal(80)
-    assumed_age: int = 50
-    """Used when the build year is unknown, so that such a home does not look cheap."""
+    assumed_age: int = 50  # used when the build year is unknown, so that such a home does not look cheap
 
 
 class Line(NamedTuple):
     label: str
     yearly: Decimal
     reason: str
-    missing: str | None = None
-    """What we did not know, when the amount rests on an assumption."""
+    missing: str | None = None  # what we did not know, when the amount rests on an assumption
 
 
 class Missing(NamedTuple):
@@ -47,8 +45,7 @@ class Maintenance(NamedTuple):
 
     lines: list[Line]
     missing: list[str]
-    yearly: Decimal | None
-    """None when we know too little to estimate. It is never zero for that reason."""
+    yearly: Decimal | None  # None when we know too little to estimate. It is never zero for that reason.
 
     @property
     def monthly(self) -> Decimal | None:

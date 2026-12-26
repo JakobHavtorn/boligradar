@@ -8,8 +8,8 @@ from boligradar.app.settings import Settings
 from boligradar.sources.base import ListingSource
 from boligradar.sources.danbolig import Danbolig
 
+# How to make an adapter, by source name. A round of collecting makes new ones, to read robots.txt again.
 Sources = Mapping[str, Callable[[], ListingSource]]
-"""How to make an adapter, by source name. A round of collecting makes new ones, to read robots.txt again."""
 
 _SOURCES: Sources = {Danbolig.name: Danbolig}
 
