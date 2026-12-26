@@ -7,13 +7,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from boligradar.app.assess import assess
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_store import SearchStore
+from boligradar.app.settings import Settings
 from boligradar.app.views import CatalogueView, EvaluationView, HomeView, SearchView
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
-from boligradar.search.fields import FIELDS, Subject
+from boligradar.search.fields import FIELDS
 from boligradar.search.search import Search, problems
 
 
@@ -26,7 +28,7 @@ def _checked(search: Search) -> Search:
 CheckedSearch = Annotated[Search, Depends(_checked)]
 
 
-def search_routes(database: Database, homes: HomeStore) -> APIRouter:
+def search_routes(database: Database, homes: HomeStore, settings: Settings) -> APIRouter:
     routes = APIRouter(prefix="/api")
     searches = SearchStore(database)
 
@@ -57,7 +59,7 @@ def search_routes(database: Database, homes: HomeStore) -> APIRouter:
     ) -> EvaluationView:
         """Apply a search that the user may still be editing, without storing it."""
         today = date.today()
-        for_sale = [Subject(home, today) for home in homes.all() if home.status is Status.FOR_SALE]
+        for_sale = [assess(home, settings, today) for home in homes.all() if home.status is Status.FOR_SALE]
         return EvaluationView.of(evaluate(search, for_sale), rows)
 
     @routes.get("/homes/{home_id}")
@@ -65,6 +67,6 @@ def search_routes(database: Database, homes: HomeStore) -> APIRouter:
         home = homes.get(home_id)
         if home is None:
             raise HTTPException(404, "There is no such home.")
-        return HomeView.of(Subject(home, date.today()))
+        return HomeView.of(assess(home, settings, date.today()))
 
     return routes

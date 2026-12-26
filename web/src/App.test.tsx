@@ -25,6 +25,7 @@ describe("the list of homes", () => {
     const home = (await screen.findByText("Prøvevej 1")).closest("tr");
     expect(home?.textContent).toContain("3.250.000 kr.");
     expect(home?.textContent).toContain("1972");
+    expect(screen.getByTitle("Estimate").textContent).toBe("1.650 kr./month");
     expect(home?.textContent).toContain("Not known: Rooms");
     expect(screen.getAllByText("not stated").length).toBeGreaterThan(0);
   });

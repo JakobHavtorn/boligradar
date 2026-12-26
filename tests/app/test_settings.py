@@ -1,6 +1,8 @@
+from decimal import Decimal
 from pathlib import Path
 
 from boligradar.app.settings import DATA_FOLDER_VARIABLE, SETTINGS_FILE, data_folder, load_settings
+from boligradar.costs.maintenance import MaintenanceRates
 
 
 def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
@@ -8,6 +10,15 @@ def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
     assert len(load_settings(folder).people) == 2
     (folder / SETTINGS_FILE).write_text('people = ["A", "B", "C"]')
     assert load_settings(folder).people == ["A", "B", "C"]
+
+
+def test_the_file_and_the_program_have_the_same_defaults(tmp_path):
+    assert load_settings(tmp_path).maintenance == MaintenanceRates()
+
+
+def test_an_edited_rate_counts(tmp_path):
+    (tmp_path / SETTINGS_FILE).write_text("[maintenance]\nhouse_per_m2 = 120.5")
+    assert load_settings(tmp_path).maintenance.house_per_m2 == Decimal("120.5")
 
 
 def test_the_data_folder_can_move(monkeypatch, tmp_path):

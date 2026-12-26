@@ -50,6 +50,7 @@ class Field:
     step: Decimal = Decimal(1)
     typical: tuple[int, int] = (0, 1)
     """The least range that a chart of a number shows, also when we have no homes yet."""
+    is_estimate: bool = False
     options: tuple[str, ...] = ()
     """The values of a category, in order."""
 
@@ -60,6 +61,10 @@ def _stored(name: str) -> Callable[[Subject], Value | None]:
         return Decimal(value) if isinstance(value, int) else value
 
     return read
+
+
+def _calculated(name: str) -> Callable[[Subject], Value | None]:
+    return lambda subject: subject.calculated.get(name)
 
 
 def _price_per_m2(subject: Subject) -> Decimal | None:
@@ -82,8 +87,11 @@ def _number(
     typical: tuple[int, int],
     step: int = 1,
     read: Callable[[Subject], Value | None] | None = None,
+    is_estimate: bool = False,
 ) -> Field:
-    return Field(key, label, Kind.NUMBER, group, read or _stored(key), unit, Decimal(step), typical)
+    """A number that is stored with the home. An estimate is calculated instead, under the same key."""
+    source = read or (_calculated(key) if is_estimate else _stored(key))
+    return Field(key, label, Kind.NUMBER, group, source, unit, Decimal(step), typical, is_estimate)
 
 
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
@@ -94,6 +102,7 @@ FIELDS: dict[str, Field] = {
         _number("price", "Price", Group.COSTS, "kr.", (0, 8_000_000), 50_000),
         _number("price_per_m2", "Price per m²", Group.COSTS, "kr./m²", (0, 60_000), 500, _price_per_m2),
         _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
+        _number("maintenance", "Maintenance", Group.COSTS, "kr./month", (0, 4_000), 50, is_estimate=True),
         _number("days_on_market", "Days on market", Group.COSTS, "days", (0, 365), 5, _days_on_market),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),
         _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50),
