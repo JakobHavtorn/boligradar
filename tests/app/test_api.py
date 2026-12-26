@@ -4,6 +4,7 @@ from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.home_store import HomeStore, now
+from boligradar.app.settings import Settings
 
 ADDRESS = "http://localhost:8765"
 
@@ -15,7 +16,7 @@ def client(database, tmp_path):
     page = tmp_path / "page"
     (page / "assets").mkdir(parents=True)
     (page / "index.html").write_text("<title>Boligradar</title>")
-    return TestClient(create_api(database, page), base_url=ADDRESS)
+    return TestClient(create_api(database, Settings(), page), base_url=ADDRESS)
 
 
 def test_opens_one_home(client):

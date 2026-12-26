@@ -29,6 +29,7 @@ class FieldView(BaseModel):
     step: float
     low: float
     high: float
+    is_estimate: bool
     options: list[str]
     operators: list[Op]
 
@@ -43,6 +44,7 @@ class FieldView(BaseModel):
             step=float(field.step),
             low=field.typical[0],
             high=field.typical[1],
+            is_estimate=field.is_estimate,
             options=list(field.options),
             operators=list(OPERATORS[field.kind]),
         )

@@ -6,12 +6,15 @@ from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.home_store import HomeStore, now
+from boligradar.app.settings import Settings
 from boligradar.model import ListingFields
 
 
 @pytest.fixture
 def client(database, tmp_path):
-    return TestClient(create_api(database, tmp_path / "no-page"), base_url="http://localhost:8765")
+    return TestClient(
+        create_api(database, Settings(), tmp_path / "no-page"), base_url="http://localhost:8765"
+    )
 
 
 @pytest.fixture
@@ -49,6 +52,12 @@ def test_evaluating_gives_the_homes_and_what_each_limit_does(client, save):
     assert result["rows"][0]["unknown"] == ["Rooms"]
     assert result["limits"][0] == {"ruled_out": 1, "unknown": 0}
     assert sum(result["distributions"]["price"]["counts"]) == 2
+
+
+def test_the_estimates_come_with_the_homes(client, save):
+    save(1)
+    [row] = client.post("/api/evaluate", json={"name": "All"}).json()["rows"]
+    assert row["values"]["maintenance"] > 0
 
 
 def test_a_changed_home_shows_at_once(client, save):

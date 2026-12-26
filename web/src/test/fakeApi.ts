@@ -11,6 +11,7 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   step: 5,
   low: 0,
   high: 300,
+  is_estimate: false,
   options: [],
   operators: ["<=", ">=", "="],
   ...changes,
@@ -20,6 +21,7 @@ export const CATALOGUE: Catalogue = {
   fields: [
     number("price", "Price", { group: "costs", unit: "kr.", step: 50_000, high: 8_000_000 }),
     number("living_area", "Living area"),
+    number("maintenance", "Maintenance", { group: "costs", unit: "kr./month", is_estimate: true }),
     number("build_year", "Build year", { group: "condition", unit: "year" }),
     number("energy_label", "Energy label", {
       kind: "category",
@@ -46,7 +48,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   postcode: "8000",
   city: "Aarhus C",
   home_type: "house",
-  values: { price: 3_250_000, living_area: 142, build_year: 1972, energy_label: null },
+  values: { price: 3_250_000, living_area: 142, maintenance: 1650.4, build_year: 1972, energy_label: null },
   unknown: [],
   ...changes,
 });

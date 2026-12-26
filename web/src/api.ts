@@ -17,6 +17,7 @@ export interface Field {
   step: number;
   low: number;
   high: number;
+  is_estimate: boolean;
   options: string[];
   operators: Op[];
 }

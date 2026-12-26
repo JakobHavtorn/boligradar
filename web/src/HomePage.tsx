@@ -1,7 +1,7 @@
+import { FieldValue } from "./FieldValue";
 import { useHome, type Field } from "./api";
-import { formatValue, HOME_TYPE_NAMES } from "./format";
+import { HOME_TYPE_NAMES } from "./format";
 import { useShortcuts } from "./shortcuts";
-import { Stated } from "./Unknown";
 
 interface Props {
   id: number;
@@ -35,7 +35,7 @@ export function HomePage({ id, fields, onBack }: Props) {
               <div key={field.key}>
                 <dt>{field.label}</dt>
                 <dd>
-                  <Stated value={home.values[field.key] ?? null} as={(value) => formatValue(field, value)} />
+                  <FieldValue field={field} value={home.values[field.key]} />
                 </dd>
               </div>
             ))}
