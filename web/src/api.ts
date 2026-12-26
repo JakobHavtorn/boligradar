@@ -116,7 +116,10 @@ export interface Failure {
   field: string;
   op: Op;
   limit: Limit["value"];
-  over_by: number | null;
+  /** `null` when it is unknown, and the user hides homes with an unknown value. */
+  value: Value | null;
+  /** The full value is unknown, but it is at least `value`. */
+  is_least: boolean;
 }
 
 /** In points of 100. `points` is `null` when we know nothing about any wish. */

@@ -67,12 +67,16 @@ describe("the list of homes", () => {
 });
 
 it("shows the hidden homes with the reason", async () => {
-  const failures = [{ field: "price", op: "<=", limit: 3_000_000, over_by: 250_000 } as const];
+  const failures = [
+    { field: "price", op: "<=", limit: 3_000_000, value: 3_250_000, is_least: false } as const,
+  ];
   const { asked } = fakeApi([search()], [row(1, { failures: [...failures] })]);
   const user = show();
   await user.click(await screen.findByRole("button", { name: "Show what the limits hide" }));
   expect(await screen.findByText("1 hidden home")).toBeTruthy();
-  expect(screen.getByText("Price is 250.000 kr. over the limit of 3.000.000 kr.")).toBeTruthy();
+  expect(
+    screen.getByText("Price is 3.250.000 kr., which is 250.000 kr. over your limit of 3.000.000 kr."),
+  ).toBeTruthy();
   expect(asked()).toBe("hidden");
 });
 
