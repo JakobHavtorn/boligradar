@@ -21,7 +21,7 @@ export function HomeCards({ rows, fields, onOpen }: Props) {
   );
   const show = (row: Row, key: string) => {
     const field = fields.get(key);
-    return field && <FieldValue field={field} value={row.values[key]} />;
+    return field && <FieldValue field={field} home={row} fields={fields} />;
   };
   return (
     <ul className="cards" ref={list}>

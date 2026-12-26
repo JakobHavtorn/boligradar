@@ -62,7 +62,7 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
           <Head house={home} fields={fields} />
           <div className="columns">
             <div>
-              <CostSection costs={home.costs} />
+              <CostSection home={home} />
               <NoteSection key={home.id} house={home} />
               <PriceHistory house={home} />
             </div>
@@ -89,7 +89,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
         </p>
       </div>
       <p className="asking-price">
-        {price && <FieldValue field={price} value={house.values.price} />}
+        {price && <FieldValue field={price} home={house} fields={fields} />}
         {house.status !== "for_sale" && <small> {STATUS_NAMES[house.status] ?? house.status}</small>}
       </p>
       {house.score && <ScoreBar score={house.score} />}
@@ -101,7 +101,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
 }
 
 /** Who sells the home, with the link to the listing. The photos stay there. */
-function Seller({ house: { listing } }: { house: House }) {
+function Seller({ house: { listing, is_read } }: { house: House }) {
   const source = SOURCE_NAMES[listing.source] ?? listing.source;
   const posted = listing.posted ? `, for sale since ${formatDate(listing.posted)}` : "";
   const link = (text: string) => (
@@ -112,14 +112,16 @@ function Seller({ house: { listing } }: { house: House }) {
   if (listing.own) {
     return (
       <p>
-        {source} sells this home{posted}. {link("See the listing with photos")}
+        {source} sells this home{posted}. {!is_read && "We have not read its listing yet. "}
+        {link("See the listing with photos")}
       </p>
     );
   }
   return (
     <p>
       {listing.agent ?? "Another agent"} sells this home{posted}. {source} shows only the basic fields. The
-      details and the photos are on that agent&apos;s site. {link("Go to the listing")}
+      details and the photos are on that agent&apos;s site, which we do not read yet.{" "}
+      {link("Go to the listing")}
     </p>
   );
 }

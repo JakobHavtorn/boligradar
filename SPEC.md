@@ -610,7 +610,7 @@ A home can also be **followed** on its own, regardless of searches. Then every c
 
 - One alert per home and event, even if two agents list it or it matches several searches. Name all the searches in the alert.
 - Creating or changing a search sends nothing for homes already on the market. Show how many match now instead.
-- Unknown values follow the search's `if_unknown`. When a home passes with something unknown, say so: "garage: not stated".
+- Unknown values follow the search's `if_unknown`. When a home passes with something unknown, say so: "garage: not found".
 - Don't wait for the model. Send an instant alert on listing data, travel time and score so far, and mark facts as "being read". If the facts later rule the home out, show it on the page without a second alert.
 - Save the event first, then send it, and mark it as sent only when the mail server accepts it. Failed alerts are sent again.
 - A source that fails, or suddenly returns far fewer homes, never triggers `gone`. Tell the user that the source is down.
@@ -684,6 +684,11 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 ### Design rules
 
 - **Known and unknown look different everywhere:** solid is known, hatched is unknown, a dashed underline is an estimate.
+- **An unknown value says why, and claims no more than we know:**
+  - "Not read yet": we have not read the listing's own page.
+  - "Not found": we read the page's fact table, and the value was not there. The text or a photo can still show it.
+  - "Needs owner cost": a calculated value names the facts that it lacks.
+  - "Not rated": nobody in the household has rated the home.
 - **Dense:** 14 px text and tight rows, on a desktop screen first. The layout must still work on a narrow screen.
 - **One chart and one field per value:** the user drags a handle on the chart or types the number. There is no separate slider.
   - Bars show how the homes in the regions spread over the value.

@@ -1,8 +1,10 @@
-import type { Costs } from "./api";
+import type { House } from "./api";
 import { formatNumber } from "./format";
+import { readState, upperFirst } from "./unknown";
 
 /** The monthly cost by part, and what is behind the loan and the maintenance. */
-export function CostSection({ costs }: { costs: Costs }) {
+export function CostSection({ home }: { home: House }) {
+  const { costs } = home;
   const missing = costs.monthly_missing.length > 0;
   const known = `${kr(costs.monthly_known)} a month`;
   return (
@@ -27,7 +29,7 @@ export function CostSection({ costs }: { costs: Costs }) {
               <th scope="row">{label}</th>
               <td>
                 {amount === null ? (
-                  <span className="unknown">not stated</span>
+                  <span className="unknown">{readState(home)}</span>
                 ) : (
                   <span className={is_estimate ? "estimate" : undefined}>{kr(amount)}</span>
                 )}
@@ -69,7 +71,11 @@ export function CostSection({ costs }: { costs: Costs }) {
             ))}
           </tbody>
         </table>
-        {costs.maintenance_missing.length > 0 && <p>Not stated: {costs.maintenance_missing.join(", ")}.</p>}
+        {costs.maintenance_missing.length > 0 && (
+          <p>
+            {upperFirst(readState(home))}: {costs.maintenance_missing.join(", ")}.
+          </p>
+        )}
       </details>
     </section>
   );

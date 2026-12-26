@@ -16,7 +16,7 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
                 <small>{originOf(field, house)}</small>
               </th>
               <td>
-                <FieldValue field={field} value={house.values[field.key]} isInWords />
+                <FieldValue field={field} home={house} fields={fields} isInWords />
               </td>
             </tr>
           ))}
