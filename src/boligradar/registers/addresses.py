@@ -48,7 +48,7 @@ class AddressRegister:
         parsed = [StreetAddress.parse(one.street, one.postcode) for one in questions]
         askable = list(dict.fromkeys(one for one in parsed if one))
         answers: dict[StreetAddress, Answer[RegisteredAddress]] = {}
-        for batch in batched(askable, _MOST_PER_REQUEST, strict=False):
+        for batch in batched(askable, _MOST_PER_REQUEST):
             answers |= zip(batch, self._ask(batch), strict=True)
         return [answers[one] if one else NotFound() for one in parsed]
 

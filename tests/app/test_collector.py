@@ -12,6 +12,7 @@ from boligradar.app.run_store import RunStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
 from boligradar.model import Area, Status
+from boligradar.registers.base import NotFound, Unavailable
 from boligradar.sources.base import SourceBlocked
 
 FIRST, SECOND = Area.parse("postcode:8000"), Area.parse("postcode:8700")
@@ -194,3 +195,37 @@ def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database
     collector.collect_all([FIRST])
     collector.wait(5)
     assert len(agent.asked) == 2
+
+
+class BrokenRegister:
+    name, credit = "broken", "invented"
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def lookup(self, questions):
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return [answer for _ in questions]
+
+
+def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, source, clock, tmp_path):
+    register = BrokenRegister(Unavailable("The key has expired."), RuntimeError("secret"), NotFound())
+    collector = Collector(database, Sources({source.name: lambda: source}), clock, register)
+    api = create_api(database, Settings(), collector, tmp_path / "no-page")
+    client = TestClient(api, base_url="http://localhost:8765")
+    collector.collect_all([FIRST])
+    collector.wait(5)
+    # The homes are there, although nobody could look them up.
+    assert len(HomeStore(database).all()) == 2
+    assert client.get("/api/collection").json()["address_problem"] == "The key has expired."
+    collector.collect_due([FIRST])
+    collector.wait(5)
+    assert not collector.is_running
+    assert collector.address_problem.endswith("because of a fault: RuntimeError")
+    collector.collect_due([FIRST])
+    collector.wait(5)
+    assert collector.address_problem is None
+    assert all(home.address_lookup for home in HomeStore(database).all())
+    assert source.areas == [str(FIRST)]

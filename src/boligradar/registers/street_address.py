@@ -7,7 +7,8 @@ import unicodedata
 from typing import NamedTuple
 
 _STREET = re.compile(
-    r"(?P<street>\D.*?)\s+(?P<number>\d{1,3})\s*(?P<letter>[A-ZÆØÅ])?\s*(?:,\s*(?P<rest>.*))?", re.IGNORECASE
+    r"(?P<street>.*?[^\W\d].*?)\s+(?P<number>\d{1,3})\s*(?P<letter>[A-ZÆØÅ])?\s*(?:,\s*(?P<rest>.*))?",
+    re.IGNORECASE,
 )
 _FLOOR = re.compile(r"(?P<floor>st|kl|\d{1,2})\.?(?:[\s,]+(?P<door>tv|th|mf|\d{1,4}|[a-z]\d{0,3})\.?)?", re.I)
 _WORDS = {

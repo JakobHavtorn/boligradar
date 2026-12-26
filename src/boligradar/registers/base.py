@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
 
@@ -10,7 +11,9 @@ class Found[T](NamedTuple):
     value: T
 
 
-class NotFound(NamedTuple):
+# Not a named tuple: an empty one counts as false, and code could take this answer for no answer.
+@dataclass(frozen=True)
+class NotFound:
     """The register answered that it has nothing."""
 
 

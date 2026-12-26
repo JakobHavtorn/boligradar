@@ -5,7 +5,7 @@ Guide for coding agents that work on Boligradar. Read [SPEC.md](SPEC.md) first: 
 ## Rules that are easy to break
 
 - **Public repository:** never commit real listings, saved real pages, searches, budgets, addresses or keys. Tests use invented data. Real data lives in the data folder outside the repository.
-- **Collecting:** follow "Rules for collecting" in the spec. Tests never call a real source.
+- **Collecting:** follow "Rules for collecting" in the spec. Tests never call a real source. The one exception is under "Commands", and it never runs by itself.
 - **Unknown is not "no":** a missing value stays missing through every filter, score and page.
 - **Model:** the model never supplies price, area, build year, distance, travel time or cost.
 - **Modules:** a module never imports `app` or another module. Shared types live in `model`.
@@ -50,6 +50,12 @@ Check everything that CI checks:
 uv run ruff format --check && uv run ruff check && uv run mypy && uv run lint-imports && uv run pytest
 npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test
 npm --prefix web run build && npm --prefix web run e2e    # needs Chrome
+```
+
+One test calls the real address service, for public buildings only. It runs only when you name a file with a key:
+
+```bash
+BOLIGRADAR_LIVE_ADDRESS_KEY_FILE=<file> uv run pytest tests/registers -k real_service
 ```
 
 Always pass `--demo` to `serve` during development. Without it, a search with a region sends requests to a real source.
