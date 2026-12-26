@@ -57,6 +57,8 @@ follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
 module = "tests.*"
+# An unexpected None fails the test anyway.
+disable_error_code = ["union-attr", "operator"]
 disallow_untyped_defs = false
 disallow_untyped_calls = false
 disallow_incomplete_defs = false

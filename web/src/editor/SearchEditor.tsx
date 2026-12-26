@@ -9,6 +9,7 @@ import { LimitBox } from "./LimitBox";
 import { RegionBox } from "./RegionBox";
 import { Section } from "./Section";
 import { TextField } from "./TextField";
+import { WishSection } from "./WishSection";
 
 interface Props {
   search: Search;
@@ -30,7 +31,8 @@ export function SearchEditor(props: Props) {
   useEffect(() => {
     if (!focusNext.current) return;
     const box = [...(editor.current?.querySelectorAll(focusNext.current) ?? [])].at(-1);
-    box?.querySelector<HTMLElement>("input, button:not(.remove)")?.focus();
+    const first = box?.querySelector("input") ?? box?.querySelector<HTMLElement>("button:not(.remove)");
+    first?.focus();
     focusNext.current = null;
   });
 
@@ -186,6 +188,16 @@ export function SearchEditor(props: Props) {
           })}
         </div>
       </Section>
+
+      <WishSection
+        search={search}
+        fields={fields}
+        evaluation={evaluation}
+        onChange={onChange}
+        onAdd={(field) => {
+          focusNext.current = `.wishes [aria-label="Wish: ${field.label}"]`;
+        }}
+      />
     </main>
   );
 }

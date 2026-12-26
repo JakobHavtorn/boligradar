@@ -11,7 +11,7 @@ from pydantic import Field as Constrained
 from pydantic import StrictBool, model_validator
 
 from boligradar.model import Area, AreaKind, Budget, Frozen, Home, HomeType, IfUnknown, Number
-from boligradar.search.fields import Field, Kind
+from boligradar.search.fields import Field, Group, Kind
 from boligradar.search.municipalities import MUNICIPALITIES
 
 
@@ -57,8 +57,52 @@ class Limit(Frozen):
     if_unknown: IfUnknown = IfUnknown.FLAG
 
 
+Weight = Annotated[int, Constrained(ge=1, le=5)]
+NORMAL_WEIGHT = 3
+
+
+class Wish(Frozen):
+    """Something nice to have.
+
+    It has one form: a value that holds or not, a best and a worst number, or a good range.
+    """
+
+    field: str
+    weight: Weight = NORMAL_WEIGHT
+    op: Op = Op.EQUAL
+    value: StrictBool | tuple[str, ...] | None = None
+    ideal: Number | None = None
+    """The number with full points. It can be below `worst`, for something to avoid."""
+    worst: Number | None = None
+    good: tuple[Number, Number] | None = None
+    zero: tuple[Number, Number] | None = None
+    """Where a good range falls to no points. The default is half the lower and double the upper value."""
+
+    @model_validator(mode="after")
+    def has_one_form(self) -> Wish:
+        if (self.ideal is None) != (self.worst is None):
+            raise ValueError("a number wish needs both ideal and worst")
+        if sum(form is not None for form in (self.value, self.ideal, self.good)) > 1:
+            raise ValueError("a wish has a value, or ideal and worst, or a good range")
+        if self.good and self.good[0] > self.good[1]:
+            raise ValueError("a good range starts with its lower value")
+        if self.zero and not (self.good and self.zero[0] <= self.good[0] and self.good[1] <= self.zero[1]):
+            raise ValueError("zero needs a good range inside it")
+        return self
+
+    @property
+    def is_set(self) -> bool:
+        """Whether the user has chosen what to wish for."""
+        return self.ideal is not None or self.good is not None or self.value not in (None, ())
+
+
+SCORE = "score"
+BEST_SCORE = "best_score"
+
+
 class Sort(Frozen):
     field: str = "price"
+    """A field, or one of `SCORE` and `BEST_SCORE`."""
     descending: bool = False
 
 
@@ -69,6 +113,9 @@ class Search(Frozen):
     home_types: frozenset[HomeType] = frozenset()
     """Empty means all types."""
     must: tuple[Limit, ...] = ()
+    wishes: tuple[Wish, ...] = ()
+    group_weights: Mapping[Group, Weight] = {}
+    """A group without a weight has the normal weight."""
     budget: Budget = Budget()
     sort: Sort = Sort()
 
@@ -78,6 +125,14 @@ class Search(Frozen):
         if len(set(names)) != len(names):
             raise ValueError("two regions have the same name")
         return self
+
+    @property
+    def scored_wishes(self) -> tuple[Wish, ...]:
+        """The wishes that count. One that the user has not filled in yet does not."""
+        return tuple(wish for wish in self.wishes if wish.is_set)
+
+    def group_weight(self, group: Group) -> int:
+        return self.group_weights.get(group, NORMAL_WEIGHT)
 
 
 def problems(search: Search, fields: Mapping[str, Field]) -> list[str]:
@@ -91,7 +146,9 @@ def problems(search: Search, fields: Mapping[str, Field]) -> list[str]:
         ]
     for limit in search.must:
         found += _limit_problems(limit, fields)
-    if search.sort.field not in fields:
+    for wish in search.wishes:
+        found += _wish_problems(wish, fields)
+    if search.sort.field not in (*fields, SCORE, BEST_SCORE):
         found.append(f"cannot sort by {search.sort.field}")
     return found
 
@@ -110,3 +167,19 @@ def _limit_problems(limit: Limit, fields: Mapping[str, Field]) -> list[str]:
         Kind.YES_NO: lambda value: isinstance(value, bool),
     }
     return [] if fits[field.kind](limit.value) else [f"{field.label} cannot be {limit.value}"]
+
+
+def _wish_problems(wish: Wish, fields: Mapping[str, Field]) -> list[str]:
+    field = fields.get(wish.field)
+    if field is None:
+        return [f"there is no field {wish.field}"]
+    if not wish.is_set:
+        return []
+    fits = {
+        Kind.NUMBER: wish.value is None,
+        Kind.CATEGORY: isinstance(wish.value, tuple)
+        and set(wish.value) <= set(field.options)
+        and wish.op in OPERATORS[Kind.CATEGORY],
+        Kind.YES_NO: isinstance(wish.value, bool),
+    }
+    return [] if fits[field.kind] else [f"the wish for {field.label} does not fit its field"]

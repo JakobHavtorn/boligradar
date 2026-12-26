@@ -9,6 +9,7 @@
   --line: light-dark(#cfdce1, #2b414d);
   --soft: light-dark(#eaf5f9, #1b313d);
   --brick: light-dark(#a8551b, #e39a62);
+  --hatch: repeating-linear-gradient(135deg, var(--mute) 0 1.5px, transparent 1.5px 5px);
   --signal: light-dark(#c40d6b, #ff7dbb);
   --on-signal: light-dark(#fff, #13242e);
 }
@@ -31,6 +32,7 @@ body {
 
 h1,
 h2,
+h3,
 p,
 dl,
 dd {
@@ -43,7 +45,8 @@ h1 {
   font-weight: 800;
 }
 
-h2 {
+h2,
+h3 {
   font-size: 16px;
   font-weight: 800;
 }
@@ -368,6 +371,178 @@ tbody tr:focus-visible {
 .box > .effect {
   min-height: 26px;
   justify-content: space-between;
+}
+
+/* a group is as wide as its wishes, and its boxes sit on the same columns as all others */
+.wish-group {
+  grid-column: span min(var(--wishes), var(--columns));
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: 0 12px;
+  align-content: start;
+  padding-top: 8px;
+}
+
+.wish-group-head {
+  grid-column: 1 / -1;
+  gap: 14px;
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.end .remove {
+  margin: 0;
+}
+
+.choice {
+  display: inline-flex;
+}
+
+.choice.buttons {
+  gap: 4px;
+}
+
+.choice.buttons [aria-checked="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--land);
+}
+
+.dots button {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.dots i {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--deep);
+  border-radius: 50%;
+}
+
+.dots .filled i {
+  background: var(--deep);
+}
+
+.ends {
+  justify-content: space-between;
+  gap: 2px 6px;
+}
+
+.end-value {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.end-value .number-field {
+  margin: 0;
+}
+
+.end-value input {
+  width: auto;
+  min-width: 48px;
+  max-width: 84px;
+  field-sizing: content;
+}
+
+.mark {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--signal);
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.mark.hollow {
+  background: none;
+}
+
+.score {
+  display: grid;
+  grid-template-columns: 30px minmax(50px, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.score b {
+  font-size: 16px;
+  font-weight: 800;
+  text-align: end;
+}
+
+.score-cell {
+  min-width: 150px;
+}
+
+.points-bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--deep);
+  border-radius: 2px;
+  background: var(--land);
+}
+
+.points-bar i {
+  background: var(--deep);
+}
+
+.points-bar u {
+  background: var(--hatch);
+}
+
+.group-score {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding-top: 8px;
+}
+
+.rating > span:first-child {
+  min-width: 90px;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.key span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.key i {
+  width: 24px;
+  height: 12px;
+  border: 1px solid var(--deep);
+}
+
+.key .solid {
+  background: var(--deep);
+}
+
+.key .hatched {
+  background: var(--hatch);
 }
 
 .chip {

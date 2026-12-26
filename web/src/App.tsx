@@ -99,6 +99,7 @@ export function App() {
       {chosen && catalogue && route.view !== "home" && (
         <SearchPage
           key={chosen.id}
+          id={chosen.id}
           search={chosen.search}
           fields={fields}
           catalogue={catalogue}
