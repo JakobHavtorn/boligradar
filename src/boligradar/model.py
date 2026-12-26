@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
+from functools import cached_property
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
@@ -113,18 +115,31 @@ class ListingFields(Frozen):
         return sum(known, Decimal(0)) if areas and len(known) == len(areas) else None
 
 
+class ListingId(Frozen):
+    """Names one listing."""
+
+    source: str
+    external_id: str  # the ID that the source itself uses
+
+
 class ListingRef(Frozen):
     """A home in a source's result list, with the basic fields that the list shows."""
 
     source: str
     external_id: str
     url: str
-    own: bool  # Whether the source sells the home itself. Only then does it have a page with details.
+    # The listing of the selling agent, which has the details. None when we cannot tell which one it is.
+    seller_listing: ListingId | None = None
     agent: str | None = None  # the selling agent, when the source tells
     address: Address
     home_type: HomeType
     status: Status = Status.FOR_SALE
     fields: ListingFields = ListingFields()
+
+    @property
+    def own(self) -> bool:
+        """Whether the source sells the home itself."""
+        return self.seller_listing == ListingId(source=self.source, external_id=self.external_id)
 
 
 class UnreadableEntry(Frozen):
@@ -142,10 +157,12 @@ class Problem(Frozen):
 
 
 class ListingDetails(Frozen):
-    """What a source's own page about a home adds."""
+    """What the selling agent's page about a home states."""
 
     fields: ListingFields
     text: str | None = None
+    url: str | None = None  # the link of the page, when it is not the link in the result list
+    is_sold: bool | None = None  # None when the page does not say
     problems: tuple[Problem, ...] = ()
 
     @property
@@ -154,25 +171,90 @@ class ListingDetails(Frozen):
         return frozenset(fact for problem in self.problems for fact in problem.facts)
 
 
-class Home(Frozen):
-    """One dwelling, with the values that its listings give."""
+class Listing(Frozen):
+    """What one source says about a home."""
 
     id: int
-    address: Address
-    home_type: HomeType
-    status: Status
-    areas: frozenset[Area]  # the areas whose searches showed this home
-    fields: ListingFields
     source: str
     url: str
-    own: bool
+    own: bool  # whether the source sells the home itself, and so has its details
+    in_index: bool  # Whether a result list showed it. Otherwise we know it from its page only.
     agent: str | None
+    status: Status
+    fields: ListingFields
     text: str | None
-    # Whether we have read the listing's own page since its entry in the result list last changed.
+    # Whether we have read the seller's page since the home's entry in a result list last changed.
     is_read: bool
     unreadable: frozenset[str] = frozenset()  # the facts in changed parts of that page
     first_seen: datetime
     updated: datetime  # when a stored value last changed
+
+
+def _rank(listing: Listing) -> tuple[int, float]:
+    """The place among the listings of one home. The lowest comes first.
+
+    A seller's page that is older than the index's entry comes last. Otherwise a home would keep its old price
+    for as long as we cannot read the page.
+    """
+    if listing.own and listing.is_read:
+        group = 0
+    elif not listing.own and listing.status is Status.FOR_SALE:
+        group = 1
+    else:
+        group = 2
+    return group, -listing.updated.timestamp()
+
+
+class Home(Frozen):
+    """One dwelling, with what its listings say. It has at least one listing."""
+
+    id: int
+    address: Address
+    home_type: HomeType
+    areas: frozenset[Area]  # the areas whose searches showed this home
+    listings: tuple[Listing, ...]
+
+    @cached_property
+    def ranked(self) -> tuple[Listing, ...]:
+        """The listings in the order in which their values count: the seller's first, then the newest."""
+        return tuple(sorted(self.listings, key=_rank))
+
+    @cached_property
+    def fields(self) -> ListingFields:
+        """Each value from the first listing that states it."""
+        fields = ListingFields()
+        for listing in self.ranked:
+            fields = fields.completed_by(listing.fields)
+        return fields
+
+    def stated_by(self, read: Callable[[ListingFields], object]) -> Listing | None:
+        """The listing whose value counts. `read` takes the value from the fields of a listing."""
+        return next((listing for listing in self.ranked if read(listing.fields) is not None), None)
+
+    @cached_property
+    def status(self) -> Status:
+        """A home is for sale while an index shows it, unless a source says that it is sold."""
+        current = [listing for listing in self.listings if listing.in_index or listing.is_read]
+        if any(listing.status is Status.SOLD for listing in current):
+            return Status.SOLD
+        if any(listing.in_index and listing.status is Status.FOR_SALE for listing in current):
+            return Status.FOR_SALE
+        return Status.GONE
+
+    @property
+    def seller_listing(self) -> Listing | None:
+        """The listing of the selling agent. None when we have not found it."""
+        return next((listing for listing in self.ranked if listing.own), None)
+
+    @property
+    def is_read(self) -> bool:
+        """Whether we have read the seller's page since the home's entry in a result list last changed."""
+        return any(listing.is_read for listing in self.listings)
+
+    @property
+    def unreadable(self) -> frozenset[str]:
+        """The facts in changed parts of the pages that we read."""
+        return frozenset(fact for listing in self.listings for fact in listing.unreadable)
 
 
 class LoanType(StrEnum):

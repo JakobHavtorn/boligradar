@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.home import HomeAgent
 
 DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
@@ -27,7 +28,13 @@ people = ["Person 1", "Person 2"]
 
 # Each source of homes has a switch. The terms that we looked for, and what we found, stand beside it.
 [sources.danbolig]
-# Checked {terms.checked}. {terms.result}
+# Finds homes from many agents, and reads the pages of the homes that danbolig sells.
+# Checked {danbolig.checked}. {danbolig.result}
+enabled = true
+
+[sources.home]
+# Reads the pages of the homes that the chain home sells. danbolig finds these homes.
+# Checked {home.checked}. {home.result}
 enabled = true
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
@@ -125,7 +132,8 @@ def load_settings(folder: Path) -> Settings:
 def _default_text() -> str:
     defaults = Settings()
     return TEMPLATE.format(
-        terms=Danbolig.terms,
+        danbolig=Danbolig.terms,
+        home=HomeAgent.terms,
         maintenance=defaults.maintenance,
         loan=defaults.loan,
         purchase=defaults.purchase,

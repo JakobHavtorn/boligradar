@@ -22,7 +22,7 @@ from boligradar.search.search import OPERATORS, Op, Search
 type PlainValue = bool | int | float | str | None
 
 
-def _plain(value: Value | None) -> PlainValue:
+def plain(value: Value | None) -> PlainValue:
     return plain_number(value) if isinstance(value, Decimal) else value
 
 
@@ -116,7 +116,7 @@ class HomeView(BaseModel):
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
         home = subject.home
-        values = {key: _plain(field.read(subject)) for key, field in FIELDS.items()}
+        values = {key: plain(field.read(subject)) for key, field in FIELDS.items()}
         return cls(
             id=home.id,
             **home.address.model_dump(),
@@ -149,8 +149,8 @@ class FailureView(BaseModel):
                 op=failure.limit.op,
                 limit=list(failure.limit.value)
                 if isinstance(failure.limit.value, tuple)
-                else _plain(failure.limit.value),
-                value=_plain(failure.value),
+                else plain(failure.limit.value),
+                value=plain(failure.value),
                 is_least=failure.is_least,
             )
             for failure in failures(search, subject)

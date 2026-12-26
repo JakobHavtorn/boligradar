@@ -1,17 +1,25 @@
+from datetime import UTC, datetime, timedelta
+from itertools import count
+
 import pytest
 from fastapi.testclient import TestClient
 from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
+from boligradar.app.collect import collect
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore, now
+from boligradar.app.read_pages import PageReading
 from boligradar.app.settings import Settings
+from boligradar.app.source_list import Sources
 
 
 @pytest.fixture
 def client(database, tmp_path):
     return TestClient(
-        create_api(database, Settings(people=["Ea", "Bo"]), Collector(database, {}), tmp_path / "no-page"),
+        create_api(
+            database, Settings(people=["Ea", "Bo"]), Collector(database, Sources({})), tmp_path / "no-page"
+        ),
         base_url="http://localhost:8765",
     )
 
@@ -22,3 +30,16 @@ def save(database):
         HomeStore(database).save_ref(listing(number, **changes), AREA, now())
 
     return save
+
+
+@pytest.fixture
+def run(database):
+    """Collects from an index, one day later each time, with the pages of other agents."""
+    days = count()
+
+    def run(index, *agents, area=AREA):
+        at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=next(days))
+        readers = {reader.name: reader for reader in (index, *agents)}
+        return collect(index, area, database, PageReading(readers, {}), clock=lambda: at)
+
+    return run

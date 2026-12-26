@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from tests.app.fake_source import AREA, listing
+from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
 
 from boligradar.app.home_store import HomeStore, now
 from boligradar.model import ListingDetails, ListingFields, Problem
@@ -62,10 +62,11 @@ def test_values_say_when_we_first_read_them(client, database):
     homes.save_ref(listing(1, price=2_900_000), AREA, second)
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
-    assert home["stated_since"] == {
-        "price": "2026-02-01T00:00:00Z",
-        "living_area": "2026-01-01T00:00:00Z",
-        "rooms": "2026-01-01T00:00:00Z",
+    since = {key: [one["since"] for one in stated] for key, stated in home["stated"].items()}
+    assert since == {
+        "price": ["2026-02-01T00:00:00Z"],
+        "living_area": ["2026-01-01T00:00:00Z"],
+        "rooms": ["2026-01-01T00:00:00Z"],
     }
     assert [(price["since"][:10], price["price"]) for price in home["prices"]] == [
         ("2026-01-01", 3_000_000),
@@ -115,3 +116,24 @@ def test_a_field_in_a_changed_part_is_unreadable_only_while_it_is_unknown(client
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     assert home["values"]["price"] == 3_000_000
     assert home["unreadable"] == ["owner_cost", "days_on_market", "garage_area", "carport_area"]
+
+
+def test_a_home_with_two_listings_shows_both_when_they_differ(client, run):
+    index = FakeSource(listing(1, seller="chain"))
+    run(index)
+    run(index, FakeAgent(home_1=FakeAgent.page(price=2_900_000, rooms=4)))
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    first, second = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
+    assert home["stated"]["price"] == [
+        {"source": "chain", "value": 2_900_000, "since": second},
+        {"source": "fake", "value": 3_000_000, "since": first},
+    ]
+    assert home["stated"]["living_area"] == [{"source": "chain", "value": 120, "since": second}]
+    assert [(one["price"], one["source"], one["change"]) for one in home["prices"]] == [
+        (3_000_000, "fake", None),
+        (2_900_000, "chain", None),
+    ]
+    listing_view = home["listing"]
+    assert (listing_view["source"], listing_view["url"]) == ("chain", "https://chain.example/a")
+    assert (listing_view["own"], home["is_read"]) == (True, True)

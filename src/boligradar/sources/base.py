@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import date
-from typing import NamedTuple, Protocol
+from typing import NamedTuple, Protocol, runtime_checkable
 
 from boligradar.model import Area, HomeType, ListingDetails, ListingRef, UnreadableEntry
 
@@ -16,20 +16,34 @@ class TermsCheck(NamedTuple):
     result: str
 
 
-class ListingSource(Protocol):
+class Source(Protocol):
+    """A website of an estate agent. It finds homes, reads pages, or does both."""
+
     name: str
     terms: TermsCheck
-    # Raise it when the reader learns to read a changed page. Then pages with problems are read once more.
-    reader_version: int
+
+
+@runtime_checkable
+class ListingIndex(Source, Protocol):
+    """Finds homes, also those that other agents sell."""
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef | UnreadableEntry]:
         """All homes of these types in the area, one page of results at a time."""
         ...
 
-    def fetch(self, ref: ListingRef) -> ListingDetails:
-        """The details of one of the source's own listings. A changed part of the page is a problem in them.
 
-        Raises `WrongPage` when the page is not the page of this listing.
+@runtime_checkable
+class PageReader(Source, Protocol):
+    """Reads the pages of the homes that this agent sells, whichever index found them."""
+
+    # Raise it when the reader learns to read a changed page. Then pages with problems are read once more.
+    reader_version: int
+
+    def read(self, ref: ListingRef) -> ListingDetails | None:
+        """The details of a home whose `seller_listing` is at this source.
+
+        Returns None when the site has no page for it. A changed part of the page is a problem in the
+        details. Raises `WrongPage` when the page is not the page of this home.
         """
         ...
 

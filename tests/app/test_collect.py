@@ -1,26 +1,11 @@
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from itertools import count
 
 import pytest
-from tests.app.fake_source import AREA, FakeSource, listing
+from tests.app.fake_source import FakeAgent, FakeSource, listing
 
-from boligradar.app.collect import collect
 from boligradar.app.home_store import HomeStore
 from boligradar.model import ListingDetails, ListingFields, Problem, Status, UnreadableEntry
-from boligradar.sources.base import PageChanged, SourceBlocked, SourceError, SourceUnavailable
-
-
-@pytest.fixture
-def run(database):
-    """Collects from a source, one day later each time."""
-    days = count()
-
-    def run(source):
-        at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=next(days))
-        return collect(source, AREA, database, clock=lambda: at)
-
-    return run
+from boligradar.sources.base import PageChanged, SourceBlocked, SourceError, SourceUnavailable, WrongPage
 
 
 @pytest.fixture
@@ -68,7 +53,7 @@ def test_a_changed_listing_is_opened_again_and_adds_a_snapshot(run, homes, snaps
     [home] = homes.all()
     assert home.fields.price == Decimal(2_800_000)
     assert home.fields.owner_cost == Decimal(2500)
-    assert home.updated > home.first_seen
+    assert home.listings[0].updated > home.listings[0].first_seen
     assert source.fetched == ["1", "1"]
     assert snapshots() == 2
 
@@ -122,7 +107,7 @@ def test_one_bad_page_gives_a_warning_and_is_tried_again(run, homes):
     source = FakeSource(listing(1), listing(2))
     source.pages["1"] = PageChanged("the page", "the price")
     warning = run(source).warning
-    assert warning.startswith("1 of 2 homes may lack details")
+    assert warning.startswith("1 of 2 homes from fake may lack details")
     assert homes.all()[0].address.street in warning
     assert homes.all()[1].address.street not in warning
     assert "the price" in warning
@@ -217,3 +202,113 @@ def test_a_list_in_which_no_home_can_be_read_fails(run, homes):
     with pytest.raises(SourceError, match="the city is missing"):
         run(source)
     assert statuses(homes) == [Status.FOR_SALE]
+
+
+def chain(number, **changes):
+    """A home that the index shows, and that the chain sells."""
+    return listing(number, seller="chain", **changes)
+
+
+def test_the_page_of_another_agent_is_a_second_listing_of_the_same_home(run, homes):
+    index, agent = FakeSource(chain(1), listing(2)), FakeAgent(home_1=FakeAgent.page(price=2_900_000))
+    outcome = run(index, agent)
+    assert (agent.asked, index.fetched, outcome.warning) == (["1"], ["2"], None)
+    home, _ = homes.all()
+    entry, page = home.listings
+    assert (entry.source, entry.own, entry.url) == ("fake", False, "https://source.example/1")
+    assert (page.source, page.own, page.url) == ("chain", True, "https://chain.example/a")
+    assert entry.fields == chain(1).fields
+    assert (home.fields.price, home.fields.owner_cost) == (Decimal(2_900_000), Decimal(1900))
+    assert (home.is_read, home.seller_listing.text) == (True, "Et hus.")
+
+
+def test_a_home_that_was_stored_before_the_reader_existed_gets_its_page(run, homes):
+    index = FakeSource(chain(1))
+    run(index)
+    [home] = homes.all()
+    assert (home.is_read, len(home.listings)) == (False, 1)
+    run(index, FakeAgent())
+    [home] = homes.all()
+    assert (home.is_read, len(home.listings)) == (True, 2)
+
+
+def test_the_page_of_another_agent_is_read_again_only_for_a_reason(run, homes, snapshots):
+    index, agent = FakeSource(chain(1)), FakeAgent()
+    run(index, agent)
+    before = homes.all()
+    run(index, agent)
+    assert (len(agent.asked), snapshots(), homes.all() == before) == (1, 2, True)
+    index.homes = [chain(1, price=2_800_000)]
+    agent.pages["home_1"] = partial(price=Decimal(2_800_000))
+    run(index, agent)
+    assert len(agent.asked) == 2
+    assert homes.all()[0].fields.owner_cost == Decimal(1900)
+    agent.reader_version = 2
+    run(index, agent)
+    assert len(agent.asked) == 3
+
+
+def test_a_home_that_returns_is_read_again(run, homes):
+    index, agent = FakeSource(chain(1), listing(2)), FakeAgent()
+    index_with_both = index.homes
+    agent.pages["home_1"] = FakeAgent.page(is_sold=True)
+    run(index, agent)
+    assert homes.all()[0].status is Status.SOLD
+    index.homes = [listing(2)]
+    run(index, agent)
+    index.homes = index_with_both
+    agent.pages.clear()
+    run(index, agent)
+    assert (len(agent.asked), statuses(homes)) == (2, [Status.FOR_SALE, Status.FOR_SALE])
+
+
+def test_a_home_without_a_page_stays_as_it_is_and_is_counted(run, homes):
+    warning = run(FakeSource(chain(1), chain(2)), FakeAgent(home_1=None)).warning
+    assert warning == "The site of chain has no page for 1 home."
+    first, second = homes.all()
+    assert (first.is_read, first.status, first.fields) == (False, Status.FOR_SALE, chain(1).fields)
+    assert second.is_read
+
+
+@pytest.mark.parametrize(
+    ("error", "asked"), [(SourceBlocked("answered 403"), 1), (SourceUnavailable("answered 500"), 3)]
+)
+def test_another_agent_that_fails_leaves_the_index_complete(run, homes, error, asked):
+    index = FakeSource(*(chain(number) for number in range(1, 5)), listing(5), listing(6))
+    run(index)
+    index.homes = index.homes[:-1]
+    agent = FakeAgent(**{f"home_{number}": error for number in range(1, 5)})
+    outcome = run(index, agent)
+    assert (len(agent.asked), outcome.found, outcome.gone) == (asked, 5, 1)
+    assert f"The site of chain gave no usable answer: {error}" in outcome.warning
+    assert "the pages of 4 homes" in outcome.warning
+    assert statuses(homes) == [Status.FOR_SALE] * 5 + [Status.GONE]
+
+
+def test_a_price_from_the_index_counts_while_we_cannot_read_the_page(run, homes):
+    index, agent = FakeSource(chain(1)), FakeAgent()
+    run(index, agent)
+    index.homes = [chain(1, price=2_800_000)]
+    agent.pages["home_1"] = WrongPage("another home")
+    assert "1 of 1 home from chain may lack details" in run(index, agent).warning
+    [home] = homes.all()
+    assert (home.fields.price, home.fields.owner_cost) == (Decimal(2_800_000), Decimal(1900))
+    assert (home.is_read, home.status) == (False, Status.FOR_SALE)
+
+
+def test_only_the_index_decides_that_a_home_is_gone(run, homes):
+    index, agent = FakeSource(chain(1), chain(2)), FakeAgent()
+    run(index, agent)
+    index.homes = [chain(1, price=2_800_000)]
+    agent.pages["home_1"] = None
+    assert run(index, agent).gone == 1
+    assert statuses(homes) == [Status.FOR_SALE, Status.GONE]
+
+
+def test_two_entries_with_the_same_page_are_one_home(run, homes):
+    index, agent = FakeSource(chain(1)), FakeAgent()
+    run(index, agent)
+    index.homes = [chain(1).model_copy(update={"external_id": "1b"})]
+    assert run(index, agent).gone == 0
+    [home] = homes.all()
+    assert (len(home.listings), home.status) == (3, Status.FOR_SALE)

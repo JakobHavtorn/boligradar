@@ -257,5 +257,5 @@ def test_another_agents_link_is_never_opened():
     assert not isinstance(home, UnreadableEntry)
     client = FakeClient()
     with pytest.raises(ValueError, match="own listings"):
-        Danbolig(client).fetch(home)
+        Danbolig(client).read(home)
     assert client.asked == []

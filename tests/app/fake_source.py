@@ -8,6 +8,7 @@ from boligradar.model import (
     HomeType,
     ListingDetails,
     ListingFields,
+    ListingId,
     ListingRef,
 )
 from boligradar.sources.base import TermsCheck
@@ -15,12 +16,15 @@ from boligradar.sources.base import TermsCheck
 AREA = Area(kind=AreaKind.POSTCODE, code="8000")
 
 
-def listing(number, own=True, price=3_000_000, **changes):
+def listing(number, own=True, price=3_000_000, seller=None, **changes):
+    """An entry of the fake index. `seller` names another source that has the home's page."""
+    source = "fake" if own and not seller else seller
     return ListingRef(
         source="fake",
         external_id=str(number),
         url=f"https://source.example/{number}",
-        own=own,
+        seller_listing=ListingId(source=source, external_id=str(number)) if source else None,
+        agent=source,
         address=Address(street=f"Prøvevej {number}", postcode="8000", city="Aarhus C"),
         home_type=HomeType.HOUSE,
         fields=ListingFields(price=Decimal(price), living_area=Decimal(120)),
@@ -45,9 +49,35 @@ class FakeSource:
                 raise home
             yield home
 
-    def fetch(self, ref):
+    def read(self, ref):
         self.fetched.append(ref.external_id)
         page = self.pages.get(ref.external_id, ListingDetails(fields=ListingFields(owner_cost=Decimal(2500))))
         if isinstance(page, Exception):
             raise page
         return page
+
+
+class FakeAgent:
+    """An agent whose site has pages, but no index. A test can change a page, or take it away with None."""
+
+    name = "chain"
+    terms = TermsCheck(date(2026, 1, 1), "invented")
+    reader_version = 1
+
+    def __init__(self, **pages):
+        self.pages = pages
+        self.asked = []
+
+    def read(self, ref):
+        self.asked.append(ref.external_id)
+        page = self.pages.get(f"home_{ref.external_id}", self.page())
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+    @staticmethod
+    def page(price=3_000_000, is_sold=False, **fields):
+        fields = {"price": Decimal(price), "living_area": Decimal(120), "owner_cost": Decimal(1900)} | fields
+        return ListingDetails(
+            fields=ListingFields(**fields), url="https://chain.example/a", is_sold=is_sold, text="Et hus."
+        )

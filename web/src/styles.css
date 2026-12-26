@@ -786,6 +786,10 @@ tbody tr:focus-visible {
   font-size: 20px;
   font-weight: 800;
 }
+/* What another source says stands on a line of its own, below the value that counts. */
+.other-value {
+  display: block;
+}
 
 .lines {
   width: 100%;

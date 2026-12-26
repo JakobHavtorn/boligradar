@@ -3,8 +3,10 @@ from decimal import Decimal
 from pathlib import Path
 
 from boligradar.app.settings import DATA_FOLDER_VARIABLE, SETTINGS_FILE, data_folder, load_settings
+from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
+from boligradar.sources.home import HomeAgent
 
 
 def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
@@ -37,3 +39,12 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
     monkeypatch.setenv(DATA_FOLDER_VARIABLE, str(tmp_path / "a"))
     assert data_folder() == tmp_path / "a"
     assert data_folder(tmp_path / "b") == tmp_path / "b"
+
+
+def test_each_source_has_a_switch_beside_its_terms(tmp_path):
+    sources = enabled_sources(load_settings(tmp_path))
+    assert (list(sources.indexes), list(sources.readers)) == (["danbolig"], ["home"])
+    text = (tmp_path / SETTINGS_FILE).read_text()
+    assert HomeAgent.terms.result in text.partition("[sources.home]")[2]
+    (tmp_path / SETTINGS_FILE).write_text("[sources.home]\nenabled = false")
+    assert list(enabled_sources(load_settings(tmp_path)).readers) == []

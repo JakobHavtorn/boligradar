@@ -447,17 +447,22 @@ What we saw:
 
 ### One interface
 
+Finding homes and reading pages are two jobs. A source does one of them, or both.
+
 ```python
-class ListingSource(Protocol):
-    name: str
-    terms: TermsCheck
+class ListingIndex(Source, Protocol):       # danbolig
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
-    def fetch(self, ref: ListingRef) -> ListingDetails: ...
+
+class PageReader(Source, Protocol):         # danbolig, home
+    reader_version: int
+    def read(self, ref: ListingRef) -> ListingDetails | None: ...
 ```
 
 - An `Area` is one postcode or one municipality. `app` turns the regions of all searches into areas, so sources know nothing about searches.
-- `ListingRef` holds the basic fields from the result list and says whether the listing is the source's own.
-- The tool calls `fetch` only for the source's own listings.
+- `ListingRef` holds the basic fields from the result list. It also names the seller's own listing by source and ID, when the index tells.
+- The source in that name is the reader of the page. So each index says how it writes the case numbers of a chain, and a reader knows only its own site.
+- `read` returns None when the site has no page for the home. That is not a failure, and the collection counts these homes.
+- When the site of a reader fails, the run of the index is still complete. The page says which site was not read. When the index's own pages fail, the run fails.
 - Parsers take text and return listings, without network access.
 
 ### Reading a page
@@ -480,11 +485,14 @@ Keep what we can read, and say what we could not. A reader returns facts and pro
 
 The same home appears in many sources, so a home has many listings.
 
-1. Match on address ID when we have it. Plots without an address match on parcel number.
-2. Until then, match on the normalised address: street, number, floor, door and postcode.
-3. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys.
-4. Keep each source's own values. The home shows the selling agent's value first, then the newest index value.
-5. When sources disagree on price or area, show both.
+1. An index can name the seller's own listing, as danbolig does with its case numbers. Then the two are one home, without comparing addresses. The page must still show the right address.
+2. Match on address ID when we have it. Plots without an address match on parcel number.
+3. Until then, match on the normalised address: street, number, floor, door and postcode.
+4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys.
+5. Keep each source's own values. The home shows the selling agent's value first, then the newest index value.
+6. The index's entry can change while we cannot read the seller's page. Until we read it again, the index's values come first, so that a new price counts at once.
+7. When sources disagree on price or area, show both. A price that differs between sources is not a changed price. A price has changed when a source changes its own.
+8. A home is "sold" when an index or the seller's page says so. The home can come back when its entry in the index changes, because we then read the page again.
 
 ### Coverage
 

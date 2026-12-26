@@ -3,10 +3,11 @@ import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
 import { FieldTable } from "./FieldTable";
 import { FieldValue } from "./FieldValue";
-import { formatDate, HOME_TYPE_NAMES, SOURCE_NAMES, STATUS_NAMES } from "./format";
+import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
 import { NoteSection } from "./NoteSection";
 import { NewsTags } from "./NewsTags";
 import type { ListPlace } from "./place";
+import { OtherValues } from "./OtherValues";
 import { PriceHistory } from "./PriceHistory";
 import { Ratings } from "./Ratings";
 import { ScoreBar } from "./ScoreBar";
@@ -91,6 +92,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
       <p className="asking-price">
         {price && <FieldValue field={price} home={house} fields={fields} />}
         {house.status !== "for_sale" && <small> {STATUS_NAMES[house.status] ?? house.status}</small>}
+        {price && <OtherValues field={price} house={house} />}
       </p>
       {house.score && <ScoreBar score={house.score} />}
       <NewsTags news={house.news} />
@@ -103,7 +105,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
 /** Who sells the home, with the link to the listing. The photos stay there. */
 function Seller({ house }: { house: House }) {
   const { listing, is_read } = house;
-  const source = SOURCE_NAMES[listing.source] ?? listing.source;
+  const source = sourceName(listing.source);
   const posted = listing.posted ? `, for sale since ${formatDate(listing.posted)}` : "";
   const link = (text: string, url = listing.url) => (
     <a href={url} target="_blank" rel="noreferrer">
@@ -113,7 +115,7 @@ function Seller({ house }: { house: House }) {
   if (listing.own) {
     return (
       <p>
-        {source} sells this home{posted}. {!is_read && "We have not read its listing yet. "}
+        {source} sells this home{posted}. {!is_read && "We have not read its latest listing. "}
         {link("See the listing with photos")}
       </p>
     );
@@ -121,7 +123,7 @@ function Seller({ house }: { house: House }) {
   return (
     <p>
       {listing.agent ?? "Another agent"} sells this home{posted}. {source} shows only the basic fields. The
-      details and the photos are on that agent&apos;s site, which we do not read yet.{" "}
+      details and the photos are on that agent&apos;s site, and we have not read them.{" "}
       {link("Search for the listing", listingSearch(house))} or {link(`try ${source}'s link`)}, which can
       fail.
     </p>
