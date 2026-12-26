@@ -35,8 +35,7 @@ class FieldView(BaseModel):
     low: float
     high: float
     is_estimate: bool
-    needs: list[str]
-    """For a calculated value: the fields without which it is unknown."""
+    needs: list[str]  # For a calculated value: the fields without which it is unknown.
     options: list[str]
     operators: list[Op]
 
@@ -106,10 +105,9 @@ class HomeView(BaseModel):
     city: str
     home_type: HomeType
     status: Status
+    # Whether we have read the listing's own page. Until then, an unknown value can still be on it.
     is_read: bool
-    """Whether we have read the listing's own page. Until then, an unknown value can still be on it."""
-    values: dict[str, PlainValue]
-    """Every field of the registry. None means that it is unknown."""
+    values: dict[str, PlainValue]  # Every field of the registry. None means that it is unknown.
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -130,10 +128,8 @@ class FailureView(BaseModel):
     field: str
     op: Op
     limit: PlainValue | list[str]
-    value: PlainValue
-    """None when it is unknown, and the user hides homes with an unknown value."""
-    is_least: bool
-    """The full value is unknown, but it is at least `value`."""
+    value: PlainValue  # None when it is unknown, and the user hides homes with an unknown value
+    is_least: bool  # the full value is unknown, but it is at least `value`
 
     @classmethod
     def all_of(cls, search: Search, subject: Subject) -> list[FailureView]:
@@ -168,8 +164,7 @@ class ChangeView(BaseModel):
     """Something that happened since the last visit."""
 
     kind: ChangeKind
-    amount: float | None
-    """How much the price went up. Negative when it fell."""
+    amount: float | None  # How much the price went up. Negative when it fell.
 
     @classmethod
     def of(cls, change: Change) -> ChangeView:
@@ -180,8 +175,7 @@ class ChangeView(BaseModel):
 class RowView(HomeView):
     news: list[ChangeView]
     score: ScoreView | None
-    unknown: list[str]
-    """The labels of the limited fields that are unknown for this home."""
+    unknown: list[str]  # the labels of the limited fields that are unknown for this home
     failures: list[FailureView]
 
 
@@ -212,19 +206,13 @@ class LimitView(BaseModel):
 
 class EvaluationView(BaseModel):
     considered: int
-    order: list[int]
-    """The ids of all matching homes, in order."""
-    rows: list[RowView]
-    """The first of them, with their values."""
-    gone: list[RowView]
-    """Homes that would fit, and that left the market since the last visit."""
-    news: int
-    """How many of the matching and gone homes have news."""
+    order: list[int]  # the ids of all matching homes, in order
+    rows: list[RowView]  # the first of them, with their values
+    gone: list[RowView]  # homes that would fit, and that left the market since the last visit
+    news: int  # how many of the matching and gone homes have news
     regions: list[int]
-    limits: list[LimitView]
-    """For each limit under "Must have"."""
-    budget: dict[str, LimitView]
-    """For the limits of the budget, by field."""
+    limits: list[LimitView]  # for each limit under "Must have"
+    budget: dict[str, LimitView]  # for the limits of the budget, by field
     distributions: dict[str, DistributionView]
 
     @classmethod

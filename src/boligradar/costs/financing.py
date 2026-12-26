@@ -25,8 +25,8 @@ from boligradar.model import Frozen, LoanChoice, LoanType
 
 _ZERO = Decimal(0)
 _HUNDRED = Decimal(100)
+# How much of the price a mortgage may cover. A bank loan covers the rest.
 MORTGAGE_SHARE = LTV_BRACKETS[Ejendomstype.PRIVATE]
-"""How much of the price a mortgage may cover. A bank loan covers the rest."""
 
 
 class PurchaseRates(Frozen):
@@ -50,8 +50,7 @@ class LoanTerms(Frozen):
     term_years: int = 30
     interest_rate: Decimal = Decimal(4)
     interest_rate_entered: date | None = None
-    contribution_rate: Decimal = Decimal("0.6")
-    """Bidrag to the mortgage institution."""
+    contribution_rate: Decimal = Decimal("0.6")  # bidrag to the mortgage institution
     bank_interest_rate: Decimal = Decimal("5.5")
     bank_term_years: int = 20
     tax_rate: Decimal = Decimal("33.6")
@@ -75,8 +74,7 @@ class Financing(NamedTuple):
     costs: list[Cost]
     mortgage: Decimal
     bank_loan: Decimal
-    payment: Decimal
-    """Per month, after tax."""
+    payment: Decimal  # per month, after tax
 
     @property
     def loan(self) -> Decimal:

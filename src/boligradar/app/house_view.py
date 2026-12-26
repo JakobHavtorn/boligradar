@@ -31,8 +31,7 @@ class GroupScoreView(BaseModel):
     group: Group
     most: float
     points: float
-    unknown: float
-    """Points that could still come from unknown values."""
+    unknown: float  # points that could still come from unknown values
     parts: list[PartView]
 
 
@@ -129,8 +128,7 @@ class ListingView(BaseModel):
 
     source: str
     url: str
-    own: bool
-    """Whether the source sells the home itself, and so has its details."""
+    own: bool  # whether the source sells the home itself, and so has its details
     agent: str | None
     posted: date | None
     first_seen: datetime
@@ -139,13 +137,12 @@ class ListingView(BaseModel):
 class HouseView(HomeView):
     score: ScoreView | None
     score_groups: list[GroupScoreView]
-    ratings: dict[str, int | None]
-    """By person. None means "not rated"."""
+    ratings: dict[str, int | None]  # By person. None means "not rated".
     failures: list[FailureView]
     costs: CostsView
     listing: ListingView
+    # When we first read each value that the listing states now. Calculated fields are not in it.
     stated_since: dict[str, datetime]
-    """When we first read each value that the listing states now. Calculated fields are not in it."""
     prices: list[PriceView]
     notes: Notes
     news: list[ChangeView]

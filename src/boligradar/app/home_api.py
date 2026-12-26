@@ -18,8 +18,7 @@ from boligradar.app.search_store import SearchStore
 
 
 class RatingBody(BaseModel):
-    rating: Annotated[int, Field(ge=0, le=2)] | None
-    """None takes the rating back."""
+    rating: Annotated[int, Field(ge=0, le=2)] | None  # None takes the rating back
 
 
 def home_routes(

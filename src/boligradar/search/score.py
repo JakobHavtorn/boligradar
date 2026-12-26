@@ -15,10 +15,8 @@ class Part(NamedTuple):
 
     wish: Wish
     group: Group
-    share: float
-    """The most that this wish can add."""
-    fulfilment: float | None
-    """None when the value is unknown. It counts as 0 until we know more."""
+    share: float  # the most that this wish can add
+    fulfilment: float | None  # None when the value is unknown. It counts as 0 until we know more.
 
     @property
     def points(self) -> float:
