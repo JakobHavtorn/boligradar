@@ -69,6 +69,18 @@ class Address(Frozen):
     city: str
 
 
+class ParkingKind(StrEnum):
+    GARAGE = "garage"
+    CARPORT = "carport"
+
+
+class CoveredParking(Frozen):
+    """One garage or carport. A home can have several."""
+
+    kind: ParkingKind
+    area: Decimal | None = None
+
+
 class ListingFields(Frozen):
     """What a source states about a home. None means "not stated", which is different from "no"."""
 
@@ -82,15 +94,23 @@ class ListingFields(Frozen):
     floors: int | None = None
     build_year: int | None = None
     energy_label: str | None = None
-    garage_area: Decimal | None = None
-    carport_area: Decimal | None = None
     latitude: float | None = None
     longitude: float | None = None
     posted: date | None = None
+    covered_parking: tuple[CoveredParking, ...] | None = None  # None when the source mentions none
 
     def completed_by(self, other: ListingFields) -> ListingFields:
         """These fields, with the values of `other` where this one states nothing."""
-        return other.model_copy(update=self.model_dump(exclude_none=True))
+        stated = {
+            name: value for name in type(self).model_fields if (value := getattr(self, name)) is not None
+        }
+        return other.model_copy(update=stated)
+
+    def parking_area(self, kind: ParkingKind) -> Decimal | None:
+        """The total area of the garages or the carports. None when we know of none, or not every area."""
+        areas = [one.area for one in self.covered_parking or () if one.kind is kind]
+        known = [area for area in areas if area is not None]
+        return sum(known, Decimal(0)) if areas and len(known) == len(areas) else None
 
 
 class ListingRef(Frozen):

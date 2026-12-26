@@ -1,7 +1,16 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from boligradar.model import Address, Area, Home, HomeType, ListingFields, Status
+from boligradar.model import (
+    Address,
+    Area,
+    CoveredParking,
+    Home,
+    HomeType,
+    ListingFields,
+    ParkingKind,
+    Status,
+)
 from boligradar.search.fields import Subject
 
 TODAY = date(2026, 6, 1)
@@ -29,6 +38,14 @@ def subject(
         updated=datetime(2026, 5, 1, tzinfo=UTC),
     )
     return Subject(home, TODAY, calculated or {}, at_least or {})
+
+
+def garage(area=None):
+    return CoveredParking(kind=ParkingKind.GARAGE, area=area)
+
+
+def carport(area=None):
+    return CoveredParking(kind=ParkingKind.CARPORT, area=area)
 
 
 def ids(evaluation):

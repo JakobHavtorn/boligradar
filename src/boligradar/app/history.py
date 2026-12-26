@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -34,12 +34,12 @@ def price_history(snapshots: Sequence[Snapshot]) -> list[PricePoint]:
     return points
 
 
-def stated_since(snapshots: Sequence[Snapshot], name: str) -> datetime | None:
+def stated_since(snapshots: Sequence[Snapshot], read: Callable[[ListingFields], object]) -> datetime | None:
     """When we first read the value that the listing states now."""
     since = None
-    latest = getattr(snapshots[-1].fields, name) if snapshots else None
+    latest = read(snapshots[-1].fields) if snapshots else None
     for snapshot in reversed(snapshots):
-        if getattr(snapshot.fields, name) != latest:
+        if read(snapshot.fields) != latest:
             break
         since = snapshot.taken
     return since

@@ -201,6 +201,19 @@ describe("a home", () => {
     expect((await line(/^1 May 2026/)).getByText("First seen")).toBeTruthy();
   });
 
+  it("shows each garage beside their total area", async () => {
+    const garage = { kind: "garage" } as const;
+    fakeApi([search()], [row(1, { values: { garage_area: 35 } })], {
+      covered_parking: [
+        { ...garage, area: 20 },
+        { ...garage, area: 15 },
+        { kind: "carport", area: 12 },
+      ],
+    });
+    show("/searches/1/homes/1");
+    expect((await screen.findByRole("row", { name: /^Garage/ })).textContent).toContain("35 m² (20 + 15)");
+  });
+
   it("says that another agent has the details", async () => {
     const listing = {
       source: "danbolig",
