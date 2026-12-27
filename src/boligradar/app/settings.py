@@ -56,8 +56,8 @@ enabled = true
 [sources.EDC]
 # Reads the pages of the homes that the chain EDC sells. danbolig and home find these homes.
 # Checked {edc.checked}. {edc.result}
-# This source is on by default. Set it to false if you do not want requests to EDC.
-enabled = true
+# It is off until you decide. Set it to true to read these pages.
+enabled = false
 
 [sources.LokalBolig]
 # Reads the pages of the homes that the chain LokalBolig sells. danbolig and home find these homes.
@@ -125,10 +125,14 @@ survey = {purchase.survey}
 """
 
 
+# Their terms restrict automated use, so each user decides first.
+_OFF_UNTIL_CHOSEN = {Edc.name}
+
+
 class SourceSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    enabled: bool = True
+    enabled: bool
 
 
 class Settings(BaseModel):
@@ -141,7 +145,8 @@ class Settings(BaseModel):
     purchase: PurchaseRates = PurchaseRates()
 
     def is_enabled(self, source: str) -> bool:
-        return self.sources.get(source, SourceSettings()).enabled
+        chosen = self.sources.get(source)
+        return chosen.enabled if chosen else source not in _OFF_UNTIL_CHOSEN
 
 
 def data_folder(chosen: Path | None = None) -> Path:
