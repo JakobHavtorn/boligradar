@@ -83,6 +83,8 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Look at the roof");
     await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
     await page.getByRole("heading", { level: 1 }).click();
+    // The keys need the order of the homes, which loads after the home itself.
+    await expect(page.getByText(/^Number 2 of/)).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByText(/^Number 3 of/)).toBeVisible();
     await page.keyboard.press("Escape");
@@ -104,7 +106,7 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.locator(".tag")).toHaveCount(0);
   });
 
-  await test.step("the map shows the same homes, and gets its streets without telling anyone", async () => {
+  await test.step("the map shows the same homes, with streets from the local file", async () => {
     await page.getByRole("button", { name: "Map", exact: true }).click();
     await expect(readyMap(page)).toBeVisible();
     await page.getByRole("button", { name: "Download the map" }).click();

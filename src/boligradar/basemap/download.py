@@ -1,7 +1,7 @@
 """Downloads the map of Denmark.
 
-Protomaps publishes a map of the whole world as one file, each day. We ask for the parts of that file that
-hold Denmark, so the provider sees one download of the country, and never where the user looks.
+Protomaps publishes a map of the whole world as one file, each day. We ask only for the parts
+of that file that hold Denmark.
 
 - The provider allows this use: https://docs.protomaps.com/basemaps/downloads
 - The format: https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md

@@ -48,7 +48,7 @@ The map of Denmark is one file of about 625 MB on your own computer. Press "Down
 uv run boligradar map download
 ```
 
-The page gets the streets from that file, and it never contacts another computer. So nobody can see where you look. [Protomaps](https://protomaps.com), which provides the map, only sees that you download Denmark. Download it again when you want newer streets.
+The page gets the streets from that file, so the map works offline and does not depend on a map service. The file comes from [Protomaps](https://protomaps.com), with data from OpenStreetMap. Download it again when you want newer streets.
 
 Without the file, the homes and the regions still show, on an empty background.
 

@@ -707,7 +707,7 @@ Three modules could become separate tools: `registers`, the ownership part of `c
 A clickable prototype settled the design. It is on the branch `prototype/ui`, in `prototype/index.html`. It is throwaway code: use it as a reference, and do not copy it.
 
 - **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
-  - **Nobody sees where the user looks.** The streets come from a file on this computer, also the letters are drawn here. A content security policy stops every request of the page to another computer.
+  - **The map is local.** The streets come from a file on this computer, and the page draws the letters itself. So the map works offline and needs no map service. A content security policy keeps the page local.
   - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
   - The borders of postcodes and municipalities come from Bifrost. They are simplified, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.

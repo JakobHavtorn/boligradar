@@ -14,8 +14,8 @@ export function MapFileBar({ file }: { file: ReturnType<typeof useMapFile> }) {
         <>
           <b>The streets are missing</b>
           <p>
-            Download the map of Denmark, about 625 MB, to this computer. After that, nobody can see where you
-            look. The map provider only sees that you download Denmark.
+            Download the map of Denmark to this computer, about 625 MB. After that, it works without the
+            internet.
           </p>
         </>
       )}
