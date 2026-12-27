@@ -7,7 +7,7 @@ from tests.app.fake_source import FakeAgent, FakeSource, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders, InventedPostcodes
+from boligradar.app.demo import InventedBorders, InventedKey, InventedPostcodes
 from boligradar.app.home_store import HomeStore
 from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
@@ -64,7 +64,13 @@ def collector(database, source, clock):
 @pytest.fixture
 def client(database, collector, tmp_path):
     api = create_api(
-        database, Settings(), collector, MapStore(tmp_path / "map"), InventedPostcodes(), tmp_path / "no-page"
+        database,
+        Settings(),
+        collector,
+        MapStore(tmp_path / "map"),
+        InventedPostcodes(),
+        InventedKey(),
+        tmp_path / "no-page",
     )
     return TestClient(api, base_url="http://localhost:8765")
 
@@ -241,7 +247,13 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
         database, Sources({source.name: lambda: source}), clock, Registers(register, InventedBorders())
     )
     api = create_api(
-        database, Settings(), collector, MapStore(tmp_path / "map"), InventedPostcodes(), tmp_path / "no-page"
+        database,
+        Settings(),
+        collector,
+        MapStore(tmp_path / "map"),
+        InventedPostcodes(),
+        InventedKey(),
+        tmp_path / "no-page",
     )
     client = TestClient(api, base_url="http://localhost:8765")
     collector.collect_all({FIRST: DEFAULT_HOME_TYPES})

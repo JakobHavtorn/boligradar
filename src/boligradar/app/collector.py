@@ -149,6 +149,10 @@ class Collector:
         """
         self._add({area: wanted[area] for area in self.untried(wanted)})
 
+    def look_up(self) -> None:
+        """Look up the homes and borders that wait for a register."""
+        self._add({}, start=self._registers is not None)
+
     def untried(self, wanted: Wanted) -> list[Area]:
         """The areas that `collect_new` would collect."""
         results = self._runs.results()

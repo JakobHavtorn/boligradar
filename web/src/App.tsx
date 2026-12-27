@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { HomePage } from "./HomePage";
+import { KeyNotice } from "./KeyNotice";
 import { moveTo, TOP } from "./place";
 import { goTo, useRoute } from "./route";
 import { SearchPage } from "./SearchPage";
@@ -77,6 +78,7 @@ export function App() {
           Keyboard
         </button>
       </header>
+      <KeyNotice />
       {error && <Alert>{error.message}</Alert>}
       {searches?.length === 0 && (
         <main>
