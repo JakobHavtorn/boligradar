@@ -124,8 +124,9 @@ def test_a_changed_part_costs_only_its_own_facts(path, value, part, unreadable):
 def test_a_page_without_the_known_parts_says_so_for_every_fact():
     bare = {name: case()[name] for name in ("id", "address")}
     del bare["address"]["latitude"], bare["address"]["longitude"]
-    # The page never states the number of toilets, so nothing changed there.
-    assert read(listing_page(bare)).unreadable == {*ListingFields.model_fields, "text"} - {"toilets"}
+    # The floor is a part of the address. The page never states the toilets or the fee to an association.
+    expected = {*ListingFields.model_fields, "text"} - {"floor", "toilets", "association_fee"}
+    assert read(listing_page(bare)).unreadable == expected
 
 
 @pytest.mark.parametrize(
@@ -136,9 +137,10 @@ def test_a_page_without_the_known_parts_says_so_for_every_fact():
         '<script id="__NUXT_DATA__">{"data": 1}</script>',
         listing_page(name="case-9990004567"),
         listing_page(case(number="9990004567")),
-        listing_page(case(address__houseNumber="7B")),
-        listing_page(case(address__postalCode="8200")),
-        listing_page(case(address__road=MISSING)),
+        listing_page(case(address__full="Prøvevej 7B, 8000 Aarhus C")),
+        listing_page(case(address__full="Prøvevej 7A, 8200 Aarhus C", address__postalCode="8200")),
+        listing_page(case(address__full="Prøvevej 7A, 1. tv., 8000 Aarhus C")),
+        listing_page(case(address__full=MISSING)),
     ],
 )
 def test_a_page_that_does_not_show_this_home_is_rejected(page):
@@ -149,6 +151,28 @@ def test_a_page_that_does_not_show_this_home_is_rejected(page):
 @pytest.mark.parametrize("street", ["Prøvevej 7 A", "PRØVEVEJ 7a"])
 def test_the_same_address_can_be_written_in_another_way(street):
     assert read(listing_page(), ADDRESS.model_copy(update={"street": street})).fields.rooms == 7
+
+
+@pytest.mark.parametrize(
+    ("full", "street", "floor"),
+    [
+        ("Prøvevej 7A, 2. tv., 8000 Aarhus C", "Prøvevej 7A, 2. tv", 2),
+        # "address.floor" is empty for the ground floor. The site also writes extra dots and spaces.
+        ("Prøvevej 7A, st. th.., Landsby, 8000   Aarhus C", "Prøvevej 7 A, st. th", 0),
+    ],
+)
+def test_the_page_of_an_apartment_has_its_own_floor_and_door(full, street, floor):
+    page = listing_page(case(address__full=full, stats__hasElevator=True, propertyCategory="Condo"))
+    details = read(page, ADDRESS.model_copy(update={"street": street}))
+    assert (details.fields.floor, details.fields.has_lift, details.problems) == (floor, True, ())
+    for other in ("Prøvevej 7A, 2. th", "Prøvevej 7A, 1. tv"):
+        with pytest.raises(WrongPage):
+            read(page, ADDRESS.model_copy(update={"street": other}))
+
+
+def test_the_conditions_of_the_sale_are_a_part_of_the_text():
+    page = listing_page(case(salesPresentationOtherConditions="<p>Ejerforeningen har et fælleslån.</p>"))
+    assert read(page).text.endswith("Ejerforeningen har et fælleslån.")
 
 
 def test_the_sitemap_is_read_once_and_only_for_a_page():

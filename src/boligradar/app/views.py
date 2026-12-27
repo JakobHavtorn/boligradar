@@ -14,7 +14,7 @@ from boligradar.costs.financing import LoanTerms
 from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
-from boligradar.search.fields import FIELDS, Field, Group, Kind, Subject, Value
+from boligradar.search.fields import FIELDS, Answer, Field, Group, Kind, NotApplicable, Subject
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import OPERATORS, Op, Search
@@ -22,8 +22,11 @@ from boligradar.search.search import OPERATORS, Op, Search
 type PlainValue = bool | int | float | str | None
 
 
-def plain(value: Value | None) -> PlainValue:
-    return plain_number(value) if isinstance(value, Decimal) else value
+def plain(answer: Answer) -> PlainValue:
+    """None for an unknown value, and for one that does not apply. The page gets the names of the latter."""
+    if isinstance(answer, NotApplicable):
+        return None
+    return plain_number(answer) if isinstance(answer, Decimal) else answer
 
 
 class FieldView(BaseModel):
@@ -111,7 +114,9 @@ class HomeView(BaseModel):
     # Whether we have read the listing's own page. Until then, an unknown value can still be on it.
     is_read: bool
     unreadable: list[str]  # the unknown fields that stand in a part of that page that looks changed
-    values: dict[str, PlainValue]  # Every field of the registry. None means that it is unknown.
+    # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
+    values: dict[str, PlainValue]
+    not_applicable: list[str]  # the fields that a home of this type cannot have
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -126,9 +131,12 @@ class HomeView(BaseModel):
             unreadable=[
                 key
                 for key, field in FIELDS.items()
-                if values[key] is None and not home.unreadable.isdisjoint(field.facts)
+                if values[key] is None
+                and field.applies_to(home)
+                and not home.unreadable.isdisjoint(field.facts)
             ],
             values=values,
+            not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(home)],
         )
 
 
@@ -231,10 +239,11 @@ class DistributionView(BaseModel):
 class LimitView(BaseModel):
     ruled_out: int
     unknown: int
+    not_applicable: int
 
     @classmethod
     def of(cls, effect: LimitEffect) -> LimitView:
-        return cls(ruled_out=effect.ruled_out, unknown=effect.unknown)
+        return cls(**effect._asdict())
 
 
 class EvaluationView(BaseModel):

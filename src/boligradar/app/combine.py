@@ -19,7 +19,7 @@ from boligradar.app.database import Database
 from boligradar.app.event_store import add_change
 from boligradar.app.history import Change, ChangeKind
 from boligradar.app.home_store import MEMBERS, read_home
-from boligradar.model import ListingFields, Status
+from boligradar.model import HomeType, ListingFields, Status
 from boligradar.registers.street_address import StreetAddress
 
 # Sources learn of a sale at different times. After this time, a home for sale is a new case.
@@ -43,6 +43,8 @@ class Stored(NamedTuple):
     living_areas: frozenset[Decimal]
     first_seen: datetime
     sold: datetime | None  # when a source said so
+    # Whether the address tells this dwelling from all others. For an apartment, a house number is not enough.
+    names_dwelling: bool
 
     def was_sold_before(self, other: Stored) -> bool:
         return self.sold is not None and self.sold + _RESALE_AFTER < other.first_seen
@@ -56,15 +58,15 @@ def compare(one: Stored, other: Stored) -> Verdict:
         is_same_address = one.register_id == other.register_id
     else:
         is_same_address = one.written == other.written
-    if is_same_address:
+    is_offered = one.offered_by and other.offered_by
+    if is_same_address and one.names_dwelling and other.names_dwelling:
         # An index shows a home once. Two entries can be two dwellings with one house number.
         return Verdict.MAYBE if one.offered_by & other.offered_by else Verdict.SAME
-    is_offered = one.offered_by and other.offered_by
     return Verdict.MAYBE if is_offered and _may_be_same(one, other) else Verdict.DIFFERENT
 
 
 def _may_be_same(one: Stored, other: Stored) -> bool:
-    """Whether one address only says less than the other, such as no floor, and the living areas can agree."""
+    """Whether one address says no more than the other, such as no floor, and the living areas can agree."""
     if one.address is None or other.address is None or not one.address.may_be(other.address):
         return False
     areas = one.living_areas, other.living_areas
@@ -137,7 +139,7 @@ def _near(homes: list[Stored]) -> list[list[Stored]]:
 
 def _by_postcode(db: sqlite3.Connection) -> dict[str, list[Stored]]:
     rows = db.execute(
-        """SELECT homes.id, homes.street, homes.postcode, lookup.register_id FROM homes
+        """SELECT homes.id, homes.street, homes.postcode, homes.home_type, lookup.register_id FROM homes
         LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
             AND lookup.postcode = homes.postcode
         ORDER BY homes.id"""
@@ -160,17 +162,23 @@ def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
     address = StreetAddress.parse(row["street"], row["postcode"])
     areas = [ListingFields.model_validate_json(one["fields"]).living_area for one in listings]
     sold = [datetime.fromisoformat(one["updated"]) for one in listings if one["status"] == Status.SOLD]
+    is_in_building = row["home_type"] == HomeType.APARTMENT
+    has_floor, has_door = bool(address and address.floor), bool(address and address.door)
+    # Without a floor in the address, the register ID belongs to the house number that all apartments share.
+    register_id = None if is_in_building and not (has_floor or has_door) else row["register_id"]
     return Stored(
         id=row["id"],
         written=str(address.normalised) if address else "".join(row["street"].casefold().split()),
         address=address,
-        register_id=row["register_id"],
+        register_id=register_id,
         offered_by=frozenset(
             one["source"] for one in listings if one["in_index"] and one["status"] == Status.FOR_SALE
         ),
         living_areas=frozenset(area for area in areas if area is not None),
         first_seen=min(datetime.fromisoformat(one["first_seen"]) for one in listings),
         sold=max(sold, default=None),
+        # With a floor and no door, the register decides whether the address names one dwelling.
+        names_dwelling=not is_in_building or register_id is not None or (has_floor and has_door),
     )
 
 

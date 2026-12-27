@@ -7,10 +7,20 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
+from pydantic import BeforeValidator, StrictBool, model_validator
 from pydantic import Field as Constrained
-from pydantic import StrictBool, model_validator
 
-from boligradar.model import Area, AreaKind, Budget, Frozen, Home, HomeType, IfUnknown, Number
+from boligradar.model import (
+    DEFAULT_HOME_TYPES,
+    Area,
+    AreaKind,
+    Budget,
+    Frozen,
+    Home,
+    HomeType,
+    IfUnknown,
+    Number,
+)
 from boligradar.search.drawing import MOST_CORNERS, Shape, crosses_itself, is_inside
 from boligradar.search.fields import Field, Group, Kind
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -124,10 +134,18 @@ class Sort(Frozen):
     descending: bool = False
 
 
+def _named(home_types: object) -> object:
+    return home_types or DEFAULT_HOME_TYPES
+
+
+# Searches and files from before there were apartments can have an empty list. It meant all types then.
+HomeTypes = Annotated[frozenset[HomeType], BeforeValidator(_named)]
+
+
 class Search(Frozen):
     name: Annotated[str, Constrained(min_length=1, max_length=80)]
     regions: tuple[Region, ...] = ()  # empty means every home that we have collected
-    home_types: frozenset[HomeType] = frozenset()  # empty means all types
+    home_types: HomeTypes = DEFAULT_HOME_TYPES
     must: tuple[Limit, ...] = ()
     wishes: tuple[Wish, ...] = ()
     group_weights: Mapping[Group, Weight] = {}  # a group without a weight has the normal weight

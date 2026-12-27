@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import uvicorn
@@ -34,7 +35,7 @@ from boligradar.app.settings import (
 )
 from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.basemap.download import DownloadError, download_map
-from boligradar.model import Area, AreaKind
+from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.bifrost import Bifrost
 from boligradar.registers.borders import BorderRegister
@@ -61,6 +62,14 @@ def _parser() -> argparse.ArgumentParser:
     gather.add_argument(
         "--municipality", type=_municipality, action="append", dest="areas", help="name or official code"
     )
+    gather.add_argument(
+        "--type",
+        type=HomeType,
+        action="append",
+        choices=list(HomeType),
+        dest="home_types",
+        help="default: house and terraced_house",
+    )
     background = commands.add_parser("map", help="the background map on this computer")
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
     demo = commands.add_parser("demo", help="fill the database with invented homes, for development")
@@ -81,14 +90,21 @@ def _municipality(text: str) -> Area:
     raise argparse.ArgumentTypeError(f"{text} is not a municipality")
 
 
-def _collect(sources: Sources, areas: list[Area], database: Database, registers: Registers) -> int:
+def _collect(
+    sources: Sources,
+    areas: list[Area],
+    home_types: Iterable[HomeType],
+    database: Database,
+    registers: Registers,
+) -> int:
     """Collect each area from each source, and look up addresses and borders.
 
     Returns 1 when a source failed.
     """
     failed = False
+    wanted = [(area, frozenset(home_types)) for area in areas]
     try:
-        for source, area, result in collect_round(sources, areas, database, _show, stopped={}):
+        for source, area, result in collect_round(sources, wanted, database, _show, stopped={}):
             if isinstance(result, SourceError):
                 failed = True
                 print(f"\n{source} gave no usable answer: {result}", file=sys.stderr)
@@ -172,9 +188,10 @@ def main(arguments: list[str] | None = None) -> int:
             )
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
-            return _collect(_invented(options.count), DEMO_AREAS, database, invented_registers)
+            return _collect(_invented(options.count), DEMO_AREAS, HomeType, database, invented_registers)
         case "collect":
             if not options.areas:
                 parser.error("name at least one --postcode or --municipality")
-            return _collect(enabled_sources(settings), options.areas, database, registers)
+            home_types = options.home_types or DEFAULT_HOME_TYPES
+            return _collect(enabled_sources(settings), options.areas, home_types, database, registers)
     return 0

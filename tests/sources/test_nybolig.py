@@ -14,6 +14,7 @@ from boligradar.sources.nybolig import Nybolig
 ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
 VILLAS = "/sitemaps/nybolig/cases-villa.xml"
 TERRACED = "/sitemaps/nybolig/cases-terracedhouse.xml"
+APARTMENTS = ["/sitemaps/nybolig/cases-condo.xml", "/sitemaps/nybolig/cases-villaapartment.xml"]
 
 
 def read(page, address=ADDRESS):
@@ -29,6 +30,7 @@ class FakeClient:
 
     def __init__(self):
         self.pages = {VILLAS: sitemap(LINK), TERRACED: sitemap(LINK + "9"), LINK: listing_page()}
+        self.pages |= {path: sitemap(LINK + "9") for path in APARTMENTS}
         self.asked = []
 
     def get(self, path):
@@ -167,6 +169,19 @@ def test_a_page_that_does_not_show_this_home_is_rejected(page):
         read(page)
 
 
+def test_the_page_of_an_apartment_gives_its_floor_and_needs_no_plot():
+    rows = {label: value for label, value in HOME.items() if not label.startswith("Grundst")}
+    page = listing_page(
+        home=rows | {"Etage": "2. sal", "Altan": "Ja"},
+        data=linked(**{"@type": "Apartment", "name": "Prøvevej 7A, 2. th., 8000 Aarhus C"}),
+    )
+    details = read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7 A, 2. th"}))
+    assert (details.fields.floor, details.fields.plot_size, details.problems) == (2, None, ())
+    # The street in the data has no door, so only the name tells the neighbour apart.
+    with pytest.raises(WrongPage):
+        read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7A, 2. tv"}))
+
+
 def test_only_the_sitemap_of_the_home_type_is_read():
     client = FakeClient()
     agent = Nybolig(client)
@@ -175,6 +190,9 @@ def test_only_the_sitemap_of_the_home_type_is_read():
     assert client.asked == [VILLAS, LINK]
     assert agent.read(ref(kind="Rækkehus")) is None
     assert client.asked == [VILLAS, LINK, TERRACED]
+    # Apartments in villas have a file of their own. The file of the cooperative homes is never read.
+    assert agent.read(ref(kind="Lejlighed")) is None
+    assert client.asked == [VILLAS, LINK, TERRACED, *APARTMENTS]
 
 
 @pytest.mark.parametrize("home_type", HomeType)

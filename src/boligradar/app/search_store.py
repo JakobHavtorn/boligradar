@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from boligradar.app.database import Database
-from boligradar.model import Area
+from boligradar.model import Area, HomeType
 from boligradar.search.search import Search
 
 
@@ -16,9 +16,14 @@ class SearchStore:
             rows = db.execute("SELECT id, body FROM searches ORDER BY id").fetchall()
         return {row["id"]: Search.model_validate_json(row["body"]) for row in rows}
 
-    def areas(self) -> list[Area]:
-        """The areas of all searches, each one once, in a fixed order."""
-        return sorted({area for search in self.all().values() for area in search.areas}, key=str)
+    def wanted(self) -> dict[Area, frozenset[HomeType]]:
+        """What all searches together need: each area once, in a fixed order, with the types that any search
+        there asks for."""
+        found: dict[Area, frozenset[HomeType]] = {}
+        for search in self.all().values():
+            for area in search.areas:
+                found[area] = found.get(area, frozenset()) | search.home_types
+        return dict(sorted(found.items(), key=lambda one: str(one[0])))
 
     def bordered_areas(self) -> list[Area]:
         """The areas whose own borders show on the map. A drawn region shows its drawing instead."""

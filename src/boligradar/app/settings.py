@@ -59,7 +59,13 @@ enabled = true
 house_per_m2 = {maintenance.house_per_m2}
 # Lower than a house, because a terraced house shares its walls. This is our assumption.
 terraced_house_per_m2 = {maintenance.terraced_house_per_m2}
-# After this many years, each year of age adds to the rate, up to a maximum. Our assumption too.
+# The inside of an apartment. The association pays for the building through its fee, which is a part of the
+# owner cost. The rate is what Bolius sets aside per m² for the inside of a home, in a text of October 2022:
+# https://www.bolius.dk/hvad-kan-bedst-betale-sig-eje-leje-eller-andel-94674
+# Bolius also counts 7,500 kr. per year for a new kitchen and bathroom, and 125 kr. per m² for large projects
+# that the fee does not cover, such as a new roof. We leave out both. This is our assumption.
+apartment_per_m2 = {maintenance.apartment_per_m2}
+# For houses: after this many years, each year of age adds to the rate, up to a maximum. Our assumption too.
 new_for_years = {maintenance.new_for_years}
 per_year_of_age = {maintenance.per_year_of_age}
 most_for_age = {maintenance.most_for_age}

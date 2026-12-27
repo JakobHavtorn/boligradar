@@ -27,7 +27,7 @@ def test_evaluating_gives_the_homes_and_what_each_limit_does(client, save):
     assert result["order"] == [1]
     assert result["rows"][0]["values"]["price"] == 2_000_000
     assert result["rows"][0]["unknown"] == ["Rooms"]
-    assert result["limits"][0] == {"ruled_out": 1, "unknown": 0}
+    assert result["limits"][0] == {"ruled_out": 1, "unknown": 0, "not_applicable": 0}
     assert sum(result["distributions"]["price"]["counts"]) == 2
 
 

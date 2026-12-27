@@ -17,7 +17,14 @@ from boligradar.app.rating_store import RatingStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.source_list import Sources
-from boligradar.model import Address, ListingFields, RegisteredAddress, Status
+from boligradar.model import (
+    DEFAULT_HOME_TYPES,
+    Address,
+    HomeType,
+    ListingFields,
+    RegisteredAddress,
+    Status,
+)
 from boligradar.registers.base import Found
 from boligradar.search.search import Region, Search
 from boligradar.sources.base import AreaNotCovered, SourceBlocked, SourceError
@@ -50,7 +57,9 @@ class World:
         """Collect from these indexes. The others are switched off."""
         self.now += timedelta(days=1)
         sources = Sources({index.name: lambda index=index: index for index in indexes or (self.a, self.b)})
-        found = collect_round(sources, [AREA], self.database, lambda _: None, {}, self.clock)
+        found = collect_round(
+            sources, [(AREA, frozenset(HomeType))], self.database, lambda _: None, {}, self.clock
+        )
         return [one.result for one in found]
 
     def events(self, after=0):
@@ -313,7 +322,11 @@ def test_an_area_that_one_index_does_not_cover_stops_nothing(world):
     world.a.homes, world.b.homes = [AreaNotCovered("no such postcode")], [entry("b", 1)]
     stopped: dict[str, SourceError] = {}
     sources = Sources({"a": lambda: world.a, "b": lambda: world.b})
-    list(collect_round(sources, [AREA], world.database, lambda _: None, stopped, world.clock))
+    list(
+        collect_round(
+            sources, [(AREA, frozenset(HomeType))], world.database, lambda _: None, stopped, world.clock
+        )
+    )
     assert (stopped, len(world.homes.all())) == ({}, 1)
     result = RunStore(world.database).results()["a", AREA]
     assert (result.complete, result.message) == (False, "no such postcode")
@@ -419,6 +432,6 @@ def test_homes_are_combined_after_the_register_has_answered(database):
     a, b = Index("a", entry("a", 1, "Prøvevej 1")), Index("b", entry("b", 1, "Prøvegade 1"))
     sources = Sources({"a": lambda: a, "b": lambda: b})
     collector = Collector(database, sources, registers=Registers(Register(), Borders()))
-    collector.collect_all([AREA])
+    collector.collect_all({AREA: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert len(HomeStore(database).all()) == 1

@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from tests.homes import carport, garage
 from tests.sources.danbolig_pages import (
+    FACTS,
     PROMOTION,
     URL,
     entry,
@@ -67,7 +68,7 @@ def test_only_types_that_we_know_are_kept_but_all_are_counted():
     page = parse_search(
         results(
             entry(1),
-            entry(2, type="Lejlighed"),
+            entry(2, type="Sommerhus"),
             entry(3, type="Rækkehus"),
             entry(4, type="Villa / Fritidsbolig"),
         )
@@ -78,6 +79,22 @@ def test_only_types_that_we_know_are_kept_but_all_are_counted():
         HomeType.HOUSE,
     ]
     assert page.shown == 4
+
+
+@pytest.mark.parametrize("kind", ["Lejlighed", "Villalejlighed", "Villalejlighed / Lejlighed"])
+@pytest.mark.parametrize(
+    ("street", "floor"),
+    [("Prøvevej 7A, 2. tv.", 2), ("Prøvevej 7 A, st. 12", 0), ("Prøvevej 7, kl.", -1), ("Prøvevej 7", None)],
+)
+def test_an_apartment_has_the_floor_of_its_address(kind, street, floor):
+    [home] = parse_search(results(entry(1, type=kind, address=street))).homes
+    assert (home.home_type, home.address.street, home.fields.floor) == (HomeType.APARTMENT, street, floor)
+
+
+@pytest.mark.parametrize("kind", ["Andelsbolig", "Andelsbolig / Lejlighed", "Lejlighed / Andelsbolig"])
+def test_a_cooperative_home_is_never_an_apartment(kind):
+    page = parse_search(results(entry(1, type=kind)))
+    assert (page.homes, page.shown) == ([], 1)
 
 
 def test_values_that_say_nothing_are_not_stated():
@@ -101,6 +118,18 @@ def test_the_listing_page_gives_the_details():
     assert (fields.build_year, fields.energy_label, fields.posted) == (1937, "D", date(2026, 12, 8))
     assert (fields.latitude, fields.longitude) == (56.15, 10.2)
     assert details.text == "Et dejligt hus.\n\nMed garage & have."
+
+
+@pytest.mark.parametrize(
+    ("facilities", "has_lift"), [(["Altan", "Elevator"], True), (["Altan"], None), ([], None)]
+)
+def test_the_page_of_an_apartment_gives_its_floor_and_names_a_lift(facilities, has_lift):
+    facts = FACTS | {"Type": "Lejlighed", "Etage": "3.", "Ombygget": "1983"}
+    details = read(listing_page(facts=facts, facilities=facilities))
+    fields = details.fields
+    # A lift that the page does not name is unknown, and not a "no".
+    assert (fields.floor, fields.has_lift, fields.rebuilt_year) == (3, has_lift, 1983)
+    assert details.problems == ()
 
 
 def test_a_missing_row_is_not_stated():
@@ -172,8 +201,8 @@ def test_a_part_that_the_page_leaves_out_is_not_a_problem():
 
 def test_each_fact_of_a_part_is_a_listing_field():
     details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
-    # The page never states a year of rebuilding, so nothing changed there.
-    assert details.unreadable == {*ListingFields.model_fields, "text"} - {"rebuilt_year"}
+    # The page never states the fee to an association on its own, so nothing changed there.
+    assert details.unreadable == {*ListingFields.model_fields, "text"} - {"association_fee"}
 
 
 @pytest.mark.parametrize(

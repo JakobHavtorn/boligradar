@@ -17,6 +17,7 @@ ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
 SITEMAPS = {
     HomeType.HOUSE: "/sitemaps/estate/cases-villa.xml",
     HomeType.TERRACED_HOUSE: "/sitemaps/estate/cases-terracedhouse.xml",
+    HomeType.APARTMENT: "/sitemaps/estate/cases-condo.xml",
 }
 
 

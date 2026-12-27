@@ -17,6 +17,7 @@ class MaintenanceRates(Frozen):
 
     house_per_m2: Decimal = Decimal(90)
     terraced_house_per_m2: Decimal = Decimal(70)
+    apartment_per_m2: Decimal = Decimal("59.25")  # the inside only, because the association pays for the rest
     new_for_years: int = 10
     per_year_of_age: Decimal = Decimal(1)
     most_for_age: Decimal = Decimal(80)
@@ -61,11 +62,15 @@ def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:
     rate, kind = {
         HomeType.HOUSE: (rates.house_per_m2, "a house"),
         HomeType.TERRACED_HOUSE: (rates.terraced_house_per_m2, "a terraced house"),
+        HomeType.APARTMENT: (rates.apartment_per_m2, "the inside of an apartment"),
     }[home.home_type]
     return Line("Upkeep", rate * area, f"{rate} kr. per m² for {kind} of {area} m²")
 
 
 def age(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing | None:
+    """The owner of an apartment does not pay for the age of the building alone, so it adds nothing there."""
+    if home.home_type is HomeType.APARTMENT:
+        return None
     area, built = home.fields.living_area, home.fields.build_year
     if area is None:
         return Missing("living_area")

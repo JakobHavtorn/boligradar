@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.settings import Settings
+from boligradar.costs.association import Remark, association_remarks
 from boligradar.costs.financing import Financing, finance
 from boligradar.costs.maintenance import Maintenance, estimate_maintenance
 from boligradar.costs.monthly import MonthlyCost, monthly_cost
@@ -21,6 +22,7 @@ class Costs(NamedTuple):
     financing: Financing | None  # None when the price is unknown
     maintenance: Maintenance
     monthly: MonthlyCost
+    remarks: list[Remark]  # about the association of an apartment
 
 
 def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Costs:
@@ -29,7 +31,8 @@ def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Cos
     financing = None if price is None else finance(price, budget.cash or Decimal(0), terms, settings.purchase)
     maintenance = estimate_maintenance(home, settings.maintenance, today.year)
     payment = financing.payment if financing else None
-    return Costs(financing, maintenance, monthly_cost(payment, home.fields.owner_cost, maintenance.monthly))
+    monthly = monthly_cost(payment, home.fields.owner_cost, maintenance.monthly)
+    return Costs(financing, maintenance, monthly, association_remarks(home))
 
 
 def assess(

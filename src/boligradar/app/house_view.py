@@ -13,7 +13,7 @@ from boligradar.app.history import Change, PricePoint, Snapshot, price_history, 
 from boligradar.app.note_store import Notes
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.monthly import NOT_COUNTED
-from boligradar.model import Home, Listing, ParkingKind, Position, Status
+from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
@@ -75,6 +75,14 @@ class MaintenanceLineView(BaseModel):
     reason: str
 
 
+class RemarkView(BaseModel):
+    """What no amount can say about the costs of an apartment."""
+
+    label: str
+    text: str
+    quotes: list[str]
+
+
 class CostsView(BaseModel):
     """What a home costs with the budget of one search. Amounts are in kr."""
 
@@ -83,6 +91,7 @@ class CostsView(BaseModel):
     monthly_known: float
     monthly_missing: list[str]
     not_counted: list[str]
+    remarks: list[RemarkView]
     maintenance: list[MaintenanceLineView]
     maintenance_missing: list[str]  # the fields that we did not know
     loan: float | None
@@ -107,6 +116,9 @@ class CostsView(BaseModel):
             monthly_known=float(monthly.known),
             monthly_missing=monthly.missing,
             not_counted=list(NOT_COUNTED),
+            remarks=[
+                RemarkView(label=one.label, text=one.text, quotes=list(one.quotes)) for one in costs.remarks
+            ],
             maintenance=[
                 MaintenanceLineView(label=line.label, yearly=float(line.yearly), reason=line.reason)
                 for line in costs.maintenance.lines
@@ -224,6 +236,7 @@ class AddressView(BaseModel):
     state: Literal["found", "not_found", "not_looked_up"]
     looked_up: datetime | None
     municipality: str | None
+    is_whole_building: bool  # The listing of an apartment names no floor, so this is its house number only.
     register_name: str
     credit: str
     position: Position | None
@@ -236,6 +249,7 @@ class AddressView(BaseModel):
             state="found" if found else "not_found" if lookup else "not_looked_up",
             looked_up=lookup.looked_up if lookup else None,
             municipality=MUNICIPALITIES.get(found.municipality, found.municipality) if found else None,
+            is_whole_building=home.home_type is HomeType.APARTMENT and home.fields.floor is None,
             register_name=AddressRegister.name,
             credit=AddressRegister.credit,
             position=home.position,
@@ -259,7 +273,7 @@ def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str
     found = {}
     for key, field in FIELDS.items():
         read = field.stated
-        if read is None or (value := read(home.fields)) is None:
+        if read is None or not field.applies_to(home) or (value := read(home.fields)) is None:
             continue
         views: list[StatedView] = []
         for listing in home.ranked:

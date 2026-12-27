@@ -232,9 +232,15 @@ class HomeStore:
         )
 
     def mark_gone(
-        self, source: str, area: Area, seen: set[str], at: datetime, switched_on: Collection[str]
+        self,
+        source: str,
+        area: Area,
+        home_types: Collection[HomeType],
+        seen: set[str],
+        at: datetime,
+        switched_on: Collection[str],
     ) -> int:
-        """Mark the listings in this area that the source no longer shows.
+        """Mark the listings of these types in this area that the source no longer shows.
 
         An index that is switched off cannot say that a home is still for sale. Its last word ends when an
         index that is on has shown the home too, and none of them shows it now. Returns how many homes no
@@ -242,10 +248,13 @@ class HomeStore:
         """
         with self._database.connect() as db:
             rows = db.execute(
-                """SELECT listings.id, external_id, status, coalesce(same_as, homes.id) AS first_id
+                f"""SELECT listings.id, external_id, status, coalesce(same_as, homes.id) AS first_id
                 FROM listings JOIN listing_areas ON listing_id = listings.id JOIN homes ON homes.id = home_id
-                WHERE source = ? AND area = ?""",
-                (source, str(area)),
+                WHERE source = ? AND area = ?
+                    -- The type that this source gives. Another source can give the same home another one.
+                    AND coalesce(json_extract(place, '$[3]'), home_type)
+                        IN ({", ".join("?" * len(home_types))})""",
+                (source, str(area), *home_types),
             ).fetchall()
             missing = [row for row in rows if row["external_id"] not in seen]
             ended = [(row["id"], row["first_id"]) for row in missing if row["status"] == Status.FOR_SALE]

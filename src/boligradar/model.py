@@ -33,6 +33,12 @@ class IfUnknown(StrEnum):
 class HomeType(StrEnum):
     HOUSE = "house"
     TERRACED_HOUSE = "terraced_house"
+    # An ownership apartment (ejerlejlighed), also one in a villa. A cooperative home is another type.
+    APARTMENT = "apartment"
+
+
+# The types of a search that names none. A new type never joins a search by itself.
+DEFAULT_HOME_TYPES = frozenset({HomeType.HOUSE, HomeType.TERRACED_HOUSE})
 
 
 class Status(StrEnum):
@@ -119,12 +125,17 @@ class ListingFields(Frozen):
 
     price: Decimal | None = None
     owner_cost: Decimal | None = None  # Ejerudgift per month: property taxes, insurance and fixed fees.
+    # The fee to the association per month (fællesudgifter), when the source states it on its own. The owner
+    # cost includes it by law, so it is never added to that.
+    association_fee: Decimal | None = None
     living_area: Decimal | None = None
-    plot_size: Decimal | None = None
+    plot_size: Decimal | None = None  # For an apartment, sources give the plot of the whole building.
     rooms: int | None = None
     bathrooms: int | None = None
     toilets: int | None = None
-    floors: int | None = None
+    floors: int | None = None  # For an apartment, sources often give the floors of the whole building.
+    floor: int | None = None  # The floor that an apartment is on. 0 is the ground floor, and -1 the basement.
+    has_lift: bool | None = None
     build_year: int | None = None
     # The last year of a rebuilding or an extension. It does not say what was done. None is not "never".
     rebuilt_year: int | None = None

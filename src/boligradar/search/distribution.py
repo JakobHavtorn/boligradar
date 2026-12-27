@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import NamedTuple
 
-from boligradar.search.fields import Field, Kind, Value
+from boligradar.search.fields import Answer, Field, Kind, Value, is_known
 
 BARS = 32
 _OUTLIERS = 0.02
@@ -21,9 +21,10 @@ class Distribution(NamedTuple):
     high: Decimal = Decimal(0)
 
 
-def distribution(field: Field, values: Sequence[Value | None]) -> Distribution:
-    known = [value for value in values if value is not None]
-    unknown = len(values) - len(known)
+def distribution(field: Field, answers: Sequence[Answer]) -> Distribution:
+    """Homes that the field does not apply to are in no bar, and not among the unknown ones."""
+    known = [answer for answer in answers if is_known(answer)]
+    unknown = answers.count(None)
     if field.kind is not Kind.NUMBER:
         counts = Counter(known)
         options: Sequence[Value] = (False, True) if field.kind is Kind.YES_NO else field.options

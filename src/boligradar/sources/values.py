@@ -12,6 +12,8 @@ from selectolax.lexbor import LexborHTMLParser
 # What Python raises when a value has another form than we expect, such as a text in place of a number.
 UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
+_FLOOR = re.compile(r"(st|kld?|\d{1,2})\b", re.IGNORECASE)
+_NAMED_FLOORS = {"st": 0, "kl": -1, "kld": -1}
 
 
 def positive(value: Decimal) -> Decimal | None:
@@ -37,6 +39,34 @@ def plain_text(source: str | None) -> str | None:
     with_lines = re.sub(r"<br\s*/?>|</(p|div|li)>", "\n", source)
     text = LexborHTMLParser(with_lines).text().replace("\xa0", " ")
     return re.sub(r"\n{3,}", "\n\n", text).strip() or None
+
+
+def floor_number(text: str | None) -> int | None:
+    """The number of a floor, such as "st.", "3." or "1. sal". The ground floor is 0, and the basement -1."""
+    match = _FLOOR.match((text or "").strip())
+    if match is None:
+        return None
+    name = match[1].lower()
+    return _NAMED_FLOORS[name] if name in _NAMED_FLOORS else int(name)
+
+
+def floor_in(street: str) -> int | None:
+    """The floor in an address such as "Prøvevej 7, 2. tv.". None when the address names no floor."""
+    floors = (floor_number(part) for part in street.split(",")[1:])
+    return next((floor for floor in floors if floor is not None), None)
+
+
+def street_in(full: str, postcode: str, city: str) -> str | None:
+    """The street, number, floor and door in a text such as "Prøvevej 7, 2. tv., Landsby, 8000 Aarhus C".
+
+    It leaves out the name of the village, because other sources do. None when the text has another end.
+    """
+    text = " ".join(full.split())
+    end = f", {postcode} {' '.join(city.split())}"
+    if not text.endswith(end):
+        return None
+    first, *rest = text.removesuffix(end).split(", ")
+    return ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
 
 
 def is_same_street(one: str, other: str) -> bool:

@@ -9,11 +9,30 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from enum import StrEnum
+from enum import Enum, StrEnum
+from typing import TypeIs
 
-from boligradar.model import Home, ListingFields, ParkingKind
+from boligradar.model import Home, HomeType, ListingFields, ParkingKind
 
 type Value = Decimal | str | bool
+
+
+class NotApplicable(Enum):
+    """The third answer beside a known and an unknown value: the home cannot have one, as with a plot for an
+    apartment. It is not missing, so no limit, score or count treats it as unknown."""
+
+    NOT_APPLICABLE = "not applicable"
+
+
+NOT_APPLICABLE = NotApplicable.NOT_APPLICABLE
+
+type Answer = Value | NotApplicable | None  # None means that the value is unknown.
+
+
+def is_known(answer: Answer) -> TypeIs[Value]:
+    return answer is not None and answer is not NOT_APPLICABLE
+
+
 type Stated = Callable[[ListingFields], Value | None]
 
 
@@ -47,7 +66,7 @@ class Field:
     label: str
     kind: Kind
     group: Group
-    read: Callable[[Subject], Value | None]  # The value for one home. None means that it is unknown.
+    value: Callable[[Subject], Value | None]  # The value for a home of one of `home_types`.
     unit: str = ""
     step: Decimal = Decimal(1)
     # The least range that a chart of a number shows, also when we have no homes yet.
@@ -58,12 +77,19 @@ class Field:
     stated: Stated | None = None
     facts: tuple[str, ...] = ()  # the names of the listing fields that `read` uses directly
     needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
+    home_types: frozenset[HomeType] = frozenset(HomeType)  # the types that can have a value
+
+    def applies_to(self, home: Home) -> bool:
+        return home.home_type in self.home_types
+
+    def read(self, subject: Subject) -> Answer:
+        return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
 
 
 def _stored(name: str) -> Stated:
     def read(fields: ListingFields) -> Value | None:
         value = getattr(fields, name)
-        return Decimal(value) if isinstance(value, int) else value
+        return Decimal(value) if isinstance(value, int) and not isinstance(value, bool) else value
 
     return read
 
@@ -104,6 +130,7 @@ def _number(
     needs: tuple[str, ...] = (),
     stated: Stated | None = None,
     facts: tuple[str, ...] = (),
+    home_types: frozenset[HomeType] = frozenset(HomeType),
 ) -> Field:
     """A number that a listing states, by default under the same key. An estimate is calculated instead."""
     if read is None and is_estimate:
@@ -124,9 +151,12 @@ def _number(
         stated=stated,
         facts=facts,
         needs=needs,
+        home_types=home_types,
     )
 
 
+_WITH_PLOT = frozenset({HomeType.HOUSE, HomeType.TERRACED_HOUSE})
+_IN_BUILDING = frozenset({HomeType.APARTMENT})
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
 
 FIELDS: dict[str, Field] = {
@@ -144,6 +174,15 @@ FIELDS: dict[str, Field] = {
             needs=("price", "living_area"),
         ),
         _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
+        _number(
+            "association_fee",
+            "Of that, fee to the association",
+            Group.COSTS,
+            "kr./month",
+            (0, 5_000),
+            100,
+            home_types=_IN_BUILDING,
+        ),
         _number(
             "monthly_cost",
             "Monthly cost without heating",
@@ -178,11 +217,22 @@ FIELDS: dict[str, Field] = {
             facts=("posted",),
         ),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),
-        _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50),
+        _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50, home_types=_WITH_PLOT),
         _number("rooms", "Rooms", Group.HOME, "", (1, 10)),
         _number("bathrooms", "Bathrooms", Group.HOME, "", (0, 4)),
         _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
-        _number("floors", "Floors", Group.HOME, "", (1, 4)),
+        _number("floors", "Floors", Group.HOME, "", (1, 4), home_types=_WITH_PLOT),
+        _number("floor", "On floor (0 is the ground)", Group.HOME, "", (0, 6), home_types=_IN_BUILDING),
+        Field(
+            "has_lift",
+            "Lift",
+            Kind.YES_NO,
+            Group.HOME,
+            _from_listing(_stored("has_lift")),
+            stated=_stored("has_lift"),
+            facts=("has_lift",),
+            home_types=_IN_BUILDING,
+        ),
         _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
         *(
             _number(

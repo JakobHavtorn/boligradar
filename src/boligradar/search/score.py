@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import NamedTuple
 
-from boligradar.search.fields import Field, Group, Value
+from boligradar.search.fields import Answer, Field, Group, NotApplicable, Value
 from boligradar.search.search import Op, Search, Wish
 
 
@@ -24,7 +24,7 @@ class Part(NamedTuple):
 
 
 class Score(NamedTuple):
-    parts: list[Part]
+    parts: list[Part]  # one for each wish that applies to the home
 
     @property
     def value(self) -> float | None:
@@ -39,12 +39,11 @@ class Score(NamedTuple):
         return sum(part.share if part.fulfilment is None else part.points for part in self.parts)
 
 
-def shares(search: Search, fields: Mapping[str, Field]) -> list[float]:
-    """The share of each wish in `search.scored_wishes`. Together they are 1.
+def _shares(search: Search, wishes: Sequence[Wish], fields: Mapping[str, Field]) -> list[float]:
+    """The share of each wish. Together they are 1.
 
     Only groups with wishes count, and a wish shares its group's part with the other wishes there.
     """
-    wishes = search.scored_wishes
     groups = [fields[wish.field].group for wish in wishes]
     in_group = {
         group: sum(wish.weight for wish, own in zip(wishes, groups, strict=True) if own is group)
@@ -57,17 +56,24 @@ def shares(search: Search, fields: Mapping[str, Field]) -> list[float]:
     ]
 
 
-def score(
-    search: Search, wish_shares: Sequence[float], values: Sequence[Value | None], fields: Mapping[str, Field]
-) -> Score | None:
-    """The score from the value of each scored wish. None for a search without wishes."""
-    wishes = search.scored_wishes
-    if not wishes:
+def score(search: Search, answers: Sequence[Answer], fields: Mapping[str, Field]) -> Score | None:
+    """The score from the answer to each scored wish.
+
+    A wish that does not apply to the home has no share, and the others share all points. So an apartment can
+    reach 100 without a plot. None when no wish applies, as in a search without wishes.
+    """
+    applying = [
+        (wish, answer)
+        for wish, answer in zip(search.scored_wishes, answers, strict=True)
+        if not isinstance(answer, NotApplicable)
+    ]
+    if not applying:
         return None
+    shares = _shares(search, [wish for wish, _ in applying], fields)
     return Score(
         [
             Part(wish, fields[wish.field].group, share, None if value is None else fulfilment(wish, value))
-            for wish, share, value in zip(wishes, wish_shares, values, strict=True)
+            for (wish, value), share in zip(applying, shares, strict=True)
         ]
     )
 

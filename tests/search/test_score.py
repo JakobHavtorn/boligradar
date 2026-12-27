@@ -4,9 +4,10 @@ import pytest
 from pydantic import ValidationError
 from tests.homes import ids, subject
 
+from boligradar.model import HomeType
 from boligradar.search.evaluate import evaluate, score_of
-from boligradar.search.fields import FIELDS, Group
-from boligradar.search.score import fulfilment, shares
+from boligradar.search.fields import Group
+from boligradar.search.score import fulfilment
 from boligradar.search.search import Op, Search, Sort, Wish
 
 AREA = Wish(field="living_area", ideal=180, worst=100, weight=3)
@@ -60,6 +61,10 @@ def test_yes_no_and_category_wishes(wish, value, expected):
     assert fulfilment(wish, value) == expected
 
 
+def shares(one, **home):
+    return [part.share for part in score_of(one, subject(**home)).parts]
+
+
 @pytest.mark.parametrize(
     "one",
     [
@@ -70,12 +75,12 @@ def test_yes_no_and_category_wishes(wish, value, expected):
     ],
 )
 def test_the_shares_add_up_to_one(one):
-    assert sum(shares(one, FIELDS)) == pytest.approx(1)
+    assert sum(shares(one)) == pytest.approx(1)
 
 
 def test_groups_and_wishes_have_their_own_weights():
     one = search(AREA, PLOT, PRICE, group_weights={"home": 1, "costs": 3})
-    assert shares(one, FIELDS) == pytest.approx([0.25 * 3 / 4, 0.25 * 1 / 4, 0.75])
+    assert shares(one) == pytest.approx([0.25 * 3 / 4, 0.25 * 1 / 4, 0.75])
 
 
 def test_an_unknown_wish_counts_as_nothing_but_shows_what_is_possible():
@@ -84,6 +89,23 @@ def test_an_unknown_wish_counts_as_nothing_but_shows_what_is_possible():
     assert score.value == pytest.approx(0.25)
     assert score.best == pytest.approx(0.75)
     assert [part.group for part in score.parts] == [Group.HOME, Group.COSTS]
+
+
+def test_a_wish_that_does_not_apply_leaves_its_points_to_the_others():
+    one = search(AREA, PLOT, PRICE, group_weights={"home": 1, "costs": 3})
+    apartment = {"home_type": HomeType.APARTMENT, "living_area": 180, "price": 2_000_000}
+    assert shares(one, **apartment) == pytest.approx([0.25, 0.75])
+    score = score_of(one, subject(**apartment, plot_size=5_000))
+    assert (score.value, score.best) == (pytest.approx(1), pytest.approx(1))
+    # A house whose plot is unknown can still gain those points.
+    unknown_plot = score_of(one, subject(living_area=180, price=2_000_000))
+    assert unknown_plot.value < unknown_plot.best
+
+
+def test_a_group_whose_wishes_do_not_apply_has_no_part_of_the_score():
+    one = search(PLOT, PRICE, group_weights={"home": 5, "costs": 1})
+    assert shares(one, home_type=HomeType.APARTMENT) == pytest.approx([1])
+    assert score_of(search(PLOT), subject(home_type=HomeType.APARTMENT)) is None
 
 
 def test_little_knowledge_never_beats_a_known_good_home():

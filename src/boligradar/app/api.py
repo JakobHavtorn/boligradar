@@ -73,7 +73,7 @@ def create_api(
 
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
-        collector.collect_due(searches.areas())
+        collector.collect_due(searches.wanted())
         yield
 
     api = FastAPI(

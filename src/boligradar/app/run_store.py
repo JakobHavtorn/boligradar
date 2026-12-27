@@ -2,29 +2,34 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import NamedTuple
 
 from boligradar.app.database import Database
-from boligradar.model import Area
+from boligradar.model import Area, HomeType
+
+# What the searches need: the home types to collect in each area.
+type Wanted = Mapping[Area, frozenset[HomeType]]
 
 
 class RunResult(NamedTuple):
+    home_types: frozenset[HomeType]  # what the run asked for
     complete: bool
     message: str | None  # the error, or a warning about a complete run
-    last_complete: datetime | None  # the end of the last complete run, which can be an earlier one
+    # The end of the last complete run for the same home types, which can be an earlier one.
+    last_complete: datetime | None
 
 
 class RunStore:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def start(self, source: str, area: Area, at: datetime) -> int:
+    def start(self, source: str, area: Area, home_types: Iterable[HomeType], at: datetime) -> int:
         with self._database.connect() as db:
             run_id = db.execute(
-                "INSERT INTO runs (source, area, started) VALUES (?, ?, ?)",
-                (source, str(area), at.isoformat()),
+                "INSERT INTO runs (source, area, home_types, started) VALUES (?, ?, ?, ?)",
+                (source, str(area), _joined(home_types), at.isoformat()),
             ).lastrowid
         assert run_id is not None
         return run_id
@@ -54,9 +59,10 @@ class RunStore:
         """The result of the last finished run for each source and area."""
         with self._database.connect() as db:
             rows = db.execute(
-                """SELECT source, area, message, complete,
+                """SELECT source, area, home_types, message, complete,
                     (SELECT max(finished) FROM runs AS earlier
-                     WHERE earlier.source = runs.source AND earlier.area = runs.area AND earlier.complete)
+                     WHERE earlier.source = runs.source AND earlier.area = runs.area
+                         AND earlier.home_types = runs.home_types AND earlier.complete)
                     AS last_complete
                 FROM runs WHERE id IN
                     (SELECT max(id) FROM runs WHERE finished IS NOT NULL GROUP BY source, area)
@@ -64,6 +70,7 @@ class RunStore:
             ).fetchall()
         return {
             (row["source"], Area.parse(row["area"])): RunResult(
+                frozenset(HomeType(name) for name in row["home_types"].split(",")),
                 bool(row["complete"]),
                 row["message"],
                 datetime.fromisoformat(row["last_complete"]) if row["last_complete"] else None,
@@ -81,22 +88,27 @@ class RunStore:
                 [(one, at.isoformat()) for one in sources if one not in known],
             )
 
-    def is_first_run(self, source: str, area: Area) -> bool:
-        """Whether no run for this area was complete since the index was last switched on."""
+    def is_first_run(self, source: str, area: Area, home_type: HomeType) -> bool:
+        """Whether no run for this type and area was complete since the index was last switched on."""
         with self._database.connect() as db:
             return not db.execute(
                 """SELECT EXISTS (SELECT 1 FROM runs WHERE source = ? AND area = ? AND complete
+                    AND instr(',' || home_types || ',', ',' || ? || ',')
                     AND started >= coalesce(
                         (SELECT on_since FROM indexes WHERE indexes.source = runs.source), ''))""",
-                (source, str(area)),
+                (source, str(area), home_type),
             ).fetchone()[0]
 
-    def last_found(self, source: str, area: Area) -> int | None:
-        """How many homes the last complete result list had."""
+    def last_found(self, source: str, area: Area, home_types: Iterable[HomeType]) -> int | None:
+        """How many homes the last complete result list for the same home types had."""
         with self._database.connect() as db:
             row = db.execute(
-                """SELECT found FROM runs WHERE source = ? AND area = ? AND found IS NOT NULL
-                ORDER BY id DESC LIMIT 1""",
-                (source, str(area)),
+                """SELECT found FROM runs WHERE source = ? AND area = ? AND home_types = ?
+                    AND found IS NOT NULL ORDER BY id DESC LIMIT 1""",
+                (source, str(area), _joined(home_types)),
             ).fetchone()
         return int(row["found"]) if row else None
+
+
+def _joined(home_types: Iterable[HomeType]) -> str:
+    return ",".join(sorted(home_types))

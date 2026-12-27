@@ -14,6 +14,7 @@ from boligradar.app.map_store import MapStore
 from boligradar.app.read_pages import PageReading
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
+from boligradar.model import DEFAULT_HOME_TYPES
 
 
 @pytest.fixture
@@ -44,9 +45,9 @@ def run(database):
     """Collects from an index, one day later each time, with the pages of other agents."""
     days = count()
 
-    def run(index, *agents, area=AREA):
+    def run(index, *agents, area=AREA, home_types=DEFAULT_HOME_TYPES):
         at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=next(days))
         readers = {reader.name: reader for reader in (index, *agents)}
-        return collect(index, area, database, PageReading(readers, {}), clock=lambda: at)
+        return collect(index, area, home_types, database, PageReading(readers, {}), clock=lambda: at)
 
     return run

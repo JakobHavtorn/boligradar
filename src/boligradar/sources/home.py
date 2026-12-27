@@ -6,7 +6,7 @@ The parsers take text and return typed values, without network access.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, NamedTuple
@@ -43,18 +43,35 @@ from boligradar.sources.home_places import (
 from boligradar.sources.nuxt import Node, page_data
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
-from boligradar.sources.values import UNEXPECTED_FORM, energy_label, is_same_street, plain_text, positive
+from boligradar.sources.values import (
+    UNEXPECTED_FORM,
+    energy_label,
+    floor_in,
+    is_same_street,
+    plain_text,
+    positive,
+    street_in,
+)
 
 SITE = "https://home.dk"
 _SITEMAP = "/sitemaps/case.xml"
 _TOWN_SITEMAPS = "/sitemaps/seo-landing-pages.xml"
-# The name of each home type in the links, and in the data of a result page.
-_CATEGORIES = {HomeType.HOUSE: "villa", HomeType.TERRACED_HOUSE: "raekkehus"}
-_HOME_TYPES = {"Villa": HomeType.HOUSE, "TerracedHouse": HomeType.TERRACED_HOUSE}
+# The names of each home type in the links.
+_CATEGORIES = {
+    HomeType.HOUSE: ("villa",),
+    HomeType.TERRACED_HOUSE: ("raekkehus",),
+    HomeType.APARTMENT: ("lejlighed", "villalejlighed"),
+}
+# The names in the data of a result page. A cooperative home is "HousingCooperative", and not one of ours.
+_HOME_TYPES = {
+    "Villa": HomeType.HOUSE,
+    "TerracedHouse": HomeType.TERRACED_HOUSE,
+    "Condo": HomeType.APARTMENT,
+    "VillaApartment": HomeType.APARTMENT,
+}
 _CASE_LINK = re.compile(rf"{re.escape(SITE)}/salg/.*/sag-(\d+)/?")
 # A date before this one is an empty value of the site's own system, which writes the year 1.
 _FIRST_YEAR = 1000
-_FLOOR = re.compile(r"(st|kl|\d{1,2})\b", re.IGNORECASE)
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
 
@@ -73,7 +90,7 @@ class HomeAgent:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows everything on home.dk.",
     )
-    reader_version = 2
+    reader_version = 3
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -82,7 +99,9 @@ class HomeAgent:
         self._checked_categories: set[str] = set()
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef | UnreadableEntry]:
-        categories = [name for home_type, name in _CATEGORIES.items() if home_type in home_types]
+        categories = [
+            name for home_type, names in _CATEGORIES.items() if home_type in home_types for name in names
+        ]
         given: set[str] = set()
         has_page = False
         for place in self._places(area):
@@ -104,7 +123,7 @@ class HomeAgent:
                 except PageMissing:
                     self._check_category(category)
         if categories and not has_page and area.kind is AreaKind.MUNICIPALITY:
-            raise PageChanged("home's site", f"a page with the homes in {area}")
+            self._check_municipality(area, categories)
 
     def _results(self, path: str, area: Area) -> Iterator[ListingRef | UnreadableEntry]:
         """The homes on all pages of a result. Raises `PageMissing` when the result has no page."""
@@ -141,6 +160,17 @@ class HomeAgent:
         except PageMissing as error:
             raise PageChanged("home's site", f'the page "/til-salg/{category}/"') from error
         self._checked_categories.add(category)
+
+    def _check_municipality(self, area: Area, tried: Collection[str]) -> None:
+        """A municipality can have no apartments, but it always has houses. Otherwise its link has changed."""
+        [houses] = _CATEGORIES[HomeType.HOUSE]
+        missing = PageChanged("home's site", f"a page with the homes in {area}")
+        if houses in tried:
+            raise missing
+        try:
+            self._client.get(f"/til-salg/{houses}/{MUNICIPALITY_PATHS[area.code]}/")
+        except PageMissing as error:
+            raise missing from error
 
     def _places(self, area: Area) -> list[str]:
         """The parts of the links that together cover the area."""
@@ -223,13 +253,14 @@ def _listing_ref(item: Node) -> ListingRef | None:
     url = item.get("url") if not is_own else f"{SITE}/{item.get('url').lstrip('/')}"
     if not url.startswith("https://"):
         raise ValueError("not a link")
+    address = _entry_address(item)
     return ListingRef(
         source=HomeAgent.name,
         external_id=case,
         url=url,
         seller_listing=ListingId(source=HomeAgent.name, external_id=case) if is_own else seller_listing(case),
         agent=HomeAgent.name if is_own else chain_of(case),
-        address=_entry_address(item),
+        address=address,
         home_type=home_type,
         fields=ListingFields(
             price=_number(item.get("offer.price.amount")),
@@ -237,19 +268,16 @@ def _listing_ref(item: Node) -> ListingRef | None:
             plot_size=_number(item.get("stats.plotArea")),
             latitude=_coordinate(item.get("address.latitude")),
             longitude=_coordinate(item.get("address.longitude")),
+            floor=floor_in(address.street) if home_type is HomeType.APARTMENT else None,
         ),
     )
 
 
 def _entry_address(item: Node) -> Address:
-    """The address without the name of the village, which other sources leave out: "Prøvevej 7, Landsby"."""
     postcode, city = item.get("address.postalCode"), item.get("address.city")
-    end = f", {postcode} {city}"
-    full = item.get("address.full")
-    if not full.endswith(end) or not re.fullmatch(r"\d{4}", postcode):
+    street = street_in(item.get("address.full"), postcode, city)
+    if street is None or not re.fullmatch(r"\d{4}", postcode):
         raise PageChanged(_RESULT_PAGE, "the address")
-    first, *rest = full.removesuffix(end).split(", ")
-    street = ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
     return Address(street=street, postcode=postcode, city=city)
 
 
@@ -301,11 +329,16 @@ def _case(text: str, case: str) -> Node:
 
 
 def _is_at(page: Node, address: Address) -> bool:
-    """Whether the page shows this address. Sources differ in spaces, points and capitals only."""
-    names = ("road", "houseNumber", "floor", "door")
-    street = " ".join(str(part) for name in names if (part := page.get(f"address.{name}")))
-    postcode = str(page.get("address.postalCode"))
-    return postcode == address.postcode and is_same_street(street, address.street)
+    """Whether the page shows this address."""
+    street = _street(page)
+    if street is None:
+        raise PageChanged(_LISTING_PAGE, "the address")
+    return page.get("address.postalCode") == address.postcode and is_same_street(street, address.street)
+
+
+def _street(page: Node) -> str | None:
+    """The street with floor and door. "address.floor" is empty for the ground floor, so it is no help."""
+    return street_in(*(page.get(f"address.{name}") for name in ("full", "postalCode", "city")))
 
 
 def _number(value: Any) -> Decimal | None:
@@ -359,7 +392,7 @@ def _covered_parking(page: Node) -> tuple[CoveredParking, ...] | None:
 
 
 def _text(page: Node) -> str | None:
-    names = ("headline", "subHeadline", "salesPresentationDescription")
+    names = ("headline", "subHeadline", "salesPresentationDescription", "salesPresentationOtherConditions")
     parts = [plain_text(page.get(name)) for name in names]
     return "\n\n".join(part for part in parts if part) or None
 
@@ -373,6 +406,8 @@ _FACTS: dict[str, Callable[[Node], object]] = {
     "rooms": lambda page: _whole(page.get("stats.rooms")),
     "bathrooms": lambda page: _whole(page.get("stats.bathrooms")),
     "floors": lambda page: _whole(page.get("stats.floors")),
+    "floor": lambda page: floor_in(_street(page) or ""),
+    "has_lift": lambda page: _yes_or_no(page.get("stats.hasElevator")),
     "build_year": lambda page: _year(page, "stats.yearBuilt"),
     "rebuilt_year": lambda page: _year(page, "stats.yearRenovated"),
     "energy_label": lambda page: energy_label(page.get("stats.energyLabel")),
