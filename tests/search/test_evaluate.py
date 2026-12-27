@@ -61,6 +61,31 @@ def test_an_unknown_value_follows_the_users_choice(if_unknown, passing, flagged)
     assert result.limits[0].unknown == 1
 
 
+@pytest.mark.parametrize("if_unknown", IfUnknown)
+def test_a_limit_does_not_rule_on_a_home_that_it_does_not_apply_to(if_unknown):
+    homes = [
+        subject(1, plot_size=300),
+        subject(2, plot_size=900),
+        subject(3, home_type=HomeType.APARTMENT, plot_size=300),
+    ]
+    one = search(limit("plot_size", Op.AT_LEAST, 600, if_unknown), home_types=frozenset(HomeType))
+    result = evaluate(one, homes)
+    assert ids(result) == [2, 3]
+    assert result.limits[0] == (1, 0, 1)
+    assert result.matches[1].unknown == []
+    assert failures(one, homes[2]) == []
+    # The chart counts the homes that can have a plot.
+    spread = result.distributions["plot_size"]
+    assert (sum(spread.counts), spread.unknown) == (2, 0)
+
+
+@pytest.mark.parametrize("descending", [False, True])
+def test_homes_that_a_field_does_not_apply_to_are_last(descending):
+    homes = [subject(1, home_type=HomeType.APARTMENT, plot_size=1), subject(2, plot_size=900)]
+    sort = Sort(field="plot_size", descending=descending)
+    assert ids(evaluate(search(home_types=frozenset(HomeType), sort=sort), homes)) == [2, 1]
+
+
 def test_each_limit_counts_the_homes_that_it_alone_rules_out():
     homes = [subject(1, rooms=2, price=9), subject(2, rooms=2, price=1), subject(3, rooms=5, price=1)]
     result = evaluate(search(limit("rooms", Op.AT_LEAST, 4), limit("price", Op.AT_MOST, 5)), homes)

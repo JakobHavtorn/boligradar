@@ -116,7 +116,7 @@ class HomeView(BaseModel):
     unreadable: list[str]  # the unknown fields that stand in a part of that page that looks changed
     # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
     values: dict[str, PlainValue]
-    not_applicable: list[str]  # the fields that a home of this type cannot have
+    not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:

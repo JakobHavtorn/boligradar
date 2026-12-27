@@ -3,8 +3,8 @@ from decimal import Decimal
 import pytest
 from tests.homes import carport, garage, subject
 
-from boligradar.model import ListingFields
-from boligradar.search.fields import FIELDS
+from boligradar.model import HomeType, ListingFields
+from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
 
 @pytest.mark.parametrize(
@@ -20,6 +20,31 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
     home = subject(covered_parking=parking)
     assert FIELDS["garage_area"].read(home) == garages
     assert FIELDS["carport_area"].read(home) == carports
+
+
+@pytest.mark.parametrize(
+    ("home", "fields"),
+    [
+        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors"}),
+        ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"}),
+        (
+            {"home_type": HomeType.TERRACED_HOUSE, "is_plot_shared": True},
+            {"plot_size", "floor", "has_lift", "association_fee"},
+        ),
+    ],
+)
+def test_a_field_that_does_not_apply_is_neither_known_nor_unknown(home, fields):
+    """Sources state the plot and the floors of the whole building for an apartment."""
+    one = subject(**home, plot_size=900, floors=5)
+    assert {key for key, field in FIELDS.items() if field.read(one) is NOT_APPLICABLE} == fields
+
+
+def test_a_lift_is_yes_or_no_or_unknown():
+    answers = [
+        FIELDS["has_lift"].read(subject(home_type=HomeType.APARTMENT, has_lift=one))
+        for one in (True, False, None)
+    ]
+    assert answers == [True, False, None]
 
 
 def test_the_facts_behind_a_field_are_listing_fields():

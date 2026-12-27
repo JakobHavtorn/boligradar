@@ -201,8 +201,9 @@ def test_a_part_that_the_page_leaves_out_is_not_a_problem():
 
 def test_each_fact_of_a_part_is_a_listing_field():
     details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
-    # The page never states the fee to an association on its own, so nothing changed there.
-    assert details.unreadable == {*ListingFields.model_fields, "text"} - {"association_fee"}
+    # The page never states the fee to an association or who owns the plot, so nothing changed there.
+    never = {"association_fee", "is_plot_shared"}
+    assert details.unreadable == {*ListingFields.model_fields, "text"} - never
 
 
 @pytest.mark.parametrize(

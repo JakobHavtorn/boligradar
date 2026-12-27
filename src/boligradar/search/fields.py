@@ -66,7 +66,7 @@ class Field:
     label: str
     kind: Kind
     group: Group
-    value: Callable[[Subject], Value | None]  # The value for a home of one of `home_types`.
+    value: Callable[[Subject], Value | None]  # The value for a home that the field applies to.
     unit: str = ""
     step: Decimal = Decimal(1)
     # The least range that a chart of a number shows, also when we have no homes yet.
@@ -77,10 +77,7 @@ class Field:
     stated: Stated | None = None
     facts: tuple[str, ...] = ()  # the names of the listing fields that `read` uses directly
     needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
-    home_types: frozenset[HomeType] = frozenset(HomeType)  # the types that can have a value
-
-    def applies_to(self, home: Home) -> bool:
-        return home.home_type in self.home_types
+    applies_to: Callable[[Home], bool] = lambda _: True  # whether this home can have a value
 
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
@@ -130,7 +127,7 @@ def _number(
     needs: tuple[str, ...] = (),
     stated: Stated | None = None,
     facts: tuple[str, ...] = (),
-    home_types: frozenset[HomeType] = frozenset(HomeType),
+    applies_to: Callable[[Home], bool] = lambda _: True,
 ) -> Field:
     """A number that a listing states, by default under the same key. An estimate is calculated instead."""
     if read is None and is_estimate:
@@ -151,12 +148,22 @@ def _number(
         stated=stated,
         facts=facts,
         needs=needs,
-        home_types=home_types,
+        applies_to=applies_to,
     )
 
 
-_WITH_PLOT = frozenset({HomeType.HOUSE, HomeType.TERRACED_HOUSE})
-_IN_BUILDING = frozenset({HomeType.APARTMENT})
+def _is_apartment(home: Home) -> bool:
+    return home.home_type is HomeType.APARTMENT
+
+
+def _is_house(home: Home) -> bool:
+    return not _is_apartment(home)
+
+
+def _can_have_plot(home: Home) -> bool:
+    return _is_house(home) and not home.fields.is_plot_shared
+
+
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
 
 FIELDS: dict[str, Field] = {
@@ -181,7 +188,7 @@ FIELDS: dict[str, Field] = {
             "kr./month",
             (0, 5_000),
             100,
-            home_types=_IN_BUILDING,
+            applies_to=_is_apartment,
         ),
         _number(
             "monthly_cost",
@@ -217,12 +224,12 @@ FIELDS: dict[str, Field] = {
             facts=("posted",),
         ),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),
-        _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50, home_types=_WITH_PLOT),
+        _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50, applies_to=_can_have_plot),
         _number("rooms", "Rooms", Group.HOME, "", (1, 10)),
         _number("bathrooms", "Bathrooms", Group.HOME, "", (0, 4)),
         _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
-        _number("floors", "Floors", Group.HOME, "", (1, 4), home_types=_WITH_PLOT),
-        _number("floor", "On floor (0 is the ground)", Group.HOME, "", (0, 6), home_types=_IN_BUILDING),
+        _number("floors", "Floors", Group.HOME, "", (1, 4), applies_to=_is_house),
+        _number("floor", "On floor (0 is the ground)", Group.HOME, "", (0, 6), applies_to=_is_apartment),
         Field(
             "has_lift",
             "Lift",
@@ -231,7 +238,7 @@ FIELDS: dict[str, Field] = {
             _from_listing(_stored("has_lift")),
             stated=_stored("has_lift"),
             facts=("has_lift",),
-            home_types=_IN_BUILDING,
+            applies_to=_is_apartment,
         ),
         _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
         *(

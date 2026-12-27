@@ -124,8 +124,9 @@ def test_a_changed_part_costs_only_its_own_facts(path, value, part, unreadable):
 def test_a_page_without_the_known_parts_says_so_for_every_fact():
     bare = {name: case()[name] for name in ("id", "address")}
     del bare["address"]["latitude"], bare["address"]["longitude"]
-    # The floor is a part of the address. The page never states the toilets or the fee to an association.
-    expected = {*ListingFields.model_fields, "text"} - {"floor", "toilets", "association_fee"}
+    # The floor is a part of the address, and the page never states the others.
+    never = {"floor", "toilets", "association_fee", "is_plot_shared"}
+    expected = {*ListingFields.model_fields, "text"} - never
     assert read(listing_page(bare)).unreadable == expected
 
 

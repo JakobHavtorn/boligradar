@@ -130,6 +130,8 @@ class ListingFields(Frozen):
     association_fee: Decimal | None = None
     living_area: Decimal | None = None
     plot_size: Decimal | None = None  # For an apartment, sources give the plot of the whole building.
+    # True when a source shows that the stated plot belongs to an association, and is not the home's own.
+    is_plot_shared: bool | None = None
     rooms: int | None = None
     bathrooms: int | None = None
     toilets: int | None = None

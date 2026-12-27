@@ -31,6 +31,7 @@ from boligradar.sources.values import (
     UNEXPECTED_FORM,
     danish_number,
     energy_label,
+    floor_number,
     is_same_street,
     json_number,
     json_whole,
@@ -61,7 +62,7 @@ class LokalBolig:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows everything except the cookie policy and the data policy.",
     )
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -140,14 +141,20 @@ def _is_at(page: _Case, address: Address) -> bool:
 
 
 def _plot_size(page: _Case) -> Decimal | None:
-    """The plot, when the page's own table shows it.
+    return None if _is_plot_shared(page) else json_number(page.get("plotArea"))
 
-    For a home that is a part of an association, the data has the plot of the whole association. The table
-    leaves that out.
+
+def _is_plot_shared(page: _Case) -> bool | None:
+    """For a home in an association, the data has the plot of the whole association, and the page's own table
+    leaves the row out. An index can show that plot as if it were the home's own.
     """
-    if "Grundareal" not in page.get("caseDataGeneral"):
-        return None
-    return json_number(page.get("plotArea"))
+    is_shown = "Grundareal" in page.get("caseDataGeneral")
+    return True if json_number(page.get("plotArea")) and not is_shown else None
+
+
+def _has_lift(page: _Case) -> bool | None:
+    """The table names a lift only for a home that has one, so a missing row is unknown."""
+    return {"Ja": True, "Nej": False, None: None}[page.get("caseDataGeneral").get("Elevator")]
 
 
 def _covered_parking(page: _Case) -> tuple[CoveredParking, ...] | None:
@@ -199,10 +206,13 @@ _FACTS: dict[str, Callable[[_Case], object]] = {
     "owner_cost": lambda page: json_number(page.get("monthlyOwnerCosts")),
     "living_area": lambda page: json_number(page.get("floorArea")),
     "plot_size": _plot_size,
+    "is_plot_shared": _is_plot_shared,
     "rooms": lambda page: json_whole(page.get("roomCount")),
     "bathrooms": lambda page: json_whole(page.get("bathroomCount")),
     "toilets": lambda page: json_whole(page.get("toiletCount")),
     "floors": lambda page: json_whole(page.get("floorCount")),
+    "floor": lambda page: floor_number(page.get("address.floor")),
+    "has_lift": _has_lift,
     "build_year": lambda page: json_whole(page.get("yearOfConstruction")),
     "energy_label": lambda page: energy_label(page.get("energyRating")),
     "latitude": lambda page: _coordinate(page, "latitude"),
