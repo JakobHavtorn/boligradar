@@ -96,7 +96,7 @@ export function SearchPage(props: Props) {
         <SearchEditor {...props} evaluation={evaluation} onDone={() => onEdit(false)} />
         <section className="live" aria-label="Homes">
           {heading}
-          <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
+          <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
           {error && <p role="alert">{error.message}</p>}
           <SortChoice
             fields={fields}
@@ -157,7 +157,7 @@ export function SearchPage(props: Props) {
           Show what the limits hide
         </button>
       </div>
-      <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
+      <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
       {evaluation && (
         <NewsBar
           search={props.id}

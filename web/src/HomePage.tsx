@@ -5,6 +5,7 @@ import { Failures } from "./Failures";
 import { FieldTable } from "./FieldTable";
 import { FieldValue } from "./FieldValue";
 import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
+import { ListingSection } from "./ListingSection";
 import { HomeMap } from "./map/HomeMap";
 import { NoteSection } from "./NoteSection";
 import { NewsTags } from "./NewsTags";
@@ -67,6 +68,7 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
             <div>
               <CostSection home={home} fields={fields} />
               <NoteSection key={home.id} house={home} />
+              <ListingSection search={search.id} house={home} />
               <PriceHistory house={home} />
               <AddressSection house={home} />
               <HomeMap house={home} />

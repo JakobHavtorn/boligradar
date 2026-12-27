@@ -60,6 +60,14 @@ class SourceUnavailable(SourceError):
     """The source did not answer, or answered with an error."""
 
 
+class PageMissing(SourceUnavailable):
+    """The source has no such page: 404."""
+
+
+class AreaNotCovered(SourceError):
+    """We cannot ask the source for this area. It can still have homes there, and other areas still work."""
+
+
 class WrongPage(SourceError):
     """The page is not a listing page, or it shows another home."""
 

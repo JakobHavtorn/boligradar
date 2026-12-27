@@ -1,0 +1,199 @@
+from decimal import Decimal
+
+import pytest
+from tests.sources.home_pages import (
+    CASE,
+    LINK,
+    MISSING,
+    foreign,
+    listing_page,
+    money,
+    result,
+    result_page,
+    sitemap,
+)
+
+from boligradar.model import Area, HomeType, ListingFields, ListingId, ListingRef, UnreadableEntry
+from boligradar.search.municipalities import MUNICIPALITIES
+from boligradar.sources.base import AreaNotCovered, PageChanged, PageMissing, SourceError
+from boligradar.sources.home import HomeAgent, parse_results
+from boligradar.sources.home_places import MUNICIPALITY_PATHS
+
+AARHUS, POSTCODE = Area.parse("municipality:751"), Area.parse("postcode:8000")
+HOUSES, BOTH = {HomeType.HOUSE}, {HomeType.HOUSE, HomeType.TERRACED_HOUSE}
+PLACE = "region-midtjylland/aarhus-kommune"
+VILLAS, TERRACED = f"/til-salg/villa/{PLACE}/", f"/til-salg/raekkehus/{PLACE}/"
+TOWN = f"/til-salg/villa/{PLACE}/aarhus-c/"
+TOWNS = "/sitemaps/seo-landing-pages/1.xml"
+
+
+class Site:
+    """Answers by path, and with 404 for every other path."""
+
+    def __init__(self, pages):
+        self.pages = pages
+        self.asked = []
+
+    def get(self, path):
+        self.asked.append(path)
+        if path not in self.pages:
+            raise PageMissing(f"{path} answered 404")
+        return self.pages[path]
+
+
+def search(site, area=AARHUS, home_types=HOUSES):
+    return list(HomeAgent(site).search(area, home_types))
+
+
+def town_site(**pages):
+    return Site(
+        {
+            "/sitemaps/case.xml": sitemap(LINK),
+            "/sitemaps/seo-landing-pages.xml": sitemap(f"https://home.dk{TOWNS}"),
+            TOWNS: sitemap(f"https://home.dk{TOWN}", f"https://home.dk{TOWN}proevevej/"),
+        }
+        | pages
+    )
+
+
+def test_an_entry_gives_the_basic_fields():
+    [home] = parse_results(result_page(result())).homes
+    assert home.seller_listing == ListingId(source="home", external_id=CASE)
+    assert (home.own, home.agent, home.url) == (True, "home", LINK)
+    assert (home.address.street, home.address.postcode, home.address.city) == (
+        "Prøvevej 7A",
+        "8000",
+        "Aarhus C",
+    )
+    assert home.fields == ListingFields(
+        price=Decimal(2195000),
+        living_area=Decimal(129),
+        plot_size=Decimal(1402),
+        latitude=56.15,
+        longitude=10.2,
+    )
+
+
+@pytest.mark.parametrize(
+    ("case", "agent", "seller"),
+    [
+        ("12340000567891234nyb", "Nybolig", ListingId(source="Nybolig", external_id="n8912340000567")),
+        ("12345678", None, None),
+    ],
+)
+def test_the_case_number_of_another_agent_names_its_own_listing(case, agent, seller):
+    [home] = parse_results(result_page(foreign(case, "Prøvevej 9"))).homes
+    assert (home.own, home.agent, home.seller_listing) == (False, agent, seller)
+    assert home.url.startswith("https://www.boligsiden.example/")
+
+
+@pytest.mark.parametrize(
+    ("written", "street"),
+    [
+        ("Prøvevej 7, Landsby", "Prøvevej 7"),
+        ("Prøvevej 7, 1. th.", "Prøvevej 7, 1. th."),
+        ("Prøvevej 7, st., Landsby", "Prøvevej 7, st."),
+    ],
+)
+def test_the_village_is_left_out_of_the_address_and_the_floor_is_not(written, street):
+    [home] = parse_results(result_page(result(street=written))).homes
+    assert home.address.street == street
+
+
+def test_a_price_of_zero_is_unknown():
+    [home] = parse_results(result_page(result(offer__price=money(0), stats__plotArea=0))).homes
+    assert (home.fields.price, home.fields.plot_size) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "parts", [{"type": "Condo"}, {"isRentalCase": True}, {"isPlot": True}, {"isComingSoon": True}]
+)
+def test_homes_that_we_do_not_use_are_left_out_but_count_as_shown(parts):
+    page = parse_results(result_page(result(**parts)))
+    assert (page.homes, page.shown) == ([], [CASE])
+
+
+@pytest.mark.parametrize("parts", [{"address__full": "Prøvevej 7"}, {"url": None}, {"offer": MISSING}])
+def test_an_entry_that_looks_changed_is_reported_with_its_id(parts):
+    [entry] = parse_results(result_page(result(**parts))).homes
+    assert isinstance(entry, UnreadableEntry)
+    assert entry.external_id == CASE
+
+
+@pytest.mark.parametrize("page", ["<html></html>", "<html><script id='__NUXT_DATA__'>[]</script></html>"])
+def test_another_page_is_never_an_empty_result(page):
+    with pytest.raises(PageChanged):
+        parse_results(page)
+
+
+def test_each_municipality_has_a_link():
+    assert MUNICIPALITY_PATHS.keys() == MUNICIPALITIES.keys()
+    assert len(set(MUNICIPALITY_PATHS.values())) == len(MUNICIPALITIES)
+
+
+def test_a_municipality_is_read_page_by_page_for_each_type():
+    site = Site(
+        {
+            VILLAS: result_page(result("1"), result("2"), total=3, has_next=True),
+            # The order can change while we read, so a home can come twice.
+            f"{VILLAS}?page=2": result_page(result("2"), result("3"), total=3),
+            TERRACED: result_page(result("4", type="TerracedHouse")),
+        }
+    )
+    homes = search(site, home_types=BOTH)
+    assert [(home.external_id, home.home_type) for home in homes] == [
+        ("1", HomeType.HOUSE),
+        ("2", HomeType.HOUSE),
+        ("3", HomeType.HOUSE),
+        ("4", HomeType.TERRACED_HOUSE),
+    ]
+    assert len(site.asked) == 3
+
+
+def test_a_result_with_far_fewer_homes_than_announced_fails():
+    with pytest.raises(SourceError, match="announced 40 homes"):
+        search(Site({VILLAS: result_page(result(), total=40)}))
+
+
+def test_an_announced_page_that_is_missing_fails():
+    with pytest.raises(SourceError, match="no page 2"):
+        search(Site({VILLAS: result_page(result(), total=2, has_next=True)}))
+
+
+def test_a_type_without_homes_has_no_page():
+    site = Site({VILLAS: result_page(result()), "/til-salg/raekkehus/": result_page()})
+    assert len(search(site, home_types=BOTH)) == 1
+
+
+def test_a_link_that_has_changed_is_never_no_homes():
+    with pytest.raises(PageChanged):
+        search(Site({VILLAS: result_page(result())}), home_types=BOTH)
+    with pytest.raises(PageChanged):
+        search(Site({"/til-salg/villa/": result_page()}))
+
+
+def test_a_postcode_is_read_through_the_pages_of_its_town():
+    site = town_site(**{TOWN: result_page(result("1"), result("2", postcode="8001"))})
+    index = HomeAgent(site)
+    for _ in range(2):
+        assert [home.external_id for home in index.search(POSTCODE, HOUSES)] == ["1"]
+    # The links of the towns are read once per round.
+    assert site.asked.count(TOWNS) == 1
+
+
+def test_a_town_without_homes_is_empty():
+    assert search(town_site(**{"/til-salg/villa/": result_page()}), POSTCODE) == []
+
+
+def test_a_postcode_that_we_cannot_ask_for_is_not_an_empty_one():
+    with pytest.raises(AreaNotCovered, match="5970"):
+        search(town_site(), Area.parse("postcode:5970"))
+
+
+def test_an_own_home_from_the_result_is_read_without_the_sitemap():
+    site = Site({VILLAS: result_page(result()), LINK: listing_page()})
+    index = HomeAgent(site)
+    [home] = index.search(AARHUS, HOUSES)
+    assert isinstance(home, ListingRef)
+    assert index.read(home).fields.owner_cost == Decimal(2841)
+    assert site.asked == [VILLAS, LINK]

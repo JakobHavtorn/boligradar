@@ -27,6 +27,11 @@ class Sitemap:
         self._links: dict[str, str] | SourceError | None = None
 
     def find(self, case: str) -> str | None:
+        return self.links.get(case)
+
+    @property
+    def links(self) -> dict[str, str]:
+        """The link of each case, by case number."""
         if self._links is None:
             try:
                 self._links = parse_sitemap(self._client.get(self._path), self._link, self._path)
@@ -34,7 +39,7 @@ class Sitemap:
                 self._links = error
         if isinstance(self._links, SourceError):
             raise self._links
-        return self._links.get(case)
+        return self._links
 
 
 def parse_sitemap(text: str, link: re.Pattern[str], path: str) -> dict[str, str]:

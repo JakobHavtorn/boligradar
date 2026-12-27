@@ -155,6 +155,8 @@ export interface Change {
 export type Show = "matches" | "news" | "hidden";
 
 export interface Row extends Home {
+  /** Another home in the list may be the same one. */
+  may_be_twice: boolean;
   news: Change[];
   /** `null` for a search without wishes. */
   score: Score | null;
@@ -225,6 +227,23 @@ export interface House extends Home {
     agent: string | null;
     posted: string | null;
   };
+  /** Where else the home is for sale. */
+  other_listings: {
+    source: string;
+    url: string;
+    is_shown: boolean;
+    /** The stored home that we combined with this one. The user can take it apart. */
+    combined_from: number | null;
+  }[];
+  /** Homes that may be the same one, or that the user keeps apart. */
+  related: {
+    id: number;
+    street: string;
+    postcode: string;
+    price: number | null;
+    sources: string[];
+    is_kept_apart: boolean;
+  }[];
   address: {
     /** "not_looked_up" also when the register did not answer. Only "not_found" is an answer. */
     state: "found" | "not_found" | "not_looked_up";
@@ -344,6 +363,20 @@ export function useRating(search: number, home: number) {
       Promise.all([
         client.invalidateQueries({ queryKey: ["house", search, home] }),
         client.invalidateQueries({ queryKey: ["evaluation", search] }),
+      ]),
+  });
+}
+
+/** Takes a combined home apart, or lets the addresses decide again. */
+export function useApart() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ home, isApart }: { home: number; isApart: boolean }) =>
+      send(`/api/homes/${home}/apart`, isApart ? "PUT" : "DELETE"),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["house"] }),
+        client.invalidateQueries({ queryKey: ["evaluation"] }),
       ]),
   });
 }

@@ -21,6 +21,7 @@ def stated(number=1, day=1, status=Status.FOR_SALE, own=True, in_index=True, is_
     """What one invented listing says."""
     return Listing(
         id=number,
+        home_id=1,
         source=f"source {number}",
         url="https://source.example/1",
         own=own,

@@ -13,7 +13,9 @@ npm --prefix web ci && npm --prefix web run build
 uv run boligradar serve                      # then open http://localhost:8765
 ```
 
-Make a search and add a region. Boligradar then collects its homes from danbolig, slowly, and shows them as they arrive. It collects again when you press "Collect now", and at start when the data is more than a day old.
+Make a search and add a region. Boligradar then collects its homes from danbolig and home, slowly, and shows them as they arrive. It collects again when you press "Collect now", and at start when the data is more than a day old.
+
+Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 
 For a home that the chain home or Nybolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, for example:
 

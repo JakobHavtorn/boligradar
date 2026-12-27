@@ -51,3 +51,22 @@ def test_a_neighbour_is_another_address(other):
 
 def test_the_same_street_in_another_town_is_another_address():
     assert not parse("Prøvevej 4").is_same_as(StreetAddress.parse("Prøvevej 4", "9000"))
+
+
+@pytest.mark.parametrize(
+    ("other", "may_be"),
+    [
+        ("Prøvevej 7", True),
+        ("Prøvevej 7A", True),
+        ("Prøvevej 7, st.", True),
+        ("Prøvevej 8", False),
+        ("Prøvegade 7", False),
+    ],
+)
+def test_an_address_that_says_less_may_be_the_same(other, may_be):
+    one, two = parse("Prøvevej 7"), parse(other)
+    assert (one.may_be(two), two.may_be(one)) == (may_be, may_be)
+
+
+def test_two_floors_are_never_the_same():
+    assert not parse("Prøvevej 7, 1. th").may_be(parse("Prøvevej 7, 2."))

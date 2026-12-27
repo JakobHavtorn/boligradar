@@ -1,7 +1,7 @@
 import httpx2
 import pytest
 
-from boligradar.sources.base import SourceBlocked, SourceUnavailable
+from boligradar.sources.base import PageMissing, SourceBlocked, SourceUnavailable
 from boligradar.sources.polite import USER_AGENT, PoliteClient
 
 SITE = "https://source.example"
@@ -64,6 +64,11 @@ def test_a_refusal_stops_all_later_requests(answer):
 def test_another_error_does_not_mean_blocked():
     with pytest.raises(SourceUnavailable, match="500"):
         Site(answer=httpx2.Response(500)).client().get("/a")
+
+
+def test_a_missing_page_can_be_told_from_other_errors():
+    with pytest.raises(PageMissing, match="404"):
+        Site(answer=httpx2.Response(404)).client().get("/a")
 
 
 def test_no_answer_is_unavailable():

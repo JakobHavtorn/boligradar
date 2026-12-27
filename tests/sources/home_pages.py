@@ -50,6 +50,10 @@ def case(number=CASE, **parts):
         "subHeadline": None,
         "headline": "Hus med have",
     }
+    return replaced(data, parts)
+
+
+def replaced(data, parts):
     for path, value in parts.items():
         *outer, name = path.split("__")
         place = data
@@ -95,3 +99,40 @@ def listing_page(data=None, name=f"case-{CASE}"):
 def sitemap(*links):
     entries = "".join(f"<url><loc>{link}</loc><lastmod>2026-12-22</lastmod></url>" for link in links)
     return f'<urlset xmlns="https://www.sitemaps.org/schemas/sitemap/0.9">{entries}</urlset>'
+
+
+def result(number=CASE, street="Prøvevej 7A", postcode="8000", city="Aarhus C", **parts):
+    """One home on a result page. `parts` replaces values, by path with "__" between the names."""
+    data: dict[str, Any] = {
+        "id": number,
+        "address": {
+            "full": f"{street}, {postcode} {city}",
+            "postalCode": postcode,
+            "city": city,
+            "latitude": 56.15,
+            "longitude": 10.2,
+            "road": "Prøvevej",
+        },
+        "type": "Villa",
+        "stats": {"floorArea": 129, "plotArea": 1402, "floorAreaTotal": None},
+        "offer": {"price": money(2_195_000), "rentPerMonth": money(0)},
+        "url": f"salg/huse-villaer/proevevej-7a-8000-aarhus-c/sag-{number}/",
+        "isExternal": False,
+        "isBusinessCase": False,
+        "isRentalCase": False,
+        "isPlot": False,
+        "isComingSoon": False,
+    }
+    return replaced(data, parts)
+
+
+def foreign(number, street, **parts):
+    """A home that another agent sells."""
+    link = f"https://www.boligsiden.example/{number}"
+    return result(number, street, **{"isExternal": True, "url": link} | parts)
+
+
+def result_page(*homes, total=None, has_next=False):
+    data = {"total": len(homes) if total is None else total, "hasNextPage": has_next, "results": list(homes)}
+    values = flatten({"case-catalog-content-/til-salg/": {"views": None}, "case-catalog-search-p-1": data})
+    return f'<html><script id="__NUXT_DATA__">{json.dumps(values)}</script></html>'

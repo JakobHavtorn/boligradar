@@ -59,6 +59,7 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
                 </small>
                 <NewsTags news={row.news} />
                 <UnknownMarks row={row} />
+                <TwiceMark row={row} />
                 <Failures failures={row.failures} fields={fields} />
               </td>
               <td>{HOME_TYPE_NAMES[row.home_type]}</td>
@@ -104,4 +105,9 @@ function SortHeading({ name, label, sort, onSort, isBestFirst = false }: Heading
 export function UnknownMarks({ row }: { row: Row }) {
   if (row.unknown.length === 0) return null;
   return <small className="unknown-marks">Not known: {row.unknown.join(", ")}</small>;
+}
+
+/** Says that the list may show the same home twice. The page of the home names the other one. */
+export function TwiceMark({ row }: { row: Row }) {
+  return row.may_be_twice && <small className="unknown-marks">May be in the list twice</small>;
 }

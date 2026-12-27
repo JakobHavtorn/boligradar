@@ -435,13 +435,14 @@ On 25 December 2026 we checked what the large agents' sites show. Several show h
 
 For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
-So one source gives a wide market view. Milestone 1 uses danbolig alone. Milestone 2 adds home as a second index, because one index cannot show what it misses, and its failure would stop all new homes. Its homes from other agents have basic fields only: address, price, area, rooms, energy label and a link. danbolig's search gives a plot size only for building plots for sale. For a house, the size of its plot is on the selling agent's page. The selling agent's own site has the rest.
+So one source gives a wide market view. Milestone 1 uses danbolig alone. Milestone 2 adds home as a second index, because one index cannot show what it misses, and its failure would stop all new homes. Its homes from other agents have basic fields only: address, price, area and a link, and from danbolig also rooms and energy label. home also gives the plot size and the coordinates. danbolig's search gives a plot size only for building plots for sale. For a house, the size of its plot is on the selling agent's page. The selling agent's own site has the rest.
 
 What we saw:
 
 - **danbolig** has a JSON search with free text, filters, polygon and paging. Its own listing pages add owner cost, build year, energy label, garage and carport area, coordinates, posting date and the full text.
 - **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
-- **home** has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
+- **home** has a page for each home type and municipality, and for each town, such as `/til-salg/villa/region-midtjylland/horsens-kommune/`. They show homes from all agents, 12 on each page, as JSON. No page takes a postcode. An entry from another agent has `isExternal`, a link through Boligsiden, and the same case number as in danbolig's index. A place without homes of a type answers 404.
+- **home** also has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
 - **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
@@ -450,7 +451,7 @@ What we saw:
 Finding homes and reading pages are two jobs. A source does one of them, or both.
 
 ```python
-class ListingIndex(Source, Protocol):       # danbolig
+class ListingIndex(Source, Protocol):       # danbolig, home
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
 
 class PageReader(Source, Protocol):         # danbolig, home, Nybolig
@@ -459,6 +460,7 @@ class PageReader(Source, Protocol):         # danbolig, home, Nybolig
 ```
 
 - An `Area` is one postcode or one municipality. `app` turns the regions of all searches into areas, so sources know nothing about searches.
+- An index that cannot be asked for one area raises `AreaNotCovered`. That area then has no complete run from it, and all other areas still work.
 - `ListingRef` holds the basic fields from the result list. It also names the seller's own listing by source and ID, when the index tells.
 - The source in that name is the reader of the page. So each index says how it writes the case numbers of a chain, and a reader knows only its own site.
 - `read` returns None when the site has no page for the home. That is not a failure, and the collection counts these homes.
@@ -488,7 +490,11 @@ The same home appears in many sources, so a home has many listings.
 1. An index can name the seller's own listing, as danbolig does with its case numbers. Then the two are one home, without comparing addresses. The page must still show the right address.
 2. Match on address ID when we have it. Plots without an address match on parcel number.
 3. Until then, match on the normalised address: street, number, floor, door and postcode.
-4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys.
+4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys. A match is uncertain when one address only says less, such as no floor, and the living areas can agree. It is also uncertain when one index shows two homes for sale at one address.
+   - **Nothing is moved.** The later home points at the first one, and the first one stands for both. Listings, ratings, notes and history stay with the home that they came with, and the page shows them together.
+   - Each run decides again, so a corrected address ends a wrong match. The user can also take a match apart, and can take that back.
+   - When a person rated both homes, the rating of the first one counts. The other one stays stored.
+   - A home that is for sale more than 30 days after a sale is a new home.
 5. Keep each source's own values. The home shows the selling agent's value first, then the newest index value.
 6. The index's entry can change while we cannot read the seller's page. Until we read it again, the index's values come first, so that a new price counts at once.
 7. When sources disagree on price or area, show both. A price that differs between sources is not a changed price. A price has changed when a source changes its own.
@@ -496,7 +502,7 @@ The same home appears in many sources, so a home has many listings.
 
 ### Coverage
 
-- Count homes per region and source. The difference between two indexes shows what each one misses.
+- For each region, the page counts the homes that each index shows, and those that only one of them shows. While an index has no complete run, the page says so and gives no difference.
 - The page names the sources behind a search, so that missing homes are not mistaken for no homes.
 
 ### Rules for collecting
@@ -507,9 +513,9 @@ The same home appears in many sources, so a home has many listings.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
-7. A listing that disappears is "gone", not "sold", unless the page says "sold". A home is "gone" when no index shows it any more. A failed source, or one with far fewer homes than usual, never makes homes "gone".
+7. A listing that disappears is "gone", not "sold", unless the page says "sold". A home is "gone" when no index that is switched on shows it any more. An index that is switched off has no say once another index has shown the home and then dropped it. A failed source, or one with far fewer homes than usual, never makes homes "gone".
 8. Link to photos and listings. Do not republish them.
-9. Every source has an on/off switch in the settings.
+9. Every source has an on/off switch in the settings. The first run after an index is switched on brings no news.
 
 ### Sources with restrictions
 

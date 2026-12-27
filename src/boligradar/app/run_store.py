@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import NamedTuple
 
@@ -70,14 +71,25 @@ class RunStore:
             for row in rows
         }
 
-    def has_complete_run(self, source: str, area: Area) -> bool:
+    def switch_on(self, sources: Collection[str], at: datetime) -> None:
+        """Remember since when these indexes are switched on, and forget all others."""
         with self._database.connect() as db:
-            return bool(
-                db.execute(
-                    "SELECT EXISTS (SELECT 1 FROM runs WHERE source = ? AND area = ? AND complete)",
-                    (source, str(area)),
-                ).fetchone()[0]
+            known = {row["source"] for row in db.execute("SELECT source FROM indexes")}
+            db.executemany("DELETE FROM indexes WHERE source = ?", [(one,) for one in known - set(sources)])
+            db.executemany(
+                "INSERT INTO indexes (source, on_since) VALUES (?, ?)",
+                [(one, at.isoformat()) for one in sources if one not in known],
             )
+
+    def is_first_run(self, source: str, area: Area) -> bool:
+        """Whether no run for this area was complete since the index was last switched on."""
+        with self._database.connect() as db:
+            return not db.execute(
+                """SELECT EXISTS (SELECT 1 FROM runs WHERE source = ? AND area = ? AND complete
+                    AND started >= coalesce(
+                        (SELECT on_since FROM indexes WHERE indexes.source = runs.source), ''))""",
+                (source, str(area)),
+            ).fetchone()[0]
 
     def last_found(self, source: str, area: Area) -> int | None:
         """How many homes the last complete result list had."""

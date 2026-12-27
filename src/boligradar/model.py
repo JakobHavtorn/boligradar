@@ -206,6 +206,7 @@ class Listing(Frozen):
     """What one source says about a home."""
 
     id: int
+    home_id: int  # The stored home that it came with. Combined homes keep their listings.
     source: str
     url: str
     own: bool  # whether the source sells the home itself, and so has its details
@@ -225,11 +226,11 @@ def _rank(listing: Listing) -> tuple[int, float]:
     """The place among the listings of one home. The lowest comes first.
 
     A seller's page that is older than the index's entry comes last. Otherwise a home would keep its old price
-    for as long as we cannot read the page.
+    for as long as we cannot read the page. The seller's own result list is an index too.
     """
     if listing.own and listing.is_read:
         group = 0
-    elif not listing.own and listing.status is Status.FOR_SALE:
+    elif listing.in_index and listing.status is Status.FOR_SALE:
         group = 1
     else:
         group = 2
@@ -245,6 +246,8 @@ class Home(Frozen):
     areas: frozenset[Area]  # the areas whose searches showed this home
     listings: tuple[Listing, ...]
     address_lookup: AddressLookup | None = None  # None until the address register has answered
+    possible_duplicates: tuple[int, ...] = ()  # other homes for sale that may be this one
+    kept_apart: tuple[int, ...] = ()  # homes that the user says are not this one
 
     @cached_property
     def position(self) -> Position | None:
@@ -283,6 +286,13 @@ class Home(Frozen):
         if any(listing.in_index and listing.status is Status.FOR_SALE for listing in current):
             return Status.FOR_SALE
         return Status.GONE
+
+    @property
+    def shown_by(self) -> frozenset[str]:
+        """The indexes that show the home for sale."""
+        return frozenset(
+            one.source for one in self.listings if one.in_index and one.status is Status.FOR_SALE
+        )
 
     @property
     def seller_listing(self) -> Listing | None:

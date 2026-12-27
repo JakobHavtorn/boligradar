@@ -126,7 +126,7 @@ describe("collecting", () => {
     expect(
       await screen.findByText(/^Homes from danbolig, collected 1 Jun.*, 1 not collected yet$/),
     ).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Horsens: answered 403");
+    expect(screen.getByRole("alert").textContent).toBe("danbolig, Horsens: answered 403");
   });
 
   it("starts by keyboard and shows the progress", async () => {
@@ -137,8 +137,36 @@ describe("collecting", () => {
     collection.activity = { source: "danbolig", area, found: 12, pages_read: 3, pages: 10 };
     collection.waiting = 1;
     await user.keyboard("c");
-    expect(await screen.findByText("8000: 12 homes, 3 of 10 pages. Then 1 more region")).toBeTruthy();
+    expect(
+      await screen.findByText("danbolig, 8000: 12 homes, 3 of 10 pages. Then 1 more region"),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Collect now" })).toBeNull();
+  });
+
+  it("says what each index has, and what only one of them has", async () => {
+    const { coverage } = fakeApi([search({ regions: [region] })]);
+    const danbolig = { source: "danbolig", homes: 41, only_here: 2, is_complete: true };
+    coverage.push(
+      {
+        region: "Town",
+        homes: 42,
+        indexes: [danbolig, { source: "home", homes: 40, only_here: 1, is_complete: true }],
+      },
+      {
+        region: "Coast",
+        homes: 41,
+        indexes: [danbolig, { source: "home", homes: 3, only_here: 0, is_complete: false }],
+      },
+    );
+    show();
+    const town = await screen.findByText("Town");
+    expect(town.parentElement?.textContent).toBe(
+      "Town 42 for sale: danbolig 41 (2 only there), home 40 (1 only there)",
+    );
+    // A home is not missing from an index that we have not read.
+    expect(screen.getByText("Coast").parentElement?.textContent).toBe(
+      "Coast 41 for sale: danbolig 41, home 3 so far, not complete",
+    );
   });
 
   it("shows the homes of a run that ended before the page saw it", async () => {
@@ -227,6 +255,52 @@ describe("a home", () => {
     const others = screen.getAllByText("danbolig says 3.400.000 kr., read 1 May 2026");
     expect(others).toHaveLength(2);
     expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");
+  });
+
+  it("lists the other listings, and takes a wrong match apart by keyboard", async () => {
+    const other = { source: "danbolig", url: "https://other.example/1", is_shown: true, combined_from: 7 };
+    const { apart } = fakeApi([search()], undefined, {
+      other_listings: [
+        other,
+        { ...other, url: "https://other.example/2", is_shown: false, combined_from: null },
+      ],
+    });
+    const user = show("/searches/1/homes/1");
+    const button = await screen.findByRole("button", { name: "Not the same home" });
+    expect(screen.getByText(/which no longer shows it/)).toBeTruthy();
+    button.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(apart).toEqual(["PUT /api/homes/7/apart"]);
+    });
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe("Listings of this home");
+    });
+  });
+
+  it("names a possible duplicate, and lets the user undo a separation", async () => {
+    const related = {
+      id: 2,
+      street: "Prøvevej 2, st.",
+      postcode: "8000",
+      price: 3_100_000,
+      sources: ["home"],
+    };
+    const { apart } = fakeApi([search()], [row(1, { may_be_twice: true }), row(2)], {
+      related: [
+        { ...related, is_kept_apart: false },
+        { ...related, id: 3, street: "Prøvevej 3", is_kept_apart: true },
+      ],
+    });
+    const user = show();
+    await user.click(await screen.findByText("May be in the list twice"));
+    await screen.findByText(/^This may be the same home as/);
+    await user.click(screen.getByRole("button", { name: "Compare the addresses again" }));
+    await waitFor(() => {
+      expect(apart).toEqual(["DELETE /api/homes/1/apart"]);
+    });
+    await user.click(screen.getByRole("button", { name: "Prøvevej 2, st." }));
+    expect(window.location.pathname).toBe("/searches/1/homes/2");
   });
 
   it("shows each garage beside their total area", async () => {

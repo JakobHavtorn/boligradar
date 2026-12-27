@@ -9,8 +9,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from boligradar.app.assess import Assessor
-from boligradar.app.home_store import HomeStore
-from boligradar.app.house_view import HouseView
+from boligradar.app.combine import allow_together, keep_apart
+from boligradar.app.database import Database
+from boligradar.app.home_store import HomeStore, now
+from boligradar.app.house_view import HouseView, RelatedView
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
@@ -22,6 +24,7 @@ class RatingBody(BaseModel):
 
 
 def home_routes(
+    database: Database,
     searches: SearchStore,
     homes: HomeStore,
     ratings: RatingStore,
@@ -38,15 +41,21 @@ def home_routes(
         search, home = searches.get(search_id), homes.get(home_id)
         if search is None or home is None:
             raise HTTPException(404, "There is no such home.")
+        related = {
+            other.id: RelatedView.of(other, is_kept_apart=other_id in home.kept_apart)
+            for other_id in (*home.possible_duplicates, *home.kept_apart)
+            if (other := homes.get(other_id))
+        }
         [subject] = assessor.assess([home], search, search_id)
         return HouseView.build(
             search,
             subject,
             assessor.costs(home, search),
-            ratings.of_home(search_id, home_id),
-            homes.snapshots(home_id),
-            notes.get(home_id),
-            news.of(search_id).get(home_id, []),
+            ratings.of_home(search_id, home.id),
+            homes.snapshots(home.id),
+            notes.get(home.id),
+            news.of(search_id).get(home.id, []),
+            list(related.values()),
         )
 
     @routes.put("/searches/{search_id}/homes/{home_id}/ratings/{person}", status_code=204)
@@ -60,5 +69,17 @@ def home_routes(
         if homes.get(home_id) is None:
             raise HTTPException(404, "There is no such home.")
         notes.save(home_id, body)
+
+    @routes.put("/homes/{home_id}/apart", status_code=204)
+    def separate_home(home_id: int) -> None:
+        """The user says that this home is not the same as the homes that we combined it with."""
+        if homes.get(home_id) is None:
+            raise HTTPException(404, "There is no such home.")
+        keep_apart(database, home_id, now)
+
+    @routes.delete("/homes/{home_id}/apart", status_code=204)
+    def allow_home(home_id: int) -> None:
+        """Take that back. The addresses decide again."""
+        allow_together(database, home_id, now)
 
     return routes

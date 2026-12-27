@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from boligradar.app.collect import Outcome, Progress, collect
+from boligradar.app.combine import combine_homes
 from boligradar.app.database import AlreadyCollecting, Database
 from boligradar.app.home_store import now
 from boligradar.app.look_up import Registers, look_up_all
@@ -16,7 +17,7 @@ from boligradar.app.read_pages import PageReading
 from boligradar.app.run_store import RunStore
 from boligradar.app.source_list import Sources
 from boligradar.model import Area
-from boligradar.sources.base import PageReader, SourceError
+from boligradar.sources.base import AreaNotCovered, PageReader, SourceError
 
 MAX_AGE = timedelta(days=1)
 
@@ -50,6 +51,7 @@ def collect_round(
     """
     with database.collecting():
         RunStore(database).close_interrupted(clock())
+        RunStore(database).switch_on(sources.indexes.keys(), clock())
         indexes = {name: create() for name, create in sources.indexes.items()}
         readers: dict[str, PageReader] = {
             name: index for name, index in indexes.items() if isinstance(index, PageReader)
@@ -64,12 +66,15 @@ def collect_round(
                 def tell(progress: Progress, name: str = name, area: Area = area) -> None:
                     report(Activity(name, area, progress))
 
+                result: Outcome | SourceError
                 try:
-                    outcome = collect(index, area, database, pages, tell, clock)
-                    yield Finished(name, area, outcome)
+                    result = collect(index, area, database, pages, tell, clock, sources.indexes.keys())
                 except SourceError as error:
-                    stopped[name] = error
-                    yield Finished(name, area, error)
+                    if not isinstance(error, AreaNotCovered):
+                        stopped[name] = error
+                    result = error
+                combine_homes(database, clock)
+                yield Finished(name, area, result)
 
 
 class Collector:
@@ -190,6 +195,7 @@ class Collector:
             return
         try:
             self.register_problem = look_up_all(self._registers, self._database, self._clock)
+            combine_homes(self._database, self._clock)
         except Exception as error:
             logging.getLogger(__name__).exception("looking up in the registers stopped")
             self.register_problem = f"Looking up addresses stopped because of a fault: {type(error).__name__}"
