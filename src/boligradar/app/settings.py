@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.edc import Edc
+from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
 from boligradar.sources.lokalbolig import LokalBolig
 from boligradar.sources.nybolig import Nybolig
@@ -42,8 +44,19 @@ enabled = true
 enabled = true
 
 [sources.Nybolig]
-# Reads the pages of the homes that the chain Nybolig sells. danbolig finds these homes.
+# Reads the pages of the homes that the chain Nybolig sells. danbolig and home find these homes.
 # Checked {nybolig.checked}. {nybolig.result}
+enabled = true
+
+[sources.Estate]
+# Reads the pages of the homes that the chain Estate sells. danbolig and home find these homes.
+# Checked {estate.checked}. {estate.result}
+enabled = true
+
+[sources.EDC]
+# Reads the pages of the homes that the chain EDC sells. danbolig and home find these homes.
+# Checked {edc.checked}. {edc.result}
+# This source is on by default. Set it to false if you do not want requests to EDC.
 enabled = true
 
 [sources.LokalBolig]
@@ -156,6 +169,8 @@ def _default_text() -> str:
         home=HomeAgent.terms,
         nybolig=Nybolig.terms,
         lokalbolig=LokalBolig.terms,
+        edc=Edc.terms,
+        estate=Estate.terms,
         maintenance=defaults.maintenance,
         loan=defaults.loan,
         purchase=defaults.purchase,

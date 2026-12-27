@@ -49,6 +49,8 @@ from boligradar.sources.values import (
     json_number,
     json_whole,
     plain_text,
+    street_without_village,
+    yes_or_no,
 )
 
 SITE = "https://home.dk"
@@ -60,7 +62,6 @@ _HOME_TYPES = {"Villa": HomeType.HOUSE, "TerracedHouse": HomeType.TERRACED_HOUSE
 _CASE_LINK = re.compile(rf"{re.escape(SITE)}/salg/.*/sag-(\d+)/?")
 # A date before this one is an empty value of the site's own system, which writes the year 1.
 _FIRST_YEAR = 1000
-_FLOOR = re.compile(r"(st|kl|\d{1,2})\b", re.IGNORECASE)
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
 
@@ -225,7 +226,7 @@ def _listing_ref(item: Node) -> ListingRef | None:
     case = _entry_id(item)
     if case is None:
         raise PageChanged(_RESULT_PAGE, '"id"')
-    is_own = _yes_or_no(item.get("isExternal")) is False
+    is_own = yes_or_no(item.get("isExternal")) is False
     url = item.get("url") if not is_own else f"{SITE}/{item.get('url').lstrip('/')}"
     if not url.startswith("https://"):
         raise ValueError("not a link")
@@ -254,9 +255,7 @@ def _entry_address(item: Node) -> Address:
     full = item.get("address.full")
     if not full.endswith(end) or not re.fullmatch(r"\d{4}", postcode):
         raise PageChanged(_RESULT_PAGE, "the address")
-    first, *rest = full.removesuffix(end).split(", ")
-    street = ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
-    return Address(street=street, postcode=postcode, city=city)
+    return Address(street=street_without_village(full.removesuffix(end)), postcode=postcode, city=city)
 
 
 def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDetails:
@@ -283,7 +282,7 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     except (PageChanged, *UNEXPECTED_FORM):
         problems.append(Problem(part="the text", facts=("text",)))
     try:
-        is_sold = _yes_or_no(page.get("isSold"))
+        is_sold = yes_or_no(page.get("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
         problems.append(Problem(part='"isSold"', facts=()))
     return ListingDetails(
@@ -314,12 +313,6 @@ def _is_at(page: Node, address: Address) -> bool:
     return postcode == address.postcode and is_same_street(street, address.street)
 
 
-def _yes_or_no(value: Any) -> bool | None:
-    if value is None or isinstance(value, bool):
-        return value
-    raise TypeError("not a yes or no")
-
-
 def _date(value: Any) -> date | None:
     if value is None:
         return None
@@ -340,7 +333,7 @@ def _coordinate(value: Any) -> float | None:
 
 def _covered_parking(page: Node) -> tuple[CoveredParking, ...] | None:
     """The garage can be stated without its area. The page has no such statement about a carport."""
-    has_garage = _yes_or_no(page.get("stats.hasGarage"))
+    has_garage = yes_or_no(page.get("stats.hasGarage"))
     garage, carport = json_number(page.get("stats.garageArea")), json_number(page.get("stats.carportArea"))
     found = []
     if has_garage or garage:

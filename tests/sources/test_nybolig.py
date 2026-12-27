@@ -9,7 +9,7 @@ from tests.sources.nybolig_pages import CASE, ECONOMY, HOME, LINK, MAP, TEXT, li
 from boligradar.model import Address, HomeType, ListingFields, ListingId
 from boligradar.sources.base import WrongPage
 from boligradar.sources.danbolig import parse_search
-from boligradar.sources.nybolig import Nybolig, parse_listing
+from boligradar.sources.nybolig import Nybolig
 
 ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
 VILLAS = "/sitemaps/nybolig/cases-villa.xml"
@@ -17,7 +17,7 @@ TERRACED = "/sitemaps/nybolig/cases-terracedhouse.xml"
 
 
 def read(page, address=ADDRESS):
-    return parse_listing(page, LINK, CASE, address)
+    return Nybolig.parse_listing(page, LINK, CASE, address)
 
 
 def renamed(rows, old, new):
