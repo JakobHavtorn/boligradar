@@ -168,10 +168,11 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 |---|---|---|---|---|---|
 | 1 | Area, plot, rooms, floors, bathrooms, garage and carport area, own rating | Price, monthly cost, price per m², days on market, price cuts | | Build year, year of rebuilding or extension, energy label | |
 | 2 | | Price per m² against similar homes nearby | | | |
-| 3 | Basement, unused attic, allowed to extend, room for solar panels | Heating type | Road, rail and aircraft noise, slope, wind turbines and power lines (verify), planned building nearby, fibre (verify) | Roof material | Flood, groundwater, soil contamination, radon (verify), asbestos roof, heavy noise |
+| 3 | Basement, unused attic, share of the plot that is built on | Heating cost and type, earlier sales | Road, rail and aircraft noise, local plan, planned building nearby | Roof material, preservation value | Flood, soil contamination, asbestos roof, heavy noise |
 | 4 | | | Travel time, nearest shop, school, daycare, station, coast, forest and park, safe school route, sports clubs | | |
 | 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
+- Without a milestone yet: room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - Whether we can get condition reports is an open question.
@@ -608,10 +609,13 @@ We build our own integrations in Python, directly against the official services.
 | `buildings` | Area, build year, use, heating, garages, outbuildings | Datafordeler: BBR | Same key |
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
 | `plans` | Local plans and proposals, zone, noise, flood or erosion risk, groundwater, sewer, heat supply | Plandata.dk, WFS | Open |
-| `soil` | Soil contamination on the plot and nearby | Danmarks Miljøportal, WFS | Open |
+| `soil` | Soil contamination on the plot and nearby | Danmarks Miljøportal (DKJord), WFS | Open |
+| `noise` | Noise from roads, railways and airports | MiljøGIS, WFS | Open |
+| `water` | Hollows that fill with rain, high sea levels | MiljøGIS, WFS | Open |
+| `sales` | Earlier sales of the home | Datafordeler: EJF | Needs MitID Erhverv, OAuth and approval. Without it, the user enters sales by hand |
 | `heritage` | Listed buildings, preservation value | FBB, WFS | Open |
 
-Not built: official sale prices (needs MitID Erhverv and approval), energy labels (needs an agreement) and the land registry. Names and other details of private owners are never requested.
+Not built: energy labels (needs an agreement) and the land registry. OIS allows only single lookups by hand, so the tool links to it and sends it no request. Names and other details of private owners are never requested.
 
 ### Design
 
@@ -636,9 +640,9 @@ Not built: official sale prices (needs MitID Erhverv and approval), energy label
 ### Build order
 
 1. `addresses`, because everything else needs it, including matching the same home across sources (milestone 2).
-2. `property` and `buildings`.
-3. `plans` and `soil`, which need only coordinates and no key.
-4. `valuation`, for the tax estimate, and `heritage`.
+2. `property` and `buildings`, and the heating estimate from them.
+3. `plans`, `heritage`, `water`, `soil` and `noise`, which need only coordinates and no key.
+4. `valuation`, for the tax estimate, and then `sales`.
 
 ### Known traps
 
@@ -659,7 +663,7 @@ Found while researching, to be confirmed against the official documentation befo
 |---|---|---|
 | Listings | See "Listing sources" | Start with danbolig. |
 | Addresses, buildings, valuations, plans, environment | Own integrations | See "Public data". |
-| Nearby sales | Open | Official sale prices need company access. See "Open questions". |
+| Earlier sales | By hand from OIS, or the ownership register (EJF) | See "Public data". Sold prices of homes nearby are an open question. |
 | Energy label | The listing | Agents must show it in advertisements. The official source needs an agreement. |
 | Bike, car, walking | OpenStreetMap with Valhalla or OSRM | Can run locally. |
 | Public transport | Rejseplanen API 2.0 | Apply for access. 50,000 free non-commercial calls a month. |
@@ -842,10 +846,10 @@ Each milestone gives something usable, and adds its own part of the web page.
 |---|---|---|---|
 | 1 | **Walking skeleton** | danbolig as index and detail source, searches, monthly cost, score, list, house page | Houses, terraced houses |
 | 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
-| 3 | **Public registers** | Buildings, plans, soil, valuations, tax estimate, heating estimate | + holiday homes |
+| 3 | **Public registers** | Buildings, heating estimate, plans, flood risk, soil, noise, valuations, tax estimate, earlier sales | |
 | 4 | **Travel and region comparison** | Prototype of the places and trips editor, then places, trips, routing, weekly time, schools and daycare, regions side by side | |
 | 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, one combined list of garages and carports, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
-| 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + cooperative homes, plots |
+| 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + holiday homes, cooperative homes, plots |
 
 Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for use outside the page.
 
@@ -871,4 +875,4 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
 | Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
 | How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |
-| Can we get sold prices for nearby homes? The official data needs company access. | Later |
+| Can we get sold prices for nearby homes? The ownership register has them, and needs MitID Erhverv. | Milestone 3, ticket 10 |

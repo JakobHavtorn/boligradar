@@ -69,6 +69,7 @@ The page also says how the price per m² of a home lies beside similar homes nea
 - [Specification](SPEC.md)
 - [Milestone 1](tickets/m1-walking-skeleton/PRD.md)
 - [Milestone 2](tickets/m2-map-and-more-sources/PRD.md)
+- [Milestone 3](tickets/m3-public-registers/PRD.md)
 - [Guide for coding agents](AGENTS.md)
 
 Licence: [MIT](LICENSE).
