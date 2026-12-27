@@ -47,11 +47,12 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
         {isComparing && (
           <button
             aria-pressed={hidesEqual}
+            disabled={equal === 0}
             onClick={() => {
               setHidesEqual(!hidesEqual);
             }}
           >
-            Hide the {equal} rows that are equal
+            {equal === 1 ? "Hide the row that is equal" : `Hide the ${equal} rows that are equal`}
           </button>
         )}
         <button

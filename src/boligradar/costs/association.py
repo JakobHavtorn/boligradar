@@ -24,6 +24,7 @@ class Remark(NamedTuple):
     label: str
     text: str
     quotes: tuple[str, ...] = ()  # the words of the listing itself
+    is_known: bool = False  # whether we know the amount that the remark is about
 
 
 def association_remarks(home: Home) -> list[Remark]:
@@ -42,9 +43,11 @@ def _fee(owner_cost: Decimal | None, fee: Decimal | None) -> Remark:
         return Remark(label, f"{rule} The listing does not state the fee on its own, so we cannot check it.")
     if owner_cost is not None and fee > owner_cost:
         return Remark(
-            label, f"{rule} But the fee is higher than the owner cost, so the real cost is probably higher."
+            label,
+            f"{rule} But the fee is higher than the owner cost, so the real cost is probably higher.",
+            is_known=True,
         )
-    return Remark(label, f"{rule} We do not add the fee a second time.")
+    return Remark(label, f"{rule} We do not add the fee a second time.", is_known=True)
 
 
 def _loan(texts: Sequence[str]) -> Remark:

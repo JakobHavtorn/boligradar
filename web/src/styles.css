@@ -799,10 +799,17 @@ tbody tr:focus-visible {
   cursor: not-allowed;
 }
 
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 /* It takes its own place below the page, and stays in sight while the page scrolls. */
 .picks {
   position: sticky;
   bottom: 0;
+  margin-top: auto;
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
@@ -856,6 +863,12 @@ tbody tr.group-row:hover {
 
 .groups:has(> :nth-child(3):last-child) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+@media (max-width: 1190px) and (min-width: 600px) {
+  .groups:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .groups:has(> :only-child) {
@@ -993,6 +1006,8 @@ tbody tr.group-row:hover {
   font-weight: 700;
 }
 
+.beside .unknown,
+.beside .not-applicable,
 .beside td small {
   font-weight: 400;
 }
@@ -1004,6 +1019,10 @@ tbody tr.group-row:hover {
 .note-text {
   font-weight: 400;
   white-space: pre-line;
+}
+
+.beside-others::first-letter {
+  text-transform: uppercase;
 }
 
 .beside-others {

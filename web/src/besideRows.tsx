@@ -118,8 +118,7 @@ function costSection(houses: House[]): RowSection {
     cells: houses.map((house) => {
       const remark = house.costs.remarks.find((one) => one.label === label);
       if (!remark) return NOT_APPLICABLE;
-      return known(
-        [remark.text, ...remark.quotes].join(" "),
+      const content = (
         <small>
           {remark.text}
           {remark.quotes.map((quote) => (
@@ -127,8 +126,9 @@ function costSection(houses: House[]): RowSection {
               {quote}
             </q>
           ))}
-        </small>,
+        </small>
       );
+      return remark.is_known ? known(remark.text, content) : { state: "unknown", content };
     }),
   }));
   const left = houses[0]?.costs.not_counted ?? [];

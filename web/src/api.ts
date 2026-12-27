@@ -233,7 +233,7 @@ export interface Costs {
   monthly_missing: string[];
   not_counted: string[];
   /** What no amount can say about the association of an apartment. `quotes` has the listing's own words. */
-  remarks: { label: string; text: string; quotes: string[] }[];
+  remarks: { label: string; text: string; quotes: string[]; is_known: boolean }[];
   maintenance: { label: string; yearly: number; reason: string }[];
   /** The fields that we did not know. */
   maintenance_missing: string[];

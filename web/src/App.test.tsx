@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { House } from "./api";
 import { App } from "./App";
-import { fakeApi, house, row, search } from "./test/fakeApi";
+import { fakeApi, group, house, region, row, search } from "./test/fakeApi";
 
 function show(path = "/", view = "table") {
   localStorage.setItem("boligradar:view", view);
@@ -114,6 +114,155 @@ describe("news", () => {
     });
     expect(screen.queryByText(/since your last visit/)).toBeNull();
     expect(asked()).toBe("matches");
+  });
+});
+
+describe("groups beside each other", () => {
+  const regions = [region({ name: "Town" }), region({ name: "By the sea" })];
+  const median = { known: 5, unknown: 0, not_applicable: 0 };
+  const town = group("0", {
+    value: "Town",
+    considered: 42,
+    count: 26,
+    rows: [row(1), row(2)],
+    medians: [
+      { ...median, field: "price", value: 4_000_000 },
+      { ...median, field: "monthly_cost", value: null, known: 2, unknown: 24 },
+      { ...median, field: "garage_area", value: null, known: 0, not_applicable: 26 },
+    ],
+  });
+  const sea = group("1", {
+    value: "By the sea",
+    count: 8,
+    considered: 8,
+    rows: [row(2)],
+    medians: [{ ...median, field: "price", value: 2_000_000, known: 4, unknown: 4 }],
+  });
+
+  it("compares the regions, and says what each median is based on", async () => {
+    const { grouping, grouped } = fakeApi([search({ regions })]);
+    grouping.groups = [town, sea];
+    const user = show("/searches/1");
+    await screen.findByText("3 homes");
+    await user.keyboard("s");
+    expect(window.location.pathname).toBe("/searches/1/compare");
+    const heading = await screen.findByRole("heading", { name: "Town" });
+    expect(new URLSearchParams(grouped[0]).get("by")).toBe("region");
+    const column = heading.closest("section") as HTMLElement;
+    expect(column.textContent).toContain("26 of 42 homes fit");
+    expect(within(column).getByText("4.000.000 kr.")).toBeTruthy();
+    expect(within(column).getByText("known for 2 of 26, and a median needs 3")).toBeTruthy();
+    expect(within(column).getByText("does not apply")).toBeTruthy();
+    expect(within(column).getAllByText("9% below 14 similar homes nearby")).toHaveLength(2);
+    const widths = [...document.querySelectorAll<HTMLElement>(".median-bar i")].map((bar) => bar.style.width);
+    expect(widths).toEqual(["100%", "50%"]);
+    expect(screen.getByText("known for 4 of 8")).toBeTruthy();
+  });
+
+  it("moves by keyboard through a home that is in two groups, and comes back from it", async () => {
+    const { grouping } = fakeApi([search({ regions })]);
+    grouping.groups = [town, sea];
+    const user = show("/searches/1/compare");
+    await screen.findByRole("heading", { name: "Town" });
+    await user.keyboard("gjj");
+    expect(document.activeElement?.closest("section")?.textContent).toContain("By the sea");
+    await user.keyboard("k{Enter}");
+    await screen.findByRole("heading", { level: 1, name: "Prøvevej 2" });
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("heading", { name: "Town" })).toBeTruthy();
+  });
+
+  it("changes the borders of a number, and goes back to round ones", async () => {
+    const { grouping, grouped } = fakeApi([search()]);
+    grouping.borders = [100, 150];
+    grouping.groups = [
+      group("0", { high: 100 }),
+      group("1", { low: 100, high: 150 }),
+      group("2", { low: 150 }),
+    ];
+    const user = show("/searches/1/compare");
+    expect(await screen.findByRole("heading", { name: "100 m² to under 150 m²" })).toBeTruthy();
+    await user.type(screen.getByRole("textbox", { name: "Border 3" }), "120{Enter}");
+    expect(window.location.search).toBe("?by=living_area&borders=100,120,150");
+    await waitFor(() => {
+      expect(new URLSearchParams(grouped.at(-1)).getAll("borders")).toEqual(["100", "120", "150"]);
+    });
+    await user.click(screen.getByRole("button", { name: "Use round borders" }));
+    expect(window.location.search).toBe("?by=living_area");
+  });
+
+  it("groups the table, and shows one group in full", async () => {
+    const { grouping, grouped } = fakeApi([search({ regions })]);
+    grouping.groups = [town, sea];
+    const user = show("/searches/1");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Group by" }), "Region");
+    expect(await screen.findByRole("heading", { name: "Town" })).toBeTruthy();
+    expect(screen.getAllByText("Prøvevej 2")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Show all 26" }));
+    expect(window.location.search).toBe("?by=region&only=0");
+    expect(screen.queryByRole("heading", { name: "By the sea" })).toBeNull();
+    await waitFor(() => {
+      expect(new URLSearchParams(grouped.at(-1)).get("only")).toBe("0");
+    });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Group by" }), "Nothing");
+    expect(await screen.findByText("Prøvevej 3")).toBeTruthy();
+  });
+});
+
+describe("picked homes", () => {
+  it("are picked by keyboard, stay while the user looks around, and stand side by side", async () => {
+    fakeApi([search()], [row(1), row(2, { values: { ...row(2).values, living_area: 90 } }), row(3)]);
+    const user = show("/searches/1");
+    await screen.findByText("3 homes");
+    await user.keyboard("gx");
+    expect(screen.getByRole("status").textContent).toBe("1 home picked. Pick another one to compare");
+    await user.keyboard("j{Enter}");
+    await screen.findByRole("heading", { level: 1, name: "Prøvevej 2" });
+    await user.keyboard("x");
+    expect(screen.getByRole("button", { name: "Picked" })).toBeTruthy();
+    await user.keyboard("v");
+    expect(window.location.search).toBe("?homes=1,2");
+    const area = await screen.findByRole("row", { name: /^Living area, the homes differ/ });
+    expect(area.textContent).toContain("142 m²90 m²");
+    // No home has an energy label that we know. So the homes are not equal there.
+    await user.click(screen.getByRole("button", { name: /^Hide the \d+ rows that are equal$/ }));
+    expect(screen.queryByRole("row", { name: /^Build year/ })).toBeNull();
+    expect(screen.getByRole("row", { name: /^Energy label/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Take away Prøvevej 1" }));
+    expect(window.location.search).toBe("?homes=2");
+    expect(await screen.findByText(/^Pick 2 to 4 homes/)).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText("1 home picked")).toBeTruthy();
+  });
+
+  it("are at most four, and can be cleared", async () => {
+    fakeApi(
+      [search()],
+      [1, 2, 3, 4, 5].map((id) => row(id)),
+    );
+    const user = show("/searches/1");
+    for (const id of [1, 2, 3, 4]) {
+      await user.click(await screen.findByRole("checkbox", { name: `Pick Prøvevej ${id} to compare` }));
+    }
+    const fifth = screen.getByRole("checkbox", { name: "Pick Prøvevej 5 to compare" });
+    expect(fifth.hasAttribute("disabled")).toBe(true);
+    expect(window.location.pathname).toBe("/searches/1");
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByText(/picked/)).toBeNull();
+    expect(fifth.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("come from a bookmark, also when one is sold, hidden, or the same home as another", async () => {
+    const over = { field: "price", op: "<=", limit: 3_000_000, value: 3_250_000, is_least: false } as const;
+    fakeApi([search()], [row(1, { status: "sold" }), row(2, { failures: [over] })], {}, { 7: 2 });
+    show("/searches/1/compare?homes=1,2,7,99");
+    const [sold, hidden, ...others] = await screen.findAllByRole("columnheader");
+    expect(sold?.textContent).toContain("Sold");
+    expect(hidden?.textContent).toContain("over your limit");
+    expect(others).toHaveLength(0);
+    expect(screen.getByText(/turned out to be the same home/)).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("Cannot open one of the homes");
+    expect(localStorage.getItem("boligradar:picks:1")).toBe("1,2,7,99");
   });
 });
 
@@ -346,11 +495,27 @@ describe("a home", () => {
   });
 
   it("says what the costs of an apartment leave open, in the words of the listing", async () => {
-    const remarks = [{ label: "Loan", text: "Not counted here.", quotes: ["Der er et fælleslån."] }];
+    const remarks = [
+      { label: "Loan", text: "Not counted here.", quotes: ["Der er et fælleslån."], is_known: false },
+    ];
     fakeApi([search()], undefined, { costs: { ...house(row(1)).costs, remarks } });
     show("/searches/1/homes/1");
     expect((await screen.findByText("Der er et fælleslån.")).tagName).toBe("Q");
     expect(screen.getByRole("definition").textContent).toContain("Not counted here.");
+  });
+
+  it("shows the homes that its price is compared with, and opens one of them", async () => {
+    const neighbour = { id: 2, street: "Prøvevej 2", postcode: "8000", city: "Aarhus C", home_type: "house" };
+    const neighbours = {
+      price_vs_similar: [{ ...neighbour, living_area: 120, price_per_m2: 25_000 } as const],
+    };
+    fakeApi([search()], undefined, { neighbours: neighbours as unknown as House["neighbours"] });
+    const user = show("/searches/1/homes/1");
+    expect(await screen.findAllByText("9% below 14 similar homes nearby")).toHaveLength(2);
+    expect(screen.getByText(/not what homes were sold for/)).toBeTruthy();
+    await user.click(screen.getByText("Show the home"));
+    await user.click(screen.getByRole("button", { name: "Prøvevej 2" }));
+    expect(window.location.pathname).toBe("/searches/1/homes/2");
   });
 
   it("tells an address that was not found from one that was not looked up", async () => {

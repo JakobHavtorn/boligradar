@@ -81,6 +81,7 @@ class RemarkView(BaseModel):
     label: str
     text: str
     quotes: list[str]
+    is_known: bool  # whether we know the amount that it is about
 
 
 class CostsView(BaseModel):
@@ -117,7 +118,8 @@ class CostsView(BaseModel):
             monthly_missing=monthly.missing,
             not_counted=list(NOT_COUNTED),
             remarks=[
-                RemarkView(label=one.label, text=one.text, quotes=list(one.quotes)) for one in costs.remarks
+                RemarkView(label=one.label, text=one.text, quotes=list(one.quotes), is_known=one.is_known)
+                for one in costs.remarks
             ],
             maintenance=[
                 MaintenanceLineView(label=line.label, yearly=float(line.yearly), reason=line.reason)

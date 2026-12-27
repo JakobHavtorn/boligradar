@@ -45,6 +45,7 @@ export const CATALOGUE: Catalogue = {
       unit: "kr./month",
       is_estimate: true,
     }),
+    number("price_per_m2", "Price per m²", { group: "costs", unit: "kr./m²" }),
     number("price_vs_similar", "Price beside similar homes", {
       group: "costs",
       unit: "%",
