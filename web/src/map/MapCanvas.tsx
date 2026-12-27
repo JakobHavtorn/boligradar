@@ -1,0 +1,220 @@
+import "maplibre-gl/dist/maplibre-gl.css";
+import {
+  AttributionControl,
+  Map as MapLibre,
+  NavigationControl,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type MapLayerMouseEvent,
+} from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+
+import type { RegionBorders } from "./api";
+import { drawPin, homeFeatures, regionFeatures, startBounds, type Placed } from "./pins";
+import { backgroundStyle, FONT } from "./style";
+import { readColours, useTheme, type Theme } from "./theme";
+
+setWorkerUrl(workerUrl);
+
+const CLOSEST = 19;
+// Finer than the user can zoom. So homes that share one point always form a group that can be opened.
+const GROUPS_UNTIL = 24;
+const NO_HOME = homeFeatures([]);
+
+export interface CanvasProps {
+  label: string;
+  places: Placed[];
+  regions: RegionBorders[];
+  /** The home that stands out. The map moves to it when it is out of sight. */
+  chosen: number | null;
+  /** Another home to mark, without moving the map. */
+  pointed?: number | null;
+  /** The map file, or `null` for a map without a background. */
+  build: string | null;
+  /** Under this name, the map keeps its position for the next time that it opens. */
+  memory?: string;
+  /** Who must be named beside the map. */
+  credits: string[];
+  /** On a page that scrolls, the wheel moves the page and not the map. */
+  isInPage?: boolean;
+  onChoose?: (home: number) => void;
+  /** The user opened a group of homes that stand on the same spot. */
+  onSameSpot?: (homes: number[]) => void;
+}
+
+interface Camera {
+  center: [number, number];
+  zoom: number;
+}
+
+const cameras = new Map<string, Camera>();
+
+/** Draws the homes and the regions. It is a module of its own, because the map library is large. */
+export default function MapCanvas(props: CanvasProps) {
+  const theme = useTheme();
+  // The library cannot change these on an open map, so they get a new one.
+  return <Canvas key={`${theme} ${props.build} ${props.memory}`} theme={theme} {...props} />;
+}
+
+function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
+  const { places, regions, chosen, pointed, label } = props;
+  const marked = pointed ?? chosen;
+  const box = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<MapLibre | null>(null);
+
+  const choose = useEffectEvent((id: number) => props.onChoose?.(id));
+  const sameSpot = useEffectEvent((ids: number[]) => props.onSameSpot?.(ids));
+  const open = useEffectEvent((container: HTMLDivElement) => {
+    const made = openMap(container, props, theme);
+    made.on("moveend", () => {
+      const { lng, lat } = made.getCenter();
+      if (props.memory) cameras.set(props.memory, { center: [lng, lat], zoom: made.getZoom() });
+    });
+    made.on("click", "homes", (event) => {
+      const id: unknown = event.features?.[0]?.properties.id;
+      if (typeof id === "number") choose(id);
+    });
+    made.on("click", "groups", (event) => void openGroup(made, event, sameSpot));
+    for (const layer of ["homes", "groups"]) {
+      made.on("mouseenter", layer, () => (made.getCanvas().style.cursor = "pointer"));
+      made.on("mouseleave", layer, () => (made.getCanvas().style.cursor = ""));
+    }
+    return made;
+  });
+
+  useEffect(() => {
+    if (!box.current) return;
+    const made = open(box.current);
+    let isOpen = true;
+    // The pins have numbers, so the font must be there before the first one is drawn.
+    void Promise.all([made.once("load"), document.fonts.load(`800 13px "${FONT}"`)]).then(() => {
+      if (isOpen) setMap(made);
+    });
+    return () => {
+      isOpen = false;
+      setMap(null);
+      made.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (map) addLayers(map);
+  }, [map]);
+  useEffect(() => {
+    void map?.getSource<GeoJSONSource>("regions")?.setData(regionFeatures(regions));
+  }, [map, regions]);
+  useEffect(() => {
+    void map?.getSource<GeoJSONSource>("homes")?.setData(homeFeatures(places));
+  }, [map, places]);
+  useEffect(() => {
+    const home = places.find((place) => place.id === marked);
+    void map?.getSource<GeoJSONSource>("chosen")?.setData(home ? homeFeatures([home]) : NO_HOME);
+  }, [map, places, marked]);
+
+  const show = useEffectEvent((opened: MapLibre) => {
+    const home = places.find((place) => place.id === chosen);
+    if (home && !opened.getBounds().contains(home.point)) opened.easeTo({ center: home.point });
+  });
+  useEffect(() => {
+    if (map) show(map);
+  }, [map, chosen]);
+
+  return <div ref={box} className="map-canvas" role="region" aria-label={label} data-ready={map !== null} />;
+}
+
+function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): MapLibre {
+  const { build, places, regions, credits, isInPage, memory } = props;
+  const colours = readColours();
+  const camera = memory === undefined ? undefined : cameras.get(memory);
+  const map = new MapLibre({
+    container,
+    style: backgroundStyle(build, theme, colours),
+    maxZoom: CLOSEST,
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+    cooperativeGestures: isInPage ?? false,
+    attributionControl: false,
+    ...(camera ?? {
+      bounds: startBounds(regions, places),
+      fitBoundsOptions: { padding: 40, maxZoom: 15 },
+    }),
+  });
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  map.addControl(new NavigationControl({ showCompass: false }), "top-left");
+  map.addControl(new AttributionControl({ compact: false, customAttribution: credits }));
+  map.setMissingStyleImageResolver((name) => {
+    const isOurs = name.startsWith("pin ") || name.startsWith("group ");
+    if (isOurs) map.addImage(name, drawPin(name, colours, 2), { pixelRatio: 2 });
+  });
+  return map;
+}
+
+function addLayers(map: MapLibre) {
+  const { deep, signal } = readColours();
+  map.addSource("regions", { type: "geojson", data: regionFeatures([]) });
+  map.addSource("homes", {
+    type: "geojson",
+    data: NO_HOME,
+    cluster: true,
+    clusterRadius: 28,
+    clusterMaxZoom: GROUPS_UNTIL,
+  });
+  map.addSource("chosen", { type: "geojson", data: NO_HOME });
+  map.addLayer({
+    id: "region-area",
+    type: "fill",
+    source: "regions",
+    paint: { "fill-color": deep, "fill-opacity": 0.05 },
+  });
+  map.addLayer({
+    id: "region-border",
+    type: "line",
+    source: "regions",
+    paint: { "line-color": signal, "line-width": 2, "line-dasharray": [3.5, 2.5] },
+  });
+  const always = { "icon-allow-overlap": true, "icon-ignore-placement": true } as const;
+  map.addLayer({
+    id: "homes",
+    type: "symbol",
+    source: "homes",
+    filter: ["!", ["has", "point_count"]],
+    layout: { "icon-image": ["get", "pin"], ...always },
+  });
+  map.addLayer({
+    id: "groups",
+    type: "symbol",
+    source: "homes",
+    filter: ["has", "point_count"],
+    layout: { "icon-image": ["concat", "group ", ["get", "point_count"]], ...always },
+  });
+  map.addLayer({
+    id: "chosen-ring",
+    type: "circle",
+    source: "chosen",
+    paint: { "circle-radius": 19, "circle-color": signal },
+  });
+  map.addLayer({
+    id: "chosen",
+    type: "symbol",
+    source: "chosen",
+    layout: { "icon-image": ["get", "pin"], ...always },
+  });
+}
+
+/** Zooms in until the group falls apart. When it never does, the homes stand on the same spot. */
+async function openGroup(map: MapLibre, event: MapLayerMouseEvent, onSameSpot: (homes: number[]) => void) {
+  const group = event.features?.[0];
+  const source = map.getSource<GeoJSONSource>("homes");
+  if (!group || !source || group.geometry.type !== "Point") return;
+  const id = Number(group.properties.cluster_id);
+  const zoom = await source.getClusterExpansionZoom(id);
+  if (zoom <= CLOSEST) {
+    map.easeTo({ center: group.geometry.coordinates as [number, number], zoom });
+    return;
+  }
+  const homes = await source.getClusterLeaves(id, Infinity, 0);
+  onSameSpot(homes.map((home) => Number(home.properties?.id)));
+}

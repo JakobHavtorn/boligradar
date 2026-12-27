@@ -1,4 +1,5 @@
 import type { Collection } from "../collection";
+import type { MapState } from "../map/api";
 import { vi } from "vitest";
 
 import type { House, Catalogue, Evaluation, Field, Row, Search, StoredSearch, Notes } from "../api";
@@ -150,6 +151,8 @@ export function fakeApi(
     areas: [],
   };
 
+  const mapFile: MapState = { installed: null, download: null, problem: null };
+
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
     if (path === "/api/catalogue") return [200, CATALOGUE];
@@ -166,6 +169,21 @@ export function fakeApi(
     if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === id);
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
+    }
+    if (path.startsWith("/api/map")) {
+      if (method === "POST") mapFile.download = { done: 100_000_000, total: 600_000_000 };
+      if (method === "DELETE") mapFile.download = null;
+      return [200, mapFile];
+    }
+    if (path.endsWith("/regions")) {
+      const { regions = [] } = stored[Number(path.split("/")[3]) - 1]?.search ?? {};
+      return [
+        200,
+        {
+          credit: "Border credit",
+          regions: regions.map(({ name, postcodes }) => ({ name, borders: [], missing: postcodes })),
+        },
+      ];
     }
     if (path === "/api/collection") {
       if (method === "POST") collection.is_running = true;
@@ -195,7 +213,7 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, collection, asked: () => asked };
+  return { stored, evaluated, collection, mapFile, asked: () => asked };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {
@@ -206,6 +224,15 @@ function evaluationOf(body: Search, rows: Row[]): Evaluation {
     considered: rows.length,
     order: here.map((one) => one.id),
     rows: here,
+    places: here.map(({ id, street, postcode, city, score }) => ({
+      id,
+      street,
+      postcode,
+      city,
+      score,
+      // The third home is one that nobody can place.
+      point: id === 3 ? null : [10 + id / 100, 56],
+    })),
     gone,
     news: rows.filter((one) => one.news.length > 0).length,
     regions: body.regions.map(() => 1),

@@ -8,6 +8,12 @@ from pmtiles.writer import finalize_header
 from boligradar.basemap.archive import MapArchive
 from boligradar.basemap.download import Box, DownloadError, download_map
 
+
+def content(archive, *tile):
+    packed = archive.tile(*tile)
+    return packed and gzip.decompress(packed)
+
+
 BOX = Box(9.0, 55.0, 10.0, 56.0)
 INSIDE, OUTSIDE = (6, 33, 20), (6, 10, 20)  # tiles as zoom, column and row
 
@@ -22,7 +28,9 @@ class Provider:
             for x in range(1 << z)
             for y in range(1 << z)
         ]
-        entries, data, known = [], b"", {}
+        data = b""
+        entries: list[Entry] = []
+        known: dict[bytes, int] = {}
         for number, tile in sorted(tiles):
             packed = gzip.compress(tile, mtime=0)
             if packed not in known:
@@ -79,7 +87,7 @@ def test_the_file_has_the_tiles_of_the_box_and_no_others(provider, tmp_path):
     assert provider.requests[1].endswith("/20260102.pmtiles")
     for zoom, x, y in [(0, 0, 0), INSIDE, (8, 134, 80)]:
         expected = b"sea" if x % 3 == 0 else f"{zoom}/{x}/{y}".encode()
-        assert gzip.decompress(archive.tile(zoom, x, y)) == expected
+        assert content(archive, zoom, x, y) == expected
     assert archive.tile(*OUTSIDE) is None
     # Not a tile at all, or finer than the map.
     assert [archive.tile(*one) for one in [(2, 4, 0), (2, 0, -1), (-1, 0, 0), (9, 268, 160)]] == [None] * 4
@@ -95,7 +103,7 @@ def test_the_report_ends_with_everything(provider, tmp_path):
 def test_a_broken_connection_gets_a_new_chance(provider, tmp_path):
     provider.answers = [None, httpx2.ReadError("gone"), httpx2.Response(206, content=b"short")]
     provider.download(tmp_path / "map")
-    assert gzip.decompress(MapArchive(tmp_path / "map").tile(8, 134, 80)) == b"8/134/80"
+    assert content(MapArchive(tmp_path / "map"), 8, 134, 80) == b"8/134/80"
 
 
 @pytest.mark.parametrize(

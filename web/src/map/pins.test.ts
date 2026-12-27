@@ -1,0 +1,44 @@
+import { expect, it } from "vitest";
+
+import { homeFeatures, pinOf, startBounds, type Placed } from "./pins";
+
+const place = (id: number, point: [number, number], changes: Partial<Placed> = {}): Placed => ({
+  id,
+  street: `Prøvevej ${id}`,
+  postcode: "8000",
+  city: "Aarhus C",
+  score: null,
+  point,
+  ...changes,
+});
+
+it("gives a home without a score another look than one with a low score", () => {
+  expect(pinOf({ score: { points: 0, best: 10 } })).toBe("pin 0");
+  // Nothing is known about any wish.
+  expect(pinOf({ score: { points: null, best: 100 } })).toBe("pin ? dashed");
+  // The search has no wishes.
+  expect(pinOf({ score: null })).toBe("pin dot");
+});
+
+it("marks a home where much is unknown", () => {
+  expect(pinOf({ score: { points: 41.6, best: 70 } })).toBe("pin 42");
+  expect(pinOf({ score: { points: 41.6, best: 80 } })).toBe("pin 42 dashed");
+});
+
+it("sends only the look of a home to the map library", () => {
+  const [feature] = homeFeatures([place(7, [10, 56])]).features;
+  expect(feature?.properties).toEqual({ id: 7, pin: "pin dot" });
+});
+
+it("starts with the regions, then the homes, then the country", () => {
+  const ring: [number, number][] = [
+    [9, 55],
+    [10, 55],
+    [10, 57],
+    [9, 55],
+  ];
+  const homes = [place(1, [11, 56]), place(2, [12, 55.5])];
+  expect(startBounds([{ name: "A", borders: [[ring]], missing: [] }], homes)).toEqual([9, 55, 10, 57]);
+  expect(startBounds([{ name: "A", borders: [], missing: ["8000"] }], homes)).toEqual([11, 55.5, 12, 56]);
+  expect(startBounds([], [])).toEqual([8, 54.5, 12.8, 57.8]);
+});

@@ -1,6 +1,7 @@
 import gzip
 import threading
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import httpx2
 import pytest
@@ -17,6 +18,12 @@ from boligradar.app.source_list import Sources
 from boligradar.registers.base import Unavailable
 
 DAY = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def at_day(number):
+    return DAY + timedelta(days=number)
+
+
 REGION = {"name": "Town", "postcodes": ["8000", "9999"]}
 
 
@@ -109,7 +116,7 @@ def test_a_region_shows_its_borders_and_names_what_is_missing(database, client):
     assert look_up_borders(Down(), database, lambda: DAY) == "It is down."
     register = Counting()
     for day in (0, 29, 31):
-        assert look_up_borders(register, database, lambda day=day: DAY + timedelta(days=day)) is None
+        assert look_up_borders(register, database, partial(at_day, day)) is None
     assert region() == (1, ["9999"])
     # Both areas once, and the one that was not found again after a month.
     assert register.asked == 3

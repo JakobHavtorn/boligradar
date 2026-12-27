@@ -6,6 +6,10 @@ import { expect, test, type Page } from "@playwright/test";
 test("two different searches, from the first region to the news of a later run", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (!/^(http:\/\/localhost:|data:|blob:)/.test(request.url())) outside.push(request.url());
+  });
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
@@ -47,6 +51,8 @@ test("two different searches, from the first region to the news of a later run",
     await expect(live(page).getByRole("heading", { level: 1 })).toHaveText(/^\d+ homes$/);
     await page.getByRole("button", { name: /^Show \d+ homes$/ }).click();
     await expect(page.getByText("loan at most 2.000.000 kr.")).toBeVisible();
+    await expect(readyMap(page)).toBeVisible();
+    await page.getByRole("button", { name: "Table" }).click();
     await expect(page.locator("tbody tr").first()).toContainText("5700 Svendborg");
     await page.getByRole("navigation", { name: "Searches" }).getByRole("button", { name: "Jutland" }).click();
     await expect(page.getByText("700.000 kr. cash")).toBeVisible();
@@ -98,11 +104,31 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.locator(".tag")).toHaveCount(0);
   });
 
+  await test.step("the map shows the same homes, and gets its streets without telling anyone", async () => {
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+    await expect(readyMap(page)).toBeVisible();
+    await page.getByRole("button", { name: "Download the map" }).click();
+    await expect(page.getByText("Map of 2 Jan 2026")).toBeVisible({ timeout: 20_000 });
+    const tile = page.waitForResponse((response) => response.url().includes("/api/map/tiles/20260102/"));
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    expect((await tile).ok()).toBe(true);
+    await page.keyboard.press("g");
+    await page.keyboard.press("j");
+    const second = live(page).locator("li").nth(1);
+    await expect(second).toBeFocused();
+    await expect(second).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name: /^Map with / })).toHaveAttribute("data-ready", "true");
+  });
+
+  expect(outside).toEqual([]);
   expect(errors).toEqual([]);
 });
 
 /** The ranked homes beside the open editor. */
 const live = (page: Page) => page.getByRole("region", { name: "Homes" });
+
+const readyMap = (page: Page) => page.locator('.map-canvas[data-ready="true"]');
 
 const count = async (page: Page) =>
   Number.parseInt(await live(page).getByRole("heading", { level: 1 }).innerText(), 10);

@@ -163,6 +163,17 @@ export interface Row extends Home {
   failures: Failure[];
 }
 
+/** What the map needs of a home. */
+export interface Place {
+  id: number;
+  street: string;
+  postcode: string;
+  city: string;
+  /** Longitude and latitude. `null` when we do not know where the home is. */
+  point: [number, number] | null;
+  score: Score | null;
+}
+
 export interface Amount {
   label: string;
   amount: number | null;
@@ -264,6 +275,8 @@ export interface Evaluation {
   considered: number;
   order: number[];
   rows: Row[];
+  /** All matching homes, in order. `rows` has only the first of them. */
+  places: Place[];
   regions: number[];
   limits: LimitEffect[];
   /** Homes that would fit, and that left the market since the last visit. */

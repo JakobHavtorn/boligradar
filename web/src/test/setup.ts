@@ -3,6 +3,7 @@ import { afterEach, beforeEach } from "vitest";
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
+  localStorage.clear();
 });
 afterEach(cleanup);
 
