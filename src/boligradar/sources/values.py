@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from decimal import Decimal
 from typing import Any
+from urllib.parse import unquote
 
 from selectolax.lexbor import LexborHTMLParser
 
@@ -57,6 +59,15 @@ def yes_or_no(value: Any) -> bool | None:
     if value is None or isinstance(value, bool):
         return value
     raise TypeError("not a yes or no")
+
+
+def link_form(text: str) -> str:
+    """A text as the agents write it in a link: "Prøvevej 7 A" is "proevevej-7-a"."""
+    letters = unicodedata.normalize("NFC", unquote(text)).casefold()
+    for danish, plain in (("æ", "ae"), ("ø", "oe"), ("å", "aa")):
+        letters = letters.replace(danish, plain)
+    without_accents = unicodedata.normalize("NFKD", letters).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", without_accents).strip("-")
 
 
 def energy_label(text: str | None) -> str | None:

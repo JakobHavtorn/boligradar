@@ -465,7 +465,7 @@ On 25 December 2026 we checked what the large agents' sites show. Several show h
 | Nybolig | 26,435 houses | Probably index and own listings |
 | LokalBolig | 2,139 | Own listings only |
 | Lokalt Liebhaveri, &Living, Lilienhoff, Bjørn & Byskov, Gravelstone, Nonbo & Eland | 11 to 617 each | Own listings only |
-| RealMæglerne, Byens Bolig | Not counted | Own listings only. No reader yet |
+| RealMæglerne, Byens Bolig | Not counted | Own listings only |
 
 For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
@@ -484,7 +484,8 @@ What we saw:
 - **Agents on the system of Mindworking:** Lokalt Liebhaveri, &Living, Lilienhoff, Bjørn & Byskov, Gravelstone and Nonbo & Eland. Each page has the data of its home in a script (`caseData`), with the same names on all sites, so one reader covers them. The data has the owner cost, both years, bathrooms, toilets, the areas of garage and carport, and sold or not. A zero means not stated. An empty lift field does not mean "no lift". The sitemap has old cases too, and can miss a home that is for sale.
 - The case numbers of these agents are in the indexes: `123400005671234and` is `12340000567` at &Living, and the four digits after it are the office. For Lokalt Liebhaveri, `LL00001231977lok` is `LL0000123`, and `LL4123(1977)` is `LL4123`.
 - **Nybolig's case number has a second form** in the indexes: `0000567_891234` is `n8912340000567`. We have seen it for one home.
-- **RealMæglerne** has no list of its homes in its sitemap. The link of a page is the case number and the address. **Byens Bolig** has a sitemap with the address, but not the case number.
+- **RealMæglerne** has no homes in its sitemap. The link of a page is the case number and the address, and the site answers 404 to any other link. So we make the link ourselves. The number is in the indexes: `12345678(123)` is `12345678`. Its page has one table with the facts and one with the costs. It does not state bathrooms, coordinates or a date, and we have not seen a page of a sold home.
+- **Byens Bolig** has a sitemap with the address in each link, but its links do not have the case number of the indexes. So we find its homes by address. Its pages hold the facts as JSON, without bathrooms.
 - **Rebuilt or extended:** danbolig, home, Nybolig, Estate, EDC and the agents on the system of Mindworking state one year for both, and LokalBolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
 - **Apartments:** each site marks an ownership apartment and a cooperative home (andelsbolig) as different types. An apartment in a villa is a type of its own on most sites, and counts as an apartment here.
 
@@ -517,6 +518,7 @@ class PageReader(Source, Protocol):         # danbolig, home, and the agents in 
 - An index that cannot be asked for one area raises `AreaNotCovered`. That area then has no complete run from it, and all other areas still work.
 - `ListingRef` holds the basic fields from the result list. It also names the seller's own listing by source and ID, when the index tells.
 - The source in that name is the reader of the page. So each index says how it writes the case numbers of a chain, and a reader knows only its own site.
+- When the case number does not tell the seller's listing, `app` looks for the address on the sites of the agents that list their homes with one (`AddressFinder`). A match counts only when the page is not sold, and its price and living area are the same as in the index, because some sites still list homes that they sold. The case number comes first, because it is exact. Nybolig and Estate leave the house number out of their links, so only the case number finds their homes.
 - `read` returns None when the site has no page for the home. That is not a failure, and the collection counts these homes.
 - When the site of a reader fails, the run of the index is still complete. The page says which site was not read. When the index's own pages fail, the run fails.
 - Parsers take text and return listings, without network access.

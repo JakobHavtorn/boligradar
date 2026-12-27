@@ -83,3 +83,29 @@ class FakeAgent:
         return ListingDetails(
             fields=ListingFields(**fields), url="https://chain.example/a", is_sold=is_sold, text="Et hus."
         )
+
+
+class FakeFinder(FakeAgent):
+    """An agent whose site lists its homes by address. `at` has the agent's own numbers, by street."""
+
+    name = "finder"
+
+    def __init__(self, at, **pages):
+        super().__init__(**pages)
+        self.at = at
+        self.looked_for = []
+        self.read_cases = []
+
+    def cases_at(self, address):
+        self.looked_for.append(address.street)
+        if isinstance(self.at, Exception):
+            raise self.at
+        return self.at.get(address.street, [])
+
+    def read(self, ref):
+        case = ref.seller_listing.external_id
+        self.read_cases.append(case)
+        page = self.pages.get(f"case_{case}", self.page())
+        if isinstance(page, Exception):
+            raise page
+        return page

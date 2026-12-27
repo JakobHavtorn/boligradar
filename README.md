@@ -17,7 +17,7 @@ Make a search and add a region. Boligradar then collects its homes from danbolig
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 
-For a home that one of these agents sells, it also reads the page on the agent's own site: home, Nybolig, Estate, EDC, LokalBolig, Lokalt Liebhaveri, &Living, Lilienhoff, Bjørn & Byskov, Gravelstone and Nonbo & Eland. Each source has a switch. New settings files show all switches. EDC is off until you switch it on, and all others are on. To an older file you can add a switch, with the name of the source. Put a name with a space or a sign in quotes, such as `[sources."&Living"]`. For example:
+For a home that one of these agents sells, it also reads the page on the agent's own site: home, Nybolig, Estate, EDC, LokalBolig, Lokalt Liebhaveri, &Living, Lilienhoff, Bjørn & Byskov, Gravelstone, Nonbo & Eland, RealMæglerne and Byens Bolig. When an index does not tell who sells a home, Boligradar looks for its address on the sites of the agents that list their homes with one. Each source has a switch. New settings files show all switches. EDC is off until you switch it on, and all others are on. To an older file you can add a switch, with the name of the source. Put a name with a space or a sign in quotes, such as `[sources."&Living"]`. For example:
 
 ```toml
 [sources.EDC]

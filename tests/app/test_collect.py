@@ -1,11 +1,18 @@
 from decimal import Decimal
 
 import pytest
-from tests.app.fake_source import FakeAgent, FakeSource, listing
+from tests.app.fake_source import FakeAgent, FakeFinder, FakeSource, listing
 
 from boligradar.app.home_store import HomeStore
 from boligradar.model import ListingDetails, ListingFields, Problem, Status, UnreadableEntry
-from boligradar.sources.base import PageChanged, SourceBlocked, SourceError, SourceUnavailable, WrongPage
+from boligradar.sources.base import (
+    PageChanged,
+    PageMissing,
+    SourceBlocked,
+    SourceError,
+    SourceUnavailable,
+    WrongPage,
+)
 
 
 @pytest.fixture
@@ -315,3 +322,60 @@ def test_two_entries_with_the_same_page_are_one_home(run, homes):
     assert run(index, agent).gone == 0
     [home] = homes.all()
     assert (len(home.listings), home.status) == (3, Status.FOR_SALE)
+
+
+def unnamed(number, **changes):
+    """A home of which the index does not tell who sells it."""
+    return listing(number, own=False, **changes)
+
+
+def test_a_home_without_a_known_agent_is_found_by_its_address(run, homes):
+    index, agent = FakeSource(unnamed(1), listing(2)), FakeFinder({"Prøvevej 1": ["A7"]})
+    assert run(index, agent).warning is None
+    home, _ = homes.all()
+    assert (home.fields.owner_cost, home.seller_listing.source) == (Decimal(1900), "finder")
+    assert (agent.looked_for, agent.read_cases) == (["Prøvevej 1"], ["A7"])
+    # The next rounds know the listing, and read its page again only for a reason.
+    run(index, agent)
+    assert (agent.looked_for, agent.read_cases) == (["Prøvevej 1"], ["A7"])
+    index.homes = [unnamed(1, price=2_800_000), listing(2)]
+    run(index, agent)
+    assert (agent.looked_for, agent.read_cases) == (["Prøvevej 1"], ["A7", "A7"])
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        FakeAgent.page(is_sold=True),
+        FakeAgent.page(price=2_000_000),
+        FakeAgent.page(living_area=Decimal(90)),
+        FakeAgent.page(price=0).model_copy(update={"fields": ListingFields()}),
+        WrongPage("another home"),
+        PageMissing("answered 404"),
+        None,
+    ],
+)
+def test_only_the_same_offer_at_the_address_counts(run, homes, other):
+    index, agent = FakeSource(unnamed(1)), FakeFinder({"Prøvevej 1": ["old"]}, case_old=other)
+    assert run(index, agent).warning is None
+    [home] = homes.all()
+    assert (home.seller_listing, home.status) == (None, Status.FOR_SALE)
+    agent.at = {"Prøvevej 1": ["old", "new"]}
+    run(index, agent)
+    [home] = homes.all()
+    assert (home.fields.owner_cost, home.status) == (Decimal(1900), Status.FOR_SALE)
+
+
+def test_a_site_that_fails_during_the_search_by_address_is_asked_once(run, homes):
+    index = FakeSource(unnamed(1), unnamed(2), listing(3))
+    agent = FakeFinder(SourceUnavailable("answered 500"))
+    outcome = run(index, agent)
+    assert (agent.looked_for, outcome.found) == (["Prøvevej 1"], 3)
+    assert outcome.warning == "We could not look for homes by address on the site of finder: answered 500."
+    assert statuses(homes) == [Status.FOR_SALE] * 3
+
+
+def test_a_home_with_a_known_agent_is_not_searched_by_address(run):
+    agent = FakeFinder({"Prøvevej 1": ["A7"]})
+    run(FakeSource(chain(1), listing(2)), agent, FakeAgent())
+    assert agent.looked_for == []

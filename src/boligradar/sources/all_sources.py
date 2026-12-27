@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from boligradar.sources.base import ListingIndex, PageReader
+from boligradar.sources.byens_bolig import ByensBolig
 from boligradar.sources.danbolig import Danbolig
 from boligradar.sources.edc import Edc
 from boligradar.sources.estate import Estate
@@ -17,6 +18,7 @@ from boligradar.sources.mindworking import (
     NonboEland,
 )
 from boligradar.sources.nybolig import Nybolig
+from boligradar.sources.realmaeglerne import RealMaeglerne
 
 # They find homes from many agents. Each one also reads the pages of the homes that its own chain sells.
 INDEXES: dict[str, type[ListingIndex]] = {one.name: one for one in (Danbolig, HomeAgent)}
@@ -34,5 +36,7 @@ READERS: dict[str, type[PageReader]] = {
         BjornByskov,
         Gravelstone,
         NonboEland,
+        RealMaeglerne,
+        ByensBolig,
     )
 }

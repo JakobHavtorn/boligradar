@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from datetime import date
 from typing import NamedTuple, Protocol, runtime_checkable
 
-from boligradar.model import Area, HomeType, ListingDetails, ListingRef, UnreadableEntry
+from boligradar.model import Address, Area, HomeType, ListingDetails, ListingRef, UnreadableEntry
 
 
 class TermsCheck(NamedTuple):
@@ -45,6 +45,15 @@ class PageReader(Source, Protocol):
         Returns None when the site has no page for it. A changed part of the page is a problem in the
         details. Raises `WrongPage` when the page is not the page of this home.
         """
+        ...
+
+
+@runtime_checkable
+class AddressFinder(PageReader, Protocol):
+    """A reader whose site lists its homes by address, so that we can find one without its number."""
+
+    def cases_at(self, address: Address) -> list[str]:
+        """The agent's own numbers of the listings at this address. Some can be old."""
         ...
 
 

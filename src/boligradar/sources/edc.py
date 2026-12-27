@@ -33,7 +33,7 @@ from boligradar.sources.values import (
 SITE = "https://www.edc.dk"
 # One file has the cases of all home types.
 _SITEMAP = "/sitemap-cases-1.xml"
-_CASE_LINK = re.compile(rf"{re.escape(SITE)}/alle-boliger/[^?]*/(\d{{8}})/?")
+_CASE_LINK = re.compile(rf"{re.escape(SITE)}/alle-boliger/[^?]*/(?P<case>\d{{8}})/?")
 _LISTING_PAGE = "EDC's listing page"
 
 

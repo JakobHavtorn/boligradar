@@ -195,6 +195,7 @@ def test_the_sitemap_is_read_once_and_gives_the_link():
     agent = LokalBolig(client)
     assert agent.read(ref()).fields.owner_cost == Decimal(2841)
     assert agent.read(ref("12-X000999918012lok")) is None
+    assert agent.cases_at(ADDRESS) == [CASE]
     assert client.asked == [SITEMAP, LINK]
 
 

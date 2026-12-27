@@ -40,7 +40,10 @@ from boligradar.sources.values import (
 
 SITE = "https://www.lokalbolig.dk"
 _SITEMAP = "/bolig/sitemap.xml"
-_CASE_LINK = re.compile(rf"{re.escape(SITE)}/bolig/[^?]*/(\d{{2}}-\w+)/?")
+_CASE_LINK = re.compile(
+    rf"{re.escape(SITE)}/bolig/[^?]*?"
+    r"(?:/(?P<postcode>\d{4})/(?P<street>[^/?]+))?/(?P<case>\d{2}-\w+)/?"
+)
 _LISTING_PAGE = "LokalBolig's listing page"
 _PARKING_WORDS = {"garage": ParkingKind.GARAGE, "carport": ParkingKind.CARPORT}
 # The marks that a home for sale can have, from the scripts of the site. Most homes have no mark.
@@ -74,6 +77,9 @@ class LokalBolig:
         case = ref.seller_listing.external_id
         link = self._sitemap.find(case)
         return parse_listing(self._client.get(link), link, case, ref.address) if link else None
+
+    def cases_at(self, address: Address) -> list[str]:
+        return self._sitemap.cases_at(address)
 
 
 def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDetails:
