@@ -11,6 +11,7 @@ _CHAINS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
 # How the chain itself writes the case number, for the chains whose pages we can read.
 _OWN_NUMBERS = {
     "home": (re.compile(r"(\d{10})\d*hom"), r"\1"),
+    "Estate": (re.compile(r"\d{4}(\d{7})(\d{6})est"), r"n\2\1"),
     "Nybolig": (re.compile(r"\d{4}(\d{7})(\d{6})nyb"), r"n\2\1"),
 }
 

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
 from boligradar.sources.nybolig import Nybolig
 
@@ -41,8 +42,13 @@ enabled = true
 enabled = true
 
 [sources.Nybolig]
-# Reads the pages of the homes that the chain Nybolig sells. danbolig finds these homes.
+# Reads the pages of the homes that the chain Nybolig sells. danbolig and home find these homes.
 # Checked {nybolig.checked}. {nybolig.result}
+enabled = true
+
+[sources.Estate]
+# Reads the pages of the homes that the chain Estate sells. danbolig and home find these homes.
+# Checked {estate.checked}. {estate.result}
 enabled = true
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
@@ -149,6 +155,7 @@ def _default_text() -> str:
         danbolig=Danbolig.terms,
         home=HomeAgent.terms,
         nybolig=Nybolig.terms,
+        estate=Estate.terms,
         maintenance=defaults.maintenance,
         loan=defaults.loan,
         purchase=defaults.purchase,
