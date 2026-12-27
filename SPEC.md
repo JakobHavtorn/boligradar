@@ -445,7 +445,8 @@ What we saw:
 - **home** has a page for each home type and municipality, and for each town, such as `/til-salg/villa/region-midtjylland/horsens-kommune/`. They show homes from all agents, 12 on each page, as JSON. No page takes a postcode. An entry from another agent has `isExternal`, a link through Boligsiden, and the same case number as in danbolig's index. A place without homes of a type answers 404.
 - **home** also has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
 - **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, year of rebuilding, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
-- **Rebuilt or extended:** home and Nybolig state one year for both, and danbolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
+- **Estate** belongs to Nykredit, as Nybolig does, and its site has the same structure. It has the same sitemaps, the same facts and the same form of case number, with the ending `est`. So one parser reads both chains, and each chain states only what differs.
+- **Rebuilt or extended:** home, Nybolig and Estate state one year for both, and danbolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
@@ -456,7 +457,7 @@ Finding homes and reading pages are two jobs. A source does one of them, or both
 class ListingIndex(Source, Protocol):       # danbolig, home
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
 
-class PageReader(Source, Protocol):         # danbolig, home, Nybolig
+class PageReader(Source, Protocol):         # danbolig, home, Nybolig, Estate
     reader_version: int
     def read(self, ref: ListingRef) -> ListingDetails | None: ...
 ```
