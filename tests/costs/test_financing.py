@@ -78,17 +78,27 @@ def test_one_person_reaches_the_limit_before_a_couple():
 def test_the_payment_agrees_with_asking_the_calculator_for_this_home(cash, tax_deduction, loan_type):
     terms = TERMS.model_copy(update={"tax_deduction": tax_deduction, "type": loan_type})
     result = buy(cash=cash, terms=terms)
+    mortgage, bank_loan = loan_specs(terms, result.mortgage / result.loan)
+    if loan_type is LoanType.FIXED:
+        # The calculator subtracts a kursfradrag of 0.10, which our purchase costs have already. At this kurs
+        # the loan pays out its whole debt, so both sides have the same loan.
+        mortgage = mortgage.model_copy(update={"kurs": Decimal("100.10")})
     question = CalculatorInput(
         desired_provenu=result.loan,
-        alternatives=[
-            FinancingAlternative(label="Loan", components=loan_specs(terms, result.mortgage / result.loan))
-        ],
+        alternatives=[FinancingAlternative(label="Loan", components=[mortgage, bank_loan])],
         start_date=date(2026, 1, 1),
         tax_rate=terms.tax_rate / 100,
         tax_deduction=TaxDeduction(tax_deduction),
     )
     [answer] = calculate(question).alternatives
-    assert float(result.payment) == pytest.approx(float(answer.ydelse_after_tax), abs=10)
+    assert float(result.payment) == pytest.approx(float(answer.monthly_ydelse_after_tax), abs=10)
+
+
+def test_the_kursfradrag_is_not_counted_twice():
+    fixed, flexible = (
+        buy(terms=TERMS.model_copy(update={"type": one})) for one in (LoanType.FIXED, LoanType.F5)
+    )
+    assert float(fixed.payment) == pytest.approx(float(flexible.payment), abs=0.01)
 
 
 def test_the_mortgage_share_is_the_one_for_a_home():

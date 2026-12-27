@@ -10,6 +10,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal, NamedTuple
 
+from boligregner import LoanType as CalculatorLoanType
 from boligregner.engine import calculate
 from boligregner.models import (
     LTV_BRACKETS,
@@ -22,7 +23,6 @@ from boligregner.models import (
     LoanSpec,
     TaxDeduction,
 )
-from boligregner.models import LoanType as CalculatorLoanType
 
 from boligradar.model import Frozen, LoanChoice, LoanType
 
@@ -148,12 +148,15 @@ class _PerKrone(NamedTuple):
 
 @lru_cache(maxsize=256)
 def _payment_per_krone(terms: LoanTerms) -> _PerKrone:
-    """Monthly payment before tax for each borrowed krone.
+    """Monthly payment before tax for each krone of debt.
 
     A payment before tax grows in step with its loan, so one call to the calculator serves all homes. Without
     this, a new budget would need one call per home, and the list would not keep up with the user. The
     calculator rounds each loan up to whole thousands, and we do not. The difference is at most about 10 kr.
     per month.
+
+    A fixed-rate loan pays out a little less than its debt, because the calculator subtracts a kursfradrag.
+    Our trading rate has that cost already. So we divide by the debt, and not by the amount that we ask for.
     """
     share = Decimal("0.5")
     amount = Decimal(100_000_000)
@@ -166,14 +169,15 @@ def _payment_per_krone(terms: LoanTerms) -> _PerKrone:
     )
     mortgage, bank_loan = calculate(question).alternatives[0].components
     return _PerKrone(
-        mortgage.ydelse_before_tax / (amount * share), bank_loan.ydelse_before_tax / (amount * share)
+        mortgage.monthly_ydelse_before_tax / mortgage.hovedstol,
+        bank_loan.monthly_ydelse_before_tax / bank_loan.hovedstol,
     )
 
 
 def loan_specs(terms: LoanTerms, mortgage_share: Decimal) -> list[LoanSpec]:
     """The mortgage and the bank loan in the calculator's own terms.
 
-    The calculator gives the payment per payment period, so 12 periods a year give the monthly payment.
+    Both loans have a payment each month, as our costs are per month.
     Purchase costs are already in the amount that we borrow, so the loans have no issue costs here.
     """
     return [
