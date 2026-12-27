@@ -35,6 +35,7 @@ _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
 _ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
 _APARTMENTS = 200_000  # the numbers of the apartments start here
+_SQUARE = "Opdigtet Plads"  # where the apartments are
 _FLOORS = ["st.", "1.", "2.", "3.", "4."]
 _DOORS = ["tv.", "mf.", "th."]
 DEMO_AREAS = [Area(kind=AreaKind.POSTCODE, code=code) for code in _TOWNS]
@@ -123,15 +124,17 @@ class InventedRegister:
         chance = random.Random(f"{address.street}/{address.postcode}")
         if chance.random() < 0.08:
             return NotFound()
-        # All apartments of a building have the same point.
-        place = random.Random(f"{address.street.partition(',')[0]}/{address.postcode}/place")
+        register_id = str(UUID(int=chance.getrandbits(128)))
+        building = address.street.partition(",")[0]
+        if building.startswith(_SQUARE):  # All apartments of a building have the same point.
+            chance = random.Random(f"{building}/{address.postcode}")
         latitude, longitude = _CENTRES[address.postcode]
         return Found(
             RegisteredAddress(
-                register_id=str(UUID(int=chance.getrandbits(128))),
+                register_id=register_id,
                 municipality=_MUNICIPALITIES[address.postcode],
-                latitude=latitude + place.uniform(-0.04, 0.04),
-                longitude=longitude + place.uniform(-0.06, 0.06),
+                latitude=latitude + chance.uniform(-0.04, 0.04),
+                longitude=longitude + chance.uniform(-0.06, 0.06),
                 is_house_number="," not in address.street,
             )
         )
@@ -204,7 +207,7 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
     floor, door = divmod(inside, len(_DOORS))
     postcode = list(_TOWNS)[town]
     has_floor = inside != 7
-    street = f"Opdigtet Plads {building + 1}"
+    street = f"{_SQUARE} {building + 1}"
     if has_floor:
         street += f", {_FLOORS[floor]} {_DOORS[door]}"
     area = chance.randrange(40, 130)

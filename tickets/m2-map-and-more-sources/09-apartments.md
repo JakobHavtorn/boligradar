@@ -23,18 +23,20 @@ By law the owner cost includes the fee, without heat, water and other consumptio
 
 | Site | Apartment pages read by hand | What they say |
 |---|---|---|
-| danbolig | 5, of which 1 was no longer for sale | One total. One text says that the fee is a part of it |
+| danbolig | 6, of which 1 was no longer for sale | One total. One text says that the fee is a part of it |
 | home | 7 | One total. Two texts say that water or heat was taken out of the fee before it was counted |
 | Nybolig | 6 | One total, and no text about it |
 | Estate | 3 | One total |
 | EDC | 5 | One total |
 | LokalBolig | 2 | One total. Consumption stands beside it, as its own number |
 
+In the real check below, 11 of 55 texts write about the fee or the owner cost. Several say that water is not in the owner cost, because the association collects it with the fee. That fits the rule.
+
 So the page never adds a fee, and says that the listing does not state it. `association_fee` is ready for a source that does. When a fee is higher than the owner cost, the page says that the two cannot be right.
 
 ## Loan of the association (fælleslån)
 
-No page has a field for it. By the same § 12, the payments on a debt that the buyer takes over outside the price belong in the owner cost. The debt itself then comes on top of the price.
+No page has a field for it, and none of the 55 texts of the real check mentions one. So we have not seen how a listing writes about it, and the words that the tool looks for are our own choice. By the same § 12, the payments on a debt that the buyer takes over outside the price belong in the owner cost. The debt itself then comes on top of the price.
 
 - The page of each apartment has a line about the loan, beside the monthly cost. It says "not known", because no word about a loan is not the same as no loan.
 - When the text of the listing writes about a loan of the association, the page quotes the sentence. A quote is no amount, so no total changes. Milestone 5 can read the amount from the text.
@@ -44,7 +46,7 @@ We read § 12 through the results of a web search, and not in the full text. **T
 
 ## Cooperative homes
 
-Each site gives them a type of their own, and we read only the types for apartments. The spec has the names. In the results of danbolig for five postcodes, none of 81 apartments that home or Nybolig sells stood among the cooperative homes in the seller's own sitemap. All 14 cooperative homes of Nybolig there had the type `Andelsbolig`. A combined type with `Andelsbolig` in it is never an apartment.
+Each site gives them a type of their own, and we read only the types for apartments. The spec has the names. In the results of danbolig for four postcodes, 78 apartments belong to home or Nybolig. Of these, 74 are in the seller's own sitemap of apartments, 4 are in none of its files that we looked at, and none is among the cooperative homes. All 14 cooperative homes of Nybolig there had the type `Andelsbolig`. A combined type with `Andelsbolig` in it is never an apartment.
 
 LokalBolig also has "ideel anpart", a share of a building. We have not seen which type an index gives it. Such a home can be in the list as an apartment.
 
@@ -65,7 +67,7 @@ LokalBolig also has "ideel anpart", a share of a building. We have not seen whic
 ## The rest
 
 - [x] The indexes and the pages of danbolig, home, Nybolig, Estate, EDC and LokalBolig give apartments
-- [x] Two apartments in the same building are never combined. An address without floor and door is uncertain, also when two sources write the same
+- [x] Two apartments in the same building are never combined. An address without floor and door is uncertain, also when two sources write the same. Only the same case number of the selling agent settles it
 - [x] Maintenance uses a lower rate for apartments, because the association pays for the building
 - [x] The page has the floor, the lift and the association fee when a source states them. A lift that is not named is unknown, and not "no"
 - [x] On the map, the apartments of one building stand together. The list on that spot goes from the ground floor up, with floor, door and score
@@ -75,8 +77,33 @@ Changed while building:
 - **Three more readers:** Estate, EDC and LokalBolig came while this ticket was built, so they are here too.
 - **home's ground floor:** `address.floor` is empty there. The reader now takes the full address, also for houses.
 - **Rebuilt:** danbolig's pages can have the row "Ombygget". The spec said that danbolig states no such year. The reader takes it now, so each page of danbolig is read once more. The same holds for home, whose text now has the conditions of the sale, and for LokalBolig.
+- **Case numbers combine homes:** in the first real check, 26 of 79 homes were flagged as possible duplicates, because an index often leaves out the floor. The indexes write the same case number, so it now decides.
+- **The page can say more than the index:** a page was rejected when only one side had the floor or the door. Now the case number and the house number must agree, and the floor and the door must not differ.
+- **The building on the map:** the register does not have an address such as "1." when the floor has two doors. Then the tool asks for the house number, so that the home is on the map in its building.
+- **Homes for rent:** danbolig's search has them too, without a price. They are left out.
 - **Coverage and drawings** count only the types of the search.
 
-RESULT
+Result on 27 December 2026, for one postcode in a new, empty database, with all sources on. EDC is off by default, and was on for this check:
+
+| | Before the changes above | After |
+|---|---|---|
+| Apartments for sale | 79, one of them for rent | 66 |
+| Shown by both indexes | 47 | 59 |
+| Flagged as a possible duplicate | 26 | 2 |
+| Known owner cost and monthly cost | 47 | 54 (82%) |
+| Known floor | 65 | 65 |
+| On the map | 70 | 66 |
+
+| Seller | Apartments | Page read | Known owner cost |
+|---|---|---|---|
+| LokalBolig | 19 | 13 | 13 |
+| Estate | 15 | 14 | 14 |
+| home | 12 | 11 | 11 |
+| Nybolig | 8 | 8 | 8 |
+| danbolig | 5 | 5 | 5 |
+| EDC | 4 | 3 | 3 |
+| Unknown | 3 | 0 | 0 |
+
+For 9 homes, the site of the seller has no page. The largest group on one spot has 5 apartments.
 
 Not in this ticket: cooperative homes (milestone 6), and the heating of an apartment.
