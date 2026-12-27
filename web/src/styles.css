@@ -1435,7 +1435,7 @@ kbd {
     background: var(--soft);
   }
 
-  .beside thead tr > :first-child {
+  .beside thead tr > :first-child:not([colspan]) {
     z-index: 3;
   }
 

@@ -122,7 +122,7 @@ Each wish gives a fulfilment from 0 to 1:
 
 - A yes/no or category wish gives 1 when it holds, otherwise 0.
 - A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them. `ideal` can be the lower number, for something to avoid.
-- A range wish gives 1 inside `good`, and falls in a straight line to 0 at half the lower value and at double the upper value. An optional `zero: [low, high]` in an exported search overrides these two points. The page shows only the two handles for `good`.
+- A range wish gives 1 inside `good`, and falls in a straight line to 0 at half the lower value and at double the upper value. When the range starts below zero, as with a percentage, the fall is as wide as the range instead. An optional `zero: [low, high]` in an exported search overrides these two points. The page shows only the two handles for `good`.
 - A `nearest` wish is a number wish on the distance or travel time to the nearest place of a category. It uses the categories under "Places and travel time".
 
 Wishes belong to four groups: **home**, **costs**, **location** and **condition**. The registry gives each field its group. The user weights the groups, and the wishes within each group. Without groups, a search with many wishes gives nearly every home a middle score.
@@ -176,11 +176,27 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - Whether we can get condition reports is an open question.
 
-### Grouping and comparing regions
+### Grouping and comparing
 
-- Results group by region or by any yes/no, category or range field, such as number of floors or enclosed garage. Homes with an unknown value form their own group.
-- Each group shows the number of matches, median price per m², median monthly cost and median travel time.
+- Results group by region or by any field, such as number of floors or energy label. Homes with an unknown value form their own group, and so do homes to which the field does not apply.
+- A number has at most 4 groups with round borders. The user can change the borders. They stand in the address of the page, and not in the search.
+- Each group shows how many of its homes fit the limits, and the medians of the price per m², the price, the monthly cost, the living area, the plot and the days for sale. Each median names the number of homes that it is based on. With fewer than 3, the page does not show it. Median travel time follows in milestone 4.
 - A home inside two regions counts in both groups, but appears once in an ungrouped list.
+- The user can also pick 2 to 4 single homes and see them side by side. A row in which they differ stands out. An unknown value is never equal to anything. The page names no winner, because the score does that.
+
+### The price beside other homes
+
+Two fields say how far the price per m² of a home is above or below the median of other homes, in percent:
+
+| Field | The other homes |
+|---|---|
+| Price beside similar homes | The same type, a living area within 25%, and within 2 km |
+| Price beside the postcode | All in the postcode: apartments with apartments, and houses and terraced houses with each other |
+
+- With fewer than 5 other homes, the value is unknown, and the page says how many there are.
+- The other homes are all homes for sale that a search asks for now, by type and area. They do not need to fit the search on the page. A stored home that no search asks for any more is never checked again, so it is left out. A home that may be the same one is left out too.
+- These are asking prices, because we have no sold prices. The page says so. It makes a neutral statement, such as "9% below 14 similar homes nearby", and never calls a home cheap.
+- `search/market.py` finds the other homes with a grid of 2 km cells, and remembers its answers until a home or a search changes.
 
 ## Costs and budget
 
@@ -747,7 +763,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
   - The borders of postcodes and municipalities come from Bifrost. They are simplified, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
-- **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
+- **Compare:** groups side by side, such as regions, with their medians and best homes, or two to four picked homes side by side. The user picks homes in the list, in the table, on the map or on the page of a home. A bar counts them on every page, also when a limit hides them or they are sold. The address holds what stands side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
   - The sections stack at full width: "Budget", "Places and trips", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
   - "Places and trips" arrives in milestone 4. The prototype has only a stand-in for it, one box with one destination. The first step of that milestone is a separate prototype that settles how the user edits places and trips.
