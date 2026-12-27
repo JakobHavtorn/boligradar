@@ -265,7 +265,7 @@ base rate per m² for the home type
 
 ### The mortgage calculator
 
-`dk-mortgage-calculator` stays a separate repository. Boligradar imports it as a Python library, pinned to a commit, and calls `calculate()`. MCP is not needed for this.
+`dk-mortgage-calculator` stays a separate repository. Boligradar imports it as a Python library, pinned to a release tag, and calls `calculate()`. MCP is not needed for this.
 
 - The payment before tax grows in step with the loan, so one call serves all homes. The tax value does not: above a yearly limit it is 8 points lower. Boligradar applies that limit for each home, with the calculator's constants, and a test compares the result with the calculator.
 - The limit is 100,000 kr. for a couple and 50,000 kr. for one person. The settings choose, and "couple" is the default.
