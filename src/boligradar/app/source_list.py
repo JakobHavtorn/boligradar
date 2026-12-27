@@ -8,7 +8,10 @@ from typing import NamedTuple
 from boligradar.app.settings import Settings
 from boligradar.sources.base import ListingIndex, PageReader
 from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.edc import Edc
+from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
+from boligradar.sources.lokalbolig import LokalBolig
 from boligradar.sources.nybolig import Nybolig
 
 
@@ -22,7 +25,10 @@ class Sources(NamedTuple):
     readers: Mapping[str, Callable[[], PageReader]] = {}  # the sources that read pages, and find no homes
 
 
-_ALL = Sources(indexes={Danbolig.name: Danbolig, HomeAgent.name: HomeAgent}, readers={Nybolig.name: Nybolig})
+_ALL = Sources(
+    indexes={Danbolig.name: Danbolig, HomeAgent.name: HomeAgent},
+    readers={Nybolig.name: Nybolig, Estate.name: Estate, Edc.name: Edc, LokalBolig.name: LokalBolig},
+)
 
 
 def enabled_sources(settings: Settings) -> Sources:

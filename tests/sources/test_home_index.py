@@ -78,7 +78,9 @@ def test_an_entry_gives_the_basic_fields():
     ("case", "agent", "seller"),
     [
         ("12340000567891234nyb", "Nybolig", ListingId(source="Nybolig", external_id="n8912340000567")),
-        ("12345678", None, None),
+        ("12-X000345618012lok", "LokalBolig", ListingId(source="LokalBolig", external_id="12-X0003456")),
+        ("LL00001231234lok", None, None),
+        ("12345678", "EDC", ListingId(source="EDC", external_id="12345678")),
     ],
 )
 def test_the_case_number_of_another_agent_names_its_own_listing(case, agent, seller):

@@ -17,12 +17,14 @@ Make a search and add a region. Boligradar then collects its homes from danbolig
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 
-For a home that the chain home or Nybolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, for example:
+For a home that the chain home, Nybolig, Estate, EDC or LokalBolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. EDC is off until you switch it on, and all others are on. To an older file you can add a switch, with the name `danbolig`, `home`, `Nybolig`, `Estate`, `EDC` or `LokalBolig`. For example:
 
 ```toml
-[sources.Nybolig]
-enabled = false
+[sources.EDC]
+enabled = true
 ```
+
+EDC's [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. So decide for yourself whether to switch it on.
 
 `uv run boligradar collect --postcode 8000` does the same without the page. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
 
@@ -36,7 +38,7 @@ Boligradar finds each home in the official address register, to know where it is
 2. Save the key as the only text in a file with the name `dataforsyningen-key`, in the data folder that `serve` prints. Never save it in this repository.
 3. Press "Collect now", or restart.
 
-A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so.
+A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so, with a link to the page that renews it. Press "Check again" afterwards.
 
 The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. The service gets the addresses of the homes, the postcodes and municipalities of your searches, and the shapes that you draw. It gets no budget, limit or score.
 

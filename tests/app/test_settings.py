@@ -13,7 +13,11 @@ from boligradar.app.settings import (
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
+from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.edc import Edc
+from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
+from boligradar.sources.lokalbolig import LokalBolig
 from boligradar.sources.nybolig import Nybolig
 
 
@@ -50,15 +54,30 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
 
 
 def test_each_source_has_a_switch_beside_its_terms(tmp_path):
-    sources = enabled_sources(load_settings(tmp_path))
-    assert (list(sources.indexes), list(sources.readers)) == (["danbolig", "home"], ["Nybolig"])
-    text = (tmp_path / SETTINGS_FILE).read_text()
-    assert HomeAgent.terms.result in text.partition("[sources.home]")[2]
-    assert Nybolig.terms.result in text.partition("[sources.Nybolig]")[2]
-    for name, left in (("home", ["danbolig", "Nybolig"]), ("Nybolig", ["danbolig", "home"])):
-        (tmp_path / SETTINGS_FILE).write_text(f"[sources.{name}]\nenabled = false")
-        sources = enabled_sources(load_settings(tmp_path))
-        assert [*sources.indexes, *sources.readers] == left
+    indexes = {"danbolig": Danbolig, "home": HomeAgent}
+    readers = {"Nybolig": Nybolig, "Estate": Estate, "EDC": Edc, "LokalBolig": LokalBolig}
+    on = {*indexes, *readers} - {"EDC"}
+    file = tmp_path / SETTINGS_FILE
+
+    def names():
+        found = enabled_sources(load_settings(tmp_path))
+        return {*found.indexes, *found.readers}
+
+    assert names() == on
+    text = file.read_text()
+    for name, source in (indexes | readers).items():
+        block = text.partition(f"[sources.{name}]\n")[2].partition("\n[")[0]
+        assert source.terms.result in block
+        assert f"\nenabled = {str(name in on).lower()}\n" in block
+        file.write_text(f"[sources.{name}]\nenabled = false")
+        assert names() == on - {name}
+        file.write_text(f"[sources.{name}]\nenabled = true")
+        assert names() == on | {name}
+
+
+def test_an_older_file_without_a_switch_for_edc_leaves_it_off(tmp_path):
+    (tmp_path / SETTINGS_FILE).write_text('people = ["A"]')
+    assert "EDC" not in enabled_sources(load_settings(tmp_path)).readers
 
 
 def test_the_address_key_has_its_own_file(tmp_path):
