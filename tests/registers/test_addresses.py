@@ -8,6 +8,7 @@ import pytest
 from boligradar.model import Address
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.base import Found, NotFound, Unavailable
+from boligradar.registers.bifrost import Bifrost
 
 KEY = "invented-key"
 LIVE_KEY_FILE = "BOLIGRADAR_LIVE_ADDRESS_KEY_FILE"
@@ -47,7 +48,7 @@ class Service:
         self.pauses = []
 
     def register(self, key=KEY):
-        return AddressRegister(lambda: key, httpx2.MockTransport(self._reply), self.pauses.append)
+        return AddressRegister(Bifrost(lambda: key, httpx2.MockTransport(self._reply), self.pauses.append))
 
     def _reply(self, request):
         self.requests.append(request)
@@ -171,7 +172,7 @@ def test_waits_for_a_busy_service_but_not_for_ever():
 def test_the_real_service_still_answers_as_expected():
     """Public buildings only."""
     key = Path(os.environ[LIVE_KEY_FILE]).expanduser().read_text().strip()
-    hall, flat, missing = AddressRegister(lambda: key).lookup(
+    hall, flat, missing = AddressRegister(Bifrost(lambda: key)).lookup(
         [
             Address(street="Rådhuspladsen 1", postcode="1550", city="København V"),
             Address(street="Åboulevarden 37, 1.", postcode="8000", city="Aarhus C"),

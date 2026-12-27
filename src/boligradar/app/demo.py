@@ -12,6 +12,7 @@ from boligradar.model import (
     Address,
     Area,
     AreaKind,
+    Border,
     CoveredParking,
     HomeType,
     ListingDetails,
@@ -98,6 +99,24 @@ class InventedRegister:
                 longitude=longitude + chance.uniform(-0.06, 0.06),
             )
         )
+
+
+class InventedBorders:
+    """Draws a box around the homes of each invented town, and knows no other area."""
+
+    name = "Invented register"
+    credit = "Invented data"
+
+    def lookup(self, questions: Sequence[Area]) -> list[Answer[Border]]:
+        return [self._find(area) for area in questions]
+
+    @staticmethod
+    def _find(area: Area) -> Answer[Border]:
+        if area.kind is not AreaKind.POSTCODE or area.code not in _CENTRES:
+            return NotFound()
+        latitude, longitude = _CENTRES[area.code]
+        south, north, west, east = latitude - 0.05, latitude + 0.05, longitude - 0.08, longitude + 0.08
+        return Found(((((west, south), (east, south), (east, north), (west, north), (west, south)),),))
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:

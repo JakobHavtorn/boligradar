@@ -5,8 +5,9 @@ from tests.app.fake_source import FakeSource, listing
 from boligradar.app import cli
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
-from boligradar.app.settings import DATABASE_FILE
+from boligradar.app.settings import DATABASE_FILE, MAP_FILE
 from boligradar.app.source_list import Sources
+from boligradar.basemap.download import DownloadError
 from boligradar.sources.base import SourceBlocked
 
 
@@ -79,3 +80,19 @@ def test_serve_says_how_to_build_a_missing_page(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "PAGE_FOLDER", tmp_path / "missing")
     assert cli.main(["--data", str(tmp_path), "serve"]) == 1
     assert "npm" in capsys.readouterr().err
+
+
+def test_the_map_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsys):
+    def download(file, report):
+        file.write_text("map")
+
+    monkeypatch.setattr(cli, "download_map", download)
+    assert cli.main(["--data", str(tmp_path), "map", "download"]) == 0
+    assert (tmp_path / MAP_FILE).read_text() == "map"
+
+    def fail(file, report):
+        raise DownloadError("The map provider answered 500.")
+
+    monkeypatch.setattr(cli, "download_map", fail)
+    assert cli.main(["--data", str(tmp_path), "map", "download"]) == 1
+    assert "answered 500" in capsys.readouterr().err

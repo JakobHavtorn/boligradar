@@ -145,7 +145,7 @@ export function fakeApi(
     activity: null,
     waiting: 0,
     problem: null,
-    address_problem: null,
+    register_problem: null,
     sources: ["danbolig"],
     areas: [],
   };

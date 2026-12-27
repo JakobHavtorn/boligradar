@@ -8,22 +8,34 @@ from pathlib import Path
 
 import uvicorn
 
-from boligradar.app.address_store import Addresses, look_up_addresses
 from boligradar.app.api import PAGE_FOLDER, create_api
 from boligradar.app.collector import Activity, Collector, collect_round
 from boligradar.app.database import AlreadyCollecting, Database
-from boligradar.app.demo import DEMO_AREAS, InventedAgent, InventedRegister, InventedSource
+from boligradar.app.demo import (
+    DEMO_AREAS,
+    InventedAgent,
+    InventedBorders,
+    InventedRegister,
+    InventedSource,
+)
+from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.home_store import now
+from boligradar.app.look_up import Registers, look_up_all
+from boligradar.app.map_store import MapStore
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
+    MAP_FILE,
     data_folder,
     load_settings,
     read_address_key,
 )
 from boligradar.app.source_list import Sources, enabled_sources
+from boligradar.basemap.download import DownloadError, download_map
 from boligradar.model import Area, AreaKind
 from boligradar.registers.addresses import AddressRegister
+from boligradar.registers.bifrost import Bifrost
+from boligradar.registers.borders import BorderRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
 
@@ -46,6 +58,8 @@ def _parser() -> argparse.ArgumentParser:
     gather.add_argument(
         "--municipality", type=_municipality, action="append", dest="areas", help="name or official code"
     )
+    background = commands.add_parser("map", help="the background map on this computer")
+    background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
     demo = commands.add_parser("demo", help="fill the database with invented homes, for development")
     demo.add_argument("--count", type=int, default=60)
     return parser
@@ -64,8 +78,11 @@ def _municipality(text: str) -> Area:
     raise argparse.ArgumentTypeError(f"{text} is not a municipality")
 
 
-def _collect(sources: Sources, areas: list[Area], database: Database, addresses: Addresses) -> int:
-    """Collect each area from each source, and look up the addresses. Returns 1 when a source failed."""
+def _collect(sources: Sources, areas: list[Area], database: Database, registers: Registers) -> int:
+    """Collect each area from each source, and look up addresses and borders.
+
+    Returns 1 when a source failed.
+    """
     failed = False
     try:
         for source, area, result in collect_round(sources, areas, database, _show, stopped={}):
@@ -79,7 +96,7 @@ def _collect(sources: Sources, areas: list[Area], database: Database, addresses:
     except AlreadyCollecting as error:
         print(error, file=sys.stderr)
         return 1
-    if problem := look_up_addresses(addresses, database, now):
+    if problem := look_up_all(registers, database, now):
         print(problem, file=sys.stderr)
     return int(failed)
 
@@ -90,6 +107,21 @@ def _show(activity: Activity) -> None:
     found, pages_read, pages = activity.progress
     read = f", read {pages_read} of {pages} pages" if pages is not None else ""
     print(f"\r{found} homes{read}   ", end="", flush=True)
+
+
+def _download_map(file: Path) -> int:
+    try:
+        download_map(file, _show_download)
+    except DownloadError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"\nThe map of Denmark is in {file}")
+    return 0
+
+
+def _show_download(done: int, total: int) -> None:
+    if sys.stdout.isatty():
+        print(f"\r{done / 1e6:.0f} of {total / 1e6:.0f} MB   ", end="", flush=True)
 
 
 def _invented(count: int) -> Sources:
@@ -104,8 +136,12 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     folder = data_folder(options.data)
     settings = load_settings(folder)
+    if options.command == "map":
+        return _download_map(folder / MAP_FILE)
     database = Database(folder / DATABASE_FILE)
-    register = AddressRegister(lambda: read_address_key(folder))
+    service = Bifrost(lambda: read_address_key(folder))
+    registers = Registers(AddressRegister(service), BorderRegister(service))
+    invented_registers = Registers(InventedRegister(), InventedBorders())
     match options.command:
         case "serve":
             if not PAGE_FOLDER.exists():
@@ -118,14 +154,15 @@ def main(arguments: list[str] | None = None) -> int:
             collector = Collector(
                 database,
                 _invented(400) if options.demo else enabled_sources(settings),
-                addresses=InventedRegister() if options.demo else register,
+                registers=invented_registers if options.demo else registers,
             )
-            api = create_api(database, settings, collector)
+            maps = MapStore(folder / MAP_FILE, invented_map_provider() if options.demo else None)
+            api = create_api(database, settings, collector, maps)
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
-            return _collect(_invented(options.count), DEMO_AREAS, database, InventedRegister())
+            return _collect(_invented(options.count), DEMO_AREAS, database, invented_registers)
         case "collect":
             if not options.areas:
                 parser.error("name at least one --postcode or --municipality")
-            return _collect(enabled_sources(settings), options.areas, database, register)
+            return _collect(enabled_sources(settings), options.areas, database, registers)
     return 0

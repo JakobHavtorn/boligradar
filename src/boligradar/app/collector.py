@@ -8,10 +8,10 @@ from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from boligradar.app.address_store import Addresses, look_up_addresses
 from boligradar.app.collect import Outcome, Progress, collect
 from boligradar.app.database import AlreadyCollecting, Database
 from boligradar.app.home_store import now
+from boligradar.app.look_up import Registers, look_up_all
 from boligradar.app.read_pages import PageReading
 from boligradar.app.run_store import RunStore
 from boligradar.app.source_list import Sources
@@ -80,12 +80,12 @@ class Collector:
         database: Database,
         sources: Sources,
         clock: Callable[[], datetime] = now,
-        addresses: Addresses | None = None,
+        registers: Registers | None = None,
     ) -> None:
-        """Without `addresses`, no home is looked up in the address register."""
+        """Without `registers`, no address and no border is looked up."""
         self._database = database
         self._sources = sources
-        self._addresses = addresses
+        self._registers = registers
         self._clock = clock
         self._runs = RunStore(database)
         self._lock = threading.Lock()
@@ -96,8 +96,8 @@ class Collector:
         self.activity: Activity | None = None
         self.problem: str | None = None
         """Why the last round could not start or go on, apart from the errors of a source."""
-        self.address_problem: str | None = None
-        """Why some homes have not been looked up in the address register."""
+        self.register_problem: str | None = None
+        """Why some addresses or borders have not been looked up."""
 
     @property
     def source_names(self) -> list[str]:
@@ -120,7 +120,7 @@ class Collector:
     def collect_due(self, areas: Iterable[Area]) -> None:
         """Collect the areas whose last complete run is too old, or that have none.
 
-        Homes that wait for the address register are looked up, also when no area is due.
+        Homes and borders that wait for a register are looked up, also when no area is due.
         """
         results, limit = self._runs.results(), self._clock() - MAX_AGE
 
@@ -129,7 +129,7 @@ class Collector:
             return result is None or result.last_complete is None or result.last_complete < limit
 
         due = [area for area in areas if any(is_due(name, area) for name in self._sources.indexes)]
-        self._add(due, start=self._addresses is not None)
+        self._add(due, start=self._registers is not None)
 
     def collect_new(self, areas: Iterable[Area]) -> None:
         """Collect the areas that nobody has tried yet.
@@ -158,8 +158,11 @@ class Collector:
 
     def _work(self) -> None:
         while True:
-            problem = self._run_round() if self._waiting else None
-            self._look_up()
+            problem = None
+            self._look_up()  # Before the round, so that a new region has its border on the map at once.
+            if self._waiting:
+                problem = self._run_round()
+                self._look_up()
             with self._lock:
                 self.activity, self.problem = None, problem
                 if problem:
@@ -183,13 +186,13 @@ class Collector:
         return None
 
     def _look_up(self) -> None:
-        if self._addresses is None:
+        if self._registers is None:
             return
         try:
-            self.address_problem = look_up_addresses(self._addresses, self._database, self._clock)
+            self.register_problem = look_up_all(self._registers, self._database, self._clock)
         except Exception as error:
-            logging.getLogger(__name__).exception("looking up addresses stopped")
-            self.address_problem = f"Looking up addresses stopped because of a fault: {type(error).__name__}"
+            logging.getLogger(__name__).exception("looking up in the registers stopped")
+            self.register_problem = f"Looking up addresses stopped because of a fault: {type(error).__name__}"
 
     def _areas(self) -> Iterator[Area]:
         """The waiting areas, also those that arrive during the round."""

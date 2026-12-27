@@ -89,6 +89,11 @@ class AddressLookup(Frozen):
     found: RegisteredAddress | None  # None when the register has no such address
 
 
+type Point = tuple[float, float]  # longitude and latitude in WGS84, in the order of GeoJSON
+type Polygon = tuple[tuple[Point, ...], ...]  # an outer ring, then the holes in it
+type Border = tuple[Polygon, ...]  # several when the area has islands
+
+
 class Position(Frozen):
     """Where a home is."""
 
