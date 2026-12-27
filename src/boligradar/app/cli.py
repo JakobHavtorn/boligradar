@@ -10,6 +10,7 @@ import uvicorn
 
 from boligradar.app.api import PAGE_FOLDER, create_api
 from boligradar.app.collector import Activity, Collector, collect_round
+from boligradar.app.combine import combine_homes
 from boligradar.app.database import AlreadyCollecting, Database
 from boligradar.app.demo import (
     DEMO_AREAS,
