@@ -1,6 +1,6 @@
 # 10: Read EDC's own pages
 
-**What to build:** For a home that EDC sells, the tool reads the page on edc.dk, in the same way as ticket 03 does for Nybolig. The user decided on 27 December 2026 that EDC is on by default.
+**What to build:** For a home that EDC sells, the tool reads the page on edc.dk, in the same way as ticket 03 does for Nybolig. EDC is off by default, because its terms restrict automated use and this repository is public. Each user decides.
 
 **Blocked by:** m2-05
 
@@ -32,7 +32,7 @@ For apartments (ticket 09), seen on one page:
 - [x] A 0 or an empty value is unknown
 - [x] A garage or carport counts only when a fact on the page states it. Its name in the text or in a photo is not enough
 - [x] The reader follows "Reading a page" in the spec
-- [x] EDC has its own switch in the settings, on by default. The settings template, the README and the spec state the restriction in its terms, so that each user can switch it off
+- [x] EDC has its own switch in the settings, off by default. The settings template, the README and the spec state the restriction in its terms, so that each user can decide
 - [x] When edc.dk refuses us or does not answer, the other sources still complete
 - [x] Tests use invented pages and an invented sitemap with the same structure
 - [x] The PR says for what share of EDC's homes each fact is known, without addresses or prices

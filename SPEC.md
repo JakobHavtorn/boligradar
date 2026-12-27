@@ -519,13 +519,13 @@ The same home appears in many sources, so a home has many listings.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
 7. A listing that disappears is "gone", not "sold", unless the page says "sold". A home is "gone" when no index that is switched on shows it any more. An index that is switched off has no say once another index has shown the home and then dropped it. A failed source, or one with far fewer homes than usual, never makes homes "gone".
 8. Link to photos and listings. Do not republish them.
-9. Every source has an on/off switch in the settings. The first run after an index is switched on brings no news.
+9. Every source has an on/off switch in the settings. A source whose terms restrict automated use is off until the user switches it on. The first run after an index is switched on brings no news.
 
 ### Sources with restrictions
 
 | Source | Restriction | Decision |
 |---|---|---|
-| EDC | Its [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. Read on 27 December 2026. | Read the listing pages of EDC's own homes. The source is on by default, and each user can switch it off. The possible outcomes are a block or a complaint. |
+| EDC | Its [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. Read on 27 December 2026. | Read the listing pages of EDC's own homes. The source is off by default, and each user decides. The possible outcomes are a block or a complaint. |
 | Boligsiden | `robots.txt` on the API host disallows everything, the terms forbid automated collection, and a request met a bot check. | Not built. The indexes above replace it. Boligsiden sells a data feed. |
 | Boliga | The terms require written permission for automated access. | Not built. |
 | Nybolig | `robots.txt` blocks search results with parameters. | Read the listing pages, and find them through the sitemaps. |

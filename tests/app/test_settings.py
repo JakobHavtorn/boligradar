@@ -55,17 +55,28 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
 def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     indexes = {"danbolig": Danbolig, "home": HomeAgent}
     readers = {"Nybolig": Nybolig, "Estate": Estate, "EDC": Edc}
-    sources = enabled_sources(load_settings(tmp_path))
-    assert (list(sources.indexes), list(sources.readers)) == (list(indexes), list(readers))
+    on = {*indexes, *readers} - {"EDC"}
     file = tmp_path / SETTINGS_FILE
+
+    def names():
+        found = enabled_sources(load_settings(tmp_path))
+        return {*found.indexes, *found.readers}
+
+    assert names() == on
     text = file.read_text()
     for name, source in (indexes | readers).items():
         block = text.partition(f"[sources.{name}]\n")[2].partition("\n[")[0]
         assert source.terms.result in block
-        assert "\nenabled = true\n" in block
+        assert f"\nenabled = {str(name in on).lower()}\n" in block
         file.write_text(f"[sources.{name}]\nenabled = false")
-        left = enabled_sources(load_settings(tmp_path))
-        assert {*left.indexes, *left.readers} == {*indexes, *readers} - {name}
+        assert names() == on - {name}
+        file.write_text(f"[sources.{name}]\nenabled = true")
+        assert names() == on | {name}
+
+
+def test_an_older_file_without_a_switch_for_edc_leaves_it_off(tmp_path):
+    (tmp_path / SETTINGS_FILE).write_text('people = ["A"]')
+    assert "EDC" not in enabled_sources(load_settings(tmp_path)).readers
 
 
 def test_the_address_key_has_its_own_file(tmp_path):
