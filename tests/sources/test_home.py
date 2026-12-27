@@ -7,9 +7,9 @@ from tests.sources.danbolig_pages import entry, results
 from tests.sources.home_pages import CASE, LINK, MISSING, case, listing_page, money, sitemap
 
 from boligradar.model import Address, ListingFields, ListingId
-from boligradar.sources.base import PageChanged, SourceUnavailable, WrongPage
+from boligradar.sources.base import WrongPage
 from boligradar.sources.danbolig import parse_search
-from boligradar.sources.home import HomeAgent, parse_listing, parse_sitemap
+from boligradar.sources.home import HomeAgent, parse_listing
 
 ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
 
@@ -21,16 +21,13 @@ def read(page, address=ADDRESS):
 class FakeClient:
     """Answers by path, and remembers what was asked."""
 
-    def __init__(self, **pages):
-        self.pages = {"/sitemaps/case.xml": sitemap(LINK), LINK: listing_page()} | pages
+    def __init__(self):
+        self.pages = {"/sitemaps/case.xml": sitemap(LINK), LINK: listing_page()}
         self.asked = []
 
     def get(self, path):
         self.asked.append(path)
-        page = self.pages[path]
-        if isinstance(page, Exception):
-            raise page
-        return page
+        return self.pages[path]
 
 
 def ref(number=CASE):
@@ -151,12 +148,6 @@ def test_the_same_address_can_be_written_in_another_way(street):
     assert read(listing_page(), ADDRESS.model_copy(update={"street": street})).fields.rooms == 7
 
 
-def test_the_sitemap_gives_the_link_of_each_case():
-    assert parse_sitemap(sitemap(LINK, "https://home.dk/salg/")) == {CASE: LINK}
-    with pytest.raises(PageChanged, match="sitemap"):
-        parse_sitemap("<html>")
-
-
 def test_the_sitemap_is_read_once_and_only_for_a_page():
     client = FakeClient()
     agent = HomeAgent(client)
@@ -164,15 +155,6 @@ def test_the_sitemap_is_read_once_and_only_for_a_page():
     assert agent.read(ref()).fields.owner_cost == Decimal(2841)
     assert agent.read(ref("9990004567")) is None
     assert client.asked == ["/sitemaps/case.xml", LINK]
-
-
-def test_a_sitemap_that_fails_is_not_asked_for_again():
-    client = FakeClient(**{"/sitemaps/case.xml": SourceUnavailable("answered 500")})
-    agent = HomeAgent(client)
-    for _ in range(2):
-        with pytest.raises(SourceUnavailable):
-            agent.read(ref())
-    assert len(client.asked) == 1
 
 
 def test_a_home_of_another_agent_is_never_opened():

@@ -15,6 +15,7 @@ from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.danbolig import Danbolig
 from boligradar.sources.home import HomeAgent
+from boligradar.sources.nybolig import Nybolig
 
 DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
@@ -36,6 +37,11 @@ enabled = true
 [sources.home]
 # Reads the pages of the homes that the chain home sells. danbolig finds these homes.
 # Checked {home.checked}. {home.result}
+enabled = true
+
+[sources.Nybolig]
+# Reads the pages of the homes that the chain Nybolig sells. danbolig finds these homes.
+# Checked {nybolig.checked}. {nybolig.result}
 enabled = true
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
@@ -141,6 +147,7 @@ def _default_text() -> str:
     return TEMPLATE.format(
         danbolig=Danbolig.terms,
         home=HomeAgent.terms,
+        nybolig=Nybolig.terms,
         maintenance=defaults.maintenance,
         loan=defaults.loan,
         purchase=defaults.purchase,
