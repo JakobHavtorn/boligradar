@@ -71,12 +71,12 @@ def test_a_limit_does_not_rule_on_a_home_that_it_does_not_apply_to(if_unknown):
     one = search(limit("plot_size", Op.AT_LEAST, 600, if_unknown), home_types=frozenset(HomeType))
     result = evaluate(one, homes)
     assert ids(result) == [2, 3]
-    assert result.limits[0] == (1, 0, 1)
+    assert result.limits[0] == (1, 0)
     assert result.matches[1].unknown == []
     assert failures(one, homes[2]) == []
     # The chart counts the homes that can have a plot.
     spread = result.distributions["plot_size"]
-    assert (sum(spread.counts), spread.unknown) == (2, 0)
+    assert (sum(spread.counts), spread.unknown, spread.not_applicable) == (2, 0, 1)
 
 
 @pytest.mark.parametrize("descending", [False, True])

@@ -3,9 +3,7 @@ import { formatNumber, formatValue, HOME_TYPE_NAMES, OP_NAMES } from "./format";
 
 /** The search in a few short parts, for the line above the list. */
 export function sumUp(search: Search, fields: Map<string, Field>): string[] {
-  const types = search.home_types.length
-    ? search.home_types.map((type) => HOME_TYPE_NAMES[type]).join(" or ")
-    : "All types";
+  const types = search.home_types.map((type) => HOME_TYPE_NAMES[type]).join(" or ");
   const regions = search.regions.length
     ? search.regions.map((region) => region.name).join(" and ")
     : "every collected region";

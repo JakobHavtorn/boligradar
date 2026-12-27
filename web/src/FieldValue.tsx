@@ -13,6 +13,17 @@ const Unknown = ({ why, isInWords }: { why: string; isInWords: boolean }) =>
     </span>
   );
 
+/** The home cannot have this value, so it is not missing. It never looks like an unknown one. */
+const NotApplicable = ({ isInWords }: { isInWords: boolean }) =>
+  isInWords ? (
+    <span className="not-applicable">does not apply</span>
+  ) : (
+    <span className="not-applicable" title="Does not apply">
+      <span aria-hidden="true">–</span>
+      <span className="visually-hidden">does not apply</span>
+    </span>
+  );
+
 interface Props {
   field: Field;
   home: Home;
@@ -23,6 +34,7 @@ interface Props {
 
 /** The value of a field. Known, unknown and estimated values look different. */
 export function FieldValue({ field, home, fields, isInWords = false }: Props) {
+  if (home.not_applicable.includes(field.key)) return <NotApplicable isInWords={isInWords} />;
   const value = home.values[field.key] ?? null;
   if (value === null) return <Unknown why={whyUnknown(field, home, fields)} isInWords={isInWords} />;
   if (!field.is_estimate) return <>{formatValue(field, value)}</>;

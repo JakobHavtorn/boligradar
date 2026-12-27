@@ -38,6 +38,23 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
           ))}
         </tbody>
       </table>
+      {costs.remarks.length > 0 && (
+        <dl className="remarks">
+          {costs.remarks.map(({ label, text, quotes }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                {text}
+                {quotes.map((quote) => (
+                  <q key={quote} lang="da">
+                    {quote}
+                  </q>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {costs.loan !== null && (
         <details>
           <summary>The loan of {kr(costs.loan)}</summary>

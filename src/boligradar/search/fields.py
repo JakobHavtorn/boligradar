@@ -183,7 +183,7 @@ FIELDS: dict[str, Field] = {
         _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
         _number(
             "association_fee",
-            "Of that, fee to the association",
+            "Association fee, in the owner cost",
             Group.COSTS,
             "kr./month",
             (0, 5_000),
@@ -228,8 +228,8 @@ FIELDS: dict[str, Field] = {
         _number("rooms", "Rooms", Group.HOME, "", (1, 10)),
         _number("bathrooms", "Bathrooms", Group.HOME, "", (0, 4)),
         _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
-        _number("floors", "Floors", Group.HOME, "", (1, 4), applies_to=_is_house),
-        _number("floor", "On floor (0 is the ground)", Group.HOME, "", (0, 6), applies_to=_is_apartment),
+        _number("floors", "Number of floors", Group.HOME, "", (1, 4), applies_to=_is_house),
+        _number("floor", "Floor (ground floor is 0)", Group.HOME, "", (0, 6), applies_to=_is_apartment),
         Field(
             "has_lift",
             "Lift",

@@ -10,6 +10,12 @@ export type Placed = Place & { point: Point };
 
 export const isPlaced = (place: Place): place is Placed => place.point !== null;
 
+const order = new Intl.Collator("da", { numeric: true });
+const addressOf = ({ street }: Place) => street.replace(/, *st\b/i, ", 0").replace(/, *kld?\b/i, ", ");
+
+/** Puts the apartments of a building in the order of floor and door, from the bottom. */
+export const byAddress = (one: Place, other: Place) => order.compare(addressOf(one), addressOf(other));
+
 /**
  * The name of the picture for a home. Homes with the same look share it.
  * A home without a score is a dot when the search has no wishes, and a "?" when no wish is known.

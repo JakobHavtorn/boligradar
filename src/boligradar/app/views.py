@@ -223,6 +223,7 @@ class PlaceView(BaseModel):
 class DistributionView(BaseModel):
     counts: list[int]
     unknown: int
+    not_applicable: int
     low: float
     high: float
 
@@ -231,6 +232,7 @@ class DistributionView(BaseModel):
         return cls(
             counts=distribution.counts,
             unknown=distribution.unknown,
+            not_applicable=distribution.not_applicable,
             low=float(distribution.low),
             high=float(distribution.high),
         )
@@ -239,11 +241,10 @@ class DistributionView(BaseModel):
 class LimitView(BaseModel):
     ruled_out: int
     unknown: int
-    not_applicable: int
 
     @classmethod
     def of(cls, effect: LimitEffect) -> LimitView:
-        return cls(**effect._asdict())
+        return cls(ruled_out=effect.ruled_out, unknown=effect.unknown)
 
 
 class EvaluationView(BaseModel):

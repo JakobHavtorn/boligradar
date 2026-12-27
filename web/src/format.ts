@@ -31,6 +31,7 @@ export function parseNumber(text: string, decimals = false): number | null {
 export const HOME_TYPE_NAMES: Record<HomeType, string> = {
   house: "House",
   terraced_house: "Terraced house",
+  apartment: "Apartment",
 };
 
 export const OP_NAMES: Record<Op, string> = {

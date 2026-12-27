@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-import type { Place, Region } from "../api";
+import type { HomeType, Place, Region } from "../api";
 import { useMapFile, useRegions } from "./api";
 import { drawnBorders, useDrawingCheck, useDrawingProblem } from "./drawing";
 import { DrawingPanel } from "./DrawingPanel";
 import { LazyMap } from "./LazyMap";
 import { MapFileBar } from "./MapFileBar";
-import { isPlaced } from "./pins";
+import { byAddress, isPlaced } from "./pins";
 import { freeName, isNameFree } from "../regions";
 
 const ADDRESS_CREDIT = "Adressedata: Klimadatastyrelsen, CC BY 4.0";
@@ -14,6 +14,7 @@ const ADDRESS_CREDIT = "Adressedata: Klimadatastyrelsen, CC BY 4.0";
 interface Props {
   search: number;
   regions: Region[];
+  homeTypes: HomeType[];
   municipalities: Record<string, string>;
   /** The homes to show, or `undefined` until they are known. */
   places: Place[] | undefined;
@@ -31,10 +32,10 @@ interface Props {
 
 /** The map of a search, with what the map itself cannot show. */
 export function MapPanel(props: Props) {
-  const { search, regions, municipalities, places, chosen, pointed, onChoose, onOpen } = props;
+  const { search, regions, homeTypes, municipalities, places, chosen, pointed, onChoose, onOpen } = props;
   const { drawing, onDraw, onDrawn } = props;
   const drawingProblem = useDrawingProblem(drawing !== null);
-  const check = useDrawingCheck();
+  const check = useDrawingCheck(homeTypes);
   const canDraw = drawingProblem.data?.problem === null;
   const endDrawing = (region: Region | null) => {
     check.reset();
@@ -52,7 +53,7 @@ export function MapPanel(props: Props) {
   if (drawing && shape) shownRegions.push(drawnBorders(shape));
   const redrawn = drawing?.at == null ? undefined : regions[drawing.at];
   const missing = borders?.regions.flatMap((region) => region.missing) ?? [];
-  const here = places?.filter((place) => sameSpot.includes(place.id)) ?? [];
+  const here = (places?.filter((place) => sameSpot.includes(place.id)) ?? []).sort(byAddress);
   const link = (place: Place, onClick: (id: number) => void) => (
     <li key={place.id}>
       <button
@@ -63,6 +64,7 @@ export function MapPanel(props: Props) {
       >
         {place.street}, {place.city}
       </button>
+      {place.score && place.score.points !== null && <small> score {Math.round(place.score.points)}</small>}
     </li>
   );
   return (

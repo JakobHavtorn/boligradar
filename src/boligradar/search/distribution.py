@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import NamedTuple
 
-from boligradar.search.fields import Answer, Field, Kind, Value, is_known
+from boligradar.search.fields import NOT_APPLICABLE, Answer, Field, Kind, Value, is_known
 
 BARS = 32
 _OUTLIERS = 0.02
@@ -16,26 +16,26 @@ _OUTLIERS = 0.02
 class Distribution(NamedTuple):
     counts: list[int]  # Homes per bar. A category has one bar per option, a yes/no field has no and yes.
     unknown: int
+    not_applicable: int  # homes that cannot have a value, so that no limit or wish judges them by it
     low: Decimal = Decimal(0)
     # The range of a number chart. The outer bars also hold the few homes beyond it.
     high: Decimal = Decimal(0)
 
 
 def distribution(field: Field, answers: Sequence[Answer]) -> Distribution:
-    """Homes that the field does not apply to are in no bar, and not among the unknown ones."""
     known = [answer for answer in answers if is_known(answer)]
-    unknown = answers.count(None)
+    unknown, not_applicable = answers.count(None), answers.count(NOT_APPLICABLE)
     if field.kind is not Kind.NUMBER:
         counts = Counter(known)
         options: Sequence[Value] = (False, True) if field.kind is Kind.YES_NO else field.options
-        return Distribution([counts[option] for option in options], unknown)
+        return Distribution([counts[option] for option in options], unknown, not_applicable)
     numbers = sorted(value for value in known if isinstance(value, Decimal))
     low, high = _range(field, numbers)
     bars = [0] * BARS
     width = (high - low) / BARS
     for number in numbers:
         bars[min(BARS - 1, max(0, int((number - low) / width)))] += 1
-    return Distribution(bars, unknown, low, high)
+    return Distribution(bars, unknown, not_applicable, low, high)
 
 
 def _range(field: Field, numbers: list[Decimal]) -> tuple[Decimal, Decimal]:

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { send } from "../api";
+import { send, type HomeType } from "../api";
 import type { Point, RegionBorders } from "./api";
 
 /** What a drawing would mean as a region. Nothing is stored or collected yet. */
@@ -27,9 +27,11 @@ export const useDrawingProblem = (isAsked: boolean) =>
     staleTime: 0,
   });
 
-export const useDrawingCheck = () =>
+/** Only homes of these types count. */
+export const useDrawingCheck = (homeTypes: HomeType[]) =>
   useMutation({
-    mutationFn: (points: Point[]) => send<CheckedDrawing>("/api/drawings", "POST", { points }),
+    mutationFn: (points: Point[]) =>
+      send<CheckedDrawing>("/api/drawings", "POST", { points, home_types: homeTypes }),
   });
 
 /** The drawing as something that the map can show. */

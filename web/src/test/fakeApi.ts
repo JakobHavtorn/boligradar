@@ -69,7 +69,7 @@ export const region = (changes: Partial<Region> = {}): Region => ({
 export const search = (changes: Partial<Search> = {}): Search => ({
   name: "Test search",
   regions: [],
-  home_types: [],
+  home_types: ["house", "terraced_house"],
   must: [],
   wishes: [],
   group_weights: {},
@@ -100,6 +100,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
     build_year: 1972,
     energy_label: null,
   },
+  not_applicable: [],
   news: [],
   score: null,
   may_be_twice: false,
@@ -126,6 +127,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     state: "not_looked_up",
     looked_up: null,
     municipality: null,
+    is_whole_building: false,
     register_name: "Address register",
     credit: "Address credit",
     position: null,
@@ -140,6 +142,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     monthly_known: 0,
     monthly_missing: [],
     not_counted: [],
+    remarks: [],
     maintenance: [],
     maintenance_missing: [],
     loan: null,
@@ -258,7 +261,7 @@ export function fakeApi(
 function evaluationOf(body: Search, rows: Row[]): Evaluation {
   const here = rows.filter((one) => one.status === "for_sale");
   const gone = rows.filter((one) => one.status !== "for_sale");
-  const spread = { counts: [1, 0, 2], unknown: 0, low: 0, high: 300 };
+  const spread = { counts: [1, 0, 2], unknown: 0, not_applicable: 0, low: 0, high: 300 };
   return {
     considered: rows.length,
     order: here.map((one) => one.id),

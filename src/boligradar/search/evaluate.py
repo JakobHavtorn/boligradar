@@ -42,7 +42,6 @@ class Match(NamedTuple):
 class LimitEffect(NamedTuple):
     ruled_out: int  # homes in the regions that this limit alone rules out
     unknown: int
-    not_applicable: int  # homes that cannot have the value, so that the limit does not rule on them
 
 
 class Evaluation(NamedTuple):
@@ -95,7 +94,6 @@ def evaluate(
         LimitEffect(
             ruled_out=sum(_rules_out(limit, verdict) for verdict in column),
             unknown=column.count(Verdict.UNKNOWN),
-            not_applicable=column.count(Verdict.NOT_APPLICABLE),
         )
         for limit, column in zip(limits, verdicts, strict=True)
     ]

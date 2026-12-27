@@ -4,7 +4,9 @@ import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
 import { NumberField } from "./NumberField";
 import { OptionButtons } from "./OptionButtons";
+import { doesNotApply } from "./notApplicable";
 import { RemoveButton } from "./RemoveButton";
+import { YesNoButtons } from "./YesNoButtons";
 
 interface Props {
   field: Field;
@@ -52,22 +54,19 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
         />
       )}
       {field.kind === "yes_no" && (
-        <div className="row">
-          {[true, false].map((value) => (
-            <button
-              key={String(value)}
-              aria-pressed={limit.value === value}
-              onClick={() => {
-                onChange({ ...limit, value: limit.value === value ? null : value });
-              }}
-            >
-              {value ? "Yes" : "No"}
-            </button>
-          ))}
-        </div>
+        <YesNoButtons
+          chosen={limit.value}
+          counts={distribution?.counts}
+          onChange={(value) => {
+            onChange({ ...limit, value });
+          }}
+        />
       )}
       <div className="row effect">
-        <small>Hides {effect?.ruled_out ?? 0}</small>
+        <small>
+          Hides {effect?.ruled_out ?? 0}
+          {doesNotApply(distribution)}
+        </small>
         {effect !== undefined && effect.unknown > 0 && (
           <IfUnknownChoice
             count={effect.unknown}

@@ -208,6 +208,7 @@ export function SearchPage(props: Props) {
           <MapPanel
             search={props.id}
             regions={search.regions}
+            homeTypes={search.home_types}
             municipalities={props.catalogue.municipalities}
             places={evaluation?.places}
             chosen={place.home}

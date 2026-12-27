@@ -75,7 +75,7 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
             </div>
             <div>
               <Ratings search={search.id} house={home} />
-              <ScoreDetails house={home} fields={fields} />
+              <ScoreDetails house={home} fields={fields} wishes={search.search.wishes} />
               <FieldTable house={home} fields={fields} />
             </div>
           </div>

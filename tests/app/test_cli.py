@@ -1,3 +1,5 @@
+from collections import Counter
+
 import pytest
 import uvicorn
 from tests.app.fake_source import FakeSource, listing
@@ -8,6 +10,7 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.settings import DATABASE_FILE, MAP_FILE
 from boligradar.app.source_list import Sources
 from boligradar.basemap.download import DownloadError
+from boligradar.model import HomeType
 from boligradar.sources.base import SourceBlocked
 
 
@@ -18,7 +21,8 @@ def stored_homes(folder):
 def test_demo_fills_the_database(tmp_path, capsys):
     assert cli.main(["--data", str(tmp_path), "demo", "--count", "5"]) == 0
     homes = stored_homes(tmp_path)
-    assert len(homes) == 5
+    # Five houses, and an apartment for each four of them.
+    assert Counter(home.home_type is HomeType.APARTMENT for home in homes) == {False: 5, True: 1}
     assert any(home.fields.owner_cost for home in homes)
 
 
@@ -30,6 +34,18 @@ def test_collect_stores_the_homes_of_each_area(tmp_path, monkeypatch, capsys):
     assert cli.main(arguments) == 0
     [home] = stored_homes(tmp_path)
     assert {str(area) for area in home.areas} == {"postcode:8000", "municipality:751"}
+
+
+def test_collect_takes_the_home_types_that_the_user_names(tmp_path, monkeypatch):
+    homes = [listing(1), listing(2, home_type=HomeType.APARTMENT)]
+    monkeypatch.setattr(
+        cli, "enabled_sources", lambda settings: Sources({"fake": lambda: FakeSource(*homes)})
+    )
+    arguments = ["--data", str(tmp_path), "collect", "--postcode", "8000"]
+    assert cli.main(arguments) == 0
+    assert [home.home_type for home in stored_homes(tmp_path)] == [HomeType.HOUSE]
+    assert cli.main([*arguments, "--type", "apartment"]) == 0
+    assert [home.home_type for home in stored_homes(tmp_path)] == [HomeType.HOUSE, HomeType.APARTMENT]
 
 
 def test_collect_reports_a_source_that_refuses(tmp_path, monkeypatch, capsys):

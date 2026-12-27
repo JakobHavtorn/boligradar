@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { House } from "./api";
 import { App } from "./App";
-import { fakeApi, row, search } from "./test/fakeApi";
+import { fakeApi, house, row, search } from "./test/fakeApi";
 
 function show(path = "/", view = "table") {
   localStorage.setItem("boligradar:view", view);
@@ -55,6 +55,14 @@ describe("the list of homes", () => {
     await waitFor(() => {
       expect(evaluated.at(-1)?.sort).toEqual({ field: "living_area", descending: true });
     });
+  });
+
+  it("shows a sign for a value that does not apply, beside the ones that are unknown", async () => {
+    const values = { price: 1, living_area: null };
+    fakeApi([search()], [row(1, { values, not_applicable: ["build_year"] })]);
+    show();
+    const home = (await screen.findByText("Prøvevej 1")).closest("tr");
+    expect(home && within(home).getAllByText("does not apply")).toHaveLength(1);
   });
 
   it("sums up the search in one line", async () => {
@@ -316,11 +324,41 @@ describe("a home", () => {
     expect((await screen.findByRole("row", { name: /^Garage/ })).textContent).toContain("35 m² (20 + 15)");
   });
 
+  it("says what does not apply to an apartment, and never as something unknown", async () => {
+    const apartment = row(1, {
+      home_type: "apartment",
+      values: { price: 2_000_000 },
+      not_applicable: ["garage_area"],
+      score: { points: 100, best: 100 },
+    });
+    const wish = { op: "=", weight: 3, value: null, good: null, zero: null } as const;
+    const wishes = [
+      { ...wish, field: "garage_area", ideal: 40, worst: 0 },
+      { ...wish, field: "price", ideal: 0, worst: 1 },
+    ];
+    fakeApi([search({ home_types: ["apartment"], wishes })], [apartment]);
+    show("/searches/1/homes/1");
+    expect(await screen.findByText("Does not apply to this home: Garage.")).toBeTruthy();
+    expect(screen.queryByRole("row", { name: /^Garage/ })).toBeNull();
+    expect(
+      screen.getByText("Does not apply to this home: Garage. The other wishes share those points."),
+    ).toBeTruthy();
+  });
+
+  it("says what the costs of an apartment leave open, in the words of the listing", async () => {
+    const remarks = [{ label: "Loan", text: "Not counted here.", quotes: ["Der er et fælleslån."] }];
+    fakeApi([search()], undefined, { costs: { ...house(row(1)).costs, remarks } });
+    show("/searches/1/homes/1");
+    expect((await screen.findByText("Der er et fælleslån.")).tagName).toBe("Q");
+    expect(screen.getByRole("definition").textContent).toContain("Not counted here.");
+  });
+
   it("tells an address that was not found from one that was not looked up", async () => {
     const address = {
       state: "found",
       looked_up: "2026-06-02T12:00:00Z",
       municipality: "Aarhus",
+      is_whole_building: false,
       register_name: "Test register",
       credit: "Test credit",
       position: { latitude: 56.1, longitude: 10.2, source: null },
@@ -338,6 +376,9 @@ describe("a home", () => {
     const listed = { latitude: 56.1, longitude: 10.2, source: "home" };
     expect(await section({ state: "not_found", position: listed })).toMatch(
       /^AddressNot found in the address register.*the position that home states/,
+    );
+    expect(await section({ is_whole_building: true })).toContain(
+      "gives no floor, so we know the building only",
     );
     const unknown = { state: "not_looked_up", looked_up: null, position: null };
     expect(await section(unknown)).toMatch(/Not looked up.*yet.*do not know where the home is/);

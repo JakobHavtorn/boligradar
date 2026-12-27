@@ -5,12 +5,15 @@ import { formatDate, formatNumber, sourceName } from "./format";
 
 /** Every field of a home, with where its value comes from and since when. */
 export function FieldTable({ house, fields }: { house: House; fields: Map<string, Field> }) {
+  const [applying, others] = [true, false].map((applies) =>
+    [...fields.values()].filter(({ key }) => house.not_applicable.includes(key) !== applies),
+  ) as [Field[], Field[]];
   return (
     <section>
       <h2>All values</h2>
       <table className="lines">
         <tbody>
-          {[...fields.values()].map((field) => (
+          {applying.map((field) => (
             <tr key={field.key}>
               <th scope="row">
                 {field.label}
@@ -25,6 +28,11 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
           ))}
         </tbody>
       </table>
+      {others.length > 0 && (
+        <p>
+          <small>Does not apply to this home: {others.map(({ label }) => label).join("; ")}.</small>
+        </p>
+      )}
       <p>
         <small>
           We do not know yet where a garage or carport stands, or whether it is part of the house.
