@@ -50,7 +50,7 @@ def test_the_page_gives_the_details():
         living_area=Decimal(129),
         plot_size=Decimal(1402),
         rooms=7,
-        bathrooms=2,
+        toilets=2,
         floors=2,
         build_year=1937,
         rebuilt_year=1965,
@@ -125,7 +125,7 @@ def test_a_page_without_the_known_parts_says_so_for_every_fact():
     bare = {name: case()[name] for name in ("id", "address")}
     del bare["address"]["latitude"], bare["address"]["longitude"]
     # The floor is a part of the address, and the page never states the others.
-    never = {"floor", "toilets", "association_fee", "is_plot_shared"}
+    never = {"floor", "bathrooms", "association_fee", "is_plot_shared"}
     expected = {*ListingFields.model_fields, "text"} - never
     assert read(listing_page(bare)).unreadable == expected
 

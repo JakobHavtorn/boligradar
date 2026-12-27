@@ -91,7 +91,7 @@ class HomeAgent:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows everything on home.dk.",
     )
-    reader_version = 3
+    reader_version = 4
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -379,14 +379,15 @@ def _text(page: Node) -> str | None:
     return "\n\n".join(part for part in parts if part) or None
 
 
-# How to read each listing field. The page does not state the number of toilets.
+# How to read each listing field. The page shows the number that its data calls "bathrooms" as "Antal
+# toiletter". So it counts the toilets, and the page does not state the number of bathrooms.
 _FACTS: dict[str, Callable[[Node], object]] = {
     "price": lambda page: json_number(page.get("offer.cashPrice.amount")),
     "owner_cost": lambda page: json_number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
     "living_area": lambda page: json_number(page.get("stats.floorArea")),
     "plot_size": lambda page: json_number(page.get("stats.plotArea")),
     "rooms": lambda page: json_whole(page.get("stats.rooms")),
-    "bathrooms": lambda page: json_whole(page.get("stats.bathrooms")),
+    "toilets": lambda page: json_whole(page.get("stats.bathrooms")),
     "floors": lambda page: json_whole(page.get("stats.floors")),
     "floor": lambda page: floor_in(_street(page) or ""),
     "has_lift": lambda page: yes_or_no(page.get("stats.hasElevator")),
