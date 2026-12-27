@@ -140,7 +140,6 @@ def test_a_page_without_the_known_parts_says_so_for_every_fact():
         listing_page(case(number="9990004567")),
         listing_page(case(address__full="Prøvevej 7B, 8000 Aarhus C")),
         listing_page(case(address__full="Prøvevej 7A, 8200 Aarhus C", address__postalCode="8200")),
-        listing_page(case(address__full="Prøvevej 7A, 1. tv., 8000 Aarhus C")),
         listing_page(case(address__full=MISSING)),
     ],
 )

@@ -86,7 +86,15 @@ def test_positions_are_right_at_known_points():
 def test_a_dwelling_has_the_id_of_the_dwelling():
     service = Service(match(floor="1", door="tv"))
     [answer] = service.register().lookup([address("Prøvevej 4, 1. tv")])
-    assert answer.value.register_id == "dwelling"
+    assert (answer.value.register_id, answer.value.is_house_number) == ("dwelling", False)
+
+
+def test_a_floor_without_its_door_still_gives_the_building():
+    nearest = httpx2.Response(200, json=[{"matches": [match(floor="1", door="tv")]}])
+    service = Service(match(), replies=[nearest])
+    [answer] = service.register().lookup([address("Prøvevej 4, 1.")])
+    assert (answer.value.register_id, answer.value.is_house_number) == ("house-number", True)
+    assert "floor" not in service.asked()[1][0]["components"]
 
 
 @pytest.mark.parametrize(

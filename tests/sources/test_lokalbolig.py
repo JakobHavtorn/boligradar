@@ -176,7 +176,6 @@ def test_a_changed_part_costs_only_its_own_facts(path, value, part, unreadable):
         listing_page(case(address=None)),
         listing_page(case(address__streetNumber="7B")),
         listing_page(case(address__zip=8200)),
-        listing_page(case(address__floor="1", address__doorLocation="tv")),
     ],
 )
 def test_a_page_that_does_not_show_this_home_is_rejected(page):
@@ -187,6 +186,8 @@ def test_a_page_that_does_not_show_this_home_is_rejected(page):
 def test_the_address_of_an_apartment_has_its_floor_and_door():
     page = listing_page(case(address__floor="st", address__doorLocation="th"))
     assert read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7A, st. th."})).problems == ()
+    with pytest.raises(WrongPage):
+        read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7A, 1. th."}))
 
 
 def test_the_sitemap_is_read_once_and_gives_the_link():

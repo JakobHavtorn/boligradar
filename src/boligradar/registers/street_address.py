@@ -56,6 +56,11 @@ class StreetAddress(NamedTuple):
         """The same address with the street in plain letters. Equal addresses give equal results."""
         return self._replace(street=_plain(self.street))
 
+    @property
+    def building(self) -> StreetAddress:
+        """The house number alone."""
+        return self._replace(floor="", door="")
+
     def is_same_as(self, other: StreetAddress) -> bool:
         """Whether both name the same address. Only the way of writing the street may differ."""
         return self.normalised == other.normalised

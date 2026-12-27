@@ -131,6 +131,7 @@ class InventedRegister:
                 municipality=_MUNICIPALITIES[address.postcode],
                 latitude=latitude + place.uniform(-0.04, 0.04),
                 longitude=longitude + place.uniform(-0.06, 0.06),
+                is_house_number="," not in address.street,
             )
         )
 

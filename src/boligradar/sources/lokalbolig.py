@@ -32,7 +32,7 @@ from boligradar.sources.values import (
     danish_number,
     energy_label,
     floor_number,
-    is_same_street,
+    is_same_address,
     json_number,
     json_whole,
     plain_text,
@@ -135,9 +135,12 @@ class _Case(NamedTuple):
 
 def _is_at(page: _Case, address: Address) -> bool:
     # The page also has "door", but that can hold the house number.
-    names = ("streetName", "streetNumber", "floor", "doorLocation")
-    street = " ".join(str(part) for name in names if (part := page.get(f"address.{name}")))
-    return f"{page.get('address.zip'):04}" == address.postcode and is_same_street(street, address.street)
+    house, inside = (
+        " ".join(str(part) for name in names if (part := page.get(f"address.{name}")))
+        for names in (("streetName", "streetNumber"), ("floor", "doorLocation"))
+    )
+    street = f"{house}, {inside}"
+    return f"{page.get('address.zip'):04}" == address.postcode and is_same_address(street, address.street)
 
 
 def _plot_size(page: _Case) -> Decimal | None:

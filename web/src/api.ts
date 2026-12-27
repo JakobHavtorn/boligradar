@@ -258,7 +258,7 @@ export interface House extends Home {
     state: "found" | "not_found" | "not_looked_up";
     looked_up: string | null;
     municipality: string | null;
-    /** The listing of an apartment names no floor, so the register can only find the building. */
+    /** For an apartment: whether we found its house number only. */
     is_whole_building: boolean;
     register_name: string;
     /** Must stand wherever the data of the register is shown. */

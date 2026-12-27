@@ -50,7 +50,8 @@ _SELECT = """
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
             WHERE homes.id IN (home_id, other_id)) AS apart,
-           lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude
+           lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
+           lookup.is_house_number
     FROM homes JOIN listings ON listings.home_id = homes.id
     -- An answer about an earlier address of the home does not count.
     LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
@@ -110,8 +111,8 @@ class HomeStore:
                     db, home_id, _id_of(ref), ref.url, ref.agent, at, ref.own, ref.status, ref.fields
                 )
             db.execute(
-                "UPDATE listings SET place = ? WHERE id = ?",
-                (_PLACE.dump_json(_place(ref)).decode(), listing_id),
+                "UPDATE listings SET place = ?, case_number = ? WHERE id = ?",
+                (_PLACE.dump_json(_place(ref)).decode(), ref.case_number, listing_id),
             )
             db.execute(
                 "INSERT OR IGNORE INTO listing_areas (area, listing_id) VALUES (?, ?)",
@@ -452,7 +453,7 @@ def _address_lookup(row: sqlite3.Row) -> AddressLookup | None:
         return None
     found = None
     if row["register_id"] is not None:
-        names = ("register_id", "municipality", "latitude", "longitude")
+        names = ("register_id", "municipality", "latitude", "longitude", "is_house_number")
         found = RegisteredAddress(**{name: row[name] for name in names})
     return AddressLookup(looked_up=datetime.fromisoformat(row["looked_up"]), found=found)
 

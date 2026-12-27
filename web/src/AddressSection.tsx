@@ -17,10 +17,7 @@ export function AddressSection({ house: { address } }: { house: House }) {
         </p>
       )}
       {is_whole_building && (
-        <p>
-          The listing gives no floor, so we know the building only. Another apartment there can look like this
-          one.
-        </p>
+        <p>We know the building, but not which apartment. A listing can leave out the floor or the door.</p>
       )}
       {state === "not_found" && (
         <p>

@@ -378,7 +378,7 @@ describe("a home", () => {
       /^AddressNot found in the address register.*the position that home states/,
     );
     expect(await section({ is_whole_building: true })).toContain(
-      "gives no floor, so we know the building only",
+      "We know the building, but not which apartment",
     );
     const unknown = { state: "not_looked_up", looked_up: null, position: null };
     expect(await section(unknown)).toMatch(/Not looked up.*yet.*do not know where the home is/);

@@ -236,7 +236,7 @@ class AddressView(BaseModel):
     state: Literal["found", "not_found", "not_looked_up"]
     looked_up: datetime | None
     municipality: str | None
-    is_whole_building: bool  # The listing of an apartment names no floor, so this is its house number only.
+    is_whole_building: bool  # for an apartment, whether we found its house number only
     register_name: str
     credit: str
     position: Position | None
@@ -249,7 +249,9 @@ class AddressView(BaseModel):
             state="found" if found else "not_found" if lookup else "not_looked_up",
             looked_up=lookup.looked_up if lookup else None,
             municipality=MUNICIPALITIES.get(found.municipality, found.municipality) if found else None,
-            is_whole_building=home.home_type is HomeType.APARTMENT and home.fields.floor is None,
+            is_whole_building=home.home_type is HomeType.APARTMENT
+            and found is not None
+            and found.is_house_number,
             register_name=AddressRegister.name,
             credit=AddressRegister.credit,
             position=home.position,

@@ -23,7 +23,7 @@ from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
     UNEXPECTED_FORM,
     floor_number,
-    is_same_street,
+    is_same_address,
     linked_data,
     plain_text,
     positive,
@@ -165,7 +165,7 @@ class _Page(NamedTuple):
             stated = self.data("mainEntity.address")
             # Only the name has floor and door: "Prøvevej 7, 2. tv., 8000 Aarhus C".
             street = street_in(self.data("mainEntity.name"), stated["postalCode"], stated["addressLocality"])
-            return stated["postalCode"] == address.postcode and is_same_street(
+            return stated["postalCode"] == address.postcode and is_same_address(
                 street or stated["streetAddress"], address.street
             )
         except (PageChanged, *UNEXPECTED_FORM):

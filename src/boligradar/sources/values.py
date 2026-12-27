@@ -109,12 +109,20 @@ def street_without_village(text: str) -> str:
     return ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
 
 
-def is_same_street(one: str, other: str) -> bool:
-    """Whether two texts name the same street, number, floor and door.
+def is_same_address(one: str, other: str) -> bool:
+    """Whether the street, number, floor and door in a page and in a result list can be the same.
 
-    Sources differ in spaces, points and capitals only.
+    Sources differ in spaces, points and capitals. One of them can also leave out the door, or the floor and
+    the door. The case number tells which home it is, so that is no reason to reject a page.
     """
-    return _letters(one) == _letters(other)
+    (house, inside), (other_house, other_inside) = _parts(one), _parts(other)
+    return house == other_house and all(a == b for a, b in zip(inside, other_inside, strict=False))
+
+
+def _parts(address: str) -> tuple[str, list[str]]:
+    """The street with its number, and then the floor and the door."""
+    house, _, inside = address.partition(",")
+    return _letters(house), re.findall(r"\w+", inside.casefold())
 
 
 def _letters(street: str) -> str:

@@ -97,6 +97,12 @@ def test_a_cooperative_home_is_never_an_apartment(kind):
     assert (page.homes, page.shown) == ([], 1)
 
 
+def test_a_home_for_rent_is_left_out():
+    facts = [{"name": "MonthlyPayment", "value": "9.000 kr./md."}, {"name": "Rooms", "value": "2 rum"}]
+    page = parse_search(results(entry(1, type="Lejlighed", price=0.0, factsDesktop=facts)))
+    assert (page.homes, page.shown) == ([], 1)
+
+
 def test_values_that_say_nothing_are_not_stated():
     facts = [{"name": "EnergyLabel", "value": "\0"}, {"name": "LivingAreaM2", "value": "0 m&sup2;"}]
     [home] = parse_search(results(entry(1, price=0.0, factsDesktop=facts))).homes

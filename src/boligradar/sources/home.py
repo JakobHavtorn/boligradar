@@ -46,7 +46,7 @@ from boligradar.sources.values import (
     UNEXPECTED_FORM,
     energy_label,
     floor_in,
-    is_same_street,
+    is_same_address,
     json_number,
     json_whole,
     plain_text,
@@ -258,6 +258,7 @@ def _listing_ref(item: Node) -> ListingRef | None:
     return ListingRef(
         source=HomeAgent.name,
         external_id=case,
+        case_number=case,
         url=url,
         seller_listing=ListingId(source=HomeAgent.name, external_id=case) if is_own else seller_listing(case),
         agent=HomeAgent.name if is_own else chain_of(case),
@@ -334,7 +335,7 @@ def _is_at(page: Node, address: Address) -> bool:
     street = _street(page)
     if street is None:
         raise PageChanged(_LISTING_PAGE, "the address")
-    return page.get("address.postalCode") == address.postcode and is_same_street(street, address.street)
+    return page.get("address.postalCode") == address.postcode and is_same_address(street, address.street)
 
 
 def _street(page: Node) -> str | None:

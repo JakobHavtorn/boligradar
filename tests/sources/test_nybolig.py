@@ -182,6 +182,15 @@ def test_the_page_of_an_apartment_gives_its_floor_and_needs_no_plot():
         read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7A, 2. tv"}))
 
 
+@pytest.mark.parametrize("street", ["Prøvevej 7A", "Prøvevej 7 A, 2.", "Prøvevej 7A, 2. th"])
+def test_an_index_can_leave_out_what_the_page_says_about_the_address(street):
+    page = listing_page(data=linked(name="Prøvevej 7A, 2. th., 8000 Aarhus C"))
+    assert read(page, ADDRESS.model_copy(update={"street": street})).fields.rooms == 7
+    for other in ("Prøvevej 7", "Prøvevej 7A, 1.", "Prøvevej 7A, 20."):
+        with pytest.raises(WrongPage):
+            read(page, ADDRESS.model_copy(update={"street": other}))
+
+
 def test_only_the_sitemap_of_the_home_type_is_read():
     client = FakeClient()
     agent = Nybolig(client)

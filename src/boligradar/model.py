@@ -86,6 +86,8 @@ class RegisteredAddress(Frozen):
     municipality: str  # the official code
     latitude: float  # WGS84
     longitude: float
+    # Whether it is about a house number. Several apartments can share that one.
+    is_house_number: bool = True
 
 
 class AddressLookup(Frozen):
@@ -174,6 +176,7 @@ class ListingRef(Frozen):
     source: str
     external_id: str
     url: str
+    case_number: str | None = None  # the selling agent's number, in the form that all indexes write
     # The listing of the selling agent, which has the details. None when we cannot tell which one it is.
     seller_listing: ListingId | None = None
     agent: str | None = None  # the selling agent, when the source tells

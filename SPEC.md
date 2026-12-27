@@ -75,7 +75,7 @@ regions:                     # one or more, each with a name
     municipalities: []
     postcodes: []
     drawing: null            # corners in longitude and latitude. `postcodes` then has all that it touches
-home_types: []               # empty = all
+home_types: [house, terraced_house]   # at least one
 must: []                     # hard limits
 wishes: []                   # weighted, add to the score
 group_weights: {}            # home, costs, location, condition
@@ -112,6 +112,8 @@ wishes:
 - The values above are examples. A new search starts with no limits.
 - A limit without a value is one that the user has not set yet. It rules nothing out.
 - A search without a region covers every collected home.
+- A search names its home types. A new type never joins a search by itself: older searches with an empty list get houses and terraced houses, which were all types then.
+- The tool collects the types that the searches in an area ask for, and no others. A run remembers its types. Only these can be new or gone because of it.
 - The export file is JSON with the same names as above.
 
 ### Score
@@ -134,6 +136,15 @@ score       = sum(share x fulfilment), over known wishes
 best score  = score + sum(share), over unknown wishes
 group score = the same sum, over the wishes of one group
 ```
+
+**Does not apply** is a third answer beside "known" and "unknown". An apartment has no plot of its own, and a house is on no floor. The registry says for each field which homes it applies to.
+
+- **Limit:** it does not rule on such a home, so the home passes. The box says how many homes that are.
+- **Wish:** it has no share for such a home, and the other wishes share all points. So an apartment can reach 100 without a plot.
+- **Page:** it says "does not apply", and never "unknown". The home does not count as missing anything.
+- **Sorting:** the home comes last, as with an unknown value.
+
+A home without any wish that applies has no score.
 
 The list sorts by score. The page also shows the best score, which is the score if every unknown wish holds, and the part from each wish. The user can sort by best score to find homes that are worth reading.
 
@@ -211,7 +222,12 @@ Limits, wishes and sorting use one **comparable total**:
 
 **Owner cost.** By law, an advertisement states the monthly ejerudgift ([BEK 1413 of 30/11/2023](https://www.retsinformation.dk/api/pdf/240540), § 17). It covers property value tax, land tax, property insurance and the owner's other fixed costs, including association fees without consumption (§ 12). When a listing gives it, we use it.
 
-When it is missing:
+**The association of an apartment.** No agent that we read splits the owner cost, and none states a loan of the association (fælleslån) as a fact. So the page shows no amount for them, and says so beside the monthly cost:
+
+- **Fee:** by law it is a part of the owner cost. The tool never adds it. When a source states the fee on its own, the page shows it as a part of the owner cost.
+- **Loan:** the page always has a line about it. It says "not known", or quotes the sentences of the listing that write about it. A quote is no amount, so the total does not change.
+
+When the owner cost is missing:
 
 - **Taxes:** calculate from the public valuation and the municipality's land tax rate. The valuation is public through the Datafordeler. The actual bill is not known to be open, and it can include a discount that the buyer does not get. Verify the national rates and the thresholds for the year against skat.dk: the secondary sources disagree.
 - **Insurance:** estimate from home type and area. We know of no public register.
@@ -228,7 +244,7 @@ base rate per m² for the home type
 
 - The rates live in a settings file that the user can edit.
 - A new variable is a new component. No other code changes.
-- An apartment uses a lower base rate, because the association pays for the building.
+- An apartment uses a lower base rate, for the inside only, because the association pays for the building. Its age adds nothing. The rate is the one that [Bolius](https://www.bolius.dk/hvad-kan-bedst-betale-sig-eje-leje-eller-andel-94674) used in 2022: 59.25 kr. per m² per year.
 - The house page shows every line.
 
 ### The mortgage calculator
@@ -448,7 +464,19 @@ What we saw:
 - **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, year of rebuilding, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
 - **LokalBolig** has one sitemap for all home types, with the case number in each link. Its listing pages hold all facts as JSON, also bathrooms, toilets, garage and carport. They state no year of rebuilding. The number in the indexes is its own case number, its office and `lok`: `12-X000345618012lok` is `12-X0003456`. Numbers such as `LL00001231234lok` have the same ending, but are not on LokalBolig's site. For a home in an association, the JSON can have the plot of the whole association. The page's own table then leaves the plot out, and so do we.
 - **Estate** belongs to Nykredit, as Nybolig does, and its site has the same structure. It has the same sitemaps, the same facts and the same form of case number, with the ending `est`. So one parser reads both chains, and each chain states only what differs.
-- **Rebuilt or extended:** home, Nybolig, Estate and EDC state one year for both, and danbolig and LokalBolig state none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
+- **Rebuilt or extended:** danbolig, home, Nybolig, Estate and EDC state one year for both, and LokalBolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
+- **Apartments:** each site marks an ownership apartment and a cooperative home (andelsbolig) as different types. An apartment in a villa is a type of its own on most sites, and counts as an apartment here.
+
+  | Site | Apartment | Cooperative home | Floor and door | Lift |
+  |---|---|---|---|---|
+  | danbolig | `Lejlighed`, `Villalejlighed` | `Andelsbolig` | In the address, and a row "Etage" | Named under "Faciliteter" |
+  | home | `Condo`, `VillaApartment` | `HousingCooperative` | In `address.full` only: `address.floor` is empty for the ground floor | `hasElevator` |
+  | Nybolig, Estate | `cases-condo.xml`, `cases-villaapartment.xml` | `cases-housingcooperative.xml` | In the `name` of the data, and a row "Etage" | Not stated |
+  | EDC | `ejerlejlighed`, `villalejlighed` | `andelsbolig` | In the address | "Elevator": yes or no |
+  | LokalBolig | `Ejerlejlighed` | `Andelsbolig` | `floor` and `doorLocation` | A row "Elevator" when there is one |
+
+- **Homes for rent:** danbolig's search also gives homes for rent, with the monthly rent as "MonthlyPayment" and no price. We leave them out.
+- **A shared plot:** the sites give the plot of the whole building for an apartment. LokalBolig's page can also show that the plot of a terraced house belongs to an association. Then the plot does not apply to that home, whatever an index says.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
@@ -492,10 +520,13 @@ Keep what we can read, and say what we could not. A reader returns facts and pro
 
 The same home appears in many sources, so a home has many listings.
 
-1. An index can name the seller's own listing, as danbolig does with its case numbers. Then the two are one home, without comparing addresses. The page must still show the right address.
+1. An index can name the seller's own listing, as danbolig does with its case numbers. Then the two are one home, without comparing addresses. The page must still show the right address, but one of the two can leave out the floor or the door.
+   - The indexes write the case number of a selling agent in the same way. So two entries with one case number are one home, when their addresses can be the same. One index can leave out the floor that the other one gives.
 2. Match on address ID when we have it. Plots without an address match on parcel number.
 3. Until then, match on the normalised address: street, number, floor, door and postcode.
 4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys. A match is uncertain when one address only says less, such as no floor, and the living areas can agree. It is also uncertain when one index shows two homes for sale at one address.
+   - **An apartment needs floor and door.** Without them its address is uncertain, also when both sources write the same. With a floor and no door, the address register decides whether that is one dwelling. A register ID that belongs to the house number never matches two apartments.
+   - **The building is enough for the map.** When the register does not have the dwelling, the tool asks for the house number. The page then says that it knows the building only.
    - **Nothing is moved.** The later home points at the first one, and the first one stands for both. Listings, ratings, notes and history stay with the home that they came with, and the page shows them together.
    - Each run decides again, so a corrected address ends a wrong match. The user can also take a match apart, and can take that back.
    - When a person rated both homes, the rating of the first one counts. The other one stays stored.
@@ -728,6 +759,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 ### Design rules
 
 - **Known and unknown look different everywhere:** solid is known, hatched is unknown, a dashed underline is an estimate.
+- **"Does not apply" looks like neither:** a dash in a table, and words elsewhere.
 - **An unknown value says why, and claims no more than we know:**
   - "Not read yet": we have not read the listing's own page.
   - "Not found": we read the page's fact table, and the value was not there. The text or a photo can still show it.

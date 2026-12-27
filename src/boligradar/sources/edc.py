@@ -22,7 +22,7 @@ from boligradar.sources.values import (
     UNEXPECTED_FORM,
     energy_label,
     floor_in,
-    is_same_street,
+    is_same_address,
     plain_text,
     stated_number,
     stated_whole,
@@ -139,7 +139,7 @@ class _Page(NamedTuple):
     def is_at(self, address: Address) -> bool:
         try:
             street = street_without_village(self.value("address"))
-            return self.value("zipCode") == address.postcode and is_same_street(street, address.street)
+            return self.value("zipCode") == address.postcode and is_same_address(street, address.street)
         except (PageChanged, *UNEXPECTED_FORM):
             return False
 

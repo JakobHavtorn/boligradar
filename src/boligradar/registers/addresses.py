@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from itertools import batched
 from typing import Any
 
@@ -23,11 +23,18 @@ class AddressRegister:
 
     def lookup(self, questions: Sequence[Address]) -> list[Answer[RegisteredAddress]]:
         parsed = [StreetAddress.parse(one.street, one.postcode) for one in questions]
-        askable = list(dict.fromkeys(one for one in parsed if one))
-        answers: dict[StreetAddress, Answer[RegisteredAddress]] = {}
-        for batch in batched(askable, _MOST_PER_REQUEST):
-            answers |= zip(batch, self._ask(batch), strict=True)
+        answers = self._ask_all(one for one in parsed if one)
+        # Listings often leave out the door. Then the house number still tells where the home is.
+        buildings = {one: one.building for one, answer in answers.items() if answer == NotFound()}
+        of_building = self._ask_all(building for one, building in buildings.items() if building != one)
+        answers |= {one: of_building[building] for one, building in buildings.items() if building != one}
         return [answers[one] if one else NotFound() for one in parsed]
+
+    def _ask_all(self, questions: Iterable[StreetAddress]) -> dict[StreetAddress, Answer[RegisteredAddress]]:
+        answers: dict[StreetAddress, Answer[RegisteredAddress]] = {}
+        for batch in batched(dict.fromkeys(questions), _MOST_PER_REQUEST):
+            answers |= zip(batch, self._ask(batch), strict=True)
+        return answers
 
     def _ask(self, batch: Sequence[StreetAddress]) -> list[Answer[RegisteredAddress]]:
         reply = self._service.ask("/resolve", [{"components": _components(one), "limit": 1} for one in batch])
@@ -89,5 +96,6 @@ def _answer(asked: StreetAddress, entry: dict[str, Any]) -> Answer[RegisteredAdd
             municipality=parts["kommuner"][0]["kommunekode"].lstrip("0"),
             latitude=latitude,
             longitude=longitude,
+            is_house_number=kind == "entrance",
         )
     )

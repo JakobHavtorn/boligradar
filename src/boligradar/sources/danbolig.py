@@ -127,7 +127,7 @@ def parse_search(text: str) -> SearchPage:
 
 
 def _entry(item: dict[str, Any], page: str) -> ListingRef | UnreadableEntry | None:
-    """One home of the result list. None when its type is not one of ours."""
+    """One home of the result list. None when it is for rent, or its type is not one of ours."""
     try:
         return _listing_ref(_need(item, "data", page), page)
     except PageChanged as error:
@@ -152,6 +152,8 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
     if home_type is None or _COOPERATIVE in kinds:
         return None
     facts = {fact["name"]: html.unescape(fact["value"]) for fact in _need(home, "factsDesktop", page)}
+    if "MonthlyPayment" in facts and "Price" not in facts:
+        return None  # It is for rent.
     case = _need(home, "propertyId", page)
     is_own = _need(home, "isDanbolig", page)
     external_id = _external_id(home, page)
@@ -160,6 +162,7 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
     return ListingRef(
         source=Danbolig.name,
         external_id=external_id,
+        case_number=case,
         url=SITE + url if url.startswith("/") else url,
         seller_listing=ListingId(source=Danbolig.name, external_id=external_id)
         if is_own
