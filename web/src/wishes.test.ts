@@ -15,6 +15,9 @@ const field = (changes: Partial<Field>): Field => ({
   step: 5,
   options: [],
   operators: ["<=", ">="],
+  is_whole: false,
+  compared_with: null,
+  note: "",
   is_estimate: false,
   needs: [],
   ...changes,
@@ -61,4 +64,9 @@ it("sorts by score from the first wish until the last one is gone", () => {
   const chosen = { ...first, sort: { field: "living_area", descending: true } };
   expect(withWishes(chosen, [more, range]).sort.field).toBe("living_area");
   expect(withWishes(first, []).sort.field).toBe("price");
+});
+
+it("a good range below zero falls over its own width", () => {
+  const below: Wish = { ...range, good: [-20, 0] };
+  expect([-40, -30, -20, 0, 10, 20].map((value) => pointsAt(below, value))).toEqual([0, 0.5, 1, 1, 0.5, 0]);
 });

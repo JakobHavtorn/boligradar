@@ -89,13 +89,21 @@ def fulfilment(wish: Wish, value: Value) -> float:
     number = float(value)
     if wish.good:
         low, high = (float(end) for end in wish.good)
-        zero_low, zero_high = (float(end) for end in wish.zero) if wish.zero else (low / 2, high * 2)
+        zero_low, zero_high = (float(end) for end in wish.zero) if wish.zero else _zeros(low, high)
         if low <= number <= high:
             return 1.0
         return _between(number, zero_low, low) if number < low else _between(number, zero_high, high)
     assert wish.ideal is not None
     assert wish.worst is not None
     return _between(number, float(wish.worst), float(wish.ideal))
+
+
+def _zeros(low: float, high: float) -> tuple[float, float]:
+    """Where a good range falls to no points: at half the lower and double the upper value.
+
+    Below zero, half and double have no meaning. There, the fall is as wide as the range.
+    """
+    return (low - (high - low), high + (high - low)) if low < 0 else (low / 2, high * 2)
 
 
 def _between(number: float, zero: float, one: float) -> float:

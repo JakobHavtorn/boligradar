@@ -158,3 +158,9 @@ def test_a_wish_field_gets_a_chart_before_the_user_fills_it_in():
 def test_a_wish_has_exactly_one_form(form):
     with pytest.raises(ValidationError):
         Wish(field="rooms", **form)
+
+
+@pytest.mark.parametrize(("percent", "points"), [(-40, 0), (-30, 0.5), (-20, 1), (0, 1), (10, 0.5), (20, 0)])
+def test_a_good_range_below_zero_falls_over_its_own_width(percent, points):
+    wish = Wish(field="price_vs_similar", good=(-20, 0))
+    assert fulfilment(wish, Decimal(percent)) == pytest.approx(points)

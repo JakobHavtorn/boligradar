@@ -16,12 +16,16 @@ export const GROUP_NAMES: Record<Group, string> = {
 export function pointsAt(wish: Wish, value: number): number {
   if (wish.good) {
     const [low, high] = wish.good;
-    const [zeroLow, zeroHigh] = wish.zero ?? [low / 2, high * 2];
+    const [zeroLow, zeroHigh] = wish.zero ?? zerosOf(low, high);
     if (value >= low && value <= high) return 1;
     return value < low ? between(value, zeroLow, low) : between(value, zeroHigh, high);
   }
   return between(value, wish.worst ?? 0, wish.ideal ?? 0);
 }
+
+/** Where a good range falls to no points. Below zero, half and double have no meaning, so its width counts. */
+const zerosOf = (low: number, high: number): [number, number] =>
+  low < 0 ? [low - (high - low), high + (high - low)] : [low / 2, high * 2];
 
 function between(value: number, zero: number, one: number): number {
   if (zero === one) return value === one ? 1 : 0;
@@ -31,7 +35,7 @@ function between(value: number, zero: number, one: number): number {
 /** The corners of the line over a chart from `low` to `high`. */
 export function pointsLine(wish: Wish, low: number, high: number): [value: number, height: number][] {
   const corners = wish.good
-    ? [...(wish.zero ?? [wish.good[0] / 2, wish.good[1] * 2]), ...wish.good]
+    ? [...(wish.zero ?? zerosOf(...wish.good)), ...wish.good]
     : [wish.ideal ?? 0, wish.worst ?? 0];
   const inside = corners.filter((corner) => corner > low && corner < high);
   return [low, ...inside, high].sort((a, b) => a - b).map((value) => [value, pointsAt(wish, value)]);

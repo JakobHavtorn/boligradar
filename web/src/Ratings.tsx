@@ -1,11 +1,10 @@
 import { useRating, type House } from "./api";
 import { Choice } from "./Choice";
 
-const OPTIONS = [
-  { value: 0, label: "No", content: "No" },
-  { value: 1, label: "Maybe", content: "Maybe" },
-  { value: 2, label: "Yes", content: "Yes" },
-];
+/** A rating is a place in this list. */
+export const RATING_NAMES = ["No", "Maybe", "Yes"];
+
+const OPTIONS = RATING_NAMES.map((name, value) => ({ value, label: name, content: name }));
 
 /** What each person in the household thinks of a home. A second press on a choice takes it back. */
 export function Ratings({ search, house }: { search: number; house: House }) {

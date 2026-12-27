@@ -70,7 +70,7 @@ def create_api(
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
     ratings = RatingStore(database, settings.people)
-    assessor = Assessor(settings, ratings)
+    assessor = Assessor(settings, ratings, homes, searches)
     news = NewsDesk(database, homes, assessor)
 
     @asynccontextmanager

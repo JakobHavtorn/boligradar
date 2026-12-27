@@ -4,7 +4,19 @@ import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
 import { vi } from "vitest";
 
-import type { House, Catalogue, Evaluation, Field, Region, Row, Search, StoredSearch, Notes } from "../api";
+import type {
+  House,
+  Catalogue,
+  Evaluation,
+  Field,
+  Grouping,
+  HomeGroup,
+  Region,
+  Row,
+  Search,
+  StoredSearch,
+  Notes,
+} from "../api";
 
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
   key,
@@ -19,6 +31,9 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   needs: [],
   options: [],
   operators: ["<=", ">=", "="],
+  is_whole: false,
+  compared_with: null,
+  note: "",
   ...changes,
 });
 
@@ -29,6 +44,16 @@ export const CATALOGUE: Catalogue = {
       group: "costs",
       unit: "kr./month",
       is_estimate: true,
+    }),
+    number("price_per_m2", "Price per m²", { group: "costs", unit: "kr./m²" }),
+    number("price_vs_similar", "Price beside similar homes", {
+      group: "costs",
+      unit: "%",
+      low: -50,
+      high: 50,
+      is_whole: true,
+      compared_with: "similar",
+      note: "The same type.",
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
     number("living_area", "Living area"),
@@ -100,13 +125,28 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
     monthly_cost: 16_450.4,
     build_year: 1972,
     energy_label: null,
+    price_vs_similar: -9,
   },
   not_applicable: [],
+  comparisons: { price_vs_similar: { others: 14, gap: null } },
   news: [],
   score: null,
   may_be_twice: false,
   unknown: [],
   failures: [],
+  ...changes,
+});
+
+export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup => ({
+  key,
+  membership: "known",
+  value: null,
+  low: null,
+  high: null,
+  considered: changes.rows?.length ?? 0,
+  count: changes.rows?.length ?? 0,
+  rows: [],
+  medians: [],
   ...changes,
 });
 
@@ -134,6 +174,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     position: null,
   },
   stated: {},
+  neighbours: {},
   prices: [],
   notes: { text: "", questions: [] },
   ratings: {},
@@ -159,9 +200,14 @@ export function fakeApi(
   searches: Search[],
   rows: Row[] = [row(1), row(2), row(3)],
   details: Partial<House> = {},
+  /** The home that another home turned out to be. */
+  sameAs: Record<number, number> = {},
 ) {
   const stored: StoredSearch[] = searches.map((one, index) => ({ id: index + 1, search: one }));
   const evaluated: Search[] = [];
+  /** The query of each question for groups. */
+  const grouped: string[] = [];
+  const grouping: Grouping = { borders: [], groups: [] };
   let asked: string | null = null;
   const collection: Collection = {
     is_running: false,
@@ -209,7 +255,7 @@ export function fakeApi(
       return [204];
     }
     if (path.includes("/homes/")) {
-      const home = rows.find((one) => one.id === id);
+      const home = rows.find((one) => one.id === (sameAs[id] ?? id));
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
     if (path.startsWith("/api/address-key")) {
@@ -238,6 +284,10 @@ export function fakeApi(
       if (method === "POST") collection.is_running = true;
       return [method === "POST" ? 202 : 200, collection];
     }
+    if (path.startsWith("/api/groups")) {
+      grouped.push(path.slice(path.indexOf("?") + 1));
+      return [200, grouping];
+    }
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
       asked = new URL(path, "http://localhost").searchParams.get("show");
@@ -262,7 +312,19 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, collection, coverage, apart, mapFile, drawings, key, asked: () => asked };
+  return {
+    stored,
+    evaluated,
+    grouped,
+    grouping,
+    collection,
+    coverage,
+    apart,
+    mapFile,
+    drawings,
+    key,
+    asked: () => asked,
+  };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {

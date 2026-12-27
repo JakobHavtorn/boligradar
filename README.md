@@ -58,6 +58,12 @@ Without the file, the homes and the regions still show, on an empty background.
 
 To draw a region, press "Draw a region" or the key `d`. Then draw around the area with the mouse or a finger. Homes inside the line count.
 
+## Compare
+
+Press "Compare" or the key `s` to see groups of homes side by side: regions, or groups by any field, such as build year. To see single homes side by side, pick 2 to 4 of them with the box on each home or the key `x`, and press `v`.
+
+The page also says how the price per m² of a home lies beside similar homes nearby, and beside its postcode. These are asking prices of homes for sale now, not what homes were sold for.
+
 ## Documents
 
 - [Specification](SPEC.md)

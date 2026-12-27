@@ -123,6 +123,60 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("region", { name: /^Map with / })).toHaveAttribute("data-ready", "true");
   });
 
+  await test.step("groups stand beside each other, and their homes can be picked", async () => {
+    await page.keyboard.press("Escape");
+    await expect(readyMap(page)).toBeVisible();
+    await page.keyboard.press("s");
+    await page.getByRole("combobox", { name: "Compare by" }).selectOption({ label: "Build year" });
+    await expect(page.locator(".group")).not.toHaveCount(0);
+    await expect(page.locator(".group").first()).toContainText(/\d+ of \d+ homes fit/);
+    await fill(page, "Border 1", "1950");
+    await expect(page).toHaveURL(/by=build_year&borders=1950/);
+    await expect(page.getByRole("heading", { name: "Under 1950" })).toBeVisible();
+    await page
+      .getByRole("button", { name: /^Show all \d+ in the table$/ })
+      .first()
+      .click();
+    await expect(page.locator("tbody .group-row h2")).toHaveText(["Build year: Under 1950"]);
+    await page.getByRole("combobox", { name: "Group by" }).selectOption({ label: "Nothing" });
+    await expect(page.locator(".group-row")).toHaveCount(0);
+  });
+
+  await test.step("picked homes stand side by side, also after a reload", async () => {
+    await page.keyboard.press("g");
+    await page.keyboard.press("x");
+    await page.keyboard.press("j");
+    await page.keyboard.press("x");
+    await page.locator("tbody").getByRole("checkbox").nth(2).check();
+    await expect(page.getByText("3 homes picked")).toBeVisible();
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+    await expect(readyMap(page)).toBeVisible();
+    const chosen = page.getByRole("group", { name: "Chosen home" });
+    await live(page).locator("li").nth(1).focus();
+    await chosen.getByRole("button", { name: "Picked", exact: true }).press("Enter");
+    await expect(page.getByText("2 homes picked")).toBeVisible();
+    await page.keyboard.press("v");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 homes side by side");
+    await page.reload();
+    await expect(page.getByRole("columnheader")).toHaveCount(2);
+    await expect(page.getByRole("row", { name: /^Price beside the postcode/ })).toContainText(
+      /homes in 8[07]00/,
+    );
+    await page.getByRole("button", { name: /^Hide the .* equal$/ }).click();
+    await page.getByRole("columnheader").first().getByRole("button").first().click();
+    await expect(page.getByRole("heading", { name: "The price beside other homes" })).toBeVisible();
+    await page
+      .getByText(/^Show the \d+ homes$/)
+      .last()
+      .click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("2 homes picked")).toBeVisible();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(page.getByText(/homes? picked/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+  });
+
   await test.step("a drawn region counts the homes inside it", async () => {
     await page.keyboard.press("Escape");
     await expect(readyMap(page)).toBeVisible();

@@ -1,12 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, type HTMLAttributes, type RefCallback } from "react";
 
 import type { Field, Row } from "./api";
 import { Failures } from "./Failures";
 import { HOME_TYPE_NAMES } from "./format";
+import { besideOthers } from "./comparison";
 import { FieldValue } from "./FieldValue";
 import { TwiceMark, UnknownMarks } from "./HomeTable";
 import { NewsTags } from "./NewsTags";
+import { PickBox } from "./PickControls";
+import type { Picks } from "./picks";
 import { ScoreBar } from "./ScoreBar";
+import { upperFirst, whyUnknown } from "./unknown";
 import { useRowKeys } from "./useRowKeys";
 
 interface Props {
@@ -18,49 +22,89 @@ interface Props {
   onChoose?: (id: number) => void;
   /** The mouse is over a home, or over none. */
   onPoint?: (id: number | null) => void;
+  /** Without it, the user cannot pick homes here. */
+  picks?: Picks;
 }
 
 /** The ranked homes in a narrow column, beside the map or the open search editor. */
-export function HomeCards({ rows, fields, onOpen, chosen = null, onChoose, onPoint }: Props) {
-  const { list, itemProps } = useRowKeys<HTMLUListElement>(
-    rows.map((row) => row.id),
-    chosen,
+export function HomeCards({ rows, fields, onOpen, chosen = null, onChoose, onPoint, picks }: Props) {
+  const { list, itemProps } = useRowKeys<HTMLUListElement>({
+    ids: rows.map((row) => row.id),
+    startAt: chosen,
     onOpen,
-    onChoose,
-  );
+    onCurrent: onChoose,
+    onPick: picks?.toggle,
+  });
   // The user can choose a home on the map, and its card must then be in sight.
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [list, chosen, rows]);
-  const show = (row: Row, key: string) => {
+  return (
+    <ul className="cards" ref={list}>
+      {rows.map((row, index) => (
+        <HomeCard
+          key={row.id}
+          row={row}
+          fields={fields}
+          picks={picks}
+          isChosen={row.id === chosen}
+          onPoint={onPoint}
+          itemProps={itemProps(row.id, index)}
+        />
+      ))}
+    </ul>
+  );
+}
+
+interface CardProps {
+  row: Row;
+  fields: Map<string, Field>;
+  picks?: Picks | undefined;
+  isChosen?: boolean;
+  /** Whether to say how the price lies beside similar homes. */
+  showsComparison?: boolean;
+  onPoint?: Props["onPoint"];
+  itemProps: HTMLAttributes<HTMLLIElement> & { ref: RefCallback<HTMLElement> };
+}
+
+export function HomeCard(props: CardProps) {
+  const { row, fields, picks, isChosen = false, showsComparison = false, onPoint, itemProps } = props;
+  const show = (key: string) => {
     const field = fields.get(key);
     return field && <FieldValue field={field} home={row} fields={fields} />;
   };
   return (
-    <ul className="cards" ref={list}>
-      {rows.map((row, index) => (
-        <li
-          key={row.id}
-          aria-current={row.id === chosen}
-          onMouseEnter={() => onPoint?.(row.id)}
-          onMouseLeave={() => onPoint?.(null)}
-          {...itemProps(row.id, index)}
-        >
-          <b>{row.street}</b>
-          <small>
-            {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()}, {show(row, "living_area")}
-          </small>
-          <span className="row spread">
-            <b>{show(row, "price")}</b>
-            <small>{show(row, "monthly_cost")}</small>
-          </span>
-          {row.score && <ScoreBar score={row.score} />}
-          <NewsTags news={row.news} />
-          <UnknownMarks row={row} />
-          <TwiceMark row={row} />
-          <Failures failures={row.failures} fields={fields} />
-        </li>
-      ))}
-    </ul>
+    <li
+      aria-current={isChosen}
+      onMouseEnter={() => onPoint?.(row.id)}
+      onMouseLeave={() => onPoint?.(null)}
+      {...itemProps}
+    >
+      <span className="card-head">
+        <b>{row.street}</b>
+        {picks && <PickBox home={row} picks={picks} />}
+      </span>
+      <small>
+        {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()}, {show("living_area")}
+      </small>
+      <span className="row spread">
+        <b>{show("price")}</b>
+        <small>{show("monthly_cost")}</small>
+      </span>
+      {row.score && <ScoreBar score={row.score} />}
+      {showsComparison && <BesideSimilar row={row} fields={fields} />}
+      <NewsTags news={row.news} />
+      <UnknownMarks row={row} />
+      <TwiceMark row={row} />
+      <Failures failures={row.failures} fields={fields} />
+    </li>
   );
+}
+
+function BesideSimilar({ row, fields }: { row: Row; fields: Map<string, Field> }) {
+  const field = fields.get("price_vs_similar");
+  if (!field) return null;
+  const value = row.values[field.key];
+  if (typeof value === "number") return <small>{upperFirst(besideOthers(field, row, value))}</small>;
+  return <small>{upperFirst(whyUnknown(field, row, fields))}</small>;
 }

@@ -30,6 +30,10 @@ from boligradar.sources.base import TermsCheck
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
 _CENTRES = {"8000": (56.15, 10.20), "8700": (55.86, 9.85), "5700": (55.06, 10.61), "5600": (55.10, 10.24)}
 _MUNICIPALITIES = {"8000": "751", "8700": "615", "5700": "479", "5600": "430"}
+# How many of the homes are in each town, in percent, and what a m² costs there. A small town has few similar
+# homes near each other, so some homes cannot be compared.
+_SHARES = {"8000": 45, "8700": 30, "5700": 17, "5600": 8}
+_PRICES_PER_M2 = {"8000": 42_000, "8700": 24_000, "5700": 20_000, "5600": 14_000}
 _STREETS = ["Prøvevej", "Opdigtet Allé", "Eksempelstien", "Fantasivænget", "Modelbakken"]
 _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
@@ -221,7 +225,7 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
         address=Address(street=street, postcode=postcode, city=_TOWNS[postcode]),
         home_type=HomeType.APARTMENT,
         fields=ListingFields(
-            price=Decimal(chance.randrange(15_000, 50_000, 500) * area // 5_000 * 5_000),
+            price=_price(chance, postcode, area),
             living_area=Decimal(area),
             rooms=max(1, area // 28),
             floor=floor if has_floor else None,
@@ -248,7 +252,7 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
     if number >= _APARTMENTS:
         return _invent_apartment(number, seed, today)
     chance = random.Random(f"{seed}/{number}")
-    postcode = chance.choice(list(_TOWNS))
+    [postcode] = chance.choices(list(_SHARES), weights=list(_SHARES.values()))
     home_type = chance.choice([HomeType.HOUSE, HomeType.HOUSE, HomeType.TERRACED_HOUSE])
     area = chance.randrange(70, 230)
     own = chance.random() < 0.6
@@ -263,7 +267,7 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
         address=Address(street=street, postcode=postcode, city=_TOWNS[postcode]),
         home_type=home_type,
         fields=ListingFields(
-            price=Decimal(chance.randrange(9_000, 32_000, 500) * area // 5_000 * 5_000),
+            price=_price(chance, postcode, area),
             living_area=Decimal(area),
             plot_size=Decimal(chance.randrange(250, 1400)) if home_type is HomeType.HOUSE else None,
             rooms=None if chance.random() < 0.125 else max(2, area // 28),
@@ -287,6 +291,12 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
         ),
     )
     return ref, details
+
+
+def _price(chance: random.Random, postcode: str, area: int) -> Decimal:
+    """Up to a third above or below the usual price in the town."""
+    per_m2 = _PRICES_PER_M2[postcode] * chance.randrange(67, 134) // 100
+    return Decimal(per_m2 * area // 5_000 * 5_000)
 
 
 def _parking(chance: random.Random) -> tuple[CoveredParking, ...] | None:

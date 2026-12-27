@@ -81,6 +81,7 @@ class RemarkView(BaseModel):
     label: str
     text: str
     quotes: list[str]
+    is_known: bool  # whether we know the amount that it is about
 
 
 class CostsView(BaseModel):
@@ -117,7 +118,8 @@ class CostsView(BaseModel):
             monthly_missing=monthly.missing,
             not_counted=list(NOT_COUNTED),
             remarks=[
-                RemarkView(label=one.label, text=one.text, quotes=list(one.quotes)) for one in costs.remarks
+                RemarkView(label=one.label, text=one.text, quotes=list(one.quotes), is_known=one.is_known)
+                for one in costs.remarks
             ],
             maintenance=[
                 MaintenanceLineView(label=line.label, yearly=float(line.yearly), reason=line.reason)
@@ -289,6 +291,37 @@ def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str
     return found
 
 
+class NeighbourView(BaseModel):
+    """A home that a price is compared with."""
+
+    id: int
+    street: str
+    postcode: str
+    city: str
+    home_type: HomeType
+    living_area: PlainValue
+    price_per_m2: PlainValue
+
+
+def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
+    """The homes behind each comparison, by field. The lowest price per m² comes first."""
+    price_per_m2 = FIELDS["price_per_m2"]
+    return {
+        key: [
+            NeighbourView(
+                id=other.id,
+                **other.address.model_dump(),
+                home_type=other.home_type,
+                living_area=plain(other.fields.living_area),
+                price_per_m2=plain(price_per_m2.read(Subject(other, subject.today))),
+            )
+            for other in subject.market.compare(subject.home, field.compared_with).others
+        ]
+        for key, field in FIELDS.items()
+        if field.compared_with
+    }
+
+
 class ParkingView(BaseModel):
     kind: ParkingKind
     area: float | None
@@ -308,6 +341,7 @@ class HouseView(HomeView):
     # The value that counts, then other sources' values of price and living area that differ. Calculated
     # fields are not in it.
     stated: dict[str, list[StatedView]]
+    neighbours: dict[str, list[NeighbourView]]  # the homes behind each of `comparisons`
     prices: list[PriceView]
     notes: Notes
     news: list[ChangeView]
@@ -341,6 +375,7 @@ class HouseView(HomeView):
             related=related,
             address=AddressView.of(home),
             stated=_stated(home, snapshots),
+            neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
             notes=notes,
             news=[ChangeView.of(change) for change in news],

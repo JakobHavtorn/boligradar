@@ -2,29 +2,38 @@ import { useRef, useState, type KeyboardEvent } from "react";
 
 import { useShortcuts } from "./shortcuts";
 
+interface Options {
+  ids: number[];
+  /** The home that gets the focus first, such as the one the user comes back from or chose on the map. */
+  startAt: number | null;
+  onOpen: (id: number) => void;
+  /** Tells which home the focus moved to. */
+  onCurrent?: ((id: number) => void) | undefined;
+  /** Picks the current home to compare it, or takes it away. */
+  onPick?: ((id: number) => void) | undefined;
+}
+
+/** A place in the list. The place decides when a home is in it twice. */
+const startOf = (home: number | null) => ({ id: home ?? -1, index: -1 });
+
 /**
  * Keyboard movement through a list of homes. One item is in the tab order, and the arrow keys move to the others.
- * `startAt` is the home that gets the focus first, such as the one the user comes back from or chose on the map.
- * `onCurrent` tells which home the focus moved to.
+ * Put `itemProps` on each item, in the order of `ids`. A home that is in two groups is in `ids` twice.
  */
-export function useRowKeys<T extends HTMLElement>(
-  ids: number[],
-  startAt: number | null,
-  onOpen: (id: number) => void,
-  onCurrent?: (id: number) => void,
-) {
-  const [current, setCurrent] = useState(startAt);
+export function useRowKeys<T extends HTMLElement>({ ids, startAt, onOpen, onCurrent, onPick }: Options) {
+  const [current, setCurrent] = useState(startOf(startAt));
   const [lastStart, setLastStart] = useState(startAt);
   if (startAt !== lastStart) {
     setLastStart(startAt);
-    setCurrent(startAt);
+    setCurrent(startOf(startAt));
   }
   const list = useRef<T>(null);
-  const position = Math.max(0, current === null ? 0 : ids.indexOf(current));
+  const found = ids[current.index] === current.id ? current.index : ids.indexOf(current.id);
+  const position = Math.max(0, found);
 
   const isInside = () => list.current?.contains(document.activeElement) ?? false;
   const focus = (index: number) => {
-    const item = list.current?.children[Math.max(0, Math.min(ids.length - 1, index))];
+    const item = list.current?.querySelectorAll("[data-row]")[Math.max(0, Math.min(ids.length - 1, index))];
     if (!(item instanceof HTMLElement)) return;
     item.focus();
     item.scrollIntoView({ block: "nearest" });
@@ -42,16 +51,21 @@ export function useRowKeys<T extends HTMLElement>(
     k: () => {
       step(-1);
     },
+    x: () => {
+      const id = ids[found];
+      if (id !== undefined) onPick?.(id);
+    },
   });
 
   const itemProps = (id: number, index: number) => ({
+    "data-row": true,
     tabIndex: index === position ? 0 : -1,
     // The home that the user comes back to keeps its place.
     ref: (item: HTMLElement | null) => {
       if (id === startAt && !isInside() && document.activeElement === document.body) item?.focus();
     },
     onFocus: () => {
-      setCurrent(id);
+      setCurrent({ id, index });
       onCurrent?.(id);
     },
     onClick: () => {

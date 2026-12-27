@@ -780,6 +780,255 @@ tbody tr:focus-visible {
   outline: 1px solid var(--signal);
 }
 
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pick {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 1px;
+  accent-color: var(--signal);
+  cursor: pointer;
+}
+
+.pick:disabled {
+  cursor: not-allowed;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* It takes its own place below the page, and stays in sight while the page scrolls. */
+.picks {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+}
+
+.group-row h2 {
+  display: inline;
+  color: var(--ink);
+}
+
+tbody tr.group-row {
+  cursor: auto;
+}
+
+tbody tr.group-row:hover {
+  background: none;
+}
+
+.group-row th {
+  padding-top: 16px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.group-choice {
+  gap: 6px 20px;
+}
+
+.group-choice .number-field {
+  margin: 0;
+}
+
+.group-choice .number-field input {
+  border-color: var(--line);
+}
+
+/* At most four columns. The rows of all groups share their heights, so that the same numbers stand in line. */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(270px, (100% - 3 * 28px) / 4), 1fr));
+  gap: 0 28px;
+}
+
+.groups:has(> :nth-child(2):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+
+.groups:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+@media (max-width: 1190px) and (min-width: 600px) {
+  .groups:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.groups:has(> :only-child) {
+  grid-template-columns: minmax(0, 620px);
+}
+
+.group {
+  display: grid;
+  grid-row: span 8;
+  grid-template-rows: subgrid;
+  align-content: start;
+  margin-bottom: 26px;
+}
+
+.group-head {
+  align-self: end;
+  padding-bottom: 5px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.group-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.no-medians {
+  grid-row: span 6;
+  padding-top: 8px;
+}
+
+.median {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-content: start;
+  align-items: baseline;
+  padding-top: 8px;
+}
+
+.median > b {
+  font-size: 16px;
+}
+
+.median-bar,
+.median > small {
+  grid-column: 1 / -1;
+}
+
+.median-bar {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--soft);
+}
+
+.median-bar.hatched {
+  background: var(--hatch);
+}
+
+.median-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--deep);
+}
+
+.group-homes {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+  padding-top: 16px;
+}
+
+.group-homes .cards {
+  width: 100%;
+}
+
+.beside {
+  table-layout: fixed;
+  width: 100%;
+  max-width: calc(200px + var(--homes) * 330px);
+}
+
+.beside thead > tr > * {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  vertical-align: top;
+  background: var(--land);
+}
+
+.beside thead td {
+  width: 200px;
+}
+
+.beside thead .link {
+  font-size: 15px;
+  font-weight: 800;
+  text-align: start;
+}
+
+.beside thead small {
+  display: block;
+  font-weight: 400;
+}
+
+.beside th,
+.beside td {
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.beside th[scope="row"] {
+  text-align: start;
+}
+
+.beside tbody tr {
+  cursor: auto;
+}
+
+.beside tbody tr:not(.different):not(.group-row) td {
+  color: var(--mute);
+}
+
+.beside .different > * {
+  background: var(--soft);
+}
+
+.beside .different > th {
+  color: var(--ink);
+  box-shadow: inset 3px 0 var(--deep);
+}
+
+.beside .different > td {
+  font-weight: 700;
+}
+
+.beside .unknown,
+.beside .not-applicable,
+.beside td small {
+  font-weight: 400;
+}
+
+.beside q {
+  display: block;
+}
+
+.note-text {
+  font-weight: 400;
+  white-space: pre-line;
+}
+
+.beside-others::first-letter {
+  text-transform: uppercase;
+}
+
+.beside-others {
+  font-weight: 700;
+}
+
 /* The map fills the window, and only the list beside it scrolls. */
 #root:has(.map-first) {
   display: flex;
@@ -870,7 +1119,7 @@ tbody tr:focus-visible {
   stroke-linejoin: round;
 }
 
-.same-spot {
+.at-top {
   inset: 10px 10px auto auto;
 }
 
@@ -1136,6 +1385,13 @@ kbd {
   }
 }
 
+/* A box that scrolls sideways also catches the head of its table. So it scrolls only where it must. */
+@media (min-width: 821px) {
+  .scroll:has(.beside) {
+    overflow: visible;
+  }
+}
+
 @media (max-width: 820px) {
   .work {
     grid-template-columns: minmax(0, 1fr);
@@ -1156,6 +1412,37 @@ kbd {
 
   .map-side {
     border: 0;
+  }
+
+  /* The homes scroll sideways, and the names of the rows stay. */
+  .beside {
+    width: calc(112px + var(--homes) * 170px);
+    min-width: 100%;
+  }
+
+  .beside thead td {
+    width: 112px;
+  }
+
+  .beside tr > :first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--land);
+  }
+
+  .beside .different > :first-child:not([colspan]) {
+    background: var(--soft);
+  }
+
+  .beside thead tr > :first-child:not([colspan]) {
+    z-index: 3;
+  }
+
+  .beside h2,
+  .beside .group-row small {
+    position: sticky;
+    left: 7px;
   }
 
   .editor-head,
@@ -1187,6 +1474,11 @@ kbd {
 
   .remove {
     width: 42px;
+  }
+
+  .pick {
+    width: 24px;
+    height: 24px;
   }
 
   .chart {

@@ -4,22 +4,27 @@ import { useEvaluation, type Catalogue, type Field, type Region, type Search, ty
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
-import { HomeTable } from "./HomeTable";
+import { GroupsView } from "./GroupsView";
 import { MapPanel } from "./map/MapPanel";
+import type { Picks } from "./picks";
+import { goTo, type Route } from "./route";
 import { useShortcuts } from "./shortcuts";
-import { NewsBar } from "./NewsBar";
 import { moveTo, ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
 import { sumUp } from "./summary";
+import { TableView } from "./TableView";
 import { useDebounced } from "./useDebounced";
 import { useView } from "./view";
+import { ViewTools, type ShownView } from "./ViewTools";
 
 interface Props {
   id: number;
   search: Search;
   fields: Map<string, Field>;
   catalogue: Catalogue;
-  isEditing: boolean;
+  /** The view of this search in the address. */
+  route: Extract<Route, { view: "list" | "edit" | "groups" }>;
+  picks: Picks;
   place: ListPlace;
   onPlace: (place: ListPlace) => void;
   onChange: (search: Search) => void;
@@ -29,10 +34,24 @@ interface Props {
   onOpen: (home: number) => void;
 }
 
-/** One search: its homes on the map or in a table, or the editor with the ranked homes beside it. */
+/** One search: its homes on the map, in a table or in groups beside each other, or the editor with the ranked homes beside it. */
 export function SearchPage(props: Props) {
-  const { search, fields, place, isEditing, onChange, onEdit, onOpen, onPlace } = props;
-  const [view, setView] = useView();
+  const { search, fields, place, route, picks, onChange, onEdit, onOpen, onPlace } = props;
+  const isEditing = route.view === "edit";
+  const groupBy = route.view === "edit" ? null : (route.groupBy ?? null);
+  const [chosenView, setView] = useView();
+  // The address decides, and only a table has groups below each other.
+  const view: ShownView = route.view === "groups" ? "groups" : groupBy ? "table" : chosenView;
+  const chooseView = (chosen: ShownView) => {
+    if (chosen === view) return;
+    if (chosen === "groups") {
+      onPlace({ ...place, show: "matches" });
+      goTo({ view: "groups", search: props.id, groupBy });
+      return;
+    }
+    setView(chosen);
+    if (view === "groups" || groupBy) goTo({ view: "list", search: props.id });
+  };
   const [pointed, setPointed] = useState<number | null>(null);
   const [drawing, setDrawing] = useState<{ at: number | null } | null>(null);
   // Where the editor was when the user left it to draw. It comes back to the same place.
@@ -57,8 +76,7 @@ export function SearchPage(props: Props) {
     }
     if (editorPlace.current !== null) onEdit(true);
   };
-  const show = isEditing ? "matches" : place.show;
-  const showsHidden = show === "hidden";
+  const show = isEditing || view === "groups" ? "matches" : place.show;
   const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), place.rows, show);
   useShortcuts({
     ...(!drawing && {
@@ -77,10 +95,13 @@ export function SearchPage(props: Props) {
         }
       : !drawing && {
           m: () => {
-            setView("map");
+            chooseView("map");
           },
           t: () => {
-            setView("table");
+            chooseView("table");
+          },
+          s: () => {
+            chooseView("groups");
           },
         }),
   });
@@ -96,7 +117,7 @@ export function SearchPage(props: Props) {
     <h1 aria-live="polite">
       {count === undefined
         ? "…"
-        : `${count} ${showsHidden ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
+        : `${count} ${show === "hidden" ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
     </h1>
   );
   const nothing = evaluation && count === 0 && show === "matches" && (
@@ -106,15 +127,12 @@ export function SearchPage(props: Props) {
         : `The limits hide all ${evaluation.considered} homes in these regions.`}
     </p>
   );
+  const showMore = () => {
+    onPlace({ ...place, rows: place.rows + ROWS });
+  };
   const more = count !== undefined && count > place.rows && (
     <div>
-      <button
-        onClick={() => {
-          onPlace({ ...place, rows: place.rows + ROWS });
-        }}
-      >
-        Show {Math.min(ROWS, count - place.rows)} more
-      </button>
+      <button onClick={showMore}>Show {Math.min(ROWS, count - place.rows)} more</button>
     </div>
   );
 
@@ -155,48 +173,20 @@ export function SearchPage(props: Props) {
   );
   const tools = (
     <>
-      <div className="row tools">
-        {heading}
-        {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
-        <span className="row" role="group" aria-label="View">
-          <button
-            aria-pressed={view === "map"}
-            onClick={() => {
-              setView("map");
-            }}
-          >
-            Map
-          </button>
-          <button
-            aria-pressed={view === "table"}
-            onClick={() => {
-              setView("table");
-            }}
-          >
-            Table
-          </button>
-        </span>
-        <button
-          aria-pressed={showsHidden}
-          onClick={() => {
-            setShow(showsHidden ? "matches" : "hidden");
-          }}
-        >
-          Show what the limits hide
-        </button>
-      </div>
-      <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
-      {evaluation && (
-        <NewsBar
-          search={props.id}
-          evaluation={evaluation}
-          fields={fields}
-          show={show}
-          onShow={setShow}
-          onOpen={onOpen}
-        />
-      )}
-      {error && <p role="alert">{error.message}</p>}
+      <ViewTools
+        id={props.id}
+        search={search}
+        municipalities={props.catalogue.municipalities}
+        fields={fields}
+        evaluation={evaluation}
+        error={error}
+        heading={heading}
+        view={drawing ? "map" : view}
+        show={show}
+        onView={chooseView}
+        onShow={setShow}
+        onOpen={onOpen}
+      />
       {nothing}
     </>
   );
@@ -213,6 +203,7 @@ export function SearchPage(props: Props) {
             places={evaluation?.places}
             chosen={place.home}
             pointed={pointed}
+            picks={picks}
             onChoose={(home) => {
               onPlace(moveTo(place, home, evaluation?.order.indexOf(home) ?? 0));
             }}
@@ -241,6 +232,7 @@ export function SearchPage(props: Props) {
                   onPlace({ ...place, home });
                 }}
                 onPoint={setPointed}
+                picks={picks}
               />
             )}
             {more}
@@ -254,31 +246,50 @@ export function SearchPage(props: Props) {
       {summary}
       <main>
         {tools}
-        {evaluation && evaluation.rows.length > 0 && (
-          <HomeTable
-            rows={evaluation.rows}
-            fields={fields}
-            sort={search.sort}
-            startAt={place.home}
-            onSort={setSort}
-            onOpen={onOpen}
-          />
+        {view === "groups" ? (
+          evaluation &&
+          evaluation.considered > 0 && (
+            <GroupsView
+              id={props.id}
+              search={search}
+              fields={fields}
+              groupBy={groupBy}
+              startAt={place.home}
+              picks={picks}
+              onGroupBy={(chosen) => {
+                goTo({ view: "groups", search: props.id, groupBy: chosen }, { replaces: true });
+              }}
+              onOpen={onOpen}
+              onShowAll={(chosen, only) => {
+                onPlace(TOP);
+                goTo({ view: "list", search: props.id, groupBy: chosen, only });
+              }}
+            />
+          )
+        ) : (
+          <>
+            <TableView
+              id={props.id}
+              search={search}
+              evaluation={evaluation}
+              fields={fields}
+              place={place}
+              groupBy={groupBy}
+              only={route.view === "list" ? (route.only ?? null) : null}
+              picks={picks}
+              onGroupBy={(chosen, only) => {
+                // Without a group in the address, the last chosen view shows.
+                setView("table");
+                goTo({ view: "list", search: props.id, groupBy: chosen, only });
+              }}
+              onSort={setSort}
+              onOpen={onOpen}
+              onMore={showMore}
+            />
+            {!groupBy && more}
+          </>
         )}
-        {more}
       </main>
     </>
   );
 }
-
-/** Explains the marks: solid is known, hatched is unknown, dashed is an estimate. */
-const ScoreKey = () => (
-  <span className="key">
-    <span>
-      <i className="solid" /> Known
-    </span>
-    <span>
-      <i className="hatched" /> Unknown, could add points
-    </span>
-    <span className="estimate">Estimate</span>
-  </span>
-);

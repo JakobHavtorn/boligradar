@@ -1,10 +1,13 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
+import { HomesPage } from "./HomesPage";
+import { PickBar } from "./PickControls";
 import { moveTo, TOP } from "./place";
-import { goTo, useRoute } from "./route";
+import { storePicks, usePicks } from "./picks";
+import { goTo, useRoute, type Route } from "./route";
 import { SearchPage } from "./SearchPage";
 import { freeName, useSearchChanges, useSearches } from "./searches";
 import { ShortcutDialog } from "./ShortcutDialog";
@@ -20,6 +23,28 @@ export function App() {
   const fields = useMemo(() => new Map(catalogue?.fields.map((field) => [field.key, field])), [catalogue]);
 
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
+  const chosenId = chosen?.id ?? 0;
+  const picks = usePicks(chosenId);
+  // The address holds the homes beside each other. So a bookmark also decides what is picked.
+  useEffect(() => {
+    if (route.view === "homes") storePicks(route.search, route.homes);
+  }, [route]);
+  // Where the user was before the editor, a home or the picked homes. They come back to it.
+  const [origin, setOrigin] = useState<Route | null>(null);
+  const goFurther = (to: Route) => {
+    if (route.view === "list" || route.view === "groups" || route.view === "homes") setOrigin(route);
+    goTo(to);
+  };
+  const goBack = () => {
+    const isUsable = origin && origin.view !== route.view && "search" in origin && origin.search === chosenId;
+    goTo(isUsable ? origin : { view: "list", search: chosenId });
+  };
+  const compare = () => {
+    if (chosen && picks.homes.length > 1) goFurther({ view: "homes", search: chosen.id, homes: picks.homes });
+  };
+  const openHome = (home: number) => {
+    goFurther({ view: "home", search: chosenId, home });
+  };
   const openSearch = (one: StoredSearch) => {
     setPlace(TOP);
     goTo({ view: "list", search: one.id });
@@ -32,6 +57,7 @@ export function App() {
     "?": () => {
       setShowShortcuts(true);
     },
+    ...(route.view !== "homes" && { v: compare }),
     ...Object.fromEntries(
       (searches ?? []).slice(0, 9).map((one, index) => [
         String(index + 1),
@@ -95,44 +121,66 @@ export function App() {
           id={route.home}
           fields={fields}
           place={place}
+          picks={picks}
           onBack={() => {
             setPlace({ ...place, home: route.home });
-            goTo({ view: "list", search: chosen.id });
+            goBack();
           }}
+          onOpen={openHome}
           onMove={(home, index) => {
             setPlace(moveTo(place, home, index));
             goTo({ view: "home", search: chosen.id, home }, { replaces: true });
           }}
         />
       )}
-      {chosen && catalogue && route.view !== "home" && (
+      {chosen && catalogue && route.view === "homes" && (
+        <HomesPage
+          search={chosen}
+          ids={route.homes}
+          fields={fields}
+          onChange={(homes) => {
+            storePicks(chosen.id, homes);
+            if (homes.length > 0) goTo({ ...route, homes }, { replaces: true });
+            else goBack();
+          }}
+          onBack={goBack}
+          onOpen={openHome}
+        />
+      )}
+      {chosen && catalogue && route.view !== "home" && route.view !== "homes" && (
         <SearchPage
           key={chosen.id}
           id={chosen.id}
           search={chosen.search}
           fields={fields}
           catalogue={catalogue}
-          isEditing={route.view === "edit"}
+          route={route.view === "start" ? { view: "list", search: chosen.id } : route}
+          picks={picks}
           place={place}
           onPlace={setPlace}
           onChange={(search) => {
             changes.change(chosen.id, search);
           }}
           onEdit={(isEditing) => {
-            goTo({ view: isEditing ? "edit" : "list", search: chosen.id });
+            if (isEditing) goFurther({ view: "edit", search: chosen.id });
+            else goBack();
           }}
           onCopy={() => void addAndEdit({ ...chosen.search, name: `${chosen.search.name}, copy` })}
           onDelete={() => {
             if (!window.confirm(`Delete the search "${chosen.search.name}"?`)) return;
             void changes.remove(chosen.id).then(() => {
+              storePicks(chosen.id, []);
               goTo({ view: "start" });
             });
           }}
           onOpen={(home) => {
             setPlace({ ...place, home });
-            goTo({ view: "home", search: chosen.id, home });
+            openHome(home);
           }}
         />
+      )}
+      {chosen && route.view !== "edit" && route.view !== "homes" && (
+        <PickBar picks={picks} onCompare={compare} />
       )}
       {showShortcuts && (
         <ShortcutDialog
