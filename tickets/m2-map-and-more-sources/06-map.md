@@ -8,13 +8,13 @@
 
 The design follows the map view of the prototype on the branch `prototype/ui`. MapLibre draws the map.
 
-**Map source:** the first plan was OpenFreeMap. Every web map tells its provider which part is open, and that says a lot about where the user wants to live. So the map is a file on this computer instead: Denmark, cut out of the daily world map of Protomaps. The rule is that looking at the map sends nothing to anyone.
+**Map source:** the first plan was OpenFreeMap. Now the map is a file on this computer, like all other data of the tool: Denmark, cut out of the daily world map of Protomaps. So it works offline and needs no map service.
 
 The map file:
 
 - [x] The user downloads it with a button on the page, or with `boligradar map download`. The page shows the progress and can stop it
 - [x] An earlier map stays until the new one is complete
-- [x] The page contacts no other computer. The browser enforces it, and the end-to-end test checks it
+- [x] The page loads everything from this computer. The browser enforces it, and the end-to-end test checks it
 
 The map:
 

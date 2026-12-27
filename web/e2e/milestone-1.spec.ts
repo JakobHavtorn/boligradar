@@ -104,7 +104,7 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.locator(".tag")).toHaveCount(0);
   });
 
-  await test.step("the map shows the same homes, and gets its streets without telling anyone", async () => {
+  await test.step("the map shows the same homes, with streets from the local file", async () => {
     await page.getByRole("button", { name: "Map", exact: true }).click();
     await expect(readyMap(page)).toBeVisible();
     await page.getByRole("button", { name: "Download the map" }).click();
