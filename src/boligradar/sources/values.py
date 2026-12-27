@@ -25,6 +25,20 @@ def danish_number(text: str | None) -> Decimal | None:
     return positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
 
 
+def json_number(value: Any) -> Decimal | None:
+    """A number in the data of a page. Zero means that nothing is stated."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError("not a number")
+    return positive(Decimal(str(value)))
+
+
+def json_whole(value: Any) -> int | None:
+    number = json_number(value)
+    return None if number is None else int(number)
+
+
 def energy_label(text: str | None) -> str | None:
     label = (text or "").strip().upper()
     return label if _ENERGY_LABEL.fullmatch(label) else None

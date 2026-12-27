@@ -78,6 +78,8 @@ def test_an_entry_gives_the_basic_fields():
     ("case", "agent", "seller"),
     [
         ("12340000567891234nyb", "Nybolig", ListingId(source="Nybolig", external_id="n8912340000567")),
+        ("12-X000345618012lok", "LokalBolig", ListingId(source="LokalBolig", external_id="12-X0003456")),
+        ("LL00001231234lok", None, None),
         ("12345678", None, None),
     ],
 )

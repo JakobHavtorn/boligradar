@@ -17,10 +17,10 @@ Make a search and add a region. Boligradar then collects its homes from danbolig
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 
-For a home that the chain home or Nybolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, for example:
+For a home that the chain home, Nybolig or LokalBolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, with the name `danbolig`, `home`, `Nybolig` or `LokalBolig`. For example:
 
 ```toml
-[sources.Nybolig]
+[sources.LokalBolig]
 enabled = false
 ```
 

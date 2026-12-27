@@ -14,6 +14,7 @@ from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.home import HomeAgent
+from boligradar.sources.lokalbolig import LokalBolig
 from boligradar.sources.nybolig import Nybolig
 
 
@@ -51,14 +52,16 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
 
 def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     sources = enabled_sources(load_settings(tmp_path))
-    assert (list(sources.indexes), list(sources.readers)) == (["danbolig", "home"], ["Nybolig"])
+    everything = [*sources.indexes, *sources.readers]
+    assert (list(sources.indexes), list(sources.readers)) == (["danbolig", "home"], ["Nybolig", "LokalBolig"])
     text = (tmp_path / SETTINGS_FILE).read_text()
     assert HomeAgent.terms.result in text.partition("[sources.home]")[2]
     assert Nybolig.terms.result in text.partition("[sources.Nybolig]")[2]
-    for name, left in (("home", ["danbolig", "Nybolig"]), ("Nybolig", ["danbolig", "home"])):
+    assert LokalBolig.terms.result in text.partition("[sources.LokalBolig]")[2]
+    for name in ("home", "Nybolig", "LokalBolig"):
         (tmp_path / SETTINGS_FILE).write_text(f"[sources.{name}]\nenabled = false")
         sources = enabled_sources(load_settings(tmp_path))
-        assert [*sources.indexes, *sources.readers] == left
+        assert [*sources.indexes, *sources.readers] == [one for one in everything if one != name]
 
 
 def test_the_address_key_has_its_own_file(tmp_path):
