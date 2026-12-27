@@ -51,7 +51,7 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
 
 def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     sources = enabled_sources(load_settings(tmp_path))
-    assert (list(sources.indexes), list(sources.readers)) == (["danbolig"], ["home", "Nybolig"])
+    assert (list(sources.indexes), list(sources.readers)) == (["danbolig", "home"], ["Nybolig"])
     text = (tmp_path / SETTINGS_FILE).read_text()
     assert HomeAgent.terms.result in text.partition("[sources.home]")[2]
     assert Nybolig.terms.result in text.partition("[sources.Nybolig]")[2]

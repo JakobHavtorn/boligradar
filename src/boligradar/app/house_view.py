@@ -13,7 +13,7 @@ from boligradar.app.history import Change, PricePoint, Snapshot, price_history, 
 from boligradar.app.note_store import Notes
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.monthly import NOT_COUNTED
-from boligradar.model import Home, ParkingKind, Position, Status
+from boligradar.model import Home, Listing, ParkingKind, Position, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
@@ -141,6 +141,61 @@ class PriceView(BaseModel):
         )
 
 
+def _main_listing(home: Home) -> Listing:
+    return home.seller_listing or home.ranked[0]
+
+
+class OtherListingView(BaseModel):
+    """Another place where the same home is for sale."""
+
+    source: str
+    url: str
+    is_shown: bool  # whether the source still shows it for sale
+    # The stored home that it came with, when we combined that one with this home. The user can take it apart.
+    combined_from: int | None
+
+    @classmethod
+    def all_of(cls, home: Home) -> list[OtherListingView]:
+        main, views = _main_listing(home), []
+        separable = {listing.home_id for listing in home.listings} - {main.home_id}
+        for listing in home.ranked:
+            if listing is main:
+                continue
+            views.append(
+                cls(
+                    source=listing.source,
+                    url=listing.url,
+                    is_shown=listing.status is Status.FOR_SALE,
+                    combined_from=listing.home_id if listing.home_id in separable else None,
+                )
+            )
+            separable.discard(listing.home_id)
+        return views
+
+
+class RelatedView(BaseModel):
+    """Another home that may be the same one, or that the user keeps apart."""
+
+    id: int
+    street: str
+    postcode: str
+    price: float | None
+    sources: list[str]
+    is_kept_apart: bool
+
+    @classmethod
+    def of(cls, home: Home, *, is_kept_apart: bool) -> RelatedView:
+        price = home.fields.price
+        return cls(
+            id=home.id,
+            street=home.address.street,
+            postcode=home.address.postcode,
+            price=None if price is None else float(price),
+            sources=sorted({listing.source for listing in home.listings}),
+            is_kept_apart=is_kept_apart,
+        )
+
+
 class ListingView(BaseModel):
     """Where the home is for sale: the seller's own listing, or an index's entry while we have none."""
 
@@ -152,7 +207,7 @@ class ListingView(BaseModel):
 
     @classmethod
     def of(cls, home: Home) -> ListingView:
-        listing = home.seller_listing or home.ranked[0]
+        listing = _main_listing(home)
         return cls(
             source=listing.source,
             url=listing.url,
@@ -231,6 +286,8 @@ class HouseView(HomeView):
     failures: list[FailureView]
     costs: CostsView
     listing: ListingView
+    other_listings: list[OtherListingView]
+    related: list[RelatedView]
     address: AddressView
     # The value that counts, then other sources' values of price and living area that differ. Calculated
     # fields are not in it.
@@ -249,6 +306,7 @@ class HouseView(HomeView):
         snapshots: Mapping[int, Sequence[Snapshot]],  # by listing
         notes: Notes,
         news: Sequence[Change],
+        related: list[RelatedView],
     ) -> HouseView:
         score, home = score_of(search, subject), subject.home
         return cls(
@@ -263,6 +321,8 @@ class HouseView(HomeView):
             failures=FailureView.all_of(search, subject),
             costs=CostsView.of(costs),
             listing=ListingView.of(home),
+            other_listings=OtherListingView.all_of(home),
+            related=related,
             address=AddressView.of(home),
             stated=_stated(home, snapshots),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],

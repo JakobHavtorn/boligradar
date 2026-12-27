@@ -90,9 +90,9 @@ def create_api(
 
     api.include_router(search_routes(searches, homes, settings, assessor, news, collector))
     api.include_router(
-        home_routes(searches, homes, ratings, NoteStore(database), assessor, news, settings.people)
+        home_routes(database, searches, homes, ratings, NoteStore(database), assessor, news, settings.people)
     )
-    api.include_router(collection_routes(searches, RunStore(database), collector))
+    api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
     api.include_router(map_routes(searches, BorderStore(database), maps))
 

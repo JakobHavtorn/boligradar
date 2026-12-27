@@ -22,7 +22,7 @@ class Sources(NamedTuple):
     readers: Mapping[str, Callable[[], PageReader]] = {}  # the sources that read pages, and find no homes
 
 
-_ALL = Sources(indexes={Danbolig.name: Danbolig}, readers={HomeAgent.name: HomeAgent, Nybolig.name: Nybolig})
+_ALL = Sources(indexes={Danbolig.name: Danbolig, HomeAgent.name: HomeAgent}, readers={Nybolig.name: Nybolig})
 
 
 def enabled_sources(settings: Settings) -> Sources:

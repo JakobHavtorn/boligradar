@@ -112,7 +112,13 @@ class HomeAgent:
         unnamed = 0
         number = 1
         while True:
-            page = parse_results(self._client.get(path if number == 1 else f"{path}?page={number}"))
+            try:
+                text = self._client.get(path if number == 1 else f"{path}?page={number}")
+            except PageMissing as error:
+                if number == 1:
+                    raise
+                raise SourceError(f"home's result has no page {number}, but it was announced") from error
+            page = parse_results(text)
             yield from page.homes
             seen.update(one for one in page.shown if one is not None)
             unnamed += page.shown.count(None)

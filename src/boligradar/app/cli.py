@@ -98,6 +98,7 @@ def _collect(sources: Sources, areas: list[Area], database: Database, registers:
         return 1
     if problem := look_up_all(registers, database, now):
         print(problem, file=sys.stderr)
+    combine_homes(database, now)
     return int(failed)
 
 
@@ -126,8 +127,10 @@ def _show_download(done: int, total: int) -> None:
 
 def _invented(count: int) -> Sources:
     return Sources(
-        indexes={InventedSource.name: lambda: InventedSource(count)},
-        readers={InventedAgent.name: lambda: InventedAgent(count)},
+        {
+            InventedSource.name: lambda: InventedSource(count),
+            InventedAgent.name: lambda: InventedAgent(count),
+        }
     )
 
 

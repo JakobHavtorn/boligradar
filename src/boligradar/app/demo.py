@@ -31,6 +31,7 @@ _MUNICIPALITIES = {"8000": "751", "8700": "615", "5700": "479", "5600": "430"}
 _STREETS = ["Prøvevej", "Opdigtet Allé", "Eksempelstien", "Fantasivænget", "Modelbakken"]
 _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
+_ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
 DEMO_AREAS = [Area(kind=AreaKind.POSTCODE, code=code) for code in _TOWNS]
 
 
@@ -54,17 +55,42 @@ class InventedSource:
 
 
 class InventedAgent:
-    """The pages of an invented chain. Some state another price than the index, or say that a home is sold."""
+    """An invented chain. It is an index too, and it misses some homes that the other one shows.
+
+    Some of its pages state another price than the other index, or say that a home is sold.
+    """
 
     name = _CHAIN
     terms = InventedSource.terms
     reader_version = 1
 
     def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
-        self._homes = dict(_invent(number, seed, today or date.today()) for number in range(1, count + 1))
+        numbers = [*range(1, count + 1), *range(_ONLY_CHAIN, _ONLY_CHAIN + count // 10)]
+        self._homes = {str(one): _invent(one, seed, today or date.today()) for one in numbers}
+
+    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
+        for number, (ref, _) in self._homes.items():
+            is_shown = int(number) % 6 != 0
+            if is_shown and ref.address.postcode == area.code and ref.home_type in home_types:
+                yield self._entry(ref)
+
+    def _entry(self, ref: ListingRef) -> ListingRef:
+        """The same home in this index, which gives its own numbers to the homes of other agents."""
+        is_own = ref.agent == _CHAIN or int(ref.external_id) >= _ONLY_CHAIN
+        number = ref.external_id if is_own else f"x{ref.external_id}"
+        return ref.model_copy(
+            update={
+                "source": self.name,
+                "external_id": number,
+                "url": f"https://example.com/chain/{number}",
+                "agent": self.name if is_own else ref.agent,
+                "seller_listing": ListingId(source=self.name, external_id=number) if is_own else None,
+            }
+        )
 
     def read(self, ref: ListingRef) -> ListingDetails | None:
-        details = self._homes[ref]
+        assert ref.seller_listing is not None
+        ref, details = self._homes[ref.seller_listing.external_id]
         number = int(ref.external_id)
         if number % 11 == 0:
             return None

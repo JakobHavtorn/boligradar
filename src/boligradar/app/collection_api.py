@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from boligradar.app.collector import Activity, Collector
+from boligradar.app.coverage import RegionCoverage, coverage
+from boligradar.app.home_store import HomeStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.search_store import SearchStore
 from boligradar.model import Area
@@ -45,10 +47,19 @@ class CollectionView(BaseModel):
     areas: list[AreaView]
 
 
-def collection_routes(searches: SearchStore, runs: RunStore, collector: Collector) -> APIRouter:
-    routes = APIRouter(prefix="/api/collection")
+def collection_routes(
+    searches: SearchStore, homes: HomeStore, runs: RunStore, collector: Collector
+) -> APIRouter:
+    routes = APIRouter(prefix="/api")
 
-    @routes.get("")
+    @routes.get("/searches/{search_id}/coverage")
+    def get_coverage(search_id: int) -> list[RegionCoverage]:
+        search = searches.get(search_id)
+        if search is None:
+            raise HTTPException(404, "There is no such search.")
+        return coverage(search, homes.all(), collector.source_names, runs.results())
+
+    @routes.get("/collection")
     def get_collection() -> CollectionView:
         activity, results = collector.activity, runs.results()
         areas = []
@@ -74,7 +85,7 @@ def collection_routes(searches: SearchStore, runs: RunStore, collector: Collecto
             areas=areas,
         )
 
-    @routes.post("", status_code=202)
+    @routes.post("/collection", status_code=202)
     def start_collection() -> CollectionView:
         """Collect the regions of all searches in the background."""
         collector.collect_all(searches.areas())

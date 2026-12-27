@@ -36,7 +36,7 @@ people = ["Person 1", "Person 2"]
 enabled = true
 
 [sources.home]
-# Reads the pages of the homes that the chain home sells. danbolig finds these homes.
+# Finds homes from many agents, and reads the pages of the homes that the chain home sells.
 # Checked {home.checked}. {home.result}
 enabled = true
 

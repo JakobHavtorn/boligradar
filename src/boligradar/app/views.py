@@ -185,6 +185,7 @@ class ChangeView(BaseModel):
 class RowView(HomeView):
     news: list[ChangeView]
     score: ScoreView | None
+    may_be_twice: bool  # another home in the database may be the same one
     unknown: list[str]  # the labels of the limited fields that are unknown for this home
     failures: list[FailureView]
 
@@ -266,6 +267,7 @@ class EvaluationView(BaseModel):
                 **HomeView.of(match.subject).model_dump(),
                 news=[ChangeView.of(change) for change in news.get(match.subject.home.id, [])],
                 score=ScoreView.of(match.score),
+                may_be_twice=bool(match.subject.home.possible_duplicates),
                 unknown=[FIELDS[key].label for key in match.unknown],
                 failures=FailureView.all_of(search, match.subject),
             )

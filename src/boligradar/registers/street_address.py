@@ -51,9 +51,22 @@ class StreetAddress(NamedTuple):
             written["street"], written["number"], (written["letter"] or "").upper(), floor, door, postcode
         )
 
+    @property
+    def normalised(self) -> StreetAddress:
+        """The same address with the street in plain letters. Equal addresses give equal results."""
+        return self._replace(street=_plain(self.street))
+
     def is_same_as(self, other: StreetAddress) -> bool:
         """Whether both name the same address. Only the way of writing the street may differ."""
-        return self[1:] == other[1:] and _plain(self.street) == _plain(other.street)
+        return self.normalised == other.normalised
+
+    def may_be(self, other: StreetAddress) -> bool:
+        """Whether the addresses differ only in a letter, floor or door that one of them leaves out."""
+        one, two = self.normalised, other.normalised
+        if (one.street, one.number, one.postcode) != (two.street, two.number, two.postcode):
+            return False
+        details = zip((one.letter, one.floor, one.door), (two.letter, two.floor, two.door), strict=True)
+        return all(a == b or not a or not b for a, b in details)
 
 
 def _plain(street: str) -> str:

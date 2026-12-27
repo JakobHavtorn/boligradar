@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import UTC, datetime
 from itertools import groupby
 from operator import itemgetter
@@ -32,20 +32,31 @@ from boligradar.model import (
 )
 
 _PROBLEMS = TypeAdapter(tuple[Problem, ...])
+_PLACE = TypeAdapter(tuple[str, str, str, HomeType])
 _NOTHING = ListingFields()
 
+# The ids of all stored homes that are the same home as the one in the parameter, with that one.
+MEMBERS = """(SELECT id FROM homes WHERE coalesce(same_as, id) =
+    (SELECT coalesce(same_as, id) FROM homes WHERE id = ?))"""
+
+# The first stored home stands for all homes that are the same. Its row comes first.
 _SELECT = """
-    SELECT homes.id AS home_id, homes.street, homes.postcode, homes.city, homes.home_type,
+    SELECT coalesce(homes.same_as, homes.id) AS first_id, homes.id AS home_id,
+           homes.street, homes.postcode, homes.city, homes.home_type,
            listings.id, listings.source, listings.url, listings.own, listings.agent, listings.status,
            listings.fields, listings.text, listings.has_details, listings.problems, listings.first_seen,
            listings.updated,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas,
+           (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
+           (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
+            WHERE homes.id IN (home_id, other_id)) AS apart,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude
     FROM homes JOIN listings ON listings.home_id = homes.id
     -- An answer about an earlier address of the home does not count.
     LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
         AND lookup.postcode = homes.postcode
 """
+_ORDER = "ORDER BY first_id, homes.id, listings.id"
 
 
 def now() -> datetime:
@@ -64,12 +75,13 @@ class HomeStore:
         with self._lock:
             if self._watch.has_changed():
                 with self._database.connect() as db:
-                    self._cached = _homes(db.execute(f"{_SELECT} ORDER BY homes.id, listings.id").fetchall())
+                    self._cached = _homes(db.execute(f"{_SELECT} {_ORDER}").fetchall())
             return self._cached
 
     def get(self, home_id: int) -> Home | None:
+        """The home with this id, or the one that it is combined with."""
         with self._database.connect() as db:
-            return _get(db, home_id)
+            return read_home(db, home_id)
 
     def snapshots(self, home_id: int) -> dict[int, list[Snapshot]]:
         """What each listing of this home said over time, by listing. The oldest comes first."""
@@ -98,6 +110,10 @@ class HomeStore:
                     db, home_id, _id_of(ref), ref.url, ref.agent, at, ref.own, ref.status, ref.fields
                 )
             db.execute(
+                "UPDATE listings SET place = ? WHERE id = ?",
+                (_PLACE.dump_json(_place(ref)).decode(), listing_id),
+            )
+            db.execute(
                 "INSERT OR IGNORE INTO listing_areas (area, listing_id) VALUES (?, ?)",
                 (str(area), listing_id),
             )
@@ -107,24 +123,27 @@ class HomeStore:
 
     def _update(self, db: sqlite3.Connection, known: sqlite3.Row, ref: ListingRef) -> None:
         listing_id, home_id = known["id"], known["home_id"]
-        db.execute(
-            "UPDATE homes SET street = ?, postcode = ?, city = ?, home_type = ? WHERE id = ?",
-            (*_place(ref), home_id),
-        )
+        if known["place"] is not None and _PLACE.validate_json(known["place"]) != _place(ref):
+            db.execute(
+                "UPDATE homes SET street = ?, postcode = ?, city = ?, home_type = ? WHERE id = ?",
+                (*_place(ref), home_id),
+            )
         db.execute(
             "UPDATE listings SET url = ?, own = ?, agent = ?, status = ? WHERE id = ?",
             (ref.url, ref.own, ref.agent, ref.status, listing_id),
         )
-        is_changed = ListingFields.model_validate_json(known["list_fields"]) != ref.fields
-        if is_changed:
-            fields = ref.fields.completed_by(ListingFields.model_validate_json(known["fields"]))
+        # The seller's page can already say what its result list says now. Then there is no reason to read it.
+        earlier = ListingFields.model_validate_json(known["fields"])
+        fields = ref.fields.completed_by(earlier)
+        is_changed = fields != earlier
+        if ListingFields.model_validate_json(known["list_fields"]) != ref.fields:
             db.execute(
                 "UPDATE listings SET fields = ?, list_fields = ? WHERE id = ?",
                 (fields.model_dump_json(), ref.fields.model_dump_json(), listing_id),
             )
         if is_changed or (ref.status is Status.FOR_SALE and known["status"] != Status.FOR_SALE):
             # The seller's page can be another listing of this home. It must be read again too.
-            db.execute("UPDATE listings SET has_details = 0 WHERE home_id = ?", (home_id,))
+            db.execute(f"UPDATE listings SET has_details = 0 WHERE home_id IN {MEMBERS}", (home_id,))
 
     def to_read(self, refs: Iterable[ListingRef], reader_version: int) -> list[ListingRef]:
         """The homes for sale whose seller's page we must read.
@@ -173,8 +192,11 @@ class HomeStore:
             fields = details.fields.completed_by(in_list).completed_by(ListingFields(**kept))
             text = known["text"] if "text" in details.unreadable else details.text
             status = known["status"]
-            if details.is_sold is not None:
-                status = Status.SOLD if details.is_sold else Status.FOR_SALE
+            if details.is_sold:
+                status = Status.SOLD
+            elif details.is_sold is False and status == Status.SOLD:
+                # "gone" stays, because only a result list decides that.
+                status = Status.FOR_SALE
             db.execute(
                 """UPDATE listings SET url = ?, status = ?, fields = ?, text = ?, has_details = 1,
                                        problems = ?, reader_version = ?
@@ -210,23 +232,50 @@ class HomeStore:
             for problem in problems.get(ref.seller_listing, ())
         )
 
-    def mark_gone(self, source: str, area: Area, seen: set[str], at: datetime) -> int:
-        """Mark the listings for sale in this area that the source no longer shows.
+    def mark_gone(
+        self, source: str, area: Area, seen: set[str], at: datetime, switched_on: Collection[str]
+    ) -> int:
+        """Mark the listings in this area that the source no longer shows.
 
-        Returns how many homes no index shows any more.
+        An index that is switched off cannot say that a home is still for sale. Its last word ends when an
+        index that is on has shown the home too, and none of them shows it now. Returns how many homes no
+        index shows any more.
         """
         with self._database.connect() as db:
             rows = db.execute(
-                """SELECT id, home_id, external_id FROM listings JOIN listing_areas ON listing_id = id
-                WHERE source = ? AND area = ? AND status = ?""",
-                (source, str(area), Status.FOR_SALE),
+                """SELECT listings.id, external_id, status, coalesce(same_as, homes.id) AS first_id
+                FROM listings JOIN listing_areas ON listing_id = listings.id JOIN homes ON homes.id = home_id
+                WHERE source = ? AND area = ?""",
+                (source, str(area)),
             ).fetchall()
-            gone = [row for row in rows if row["external_id"] not in seen]
-            for row in gone:
-                db.execute("UPDATE listings SET status = ? WHERE id = ?", (Status.GONE, row["id"]))
-                _record(db, row["home_id"], at)
-            homes = [_get(db, home_id) for home_id in {row["home_id"] for row in gone}]
+            missing = [row for row in rows if row["external_id"] not in seen]
+            ended = [(row["id"], row["first_id"]) for row in missing if row["status"] == Status.FOR_SALE]
+            _end(db, [listing_id for listing_id, _ in ended])
+            for home_id in {row["first_id"] for row in missing}:
+                shown = db.execute(
+                    f"""SELECT id, source FROM listings WHERE home_id IN {MEMBERS} AND status = ?
+                    AND id IN (SELECT listing_id FROM listing_areas)""",
+                    (home_id, Status.FOR_SALE),
+                ).fetchall()
+                if shown and all(row["source"] not in switched_on for row in shown):
+                    _end(db, [row["id"] for row in shown])
+                    ended += [(row["id"], home_id) for row in shown]
+            changed = {home_id for _, home_id in ended}
+            for home_id in changed:
+                _record(db, home_id, at)
+            homes = [read_home(db, home_id) for home_id in changed]
         return sum(home is not None and home.status is Status.GONE for home in homes)
+
+
+def first_id(db: sqlite3.Connection, home_id: int) -> int:
+    """The stored home that stands for this one: itself, or the one that it is combined with."""
+    row = db.execute("SELECT coalesce(same_as, id) FROM homes WHERE id = ?", (home_id,)).fetchone()
+    return int(row[0]) if row else home_id
+
+
+def _end(db: sqlite3.Connection, listing_ids: Iterable[int]) -> None:
+    """These listings are no longer in the result lists."""
+    db.executemany("UPDATE listings SET status = ? WHERE id = ?", [(Status.GONE, one) for one in listing_ids])
 
 
 def _id_of(ref: ListingRef) -> ListingId:
@@ -288,13 +337,15 @@ def _record(db: sqlite3.Connection, home_id: int, at: datetime) -> None:
 
     One run can first read the result list and then the seller's page. That gives one change.
     """
+    home_id = first_id(db, home_id)
     listings = db.execute(
-        "SELECT id, status, fields, has_details AS is_read FROM listings WHERE home_id = ?", (home_id,)
+        f"SELECT id, status, fields, has_details AS is_read FROM listings WHERE home_id IN {MEMBERS}",
+        (home_id,),
     ).fetchall()
     changed = [listing["id"] for listing in listings if _take_snapshot(db, listing, at)]
     if not changed:
         return
-    home = _get(db, home_id)
+    home = read_home(db, home_id)
     assert home is not None
     moments = timeline(home, _snapshots(db, home_id))
     before = [moment for moment in moments if moment.since < at]
@@ -338,8 +389,9 @@ def _take_snapshot(db: sqlite3.Connection, listing: sqlite3.Row, at: datetime) -
 
 def _snapshots(db: sqlite3.Connection, home_id: int) -> dict[int, list[Snapshot]]:
     rows = db.execute(
-        """SELECT listing_id, taken, snapshots.status, snapshots.fields, is_read FROM snapshots
-        JOIN listings ON listings.id = listing_id WHERE home_id = ? ORDER BY listing_id, snapshots.id""",
+        f"""SELECT listing_id, taken, snapshots.status, snapshots.fields, is_read FROM snapshots
+        JOIN listings ON listings.id = listing_id WHERE home_id IN {MEMBERS}
+        ORDER BY listing_id, snapshots.id""",
         (home_id,),
     )
     return {key: [_snapshot(row) for row in group] for key, group in groupby(rows, itemgetter("listing_id"))}
@@ -358,14 +410,15 @@ def _place(ref: ListingRef) -> tuple[str, str, str, HomeType]:
     return ref.address.street, ref.address.postcode, ref.address.city, ref.home_type
 
 
-def _get(db: sqlite3.Connection, home_id: int) -> Home | None:
-    rows = db.execute(f"{_SELECT} WHERE homes.id = ? ORDER BY listings.id", (home_id,)).fetchall()
+def read_home(db: sqlite3.Connection, home_id: int) -> Home | None:
+    """The home with this id, or the one that it is combined with, inside a transaction."""
+    rows = db.execute(f"{_SELECT} WHERE homes.id IN {MEMBERS} {_ORDER}", (home_id,)).fetchall()
     return _home(rows) if rows else None
 
 
 def _homes(rows: Iterable[sqlite3.Row]) -> list[Home]:
     """One home for all rows with the same home. The rows are in the order of the homes."""
-    return [_home(list(group)) for _, group in groupby(rows, itemgetter("home_id"))]
+    return [_home(list(group)) for _, group in groupby(rows, itemgetter("first_id"))]
 
 
 def _home(rows: Sequence[sqlite3.Row]) -> Home:
@@ -377,7 +430,13 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
         areas=frozenset(area for row in rows for area in _areas(row)),
         listings=tuple(_listing(row) for row in rows),
         address_lookup=_address_lookup(first),
+        possible_duplicates=_ids(first["duplicates"]),
+        kept_apart=_ids(first["apart"]),
     )
+
+
+def _ids(text: str | None) -> tuple[int, ...]:
+    return tuple(sorted(int(one) for one in (text or "").split(",") if one))
 
 
 def _address_lookup(row: sqlite3.Row) -> AddressLookup | None:
@@ -398,6 +457,7 @@ def _listing(row: sqlite3.Row) -> Listing:
     problems = _PROBLEMS.validate_json(row["problems"])
     return Listing(
         id=row["id"],
+        home_id=row["home_id"],
         source=row["source"],
         url=row["url"],
         own=bool(row["own"]),
