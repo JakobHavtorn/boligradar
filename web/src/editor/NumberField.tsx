@@ -11,18 +11,29 @@ interface Props {
   emptyText?: string;
   /** Where the arrow keys start from in an empty field. */
   startAt?: number;
+  /** The lowest number that makes sense. */
+  least?: number;
   onChange: (value: number | null) => void;
 }
 
 /** A number that the user types, or steps with the arrow keys. Text that is not a number changes nothing. */
-export function NumberField({ label, value, unit, step, emptyText, startAt = 0, onChange }: Props) {
+export function NumberField({
+  label,
+  value,
+  unit,
+  step,
+  emptyText,
+  startAt = 0,
+  least = 0,
+  onChange,
+}: Props) {
   const shown = value === null ? "" : formatNumber(value, unit);
   const [typed, setTyped] = useState<string | null>(null);
   const decimals = !Number.isInteger(step);
   const text = typed ?? shown;
   const isEmpty = text.trim() === "";
   const parsed = isEmpty ? null : parseNumber(text, decimals);
-  const isValid = isEmpty ? emptyText !== undefined : parsed !== null && parsed >= 0;
+  const isValid = isEmpty ? emptyText !== undefined : parsed !== null && parsed >= least;
 
   const finish = () => {
     if (typed !== null && isValid && parsed !== value) onChange(parsed);
@@ -34,7 +45,7 @@ export function NumberField({ label, value, unit, step, emptyText, startAt = 0, 
       const from = parsed ?? value;
       const by = direction * step * (event.shiftKey ? 10 : 1);
       setTyped(null);
-      onChange(from === null ? startAt : Math.max(0, round(from + by)));
+      onChange(from === null ? startAt : Math.max(least, round(from + by)));
     } else if (event.key === "Enter") finish();
     else if (event.key === "Escape" && typed !== null) setTyped(null);
     else return;

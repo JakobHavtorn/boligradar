@@ -53,6 +53,7 @@ function originOf(field: Field, house: House): string {
   const stated = house.stated[field.key]?.[0];
   if (stated) return `${sourceName(stated.source)}, read ${formatDate(stated.since)}`;
   if ((house.values[field.key] ?? null) === null) return "";
+  if (field.compared_with) return "Calculated today from the asking prices";
   if (field.key === "own_rating") return "The average of your ratings";
   return field.is_estimate ? "Our estimate of today" : "Calculated today from the listing";
 }

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type HomeType = "house" | "terraced_house" | "apartment";
 export type Kind = "number" | "category" | "yes_no";
@@ -22,6 +22,12 @@ export interface Field {
   needs: string[];
   options: string[];
   operators: Op[];
+  /** Whether a number is always whole. */
+  is_whole: boolean;
+  /** For a percentage above or below other homes: which ones. */
+  compared_with: "similar" | "postcode" | null;
+  /** What the user must know to read the value. */
+  note: string;
 }
 
 export interface Catalogue {
@@ -124,6 +130,26 @@ export interface Home {
   values: Record<string, Value | null>;
   /** The fields that this home cannot have, such as a plot for an apartment. */
   not_applicable: string[];
+  /** For each field that compares the home with others. */
+  comparisons: Record<string, Comparison>;
+}
+
+/** What a percentage above or below other homes is based on. */
+export interface Comparison {
+  others: number;
+  /** Why there is no value. */
+  gap: "no_price" | "no_place" | "too_few" | null;
+}
+
+/** A home that a price is compared with. */
+export interface Neighbour {
+  id: number;
+  street: string;
+  postcode: string;
+  city: string;
+  home_type: HomeType;
+  living_area: number;
+  price_per_m2: number;
 }
 
 /** A limit that hides a home. */
@@ -271,6 +297,8 @@ export interface House extends Home {
    * have others, and calculated fields are not in it.
    */
   stated: Record<string, Stated[]>;
+  /** The homes behind each of `comparisons`, by field. The lowest price per m² comes first. */
+  neighbours: Record<string, Neighbour[]>;
   prices: {
     since: string;
     price: number | null;
@@ -319,6 +347,45 @@ export interface Evaluation {
   distributions: Record<string, Distribution>;
 }
 
+export interface Median {
+  field: string;
+  /** `null` when too few homes have a known value. */
+  value: number | null;
+  known: number;
+  unknown: number;
+  not_applicable: number;
+}
+
+/** Homes that have something in common, such as a region or a range of build years. */
+export interface HomeGroup {
+  /** Names the group in the address of the page. */
+  key: string;
+  /** Unknown values have a group of their own, and so do homes to which the field does not apply. */
+  membership: "known" | "unknown" | "not_applicable";
+  /** The region, the option, or yes or no. */
+  value: string | boolean | null;
+  /** The first number in the group, and the first number above it. */
+  low: number | null;
+  high: number | null;
+  /** Homes before the limits. */
+  considered: number;
+  /** The homes to show. `rows` has only the first of them. */
+  count: number;
+  rows: Row[];
+  medians: Median[];
+}
+
+export interface Grouping {
+  borders: number[];
+  groups: HomeGroup[];
+}
+
+/** What to group by: "region" or a field. Without borders, a number gets round ones. */
+export interface GroupBy {
+  by: string;
+  borders: number[];
+}
+
 /** Sends a request, and turns an error answer into an `Error` with the reason that the API gives. */
 export async function send<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -350,11 +417,13 @@ export const useCatalogue = () =>
   });
 
 /** A home as one search sees it. */
-export const useHouse = (search: number, home: number) =>
-  useQuery({
+export const houseQuery = (search: number, home: number) =>
+  queryOptions({
     queryKey: ["house", search, home],
     queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
   });
+
+export const useHouse = (search: number, home: number) => useQuery(houseQuery(search, home));
 
 /** The homes for a search. While a new answer is on its way, the old one stays. */
 export const useEvaluation = (id: number, search: Search, rows: number, show: Show) =>
@@ -363,6 +432,29 @@ export const useEvaluation = (id: number, search: Search, rows: number, show: Sh
     queryFn: () =>
       send<Evaluation>(`/api/evaluate?rows=${rows}&show=${show}&search_id=${id}`, "POST", search),
     placeholderData: keepPreviousData,
+    gcTime: 10_000,
+  });
+
+interface GroupRequest extends GroupBy {
+  /** In each group. With `only`, just that group has rows. */
+  rows: number;
+  only: string | null;
+  show: Show;
+}
+
+/** The homes of a search in groups. The old answer stays only while the groups mean the same. */
+export const useGroups = (id: number, search: Search, asked: GroupRequest | null) =>
+  useQuery({
+    queryKey: ["evaluation", id, "groups", asked?.by, search, asked],
+    queryFn: () => {
+      const { by = "", borders = [], rows = 0, only = null, show = "matches" } = asked ?? {};
+      const query = new URLSearchParams({ by, rows: String(rows), show, search_id: String(id) });
+      for (const border of borders) query.append("borders", String(border));
+      if (only !== null) query.set("only", only);
+      return send<Grouping>(`/api/groups?${query}`, "POST", search);
+    },
+    enabled: asked !== null,
+    placeholderData: (before, query) => (query?.queryKey[3] === asked?.by ? before : undefined),
     gcTime: 10_000,
   });
 

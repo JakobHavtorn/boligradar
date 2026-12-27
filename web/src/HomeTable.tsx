@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
+
 import type { Field, Row, Search } from "./api";
 import { Failures } from "./Failures";
 import { FieldValue } from "./FieldValue";
 import { HOME_TYPE_NAMES } from "./format";
 import { NewsTags } from "./NewsTags";
+import { PickBox } from "./PickControls";
+import type { Picks } from "./picks";
 import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
 
@@ -10,6 +14,7 @@ const COLUMNS = [
   "price",
   "monthly_cost",
   "price_per_m2",
+  "price_vs_similar",
   "living_area",
   "plot_size",
   "rooms",
@@ -18,29 +23,47 @@ const COLUMNS = [
   "days_on_market",
 ];
 
-interface Props {
+export interface TableGroup {
+  key: string;
+  /** Without a name, the group has no heading. */
+  name?: string;
+  text?: string;
   rows: Row[];
+  /** What stands below the homes of the group. */
+  more?: ReactNode;
+}
+
+interface Props {
+  groups: TableGroup[];
   fields: Map<string, Field>;
   sort: Search["sort"];
   startAt: number | null;
+  picks: Picks;
   onSort: (sort: Search["sort"]) => void;
   onOpen: (id: number) => void;
 }
 
 /** All homes with their main fields. A press on a heading sorts by it, and a second press turns the order. */
-export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props) {
-  const { list, itemProps } = useRowKeys<HTMLTableSectionElement>(
-    rows.map((row) => row.id),
+export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen }: Props) {
+  const rows = groups.flatMap((group) => group.rows);
+  const { list, itemProps } = useRowKeys<HTMLTableElement>({
+    ids: rows.map((row) => row.id),
     startAt,
     onOpen,
-  );
+    onPick: picks.toggle,
+  });
+  const starts = groups.map((_, at) => groups.slice(0, at).reduce((sum, one) => sum + one.rows.length, 0));
   const hasScores = rows.some((row) => row.score !== null);
   const columns = COLUMNS.flatMap((key) => fields.get(key) ?? []);
+  const width = columns.length + (hasScores ? 4 : 3);
   return (
     <div className="scroll">
-      <table>
+      <table ref={list}>
         <thead>
           <tr>
+            <th>
+              <span className="visually-hidden">Pick to compare</span>
+            </th>
             <th>Home</th>
             <th>Type</th>
             {hasScores && <SortHeading name="score" label="Score" sort={sort} onSort={onSort} isBestFirst />}
@@ -49,29 +72,46 @@ export function HomeTable({ rows, fields, sort, startAt, onSort, onOpen }: Props
             ))}
           </tr>
         </thead>
-        <tbody ref={list}>
-          {rows.map((row, index) => (
-            <tr key={row.id} {...itemProps(row.id, index)}>
-              <td>
-                <b>{row.street}</b>
-                <small>
-                  {row.postcode} {row.city}
-                </small>
-                <NewsTags news={row.news} />
-                <UnknownMarks row={row} />
-                <TwiceMark row={row} />
-                <Failures failures={row.failures} fields={fields} />
-              </td>
-              <td>{HOME_TYPE_NAMES[row.home_type]}</td>
-              {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
-              {columns.map((field) => (
-                <td key={field.key} className="number">
-                  <FieldValue field={field} home={row} fields={fields} />
+        {groups.map((group, at) => (
+          <tbody key={group.key}>
+            {group.name !== undefined && (
+              <tr className="group-row">
+                <th colSpan={width} scope="rowgroup">
+                  <h2>{group.name}</h2> <small>{group.text}</small>
+                </th>
+              </tr>
+            )}
+            {group.rows.map((row, index) => (
+              <tr key={row.id} {...itemProps(row.id, (starts[at] ?? 0) + index)}>
+                <td>
+                  <PickBox home={row} picks={picks} />
                 </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
+                <td>
+                  <b>{row.street}</b>
+                  <small>
+                    {row.postcode} {row.city}
+                  </small>
+                  <NewsTags news={row.news} />
+                  <UnknownMarks row={row} />
+                  <TwiceMark row={row} />
+                  <Failures failures={row.failures} fields={fields} />
+                </td>
+                <td>{HOME_TYPE_NAMES[row.home_type]}</td>
+                {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
+                {columns.map((field) => (
+                  <td key={field.key} className="number">
+                    <FieldValue field={field} home={row} fields={fields} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {group.more && (
+              <tr className="group-row">
+                <td colSpan={width}>{group.more}</td>
+              </tr>
+            )}
+          </tbody>
+        ))}
       </table>
     </div>
   );

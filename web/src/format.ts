@@ -10,10 +10,14 @@ export const formatNumber = (value: number, unit = "") =>
 /** The unit to show after a number. A year needs none. */
 export const shownUnit = (unit: string) => (unit === "year" ? "" : unit);
 
+/** The lowest number that the user can enter. A percentage can be below other homes, and nothing costs less than 0. */
+export const leastOf = (field: Pick<Field, "unit">) => (field.unit === "%" ? -100 : 0);
+
 export function formatValue(field: Pick<Field, "unit">, value: Value): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "string") return value;
-  return `${formatNumber(value, field.unit)} ${shownUnit(field.unit)}`.trim();
+  const space = field.unit === "%" ? "" : " ";
+  return `${formatNumber(value, field.unit)}${space}${shownUnit(field.unit)}`.trim();
 }
 
 /**

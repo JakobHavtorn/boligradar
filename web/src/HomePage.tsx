@@ -1,5 +1,6 @@
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
 import { AddressSection } from "./AddressSection";
+import { ComparisonSection } from "./ComparisonSection";
 import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
 import { FieldTable } from "./FieldTable";
@@ -9,6 +10,8 @@ import { ListingSection } from "./ListingSection";
 import { HomeMap } from "./map/HomeMap";
 import { NoteSection } from "./NoteSection";
 import { NewsTags } from "./NewsTags";
+import { PickButton } from "./PickControls";
+import type { Picks } from "./picks";
 import type { ListPlace } from "./place";
 import { OtherValues } from "./OtherValues";
 import { PriceHistory } from "./PriceHistory";
@@ -23,11 +26,14 @@ interface Props {
   id: number;
   fields: Map<string, Field>;
   place: ListPlace;
+  picks: Picks;
   onBack: () => void;
   onMove: (home: number, index: number) => void;
+  /** Opens a home that may not be in the list. */
+  onOpen: (home: number) => void;
 }
 
-export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
+export function HomePage({ search, id, fields, place, picks, onBack, onMove, onOpen }: Props) {
   const { data: home, error } = useHouse(search.id, id);
   const { data: evaluation } = useEvaluation(search.id, search.search, place.rows, place.show);
   const order = evaluation?.order ?? [];
@@ -41,13 +47,23 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
         };
   };
   const [previous, next] = [step(-1), step(1)];
-  useShortcuts({ Escape: onBack, ArrowLeft: previous, k: previous, ArrowRight: next, j: next });
+  useShortcuts({
+    Escape: onBack,
+    ArrowLeft: previous,
+    k: previous,
+    ArrowRight: next,
+    j: next,
+    x: () => {
+      if (home) picks.toggle(home.id);
+    },
+  });
   return (
     <main className="house">
       <div className="row tools">
         <button className="first" onClick={onBack}>
-          Back to the list
+          Back
         </button>
+        {home && <PickButton home={home} picks={picks} />}
         {at >= 0 && (
           <small>
             Number {at + 1} of {order.length}
@@ -67,6 +83,7 @@ export function HomePage({ search, id, fields, place, onBack, onMove }: Props) {
           <div className="columns">
             <div>
               <CostSection home={home} fields={fields} />
+              <ComparisonSection house={home} fields={fields} onOpen={onOpen} />
               <NoteSection key={home.id} house={home} />
               <ListingSection search={search.id} house={home} />
               <PriceHistory house={home} />

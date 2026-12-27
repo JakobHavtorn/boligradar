@@ -7,6 +7,8 @@ import { DrawingPanel } from "./DrawingPanel";
 import { LazyMap } from "./LazyMap";
 import { MapFileBar } from "./MapFileBar";
 import { byAddress, isPlaced } from "./pins";
+import { PickBox, PickButton } from "../PickControls";
+import type { Picks } from "../picks";
 import { freeName, isNameFree } from "../regions";
 
 const ADDRESS_CREDIT = "Adressedata: Klimadatastyrelsen, CC BY 4.0";
@@ -21,6 +23,7 @@ interface Props {
   chosen: number | null;
   /** The home under the mouse in the list. */
   pointed: number | null;
+  picks: Picks;
   onChoose: (home: number) => void;
   onOpen: (home: number) => void;
   /** What the user draws: a new region, or the shape of the region at this place. `null` when they do not. */
@@ -32,7 +35,8 @@ interface Props {
 
 /** The map of a search, with what the map itself cannot show. */
 export function MapPanel(props: Props) {
-  const { search, regions, homeTypes, municipalities, places, chosen, pointed, onChoose, onOpen } = props;
+  const { search, regions, homeTypes, municipalities, places, chosen, pointed, picks, onChoose, onOpen } =
+    props;
   const { drawing, onDraw, onDrawn } = props;
   const drawingProblem = useDrawingProblem(drawing !== null);
   const check = useDrawingCheck(homeTypes);
@@ -54,6 +58,7 @@ export function MapPanel(props: Props) {
   const redrawn = drawing?.at == null ? undefined : regions[drawing.at];
   const missing = borders?.regions.flatMap((region) => region.missing) ?? [];
   const here = (places?.filter((place) => sameSpot.includes(place.id)) ?? []).sort(byAddress);
+  const current = places?.find((place) => place.id === chosen);
   const link = (place: Place, onClick: (id: number) => void) => (
     <li key={place.id}>
       <button
@@ -65,6 +70,7 @@ export function MapPanel(props: Props) {
         {place.street}, {place.city}
       </button>
       {place.score && place.score.points !== null && <small> score {Math.round(place.score.points)}</small>}
+      {here.includes(place) && <PickBox home={place} picks={picks} />}
     </li>
   );
   return (
@@ -107,8 +113,14 @@ export function MapPanel(props: Props) {
           Draw a region
         </button>
       )}
+      {!drawing && here.length === 0 && current && (
+        <div className="map-note at-top row" role="group" aria-label="Chosen home">
+          <b>{current.street}</b>
+          <PickButton home={current} picks={picks} />
+        </div>
+      )}
       {!drawing && here.length > 0 && (
-        <div className="map-note same-spot" role="group" aria-label="Homes on the same spot">
+        <div className="map-note at-top" role="group" aria-label="Homes on the same spot">
           <div className="row spread">
             <b>{here.length} homes on the same spot</b>
             <button

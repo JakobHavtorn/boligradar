@@ -1,4 +1,5 @@
 import type { Field, Home } from "./api";
+import { whyNotCompared } from "./comparison";
 
 /** What we did to find this fact. A fact table can leave out what the text or a photo shows. */
 export function readState(home: Pick<Home, "is_read" | "unreadable">, key: string): string {
@@ -19,6 +20,8 @@ export function missingFields(keys: string[], home: Home, fields: Map<string, Fi
 /** Why the value of this field is unknown. It claims no more than we know. */
 export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>): string {
   if (field.key === "own_rating") return "not rated";
+  const notCompared = whyNotCompared(field, home);
+  if (notCompared) return notCompared;
   const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);
   return missing.length === 0 ? readState(home, field.key) : `needs ${missingFields(missing, home, fields)}`;
 }

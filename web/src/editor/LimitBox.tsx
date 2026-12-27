@@ -1,5 +1,5 @@
 import type { Distribution, Field, Limit, LimitEffect, Op } from "../api";
-import { OP_NAMES } from "../format";
+import { leastOf, OP_NAMES } from "../format";
 import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
 import { NumberField } from "./NumberField";
@@ -40,6 +40,7 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
         {field.kind === "number" && <LimitNumber field={field} limit={limit} onChange={onChange} />}
         <RemoveButton label={`Remove the limit on ${field.label}`} onRemove={onRemove} />
       </div>
+      {field.compared_with && <small>Below zero, the home costs less per m² than the others.</small>}
       {field.kind === "number" && (
         <LimitChart field={field} limit={limit} distribution={distribution} onChange={onChange} />
       )}
@@ -91,6 +92,7 @@ function LimitNumber({ field, limit, onChange }: PartProps) {
       value={numberOf(limit)}
       unit={field.unit}
       step={field.step}
+      least={leastOf(field)}
       emptyText="No limit"
       startAt={limit.op === ">=" ? field.low : field.high}
       onChange={(value) => {

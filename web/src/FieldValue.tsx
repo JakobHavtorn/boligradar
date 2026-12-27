@@ -1,4 +1,5 @@
 import type { Field, Home } from "./api";
+import { besideOthers, countOthers, distance } from "./comparison";
 import { formatValue } from "./format";
 import { upperFirst, whyUnknown } from "./unknown";
 
@@ -37,6 +38,15 @@ export function FieldValue({ field, home, fields, isInWords = false }: Props) {
   if (home.not_applicable.includes(field.key)) return <NotApplicable isInWords={isInWords} />;
   const value = home.values[field.key] ?? null;
   if (value === null) return <Unknown why={whyUnknown(field, home, fields)} isInWords={isInWords} />;
+  if (field.compared_with && typeof value === "number") {
+    if (isInWords) return <>{besideOthers(field, home, value)}</>;
+    return (
+      <>
+        {distance(value)}
+        <small>{countOthers(field, home)}</small>
+      </>
+    );
+  }
   if (!field.is_estimate) return <>{formatValue(field, value)}</>;
   return (
     <span className="estimate" title="Estimate">

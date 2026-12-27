@@ -1,19 +1,39 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+
+import type { GroupBy } from "./api";
 
 /** Where the user is in the page. The address holds it, so a reload or a bookmark comes back to it. */
 export type Route =
   | { view: "start" }
-  | { view: "list"; search: number }
+  /** With groups, the homes are in a table. `only` is the one group that shows all its homes. */
+  | { view: "list"; search: number; groupBy?: GroupBy | null; only?: string | null }
   | { view: "edit"; search: number }
-  | { view: "home"; search: number; home: number };
+  | { view: "home"; search: number; home: number }
+  /** Groups beside each other. `null` leaves it to the page what to compare by. */
+  | { view: "groups"; search: number; groupBy: GroupBy | null }
+  | { view: "homes"; search: number; homes: number[] };
 
 const CHANGED = "boligradar:route";
 
-export function parseRoute(path: string): Route {
-  const [, search, rest, home] = /^\/searches\/(\d+)(?:\/(edit|homes\/(\d+)))?$/.exec(path) ?? [];
-  if (search === undefined) return { view: "start" };
-  if (home !== undefined) return { view: "home", search: Number(search), home: Number(home) };
-  return { view: rest === "edit" ? "edit" : "list", search: Number(search) };
+export const parseNumbers = (text: string | null): number[] =>
+  (text ?? "")
+    .split(",")
+    .filter((part) => part.trim() !== "" && Number.isFinite(Number(part)))
+    .map(Number);
+
+/** `address` is the path with what follows the question mark. */
+export function parseRoute(address: string): Route {
+  const { pathname, searchParams } = new URL(address, "http://localhost");
+  const [, id, rest, home] = /^\/searches\/(\d+)(?:\/(edit|compare|homes\/(\d+)))?$/.exec(pathname) ?? [];
+  if (id === undefined) return { view: "start" };
+  const search = Number(id);
+  if (home !== undefined) return { view: "home", search, home: Number(home) };
+  if (rest === "edit") return { view: "edit", search };
+  const by = searchParams.get("by");
+  const groupBy = by === null ? null : { by, borders: parseNumbers(searchParams.get("borders")) };
+  if (rest === undefined) return { view: "list", search, groupBy, only: searchParams.get("only") };
+  if (!searchParams.has("homes")) return { view: "groups", search, groupBy };
+  return { view: "homes", search, homes: [...new Set(parseNumbers(searchParams.get("homes")))] };
 }
 
 export function pathOf(route: Route): string {
@@ -21,12 +41,22 @@ export function pathOf(route: Route): string {
     case "start":
       return "/";
     case "list":
-      return `/searches/${route.search}`;
+      return `/searches/${route.search}${queryOf(route.groupBy, route.only)}`;
     case "edit":
       return `/searches/${route.search}/edit`;
     case "home":
       return `/searches/${route.search}/homes/${route.home}`;
+    case "groups":
+      return `/searches/${route.search}/compare${queryOf(route.groupBy)}`;
+    case "homes":
+      return `/searches/${route.search}/compare?homes=${route.homes.join(",")}`;
   }
+}
+
+function queryOf(groupBy: GroupBy | null = null, only: string | null = null): string {
+  if (!groupBy) return "";
+  const borders = groupBy.borders.length > 0 ? `&borders=${groupBy.borders.join(",")}` : "";
+  return `?by=${groupBy.by}${borders}${only === null ? "" : `&only=${only}`}`;
 }
 
 /** With `replaces`, the browser's back button skips the view that the user leaves. */
@@ -44,4 +74,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-export const useRoute = () => parseRoute(useSyncExternalStore(subscribe, () => window.location.pathname));
+export function useRoute(): Route {
+  const address = useSyncExternalStore(subscribe, () => window.location.pathname + window.location.search);
+  return useMemo(() => parseRoute(address), [address]);
+}
