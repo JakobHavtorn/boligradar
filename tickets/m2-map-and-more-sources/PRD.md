@@ -38,7 +38,7 @@ The loan improvements from the acceptance of milestone 1 are also out of scope a
 - **Addresses before the second index:** without address IDs, one home from two indexes looks like two homes.
 - **EDC, LokalBolig and Estate last:** the indexes already show their homes, and these pages add the facts. EDC is off until the user switches it on, because its terms restrict automated use.
 
-Ticket 08 is a proposal that the household has to agree with. Ticket 11 gets its details when the others are done.
+Ticket 08 is ready. Ticket 11 gets its details when the others are done.
 
 ## Tickets
 
