@@ -84,7 +84,7 @@ def of(agent, number):
         ("12340000567891234nyb", "Nybolig", ListingId(source="Nybolig", external_id="n8912340000567")),
         ("12-X000345618012lok", "LokalBolig", ListingId(source="LokalBolig", external_id="12-X0003456")),
         ("LL00001231234lok", None, None),
-        ("7891234_123456", "Nybolig", ListingId(source="Nybolig", external_id="n1234567891234")),
+        ("7891234_123456", "Nybolig", ListingId(source="Nybolig", external_id="7891234")),
         ("LL00001231977lok", *of("Lokalt Liebhaveri", "LL0000123")),
         ("LL4123(1977)", *of("Lokalt Liebhaveri", "LL4123")),
         ("LL4123(1978)", None, None),
