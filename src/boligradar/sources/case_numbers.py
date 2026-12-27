@@ -12,6 +12,8 @@ _FORMS = {
     "Estate": re.compile(r".*est"),
     "Nybolig": re.compile(r".*nyb"),
     "EDC": re.compile(r"\d{8}"),
+    # Numbers such as "LL00001231234lok" have this ending too, but LokalBolig's site does not have the homes.
+    "LokalBolig": re.compile(r"\d{2}-.*lok"),
 }
 # How the chain itself writes the case number, for the chains whose pages we can read.
 _OWN_NUMBERS = {
@@ -19,6 +21,7 @@ _OWN_NUMBERS = {
     "Estate": (re.compile(r"\d{4}(\d{7})(\d{6})est"), r"n\2\1"),
     "Nybolig": (re.compile(r"\d{4}(\d{7})(\d{6})nyb"), r"n\2\1"),
     "EDC": (re.compile(r"(\d{8})"), r"\1"),
+    "LokalBolig": (re.compile(r"(\d{2}-X\d{7})\d{5}lok"), r"\1"),  # the five digits are the office
 }
 
 

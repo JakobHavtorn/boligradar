@@ -17,6 +17,7 @@ from boligradar.sources.danbolig import Danbolig
 from boligradar.sources.edc import Edc
 from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
+from boligradar.sources.lokalbolig import LokalBolig
 from boligradar.sources.nybolig import Nybolig
 
 
@@ -54,7 +55,7 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
 
 def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     indexes = {"danbolig": Danbolig, "home": HomeAgent}
-    readers = {"Nybolig": Nybolig, "Estate": Estate, "EDC": Edc}
+    readers = {"Nybolig": Nybolig, "Estate": Estate, "EDC": Edc, "LokalBolig": LokalBolig}
     on = {*indexes, *readers} - {"EDC"}
     file = tmp_path / SETTINGS_FILE
 

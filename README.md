@@ -17,7 +17,7 @@ Make a search and add a region. Boligradar then collects its homes from danbolig
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 
-For a home that the chain home, Nybolig, Estate or EDC sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. EDC is off until you switch it on, and all others are on. To an older file you can add a switch, with the name `danbolig`, `home`, `Nybolig`, `Estate` or `EDC`. For example:
+For a home that the chain home, Nybolig, Estate, EDC or LokalBolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. EDC is off until you switch it on, and all others are on. To an older file you can add a switch, with the name `danbolig`, `home`, `Nybolig`, `Estate`, `EDC` or `LokalBolig`. For example:
 
 ```toml
 [sources.EDC]

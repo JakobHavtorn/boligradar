@@ -17,6 +17,7 @@ from boligradar.sources.danbolig import Danbolig
 from boligradar.sources.edc import Edc
 from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
+from boligradar.sources.lokalbolig import LokalBolig
 from boligradar.sources.nybolig import Nybolig
 
 DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
@@ -57,6 +58,11 @@ enabled = true
 # Checked {edc.checked}. {edc.result}
 # It is off until you decide. Set it to true to read these pages.
 enabled = false
+
+[sources.LokalBolig]
+# Reads the pages of the homes that the chain LokalBolig sells. danbolig and home find these homes.
+# Checked {lokalbolig.checked}. {lokalbolig.result}
+enabled = true
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
 # There is no official rate. The defaults are our own. They are set so that a home of 90 m² from about 1970
@@ -167,6 +173,7 @@ def _default_text() -> str:
         danbolig=Danbolig.terms,
         home=HomeAgent.terms,
         nybolig=Nybolig.terms,
+        lokalbolig=LokalBolig.terms,
         edc=Edc.terms,
         estate=Estate.terms,
         maintenance=defaults.maintenance,

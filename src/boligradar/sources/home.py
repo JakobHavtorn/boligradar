@@ -8,7 +8,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, NamedTuple
 
 from boligradar.model import (
@@ -47,8 +46,9 @@ from boligradar.sources.values import (
     UNEXPECTED_FORM,
     energy_label,
     is_same_street,
+    json_number,
+    json_whole,
     plain_text,
-    positive,
     street_without_village,
     yes_or_no,
 )
@@ -239,9 +239,9 @@ def _listing_ref(item: Node) -> ListingRef | None:
         address=_entry_address(item),
         home_type=home_type,
         fields=ListingFields(
-            price=_number(item.get("offer.price.amount")),
-            living_area=_number(item.get("stats.floorArea")),
-            plot_size=_number(item.get("stats.plotArea")),
+            price=json_number(item.get("offer.price.amount")),
+            living_area=json_number(item.get("stats.floorArea")),
+            plot_size=json_number(item.get("stats.plotArea")),
             latitude=_coordinate(item.get("address.latitude")),
             longitude=_coordinate(item.get("address.longitude")),
         ),
@@ -313,20 +313,6 @@ def _is_at(page: Node, address: Address) -> bool:
     return postcode == address.postcode and is_same_street(street, address.street)
 
 
-def _number(value: Any) -> Decimal | None:
-    """Zero means that nothing is stated. home writes it for a price that it does not have."""
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise TypeError("not a number")
-    return positive(Decimal(str(value)))
-
-
-def _whole(value: Any) -> int | None:
-    number = _number(value)
-    return None if number is None else int(number)
-
-
 def _date(value: Any) -> date | None:
     if value is None:
         return None
@@ -341,14 +327,14 @@ def _year(page: Node, path: str) -> int | None:
 
 
 def _coordinate(value: Any) -> float | None:
-    number = _number(value)
+    number = json_number(value)
     return None if number is None else float(number)
 
 
 def _covered_parking(page: Node) -> tuple[CoveredParking, ...] | None:
     """The garage can be stated without its area. The page has no such statement about a carport."""
     has_garage = yes_or_no(page.get("stats.hasGarage"))
-    garage, carport = _number(page.get("stats.garageArea")), _number(page.get("stats.carportArea"))
+    garage, carport = json_number(page.get("stats.garageArea")), json_number(page.get("stats.carportArea"))
     found = []
     if has_garage or garage:
         found.append(CoveredParking(kind=ParkingKind.GARAGE, area=garage))
@@ -365,13 +351,13 @@ def _text(page: Node) -> str | None:
 
 # How to read each listing field. The page does not state the number of toilets.
 _FACTS: dict[str, Callable[[Node], object]] = {
-    "price": lambda page: _number(page.get("offer.cashPrice.amount")),
-    "owner_cost": lambda page: _number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
-    "living_area": lambda page: _number(page.get("stats.floorArea")),
-    "plot_size": lambda page: _number(page.get("stats.plotArea")),
-    "rooms": lambda page: _whole(page.get("stats.rooms")),
-    "bathrooms": lambda page: _whole(page.get("stats.bathrooms")),
-    "floors": lambda page: _whole(page.get("stats.floors")),
+    "price": lambda page: json_number(page.get("offer.cashPrice.amount")),
+    "owner_cost": lambda page: json_number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
+    "living_area": lambda page: json_number(page.get("stats.floorArea")),
+    "plot_size": lambda page: json_number(page.get("stats.plotArea")),
+    "rooms": lambda page: json_whole(page.get("stats.rooms")),
+    "bathrooms": lambda page: json_whole(page.get("stats.bathrooms")),
+    "floors": lambda page: json_whole(page.get("stats.floors")),
     "build_year": lambda page: _year(page, "stats.yearBuilt"),
     "rebuilt_year": lambda page: _year(page, "stats.yearRenovated"),
     "energy_label": lambda page: energy_label(page.get("stats.energyLabel")),

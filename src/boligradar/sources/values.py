@@ -26,6 +26,20 @@ def danish_number(text: str | None) -> Decimal | None:
     return positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
 
 
+def json_number(value: Any) -> Decimal | None:
+    """A number in the data of a page. Zero means that nothing is stated."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError("not a number")
+    return positive(Decimal(str(value)))
+
+
+def json_whole(value: Any) -> int | None:
+    number = json_number(value)
+    return None if number is None else int(number)
+
+
 def stated_number(text: str | None) -> Decimal | None:
     """Like `danish_number`, for a place that has a number or nothing. Another text raises an error."""
     if text and not re.search(r"\d", text) and text != "-":
