@@ -16,6 +16,7 @@ from boligradar.app.demo import (
     DEMO_AREAS,
     InventedAgent,
     InventedBorders,
+    InventedKey,
     InventedPostcodes,
     InventedRegister,
     InventedSource,
@@ -169,6 +170,7 @@ def main(arguments: list[str] | None = None) -> int:
                 collector,
                 maps,
                 InventedPostcodes() if options.demo else PostcodeRegister(service),
+                InventedKey() if options.demo else service,
             )
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
