@@ -14,6 +14,7 @@ from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.edc import Edc
+from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
 from boligradar.sources.nybolig import Nybolig
 
@@ -60,6 +61,16 @@ def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     everything = ["danbolig", "home", "Nybolig", "EDC"]
     for name in ("home", "Nybolig", "EDC"):
         left = [one for one in everything if one != name]
+    assert (list(sources.indexes), list(sources.readers)) == (["danbolig", "home"], ["Nybolig", "Estate"])
+    text = (tmp_path / SETTINGS_FILE).read_text()
+    assert HomeAgent.terms.result in text.partition("[sources.home]")[2]
+    assert Nybolig.terms.result in text.partition("[sources.Nybolig]")[2]
+    assert Estate.terms.result in text.partition("[sources.Estate]")[2]
+    for name, left in (
+        ("home", ["danbolig", "Nybolig", "Estate"]),
+        ("Nybolig", ["danbolig", "home", "Estate"]),
+        ("Estate", ["danbolig", "home", "Nybolig"]),
+    ):
         (tmp_path / SETTINGS_FILE).write_text(f"[sources.{name}]\nenabled = false")
         sources = enabled_sources(load_settings(tmp_path))
         assert [*sources.indexes, *sources.readers] == left
