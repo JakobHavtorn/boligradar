@@ -74,12 +74,26 @@ def test_an_entry_gives_the_basic_fields():
     )
 
 
+def of(agent, number):
+    return agent, ListingId(source=agent, external_id=number)
+
+
 @pytest.mark.parametrize(
     ("case", "agent", "seller"),
     [
         ("12340000567891234nyb", "Nybolig", ListingId(source="Nybolig", external_id="n8912340000567")),
         ("12-X000345618012lok", "LokalBolig", ListingId(source="LokalBolig", external_id="12-X0003456")),
         ("LL00001231234lok", None, None),
+        ("7891234_123456", "Nybolig", ListingId(source="Nybolig", external_id="n1234567891234")),
+        ("LL00001231977lok", *of("Lokalt Liebhaveri", "LL0000123")),
+        ("LL4123(1977)", *of("Lokalt Liebhaveri", "LL4123")),
+        ("LL4123(1978)", None, None),
+        ("123400005671234and", *of("&Living", "12340000567")),
+        ("123400005671234lil", *of("Lilienhoff", "12340000567")),
+        ("123400005671234bjo", *of("Bjørn & Byskov", "12340000567")),
+        ("123400005671234gra", *of("Gravelstone", "12340000567")),
+        ("123400005671234non", *of("Nonbo & Eland", "12340000567")),
+        ("123400005671234xyz", None, None),
         ("12345678", "EDC", ListingId(source="EDC", external_id="12345678")),
     ],
 )

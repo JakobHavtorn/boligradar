@@ -13,12 +13,7 @@ from boligradar.app.settings import (
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
-from boligradar.sources.danbolig import Danbolig
-from boligradar.sources.edc import Edc
-from boligradar.sources.estate import Estate
-from boligradar.sources.home import HomeAgent
-from boligradar.sources.lokalbolig import LokalBolig
-from boligradar.sources.nybolig import Nybolig
+from boligradar.sources.all_sources import INDEXES, READERS
 
 
 def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
@@ -54,8 +49,7 @@ def test_the_data_folder_can_move(monkeypatch, tmp_path):
 
 
 def test_each_source_has_a_switch_beside_its_terms(tmp_path):
-    indexes = {"danbolig": Danbolig, "home": HomeAgent}
-    readers = {"Nybolig": Nybolig, "Estate": Estate, "EDC": Edc, "LokalBolig": LokalBolig}
+    indexes, readers = INDEXES, READERS
     on = {*indexes, *readers} - {"EDC"}
     file = tmp_path / SETTINGS_FILE
 
@@ -66,12 +60,13 @@ def test_each_source_has_a_switch_beside_its_terms(tmp_path):
     assert names() == on
     text = file.read_text()
     for name, source in (indexes | readers).items():
-        block = text.partition(f"[sources.{name}]\n")[2].partition("\n[")[0]
+        key = name if name.isalpha() and name.isascii() else f'"{name}"'
+        block = text.partition(f"[sources.{key}]\n")[2].partition("\n[")[0]
         assert source.terms.result in block
         assert f"\nenabled = {str(name in on).lower()}\n" in block
-        file.write_text(f"[sources.{name}]\nenabled = false")
+        file.write_text(f"[sources.{key}]\nenabled = false")
         assert names() == on - {name}
-        file.write_text(f"[sources.{name}]\nenabled = true")
+        file.write_text(f"[sources.{key}]\nenabled = true")
         assert names() == on | {name}
 
 
