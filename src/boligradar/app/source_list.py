@@ -6,13 +6,8 @@ from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
 from boligradar.app.settings import Settings
+from boligradar.sources.all_sources import INDEXES, READERS
 from boligradar.sources.base import ListingIndex, PageReader
-from boligradar.sources.danbolig import Danbolig
-from boligradar.sources.edc import Edc
-from boligradar.sources.estate import Estate
-from boligradar.sources.home import HomeAgent
-from boligradar.sources.lokalbolig import LokalBolig
-from boligradar.sources.nybolig import Nybolig
 
 
 class Sources(NamedTuple):
@@ -25,17 +20,11 @@ class Sources(NamedTuple):
     readers: Mapping[str, Callable[[], PageReader]] = {}  # the sources that read pages, and find no homes
 
 
-_ALL = Sources(
-    indexes={Danbolig.name: Danbolig, HomeAgent.name: HomeAgent},
-    readers={Nybolig.name: Nybolig, Estate.name: Estate, Edc.name: Edc, LokalBolig.name: LokalBolig},
-)
-
-
 def enabled_sources(settings: Settings) -> Sources:
-    unknown = settings.sources.keys() - _ALL.indexes.keys() - _ALL.readers.keys()
+    unknown = settings.sources.keys() - INDEXES.keys() - READERS.keys()
     if unknown:
         raise ValueError(f"settings.toml names unknown sources: {', '.join(sorted(unknown))}")
     return Sources(
-        {name: create for name, create in _ALL.indexes.items() if settings.is_enabled(name)},
-        {name: create for name, create in _ALL.readers.items() if settings.is_enabled(name)},
+        {name: create for name, create in INDEXES.items() if settings.is_enabled(name)},
+        {name: create for name, create in READERS.items() if settings.is_enabled(name)},
     )

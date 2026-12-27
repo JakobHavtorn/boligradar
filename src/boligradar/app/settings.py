@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from datetime import date
 from decimal import Decimal
@@ -13,12 +14,9 @@ from pydantic import BaseModel, ConfigDict
 
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
-from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.all_sources import INDEXES, READERS
+from boligradar.sources.base import Source
 from boligradar.sources.edc import Edc
-from boligradar.sources.estate import Estate
-from boligradar.sources.home import HomeAgent
-from boligradar.sources.lokalbolig import LokalBolig
-from boligradar.sources.nybolig import Nybolig
 
 DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
@@ -33,36 +31,7 @@ TEMPLATE = """\
 people = ["Person 1", "Person 2"]
 
 # Each source of homes has a switch. The terms that we looked for, and what we found, stand beside it.
-[sources.danbolig]
-# Finds homes from many agents, and reads the pages of the homes that danbolig sells.
-# Checked {danbolig.checked}. {danbolig.result}
-enabled = true
-
-[sources.home]
-# Finds homes from many agents, and reads the pages of the homes that the chain home sells.
-# Checked {home.checked}. {home.result}
-enabled = true
-
-[sources.Nybolig]
-# Reads the pages of the homes that the chain Nybolig sells. danbolig and home find these homes.
-# Checked {nybolig.checked}. {nybolig.result}
-enabled = true
-
-[sources.Estate]
-# Reads the pages of the homes that the chain Estate sells. danbolig and home find these homes.
-# Checked {estate.checked}. {estate.result}
-enabled = true
-
-[sources.EDC]
-# Reads the pages of the homes that the chain EDC sells. danbolig and home find these homes.
-# Checked {edc.checked}. {edc.result}
-# It is off until you decide. Set it to true to read these pages.
-enabled = false
-
-[sources.LokalBolig]
-# Reads the pages of the homes that the chain LokalBolig sells. danbolig and home find these homes.
-# Checked {lokalbolig.checked}. {lokalbolig.result}
-enabled = true
+{sources}
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
 # There is no official rate. The defaults are our own. They are set so that a home of 90 m² from about 1970
@@ -173,15 +142,33 @@ def read_address_key(folder: Path) -> str | None:
     return (file.read_text(encoding="utf-8").strip() or None) if file.exists() else None
 
 
+def _switches() -> str:
+    """A table for each source, with its terms and its switch."""
+    indexes = [
+        _switch(one, f"Finds homes from many agents, and reads the pages of the homes that {name} sells.")
+        for name, one in INDEXES.items()
+    ]
+    readers = [
+        _switch(one, f"Reads the pages of the homes that {name} sells. danbolig and home find these homes.")
+        for name, one in READERS.items()
+    ]
+    return "\n\n".join(indexes + readers)
+
+
+def _switch(source: type[Source], task: str) -> str:
+    name, terms = source.name, source.terms
+    is_on = name not in _OFF_UNTIL_CHOSEN
+    key = name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else f'"{name}"'
+    lines = [f"[sources.{key}]", f"# {task}", f"# Checked {terms.checked}. {terms.result}"]
+    if not is_on:
+        lines.append("# It is off until you decide. Set it to true to read these pages.")
+    return "\n".join([*lines, f"enabled = {str(is_on).lower()}"])
+
+
 def _default_text() -> str:
     defaults = Settings()
     return TEMPLATE.format(
-        danbolig=Danbolig.terms,
-        home=HomeAgent.terms,
-        nybolig=Nybolig.terms,
-        lokalbolig=LokalBolig.terms,
-        edc=Edc.terms,
-        estate=Estate.terms,
+        sources=_switches(),
         maintenance=defaults.maintenance,
         loan=defaults.loan,
         purchase=defaults.purchase,

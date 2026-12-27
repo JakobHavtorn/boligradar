@@ -464,7 +464,8 @@ On 25 December 2026 we checked what the large agents' sites show. Several show h
 | Estate | 27,035 houses | Probably index and own listings |
 | Nybolig | 26,435 houses | Probably index and own listings |
 | LokalBolig | 2,139 | Own listings only |
-| RealMæglerne, Lilienhoff, Lokalt Liebhaveri | Not checked | |
+| Lokalt Liebhaveri, &Living, Lilienhoff, Bjørn & Byskov, Gravelstone, Nonbo & Eland | 11 to 617 each | Own listings only |
+| RealMæglerne, Byens Bolig | Not counted | Own listings only. No reader yet |
 
 For comparison, Boligsiden reported 40,628 homes. The totals may count sold homes or other types differently.
 
@@ -480,7 +481,11 @@ What we saw:
 - **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, year of rebuilding, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
 - **LokalBolig** has one sitemap for all home types, with the case number in each link. Its listing pages hold all facts as JSON, also bathrooms, toilets, garage and carport. They state no year of rebuilding. The number in the indexes is its own case number, its office and `lok`: `12-X000345618012lok` is `12-X0003456`. Numbers such as `LL00001231234lok` have the same ending, but are not on LokalBolig's site. For a home in an association, the JSON can have the plot of the whole association. The page's own table then leaves the plot out, and so do we.
 - **Estate** belongs to Nykredit, as Nybolig does, and its site has the same structure. It has the same sitemaps, the same facts and the same form of case number, with the ending `est`. So one parser reads both chains, and each chain states only what differs.
-- **Rebuilt or extended:** danbolig, home, Nybolig, Estate and EDC state one year for both, and LokalBolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
+- **Agents on the system of Mindworking:** Lokalt Liebhaveri, &Living, Lilienhoff, Bjørn & Byskov, Gravelstone and Nonbo & Eland. Each page has the data of its home in a script (`caseData`), with the same names on all sites, so one reader covers them. The data has the owner cost, both years, bathrooms, toilets, the areas of garage and carport, and sold or not. A zero means not stated. An empty lift field does not mean "no lift". The sitemap has old cases too, and can miss a home that is for sale.
+- The case numbers of these agents are in the indexes: `123400005671234and` is `12340000567` at &Living, and the four digits after it are the office. For Lokalt Liebhaveri, `LL00001231977lok` is `LL0000123`, and `LL4123(1977)` is `LL4123`.
+- **Nybolig's case number has a second form** in the indexes: `0000567_891234` is `n8912340000567`. We have seen it for one home.
+- **RealMæglerne** has no list of its homes in its sitemap. The link of a page is the case number and the address. **Byens Bolig** has a sitemap with the address, but not the case number.
+- **Rebuilt or extended:** danbolig, home, Nybolig, Estate, EDC and the agents on the system of Mindworking state one year for both, and LokalBolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
 - **Apartments:** each site marks an ownership apartment and a cooperative home (andelsbolig) as different types. An apartment in a villa is a type of its own on most sites, and counts as an apartment here.
 
   | Site | Apartment | Cooperative home | Floor and door | Lift |
@@ -503,7 +508,7 @@ Finding homes and reading pages are two jobs. A source does one of them, or both
 class ListingIndex(Source, Protocol):       # danbolig, home
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
 
-class PageReader(Source, Protocol):         # danbolig, home, Nybolig, Estate, EDC, LokalBolig
+class PageReader(Source, Protocol):         # danbolig, home, and the agents in READERS
     reader_version: int
     def read(self, ref: ListingRef) -> ListingDetails | None: ...
 ```

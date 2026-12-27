@@ -50,7 +50,7 @@ def test_danbolig_names_the_case_of_edc():
     assert ref().seller_listing == ListingId(source="EDC", external_id=CASE)
 
 
-@pytest.mark.parametrize("case", ["1230045", "123004567", "1230045(6)", "1230045_123004"])
+@pytest.mark.parametrize("case", ["1230045", "123004567", "1230045(6)", "1230045_12300"])
 def test_a_case_number_of_another_form_is_not_from_edc(case):
     assert (ref(case).agent, ref(case).seller_listing) == (None, None)
 
