@@ -6,19 +6,25 @@ import re
 
 from boligradar.model import ListingId
 
-# The end of a case number names the chain. Only endings that we have seen are here.
-_CHAINS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
+# How the case numbers of each chain look. Only forms that we have seen are here.
+_FORMS = {
+    "home": re.compile(r".*hom"),
+    "Estate": re.compile(r".*est"),
+    "Nybolig": re.compile(r".*nyb"),
+    "EDC": re.compile(r"\d{8}"),
+}
 # How the chain itself writes the case number, for the chains whose pages we can read.
 _OWN_NUMBERS = {
     "home": (re.compile(r"(\d{10})\d*hom"), r"\1"),
     "Estate": (re.compile(r"\d{4}(\d{7})(\d{6})est"), r"n\2\1"),
     "Nybolig": (re.compile(r"\d{4}(\d{7})(\d{6})nyb"), r"n\2\1"),
+    "EDC": (re.compile(r"(\d{8})"), r"\1"),
 }
 
 
 def chain_of(case: str) -> str | None:
     """The chain of the selling agent. None when the case number does not tell."""
-    return _CHAINS.get(case[-3:])
+    return next((chain for chain, form in _FORMS.items() if form.fullmatch(case)), None)
 
 
 def seller_listing(case: str) -> ListingId | None:

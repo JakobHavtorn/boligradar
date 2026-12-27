@@ -12,6 +12,7 @@ from selectolax.lexbor import LexborHTMLParser
 # What Python raises when a value has another form than we expect, such as a text in place of a number.
 UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
+_FLOOR = re.compile(r"(st|kl|\d{1,2})\b", re.IGNORECASE)
 
 
 def positive(value: Decimal) -> Decimal | None:
@@ -23,6 +24,24 @@ def danish_number(text: str | None) -> Decimal | None:
     """A Danish number, such as "2.195.000 kr." or "129,5 m²". Zero means that nothing is stated."""
     match = re.search(r"\d[\d.]*(?:,\d+)?", text or "")
     return positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
+
+
+def stated_number(text: str | None) -> Decimal | None:
+    """Like `danish_number`, for a place that has a number or nothing. Another text raises an error."""
+    if text and not re.search(r"\d", text) and text != "-":
+        raise ValueError("not a number")
+    return danish_number(text)
+
+
+def stated_whole(text: str | None) -> int | None:
+    number = stated_number(text)
+    return None if number is None else int(number)
+
+
+def yes_or_no(value: Any) -> bool | None:
+    if value is None or isinstance(value, bool):
+        return value
+    raise TypeError("not a yes or no")
 
 
 def energy_label(text: str | None) -> str | None:
@@ -37,6 +56,15 @@ def plain_text(source: str | None) -> str | None:
     with_lines = re.sub(r"<br\s*/?>|</(p|div|li)>", "\n", source)
     text = LexborHTMLParser(with_lines).text().replace("\xa0", " ")
     return re.sub(r"\n{3,}", "\n\n", text).strip() or None
+
+
+def street_without_village(text: str) -> str:
+    """The street, floor and door in a text such as "Prøvevej 7, 1. tv, Landsby".
+
+    Other sources leave out the name of the village.
+    """
+    first, *rest = text.split(", ")
+    return ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
 
 
 def is_same_street(one: str, other: str) -> bool:

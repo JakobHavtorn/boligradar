@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.danbolig import Danbolig
+from boligradar.sources.edc import Edc
 from boligradar.sources.estate import Estate
 from boligradar.sources.home import HomeAgent
 from boligradar.sources.nybolig import Nybolig
@@ -50,6 +51,12 @@ enabled = true
 # Reads the pages of the homes that the chain Estate sells. danbolig and home find these homes.
 # Checked {estate.checked}. {estate.result}
 enabled = true
+
+[sources.EDC]
+# Reads the pages of the homes that the chain EDC sells. danbolig and home find these homes.
+# Checked {edc.checked}. {edc.result}
+# It is off until you decide. Set it to true to read these pages.
+enabled = false
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
 # There is no official rate. The defaults are our own. They are set so that a home of 90 m² from about 1970
@@ -106,10 +113,14 @@ survey = {purchase.survey}
 """
 
 
+# Their terms restrict automated use, so each user decides first.
+_OFF_UNTIL_CHOSEN = {Edc.name}
+
+
 class SourceSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    enabled: bool = True
+    enabled: bool
 
 
 class Settings(BaseModel):
@@ -122,7 +133,8 @@ class Settings(BaseModel):
     purchase: PurchaseRates = PurchaseRates()
 
     def is_enabled(self, source: str) -> bool:
-        return self.sources.get(source, SourceSettings()).enabled
+        chosen = self.sources.get(source)
+        return chosen.enabled if chosen else source not in _OFF_UNTIL_CHOSEN
 
 
 def data_folder(chosen: Path | None = None) -> Path:
@@ -155,6 +167,7 @@ def _default_text() -> str:
         danbolig=Danbolig.terms,
         home=HomeAgent.terms,
         nybolig=Nybolig.terms,
+        edc=Edc.terms,
         estate=Estate.terms,
         maintenance=defaults.maintenance,
         loan=defaults.loan,
