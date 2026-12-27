@@ -42,7 +42,7 @@ No page has a field for it, and none of the 55 texts of the real check mentions 
 - When the text of the listing writes about a loan of the association, the page quotes the sentence. A quote is no amount, so no total changes. Milestone 5 can read the amount from the text.
 - **To confirm:** is a line on the page of the home enough, or should the list also mark apartments whose text names a loan?
 
-We read § 12 through the results of a web search, and not in the full text. **To confirm** before anybody relies on it.
+We read § 12 in the [full text](https://www.retsinformation.dk/eli/lta/2023/1413) on 27 December 2026. It says: "Fællesudgifter til ejerforening indgår i ejerudgiften efter fradrag af forbrugsafhængige udgifter." It also counts the payments on a debt that the buyer takes over outside the price.
 
 ## Cooperative homes
 
