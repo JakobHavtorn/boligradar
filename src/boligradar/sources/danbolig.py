@@ -32,7 +32,14 @@ from boligradar.model import (
 )
 from boligradar.sources.base import PageChanged, SourceError, TermsCheck, WrongPage
 from boligradar.sources.polite import PoliteClient
-from boligradar.sources.values import UNEXPECTED_FORM, energy_label, plain_text, positive
+from boligradar.sources.values import (
+    UNEXPECTED_FORM,
+    danish_number,
+    energy_label,
+    linked_data,
+    plain_text,
+    positive,
+)
 
 SITE = "https://danbolig.dk"
 _SEARCH = "/api/v1/properties/list"
@@ -41,8 +48,11 @@ _HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
 _PARKING = {"Garage": ParkingKind.GARAGE, "Carport": ParkingKind.CARPORT}
 # The end of another agent's case number names its chain. Only endings that we have seen are here.
 _AGENTS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
-# Where another agent's own case number stands in danbolig's.
-_SELLER_CASES = {"home": re.compile(r"(\d{10})\d*hom")}
+# How danbolig writes the case number of a chain, and how the chain itself writes it.
+_SELLER_CASES = {
+    "home": (re.compile(r"(\d{10})\d*hom"), r"\1"),
+    "Nybolig": (re.compile(r"\d{4}(\d{7})(\d{6})nyb"), r"n\2\1"),
+}
 _ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
 _AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
@@ -156,8 +166,8 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
         status=Status.SOLD if _need(home, "isSold", page) else Status.FOR_SALE,
         fields=ListingFields(
             price=positive(Decimal(f"{_need(home, 'price', page):.0f}")),
-            living_area=_number(facts.get("LivingAreaM2")),
-            plot_size=_number(facts.get("GroundAreaM2")),
+            living_area=danish_number(facts.get("LivingAreaM2")),
+            plot_size=danish_number(facts.get("GroundAreaM2")),
             rooms=_whole(facts.get("Rooms")),
             energy_label=energy_label(facts.get("EnergyLabel")),
         ),
@@ -168,15 +178,17 @@ def _seller_listing(agent: str | None, case: str, external_id: str) -> ListingId
     """The listing of the selling agent, when danbolig's case number tells which one it is."""
     if agent == Danbolig.name:
         return ListingId(source=Danbolig.name, external_id=external_id)
-    pattern = _SELLER_CASES.get(agent or "")
-    match = pattern.fullmatch(case) if pattern else None
-    return ListingId(source=agent, external_id=match[1]) if agent and match else None
+    if agent is None or agent not in _SELLER_CASES:
+        return None
+    pattern, own_form = _SELLER_CASES[agent]
+    match = pattern.fullmatch(case)
+    return ListingId(source=agent, external_id=match.expand(own_form)) if match else None
 
 
 def parse_listing(text: str, url: str) -> ListingDetails:
     """The facts on the page of the listing with this link, and the parts of the page that look changed."""
     tree = LexborHTMLParser(text)
-    page = _ListingPage(text, tree, _linked_data(tree))
+    page = _ListingPage(text, tree, linked_data(tree))
     if _case_number(_own_link(page)) != _case_number(url):
         raise WrongPage("danbolig's page shows another home, or is no longer a listing page")
     fields, problems = ListingFields(), []
@@ -218,8 +230,8 @@ def _read_home(page: _ListingPage) -> ListingFields:
     rows = _table(page.tree, "Boligfakta", _LISTING_PAGE)
     facts = dict(rows)
     return ListingFields(
-        living_area=_number(facts.get("Boligareal")),
-        plot_size=_number(facts.get("Grundareal")),
+        living_area=danish_number(facts.get("Boligareal")),
+        plot_size=danish_number(facts.get("Grundareal")),
         rooms=_whole(facts.get("Rum")),
         bathrooms=_whole(facts.get("Bad")),
         toilets=_whole(facts.get("Toilet")),
@@ -233,7 +245,7 @@ def _read_home(page: _ListingPage) -> ListingFields:
 def _read_economy(page: _ListingPage) -> ListingFields:
     economy = _economy(page.tree, page.text, _LISTING_PAGE)
     return ListingFields(
-        price=_number(economy.get("Kontantpris")), owner_cost=_number(economy.get("Ejerudgift"))
+        price=danish_number(economy.get("Kontantpris")), owner_cost=danish_number(economy.get("Ejerudgift"))
     )
 
 
@@ -322,7 +334,7 @@ def _shows_amounts(tree: LexborHTMLParser) -> bool:
 def _covered_parking(rows: list[tuple[str, str]]) -> tuple[CoveredParking, ...] | None:
     """Each garage and carport has a row of its own, so a label can occur more than once."""
     found = [
-        CoveredParking(kind=_PARKING[label], area=_number(value))
+        CoveredParking(kind=_PARKING[label], area=danish_number(value))
         for label, value in rows
         if label in _PARKING and value.lower() != "nej"
     ]
@@ -339,28 +351,8 @@ def _table(tree: LexborHTMLParser, title: str, page: str) -> list[tuple[str, str
     raise PageChanged(page, f'the table "{title}"')
 
 
-def _linked_data(tree: LexborHTMLParser) -> dict[str, dict[str, Any]]:
-    """The first JSON-LD block of each type. A block that we cannot read counts as missing."""
-    found: dict[str, dict[str, Any]] = {}
-    for script in tree.css('script[type="application/ld+json"]'):
-        try:
-            block = _json(script.text(), _LISTING_PAGE)
-        except PageChanged:
-            continue
-        kinds = block.get("@type", [])
-        for kind in [kinds] if isinstance(kinds, str) else kinds:
-            found.setdefault(kind, block)
-    return found
-
-
-def _number(text: str | None) -> Decimal | None:
-    """A Danish number, such as "2.195.000 kr." or "129,5 m²". Zero means that nothing is stated."""
-    match = re.search(r"\d[\d.]*(?:,\d+)?", text or "")
-    return positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
-
-
 def _whole(text: str | None) -> int | None:
-    value = _number(text)
+    value = danish_number(text)
     return int(value) if value is not None else None
 
 

@@ -1,0 +1,176 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from tests.sources.danbolig_pages import entry, results
+from tests.sources.home_pages import sitemap
+from tests.sources.nybolig_pages import CASE, ECONOMY, HOME, LINK, MAP, TEXT, linked, listing_page
+
+from boligradar.model import Address, HomeType, ListingFields, ListingId
+from boligradar.sources.base import WrongPage
+from boligradar.sources.danbolig import parse_search
+from boligradar.sources.nybolig import Nybolig, parse_listing
+
+ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
+VILLAS = "/sitemaps/nybolig/cases-villa.xml"
+TERRACED = "/sitemaps/nybolig/cases-terracedhouse.xml"
+
+
+def read(page, address=ADDRESS):
+    return parse_listing(page, LINK, CASE, address)
+
+
+def renamed(rows, old, new):
+    return {new if label == old else label: value for label, value in rows.items()}
+
+
+class FakeClient:
+    """Answers by path, and remembers what was asked."""
+
+    def __init__(self):
+        self.pages = {VILLAS: sitemap(LINK), TERRACED: sitemap(LINK + "9"), LINK: listing_page()}
+        self.asked = []
+
+    def get(self, path):
+        self.asked.append(path)
+        return self.pages[path]
+
+
+def ref(case="12340000567891234nyb", kind="Villa"):
+    """danbolig's entry for the home that has this case number there."""
+    [home] = parse_search(
+        results(entry(1, propertyId=case, address=ADDRESS.street, isDanbolig=False, type=kind))
+    ).homes
+    return home
+
+
+def test_danbolig_names_the_case_of_nybolig():
+    assert ref().seller_listing == ListingId(source="Nybolig", external_id=CASE)
+    assert ref("567891234nyb").seller_listing is None
+
+
+def test_the_page_gives_the_details():
+    details = read(listing_page())
+    assert details.fields == ListingFields(
+        price=Decimal(2195000),
+        owner_cost=Decimal(2841),
+        living_area=Decimal(129),
+        plot_size=Decimal(1402),
+        rooms=7,
+        floors=2,
+        build_year=1937,
+        energy_label="D",
+        latitude=56.15,
+        longitude=10.2,
+        posted=date(2026, 12, 8),
+    )
+    assert (details.url, details.problems) == (LINK, ())
+    assert details.text == "Hus med have\n\nEt dejligt hus.\nMed garage & have."
+
+
+def test_the_page_does_not_say_whether_the_home_is_sold():
+    assert read(listing_page()).is_sold is None
+
+
+def test_a_garage_in_the_text_or_the_photos_is_not_a_fact():
+    page = listing_page()
+    assert "Garage" in page
+    assert "Carport" in page
+    assert read(page).fields.covered_parking is None
+
+
+@pytest.mark.parametrize(("rooms", "expected"), [(8, 8), (0, None), (None, None)])
+def test_the_data_gives_the_rooms_and_a_zero_is_unknown(rooms, expected):
+    page = listing_page(HOME | {"Stue/V&#230;relser": "0/0"}, data=linked(numberOfRooms=rooms))
+    details = read(page)
+    assert (details.fields.rooms, details.problems) == (expected, ())
+
+
+@pytest.mark.parametrize(
+    ("built", "year"), [("1905/1965", 1905), ("1950", 1950), ("/1965", None), ("0000/1965", None), ("", None)]
+)
+def test_the_year_of_rebuilding_is_never_the_build_year(built, year):
+    details = read(listing_page(HOME | {"Bygget/Ombygget": built}))
+    assert (details.fields.build_year, details.problems) == (year, ())
+
+
+@pytest.mark.parametrize("nothing", ["0", "-", ""])
+def test_an_owner_cost_that_is_not_stated_is_unknown_and_never_zero(nothing):
+    details = read(listing_page(economy=ECONOMY | {"Ejerudgift pr. md.": nothing}))
+    assert (details.fields.owner_cost, details.problems) == (None, ())
+
+
+def test_a_row_that_the_page_leaves_out_is_unknown():
+    home = {label: value for label, value in HOME.items() if label not in ("Plan", "Grundst&#248;rrelse")}
+    details = read(listing_page(home))
+    assert (details.fields.floors, details.fields.plot_size, details.problems) == (None, None, ())
+
+
+@pytest.mark.parametrize(
+    ("page", "part", "unreadable"),
+    [
+        (
+            listing_page(economy=renamed(ECONOMY, "Ejerudgift pr. md.", "Udgift pr. md.")),
+            "Ejerudgift pr. md.",
+            {"owner_cost"},
+        ),
+        (listing_page(renamed(HOME, "Boligareal", "Areal")), "Boligareal", {"living_area"}),
+        (listing_page(HOME | {"Grundst&#248;rrelse": "stor"}), "plot size", {"plot_size"}),
+        (listing_page(HOME | {"Bygget/Ombygget": "før krigen"}), "build year", {"build_year"}),
+        (listing_page(economy={}), "Økonomien i boligen", {"price", "owner_cost"}),
+        (listing_page(data=linked(numberOfRooms="mange")), "rooms", {"rooms"}),
+        (listing_page(data=linked() | {"datePosted": "i går"}), "posted", {"posted"}),
+        (listing_page(place=MAP.replace("map-thumb", "map")), "map", {"latitude", "longitude"}),
+        (listing_page(text=TEXT.replace("wysiwyg", "body")), "text", {"text"}),
+    ],
+)
+def test_a_changed_part_costs_only_its_own_facts(page, part, unreadable):
+    whole, details = read(listing_page()), read(page)
+    [problem] = details.problems
+    assert part in problem.part
+    assert details.unreadable == unreadable
+    for name in ListingFields.model_fields:
+        expected = None if name in unreadable else getattr(whole.fields, name)
+        assert getattr(details.fields, name) == expected
+    assert details.text == (None if "text" in unreadable else whole.text)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "<html><h1>Siden findes ikke</h1></html>",
+        listing_page(link=LINK + "9"),
+        listing_page(link="https://www.nybolig.dk/"),
+        listing_page(data={"@type": "WebPage"}),
+        listing_page(data=linked(address=None)),
+        listing_page(data=linked(address={"streetAddress": "Prøvevej 7B", "postalCode": "8000"})),
+        listing_page(data=linked(address={"streetAddress": "Prøvevej 7A", "postalCode": "8200"})),
+    ],
+)
+def test_a_page_that_does_not_show_this_home_is_rejected(page):
+    with pytest.raises(WrongPage):
+        read(page)
+
+
+def test_only_the_sitemap_of_the_home_type_is_read():
+    client = FakeClient()
+    agent = Nybolig(client)
+    assert agent.read(ref()).fields.owner_cost == Decimal(2841)
+    assert agent.read(ref("12340000999891234nyb")) is None
+    assert client.asked == [VILLAS, LINK]
+    assert agent.read(ref(kind="Rækkehus")) is None
+    assert client.asked == [VILLAS, LINK, TERRACED]
+
+
+@pytest.mark.parametrize("home_type", HomeType)
+def test_each_home_type_has_a_sitemap(home_type):
+    home = ref("12340000999891234nyb").model_copy(update={"home_type": home_type})
+    assert Nybolig(FakeClient()).read(home) is None
+
+
+def test_a_home_of_another_agent_is_never_opened():
+    home = ref().model_copy(update={"seller_listing": ListingId(source="home", external_id="1")})
+    client = FakeClient()
+    with pytest.raises(ValueError, match="its own homes"):
+        Nybolig(client).read(home)
+    assert client.asked == []
