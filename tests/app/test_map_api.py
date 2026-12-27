@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from boligradar.app.api import create_api
 from boligradar.app.border_store import look_up_borders
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders, InventedPostcodes
+from boligradar.app.demo import InventedBorders, InventedKey, InventedPostcodes
 from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
@@ -36,6 +36,7 @@ def open_client(database, tmp_path):
             Collector(database, Sources({})),
             maps,
             InventedPostcodes(),
+            InventedKey(),
             tmp_path / "no-page",
         )
         return TestClient(api, base_url="http://localhost:8765")
