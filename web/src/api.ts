@@ -265,7 +265,8 @@ export interface House extends Home {
   /** Where else the home is for sale. */
   other_listings: {
     source: string;
-    url: string;
+    /** `null` for an index that shows a home of another agent, because it has no page of its own. */
+    url: string | null;
     is_shown: boolean;
     /** The stored home that we combined with this one. The user can take it apart. */
     combined_from: number | null;

@@ -19,14 +19,20 @@ export function ListingSection({ search, house }: { search: number; house: House
       </h2>
       {others.length > 0 && (
         <ul className="listings">
-          {others.map(({ source, url, is_shown: isShown, combined_from: from }) => (
-            <li key={url} className="row">
+          {others.map(({ source, url, is_shown: isShown, combined_from: from }, index) => (
+            <li key={index} className="row">
               <span>
-                Also on{" "}
-                <a href={url} target="_blank" rel="noreferrer">
-                  {sourceName(source)}
-                </a>
-                {!isShown && ", which no longer shows it"}
+                {url === null ? (
+                  `${sourceName(source)} ${isShown ? "shows it too" : "no longer shows it"}`
+                ) : (
+                  <>
+                    Also for sale at{" "}
+                    <a href={url} target="_blank" rel="noreferrer">
+                      {sourceName(source)}
+                    </a>
+                    {!isShown && ", which no longer shows it"}
+                  </>
+                )}
               </span>
               {from !== null && (
                 <button

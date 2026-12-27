@@ -7,6 +7,10 @@ const ungrouped = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2, use
 export const formatNumber = (value: number, unit = "") =>
   (unit === "year" ? ungrouped : grouped).format(value);
 
+/** In the order of the alphabet, for a menu. */
+export const byLabel = <T extends { label: string }>(entries: Iterable<T>): T[] =>
+  [...entries].sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));
+
 /** The unit to show after a number. A year needs none. */
 export const shownUnit = (unit: string) => (unit === "year" ? "" : unit);
 

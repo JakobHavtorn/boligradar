@@ -155,6 +155,27 @@ header nav,
   gap: 6px;
 }
 
+/* A search is a place to go to, so it looks like a tab. To start a new one is an action. */
+header nav button {
+  border-color: transparent;
+  background: none;
+  font-weight: 700;
+}
+
+header nav button:hover {
+  border-color: var(--deep);
+}
+
+header nav button[aria-current="true"] {
+  background: var(--ink);
+  color: var(--land);
+}
+
+header .start {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--deep);
+}
+
 header .last {
   margin-inline-start: auto;
 }
@@ -1393,6 +1414,11 @@ kbd {
 }
 
 @media (max-width: 820px) {
+  header .start {
+    padding-inline-start: 0;
+    border: 0;
+  }
+
   .work {
     grid-template-columns: minmax(0, 1fr);
   }

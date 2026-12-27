@@ -1,4 +1,5 @@
 import type { Field, Search } from "./api";
+import { FieldOptions } from "./FieldOptions";
 
 const SCORES = { score: "Score", best_score: "Best possible score" };
 
@@ -28,11 +29,7 @@ export function SortChoice({ fields, sort, hasScores, onSort }: Props) {
                 {name}
               </option>
             ))}
-          {[...fields.values()].map((field) => (
-            <option key={field.key} value={field.key}>
-              {field.label}
-            </option>
-          ))}
+          <FieldOptions fields={fields.values()} />
         </select>
       </label>
       <button

@@ -1,5 +1,6 @@
 import type { Field, GroupBy, Search } from "./api";
 import { NumberField } from "./editor/NumberField";
+import { FieldOptions } from "./FieldOptions";
 import { leastOf } from "./format";
 import { REGION } from "./groups";
 
@@ -36,11 +37,7 @@ export function GroupChoice({ label, search, fields, groupBy, borders, canBeNone
         >
           {canBeNone && <option value="">Nothing</option>}
           {search.regions.length > 0 && <option value={REGION}>Region</option>}
-          {[...fields.values()].map((one) => (
-            <option key={one.key} value={one.key}>
-              {one.label}
-            </option>
-          ))}
+          <FieldOptions fields={fields.values()} />
         </select>
       </label>
       {groupBy && field?.kind === "number" && (
