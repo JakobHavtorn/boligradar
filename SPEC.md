@@ -74,7 +74,7 @@ regions:                     # one or more, each with a name
   - name: East Jutland
     municipalities: []
     postcodes: []
-    polygons: []             # drawn on the map with the lasso
+    drawing: null            # corners in longitude and latitude. `postcodes` then has all that it touches
 home_types: []               # empty = all
 must: []                     # hard limits
 wishes: []                   # weighted, add to the score
@@ -88,6 +88,7 @@ alerts: []                   # see "Alerts"
 
 - Changed limits, weights or budget re-rank the stored homes at once.
 - A new region needs new collection. It runs in the background, and the page shows its progress.
+- A drawn region keeps the drawing and the postcodes that it touches. The postcodes decide what to collect, and the drawing decides which homes are inside. A home whose place we do not know stays, with the mark "Place".
 - The tool collects at start when the data is more than a day old, and when the user presses a button.
 
 ### Limits and wishes
