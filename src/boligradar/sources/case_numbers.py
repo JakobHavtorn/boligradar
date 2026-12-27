@@ -8,8 +8,11 @@ from boligradar.model import ListingId
 
 # The end of a case number names the chain. Only endings that we have seen are here.
 _CHAINS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
-# Where the chain's own case number stands in it, for the chains whose pages we can read.
-_OWN_NUMBERS = {"home": (re.compile(r"(\d{10})\d*hom"), r"\1")}
+# How the chain itself writes the case number, for the chains whose pages we can read.
+_OWN_NUMBERS = {
+    "home": (re.compile(r"(\d{10})\d*hom"), r"\1"),
+    "Nybolig": (re.compile(r"\d{4}(\d{7})(\d{6})nyb"), r"n\2\1"),
+}
 
 
 def chain_of(case: str) -> str | None:

@@ -5,12 +5,11 @@ The parsers take text and return typed values, without network access.
 
 from __future__ import annotations
 
-import html
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, NamedTuple, Protocol
+from typing import Any, NamedTuple
 
 from boligradar.model import (
     Address,
@@ -43,7 +42,8 @@ from boligradar.sources.home_places import (
 )
 from boligradar.sources.nuxt import Node, page_data
 from boligradar.sources.polite import PoliteClient
-from boligradar.sources.values import UNEXPECTED_FORM, energy_label, plain_text, positive
+from boligradar.sources.sitemap import PageClient, Sitemap
+from boligradar.sources.values import UNEXPECTED_FORM, energy_label, is_same_street, plain_text, positive
 
 SITE = "https://home.dk"
 _SITEMAP = "/sitemaps/case.xml"
@@ -51,7 +51,7 @@ _TOWN_SITEMAPS = "/sitemaps/seo-landing-pages.xml"
 # The name of each home type in the links, and in the data of a result page.
 _CATEGORIES = {HomeType.HOUSE: "villa", HomeType.TERRACED_HOUSE: "raekkehus"}
 _HOME_TYPES = {"Villa": HomeType.HOUSE, "TerracedHouse": HomeType.TERRACED_HOUSE}
-_CASE_LINK = re.compile(rf"<loc>\s*({re.escape(SITE)}/salg/[^<\s]*/sag-(\d+)/?)\s*</loc>")
+_CASE_LINK = re.compile(rf"{re.escape(SITE)}/salg/.*/sag-(\d+)/?")
 # A date before this one is an empty value of the site's own system, which writes the year 1.
 _FIRST_YEAR = 1000
 _FLOOR = re.compile(r"(st|kl|\d{1,2})\b", re.IGNORECASE)
@@ -66,10 +66,6 @@ class ResultPage(NamedTuple):
     homes: list[ListingRef | UnreadableEntry]  # without those that are not for sale, or of another type
 
 
-class Client(Protocol):
-    def get(self, path: str) -> str: ...
-
-
 class HomeAgent:
     name = "home"
     terms = TermsCheck(
@@ -79,9 +75,9 @@ class HomeAgent:
     )
     reader_version = 1
 
-    def __init__(self, client: Client | None = None) -> None:
-        self._client: Client = client or PoliteClient(SITE)
-        self._links: dict[str, str] | SourceError | None = None
+    def __init__(self, client: PageClient | None = None) -> None:
+        self._client: PageClient = client or PoliteClient(SITE)
+        self._sitemap = Sitemap(self._client, _SITEMAP, _CASE_LINK)
         self._towns: dict[str, set[str]] | None = None
         self._checked_categories: set[str] = set()
 
@@ -144,7 +140,7 @@ class HomeAgent:
         """The parts of the links that together cover the area."""
         if area.kind is AreaKind.MUNICIPALITY:
             return [MUNICIPALITY_PATHS[area.code]]
-        towns = towns_by_postcode(self._case_links().values()).get(area.code, set())
+        towns = towns_by_postcode(self._sitemap.links.values()).get(area.code, set())
         paths = {path for town in towns for path in self._town_paths().get(town, ())}
         if not paths:
             raise AreaNotCovered(
@@ -166,27 +162,8 @@ class HomeAgent:
         if ref.seller_listing is None or ref.seller_listing.source != self.name:
             raise ValueError("home has pages for its own homes only")
         case = ref.seller_listing.external_id
-        link = ref.url if ref.own else self._case_links().get(case)
+        link = ref.url if ref.own else self._sitemap.find(case)
         return parse_listing(self._client.get(link), link, case, ref.address) if link else None
-
-    def _case_links(self) -> dict[str, str]:
-        """The links in the sitemap. It is read once, also when that fails."""
-        if self._links is None:
-            try:
-                self._links = parse_sitemap(self._client.get(_SITEMAP))
-            except SourceError as error:
-                self._links = error
-        if isinstance(self._links, SourceError):
-            raise self._links
-        return self._links
-
-
-def parse_sitemap(text: str) -> dict[str, str]:
-    """The link of each case, by case number."""
-    links = {case: html.unescape(link) for link, case in _CASE_LINK.findall(text)}
-    if not links:
-        raise PageChanged("home's sitemap", "a link to a case")
-    return links
 
 
 def parse_results(text: str) -> ResultPage:
@@ -322,11 +299,7 @@ def _is_at(page: Node, address: Address) -> bool:
     names = ("road", "houseNumber", "floor", "door")
     street = " ".join(str(part) for name in names if (part := page.get(f"address.{name}")))
     postcode = str(page.get("address.postalCode"))
-    return (_letters(street), postcode) == (_letters(address.street), address.postcode)
-
-
-def _letters(street: str) -> str:
-    return re.sub(r"[\W_]", "", street.casefold()).replace("aa", "å").replace("é", "e")
+    return postcode == address.postcode and is_same_street(street, address.street)
 
 
 def _number(value: Any) -> Decimal | None:

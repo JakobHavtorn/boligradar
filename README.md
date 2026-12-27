@@ -15,6 +15,13 @@ uv run boligradar serve                      # then open http://localhost:8765
 
 Make a search and add a region. Boligradar then collects its homes from danbolig, slowly, and shows them as they arrive. It collects again when you press "Collect now", and at start when the data is more than a day old.
 
+For a home that the chain home or Nybolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, for example:
+
+```toml
+[sources.Nybolig]
+enabled = false
+```
+
 `uv run boligradar collect --postcode 8000` does the same without the page. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
 
 Your data lives in a folder outside this repository. `serve` prints where. Set `BOLIGRADAR_DATA` or `--data` to move it.

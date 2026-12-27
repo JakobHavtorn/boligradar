@@ -442,7 +442,7 @@ What we saw:
 - **danbolig** has a JSON search with free text, filters, polygon and paging. Its own listing pages add owner cost, build year, energy label, garage and carport area, coordinates, posting date and the full text.
 - **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
 - **home** has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
-- **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, plot size and energy label. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
+- **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
@@ -453,7 +453,7 @@ Finding homes and reading pages are two jobs. A source does one of them, or both
 class ListingIndex(Source, Protocol):       # danbolig
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
 
-class PageReader(Source, Protocol):         # danbolig, home
+class PageReader(Source, Protocol):         # danbolig, home, Nybolig
     reader_version: int
     def read(self, ref: ListingRef) -> ListingDetails | None: ...
 ```
@@ -518,7 +518,7 @@ The same home appears in many sources, so a home has many listings.
 | EDC | Its terms allow personal, non-commercial downloads, but prohibit text and data mining. | Build the adapter and try it. It ships switched off, and each user decides. The possible outcomes are a block or a complaint. |
 | Boligsiden | `robots.txt` on the API host disallows everything, the terms forbid automated collection, and a request met a bot check. | Not built. The indexes above replace it. Boligsiden sells a data feed. |
 | Boliga | The terms require written permission for automated access. | Not built. |
-| Nybolig | `robots.txt` blocks search results with parameters. | Use the `/til-salg` pages and the sitemap. |
+| Nybolig | `robots.txt` blocks search results with parameters. | Read the listing pages, and find them through the sitemaps. |
 
 The legal position on collecting listings is unsettled in Denmark. An appeal court lifted a temporary ban in a rental-listing case in May 2026, but that was not a final ruling. Keep the volume low and the data private.
 
