@@ -441,12 +441,14 @@ So one source gives a wide market view. Milestone 1 uses danbolig alone. Milesto
 What we saw:
 
 - **danbolig** has a JSON search with free text, filters, polygon and paging. Its own listing pages add owner cost, build year, energy label, garage and carport area, coordinates, posting date and the full text.
-- **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
+- **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. We do not use these pages, because danbolig and home already showed all of EDC's own homes in a test of two postcodes.
+- **EDC** also has a sitemap with the postcode, address and case number of each home that it sells itself. The case number has 8 digits, and danbolig and home write it unchanged. Its listing pages hold the facts as data in the scripts: owner cost, build year, year of rebuilding, plot size, floors, energy label, coordinates, days for sale, sold or not, and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport.
 - **home** has a page for each home type and municipality, and for each town, such as `/til-salg/villa/region-midtjylland/horsens-kommune/`. They show homes from all agents, 12 on each page, as JSON. No page takes a postcode. An entry from another agent has `isExternal`, a link through Boligsiden, and the same case number as in danbolig's index. A place without homes of a type answers 404.
 - **home** also has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
 - **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, year of rebuilding, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
+- **LokalBolig** has one sitemap for all home types, with the case number in each link. Its listing pages hold all facts as JSON, also bathrooms, toilets, garage and carport. They state no year of rebuilding. The number in the indexes is its own case number, its office and `lok`: `12-X000345618012lok` is `12-X0003456`. Numbers such as `LL00001231234lok` have the same ending, but are not on LokalBolig's site. For a home in an association, the JSON can have the plot of the whole association. The page's own table then leaves the plot out, and so do we.
 - **Estate** belongs to Nykredit, as Nybolig does, and its site has the same structure. It has the same sitemaps, the same facts and the same form of case number, with the ending `est`. So one parser reads both chains, and each chain states only what differs.
-- **Rebuilt or extended:** home, Nybolig and Estate state one year for both, and danbolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
+- **Rebuilt or extended:** home, Nybolig, Estate and EDC state one year for both, and danbolig and LokalBolig state none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
@@ -457,7 +459,7 @@ Finding homes and reading pages are two jobs. A source does one of them, or both
 class ListingIndex(Source, Protocol):       # danbolig, home
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]: ...
 
-class PageReader(Source, Protocol):         # danbolig, home, Nybolig, Estate
+class PageReader(Source, Protocol):         # danbolig, home, Nybolig, Estate, EDC, LokalBolig
     reader_version: int
     def read(self, ref: ListingRef) -> ListingDetails | None: ...
 ```
@@ -524,7 +526,7 @@ The same home appears in many sources, so a home has many listings.
 
 | Source | Restriction | Decision |
 |---|---|---|
-| EDC | Its terms allow personal, non-commercial downloads, but prohibit text and data mining. | Build the adapter and try it. It ships switched off, and each user decides. The possible outcomes are a block or a complaint. |
+| EDC | Its [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. Read on 27 December 2026. | Read the listing pages of EDC's own homes. The source is on by default, and each user can switch it off. The possible outcomes are a block or a complaint. |
 | Boligsiden | `robots.txt` on the API host disallows everything, the terms forbid automated collection, and a request met a bot check. | Not built. The indexes above replace it. Boligsiden sells a data feed. |
 | Boliga | The terms require written permission for automated access. | Not built. |
 | Nybolig | `robots.txt` blocks search results with parameters. | Read the listing pages, and find them through the sitemaps. |

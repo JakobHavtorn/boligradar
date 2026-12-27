@@ -13,7 +13,7 @@ A person in the household sees the homes on a map, draws a region with the lasso
 - Regions drawn with the lasso
 - Grouping, the compare view, and price per m² against similar homes nearby
 - Apartments
-- EDC and Estate
+- Facts from the pages of EDC and Estate
 
 ## Out of scope
 
@@ -36,7 +36,7 @@ The loan improvements from the acceptance of milestone 1 are also out of scope a
 - **Pages before addresses:** danbolig's case number already names the page at home and Nybolig, so 02 and 03 need no address matching. They also fill the largest gap from milestone 1, the owner cost.
 - **Addresses before the map:** danbolig's result list has no coordinates. In one real collection, 9 of 99 homes had them, and these were danbolig's own.
 - **Addresses before the second index:** without address IDs, one home from two indexes looks like two homes.
-- **EDC and Estate last:** the other indexes already show most of their homes, and EDC ships switched off.
+- **EDC and Estate last:** the two indexes already show most of their homes, so their pages add facts and few homes.
 
 Tickets 03 to 07 are ready. Tickets 08 to 10 are short, because the earlier ones will change them. Fill in the details before you start one, and then set its status to `ready-for-agent`.
 
@@ -53,7 +53,7 @@ flowchart LR
     t6 --> t7["07 Lasso"]
     t6 --> t8["08 Group and compare"]
     t5 --> t9["09 Apartments"]
-    t5 --> t10["10 EDC and Estate"]
+    t5 --> t10["10 EDC's pages"]
     t3 --> t11["11 Acceptance"]
     t7 --> t11
     t8 --> t11

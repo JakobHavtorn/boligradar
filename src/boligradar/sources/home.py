@@ -8,7 +8,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Collection, Iterator
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Any, NamedTuple
 
 from boligradar.model import (
@@ -48,9 +47,11 @@ from boligradar.sources.values import (
     energy_label,
     floor_in,
     is_same_street,
+    json_number,
+    json_whole,
     plain_text,
-    positive,
     street_in,
+    yes_or_no,
 )
 
 SITE = "https://home.dk"
@@ -249,7 +250,7 @@ def _listing_ref(item: Node) -> ListingRef | None:
     case = _entry_id(item)
     if case is None:
         raise PageChanged(_RESULT_PAGE, '"id"')
-    is_own = _yes_or_no(item.get("isExternal")) is False
+    is_own = yes_or_no(item.get("isExternal")) is False
     url = item.get("url") if not is_own else f"{SITE}/{item.get('url').lstrip('/')}"
     if not url.startswith("https://"):
         raise ValueError("not a link")
@@ -263,9 +264,9 @@ def _listing_ref(item: Node) -> ListingRef | None:
         address=address,
         home_type=home_type,
         fields=ListingFields(
-            price=_number(item.get("offer.price.amount")),
-            living_area=_number(item.get("stats.floorArea")),
-            plot_size=_number(item.get("stats.plotArea")),
+            price=json_number(item.get("offer.price.amount")),
+            living_area=json_number(item.get("stats.floorArea")),
+            plot_size=json_number(item.get("stats.plotArea")),
             latitude=_coordinate(item.get("address.latitude")),
             longitude=_coordinate(item.get("address.longitude")),
             floor=floor_in(address.street) if home_type is HomeType.APARTMENT else None,
@@ -305,7 +306,7 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     except (PageChanged, *UNEXPECTED_FORM):
         problems.append(Problem(part="the text", facts=("text",)))
     try:
-        is_sold = _yes_or_no(page.get("isSold"))
+        is_sold = yes_or_no(page.get("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
         problems.append(Problem(part='"isSold"', facts=()))
     return ListingDetails(
@@ -341,26 +342,6 @@ def _street(page: Node) -> str | None:
     return street_in(*(page.get(f"address.{name}") for name in ("full", "postalCode", "city")))
 
 
-def _number(value: Any) -> Decimal | None:
-    """Zero means that nothing is stated. home writes it for a price that it does not have."""
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise TypeError("not a number")
-    return positive(Decimal(str(value)))
-
-
-def _whole(value: Any) -> int | None:
-    number = _number(value)
-    return None if number is None else int(number)
-
-
-def _yes_or_no(value: Any) -> bool | None:
-    if value is None or isinstance(value, bool):
-        return value
-    raise TypeError("not a yes or no")
-
-
 def _date(value: Any) -> date | None:
     if value is None:
         return None
@@ -375,14 +356,14 @@ def _year(page: Node, path: str) -> int | None:
 
 
 def _coordinate(value: Any) -> float | None:
-    number = _number(value)
+    number = json_number(value)
     return None if number is None else float(number)
 
 
 def _covered_parking(page: Node) -> tuple[CoveredParking, ...] | None:
     """The garage can be stated without its area. The page has no such statement about a carport."""
-    has_garage = _yes_or_no(page.get("stats.hasGarage"))
-    garage, carport = _number(page.get("stats.garageArea")), _number(page.get("stats.carportArea"))
+    has_garage = yes_or_no(page.get("stats.hasGarage"))
+    garage, carport = json_number(page.get("stats.garageArea")), json_number(page.get("stats.carportArea"))
     found = []
     if has_garage or garage:
         found.append(CoveredParking(kind=ParkingKind.GARAGE, area=garage))
@@ -399,15 +380,15 @@ def _text(page: Node) -> str | None:
 
 # How to read each listing field. The page does not state the number of toilets.
 _FACTS: dict[str, Callable[[Node], object]] = {
-    "price": lambda page: _number(page.get("offer.cashPrice.amount")),
-    "owner_cost": lambda page: _number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
-    "living_area": lambda page: _number(page.get("stats.floorArea")),
-    "plot_size": lambda page: _number(page.get("stats.plotArea")),
-    "rooms": lambda page: _whole(page.get("stats.rooms")),
-    "bathrooms": lambda page: _whole(page.get("stats.bathrooms")),
-    "floors": lambda page: _whole(page.get("stats.floors")),
+    "price": lambda page: json_number(page.get("offer.cashPrice.amount")),
+    "owner_cost": lambda page: json_number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
+    "living_area": lambda page: json_number(page.get("stats.floorArea")),
+    "plot_size": lambda page: json_number(page.get("stats.plotArea")),
+    "rooms": lambda page: json_whole(page.get("stats.rooms")),
+    "bathrooms": lambda page: json_whole(page.get("stats.bathrooms")),
+    "floors": lambda page: json_whole(page.get("stats.floors")),
     "floor": lambda page: floor_in(_street(page) or ""),
-    "has_lift": lambda page: _yes_or_no(page.get("stats.hasElevator")),
+    "has_lift": lambda page: yes_or_no(page.get("stats.hasElevator")),
     "build_year": lambda page: _year(page, "stats.yearBuilt"),
     "rebuilt_year": lambda page: _year(page, "stats.yearRenovated"),
     "energy_label": lambda page: energy_label(page.get("stats.energyLabel")),

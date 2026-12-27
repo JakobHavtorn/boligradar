@@ -15,18 +15,20 @@ from typing import Any, NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from boligradar.model import Address, HomeType, ListingDetails, ListingFields, ListingRef, Problem
+from boligradar.model import Address, HomeType, ListingDetails, ListingFields, ListingRef
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
+from boligradar.sources.page_facts import read_facts
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
     UNEXPECTED_FORM,
-    danish_number,
     floor_number,
     is_same_street,
     linked_data,
     plain_text,
     positive,
+    stated_number,
+    stated_whole,
     street_in,
 )
 
@@ -137,22 +139,9 @@ class NykreditChain:
         page = _Page.of(text, cls.form)
         if page.case(cls._case_link()) != case or not page.is_at(address):
             raise WrongPage(f"{cls.name}'s page shows another home, or is no longer a listing page")
-        return _details(page, url)
-
-
-def _details(page: _Page, url: str) -> ListingDetails:
-    read: dict[str, Any] = {}
-    changed: dict[str, list[str]] = {}  # the facts that we could not read, by the part of the page
-    for fact, find in _FACTS.items():
-        try:
-            read[fact] = find(page)
-        except PageChanged as error:
-            changed.setdefault(error.missing, []).append(fact)
-        except UNEXPECTED_FORM:
-            changed.setdefault(f"the value for {fact.replace('_', ' ')}", []).append(fact)
-    body = read.pop("text", None)
-    problems = tuple(Problem(part=part, facts=tuple(facts)) for part, facts in changed.items())
-    return ListingDetails(fields=ListingFields(**read), text=body, url=url, problems=problems)
+        read, problems = read_facts(page, _FACTS)
+        body = read.pop("text", None)
+        return ListingDetails(fields=ListingFields(**read), text=body, url=url, problems=problems)
 
 
 class _Page(NamedTuple):
@@ -217,18 +206,6 @@ class _Page(NamedTuple):
         return row.text(strip=True) if row is not None else None
 
 
-def _number(text: str | None) -> Decimal | None:
-    """Zero means that nothing is stated."""
-    if text and not re.search(r"\d", text) and text != "-":
-        raise ValueError("not a number")
-    return danish_number(text)
-
-
-def _whole(text: str | None) -> int | None:
-    number = _number(text)
-    return None if number is None else int(number)
-
-
 def _floor(page: _Page) -> int | None:
     """The row is only on the pages of apartments."""
     return floor_number(page.about_home("Etage", is_optional=True))
@@ -237,7 +214,7 @@ def _floor(page: _Page) -> int | None:
 def _plot_size(page: _Page) -> Decimal | None:
     """The page of an apartment can leave the row out."""
     is_apartment = page.about_home("Etage", is_optional=True) is not None
-    return _number(page.about_home("Grundstørrelse", is_optional=is_apartment))
+    return stated_number(page.about_home("Grundstørrelse", is_optional=is_apartment))
 
 
 def _rooms(page: _Page) -> int | None:
@@ -287,12 +264,12 @@ def _text(page: _Page) -> str | None:
 # How to read each listing field, and the text. The pages do not state bathrooms or toilets, and we have
 # not seen a row for a garage or carport. The text and the photos can name one, but that is not a fact.
 _FACTS: dict[str, Callable[[_Page], object]] = {
-    "price": lambda page: _number(page.cost("Kontantpris")),
-    "owner_cost": lambda page: _number(page.cost("Ejerudgift pr. md.")),
-    "living_area": lambda page: _number(page.about_home("Boligareal")),
+    "price": lambda page: stated_number(page.cost("Kontantpris")),
+    "owner_cost": lambda page: stated_number(page.cost("Ejerudgift pr. md.")),
+    "living_area": lambda page: stated_number(page.about_home("Boligareal")),
     "plot_size": _plot_size,
     "rooms": _rooms,
-    "floors": lambda page: _whole(page.about_home("Plan", is_optional=True)),
+    "floors": lambda page: stated_whole(page.about_home("Plan", is_optional=True)),
     "floor": _floor,
     "build_year": lambda page: _years(page)[0],
     "rebuilt_year": lambda page: _years(page)[1],

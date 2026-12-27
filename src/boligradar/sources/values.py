@@ -27,6 +27,38 @@ def danish_number(text: str | None) -> Decimal | None:
     return positive(Decimal(match[0].replace(".", "").replace(",", "."))) if match else None
 
 
+def json_number(value: Any) -> Decimal | None:
+    """A number in the data of a page. Zero means that nothing is stated."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError("not a number")
+    return positive(Decimal(str(value)))
+
+
+def json_whole(value: Any) -> int | None:
+    number = json_number(value)
+    return None if number is None else int(number)
+
+
+def stated_number(text: str | None) -> Decimal | None:
+    """Like `danish_number`, for a place that has a number or nothing. Another text raises an error."""
+    if text and not re.search(r"\d", text) and text != "-":
+        raise ValueError("not a number")
+    return danish_number(text)
+
+
+def stated_whole(text: str | None) -> int | None:
+    number = stated_number(text)
+    return None if number is None else int(number)
+
+
+def yes_or_no(value: Any) -> bool | None:
+    if value is None or isinstance(value, bool):
+        return value
+    raise TypeError("not a yes or no")
+
+
 def energy_label(text: str | None) -> str | None:
     label = (text or "").strip().upper()
     return label if _ENERGY_LABEL.fullmatch(label) else None
@@ -65,7 +97,15 @@ def street_in(full: str, postcode: str, city: str) -> str | None:
     end = f", {postcode} {' '.join(city.split())}"
     if not text.endswith(end):
         return None
-    first, *rest = text.removesuffix(end).split(", ")
+    return street_without_village(text.removesuffix(end))
+
+
+def street_without_village(text: str) -> str:
+    """The street, floor and door in a text such as "Prøvevej 7, 1. tv, Landsby".
+
+    Other sources leave out the name of the village.
+    """
+    first, *rest = text.split(", ")
     return ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
 
 
