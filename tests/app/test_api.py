@@ -5,6 +5,7 @@ from tests.app.fake_source import AREA, listing
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore, now
+from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
 
@@ -19,7 +20,8 @@ def client(database, tmp_path):
     (page / "assets").mkdir(parents=True)
     (page / "index.html").write_text("<title>Boligradar</title>")
     return TestClient(
-        create_api(database, Settings(), Collector(database, Sources({})), page), base_url=ADDRESS
+        create_api(database, Settings(), Collector(database, Sources({})), MapStore(page / "map"), page),
+        base_url=ADDRESS,
     )
 
 
@@ -44,3 +46,9 @@ def test_every_view_of_the_page_has_an_address(client):
 def test_only_the_own_page_gets_an_answer(client, headers, status):
     assert client.get("/api/searches", headers=headers).status_code == status
     assert client.get("/", headers=headers).status_code == status
+
+
+def test_the_browser_may_only_contact_this_computer(client):
+    policy = client.get("/searches/1").headers["Content-Security-Policy"]
+    assert "default-src 'self'" in policy
+    assert "http" not in policy

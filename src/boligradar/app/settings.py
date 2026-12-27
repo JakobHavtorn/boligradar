@@ -20,6 +20,7 @@ from boligradar.sources.nybolig import Nybolig
 DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
 DATABASE_FILE = "boligradar.sqlite3"
+MAP_FILE = "denmark.pmtiles"
 ADDRESS_KEY_FILE = "dataforsyningen-key"
 
 TEMPLATE = """\

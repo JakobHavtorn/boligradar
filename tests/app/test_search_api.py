@@ -71,3 +71,13 @@ def test_the_catalogue_lists_fields_and_municipalities(client):
     catalogue = client.get("/api/catalogue").json()
     assert {"price", "price_per_m2", "days_on_market"} <= {field["key"] for field in catalogue["fields"]}
     assert catalogue["municipalities"]["751"] == "Aarhus"
+
+
+def test_the_map_gets_every_home_that_fits_also_without_a_point(client, save):
+    save(1, fields=ListingFields(price=Decimal(1), latitude=55.5, longitude=9.5))
+    save(2)
+    reply = client.post("/api/evaluate?rows=1", json={"name": "A"}).json()
+    assert len(reply["rows"]) == 1
+    assert [place["id"] for place in reply["places"]] == reply["order"]
+    points = {place["id"]: place["point"] for place in reply["places"]}
+    assert points == {1: [9.5, 55.5], 2: None}

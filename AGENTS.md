@@ -52,7 +52,7 @@ npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web 
 npm --prefix web run build && npm --prefix web run e2e    # needs Chrome
 ```
 
-One test calls the real address service, for public buildings only. It runs only when you name a file with a key:
+Some tests call the real address service, for public buildings only. They run only when you name a file with a key:
 
 ```bash
 BOLIGRADAR_LIVE_ADDRESS_KEY_FILE=<file> uv run pytest tests/registers -k real_service

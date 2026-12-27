@@ -674,6 +674,7 @@ flowchart TD
     app --> search["search<br>fields, limits, score"]
     app --> costs["costs<br>budget, ownership"]
     app --> registers["registers<br>public data"]
+    app --> basemap["basemap<br>map file"]
     app --> extraction["extraction<br>harness, quote check"]
     app --> travel["travel<br>places, routes"]
     costs --> calc["dk-mortgage-calculator"]
@@ -699,7 +700,10 @@ Three modules could become separate tools: `registers`, the ownership part of `c
 
 A clickable prototype settled the design. It is on the branch `prototype/ui`, in `prototype/index.html`. It is throwaway code: use it as a reference, and do not copy it.
 
-- **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map. The map provider sees which part of the map is open, but never homes, scores or searches. Proposed provider: OpenFreeMap. The state's own vector tiles were not available in December 2026.
+- **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
+  - **The map is local.** The streets come from a file on this computer, and the page draws the letters itself. So the map works offline and needs no map service. A content security policy keeps the page local.
+  - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
+  - The borders of postcodes and municipalities come from Bifrost. They are simplified, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes. Later also two to four homes side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.

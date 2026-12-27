@@ -4,36 +4,43 @@
 
 **Blocked by:** m2-04
 
-**Status:** ready-for-agent
+**Status:** done
 
 The design follows the map view of the prototype on the branch `prototype/ui`. MapLibre draws the map.
 
-**Proposed map source:** [OpenFreeMap](https://openfreemap.org/tos/). It needs no key, and MapLibre adds the credit. It gives no guarantee, and the service can change or stop. The state's own vector tiles were not available on 26 December 2026. Keep the source in one place in the code, so that it can be replaced.
+**Map source:** the first plan was OpenFreeMap. Now the map is a file on this computer, like all other data of the tool: Denmark, cut out of the daily world map of Protomaps. So it works offline and needs no map service.
 
-What leaves the computer: the map provider sees which part of the map is open, as with any web map. It must not see homes, scores or searches.
+The map file:
+
+- [x] The user downloads it with a button on the page, or with `boligradar map download`. The page shows the progress and can stop it
+- [x] An earlier map stays until the new one is complete
+- [x] The page loads everything from this computer. The browser enforces it, and the end-to-end test checks it
 
 The map:
 
-- [ ] Every home that passes the limits and has a point is on the map, with its score as number and colour
-- [ ] A home where much is unknown has a dashed edge, as in the prototype. A home without a score looks different from a home with a low score
-- [ ] The page says how many homes are not on the map, and lists them
-- [ ] The regions of the search are drawn. A region of postcodes or municipalities shows its real border, or the page says that it has none
-- [ ] Homes close together form a group with a count, which opens on a click. It also works when two homes have the same point
-- [ ] The map stays fast with 1,000 homes. The PR gives the measured time
-- [ ] Changing a limit or a weight changes the map at once, without moving it
+- [x] Every home that passes the limits and has a point is on the map, with its score as number and colour
+- [x] A home where much is unknown has a dashed edge, as in the prototype. A home without a score looks different from a home with a low score
+- [x] The page says how many homes are not on the map, and lists them
+- [x] The regions of the search are drawn. A region of postcodes or municipalities shows its real border, or the page says that it has none
+- [x] Homes close together form a group with a count, which opens on a click. It also works when two homes have the same point
+- [x] The map stays fast with 1,000 homes. The PR gives the measured time
+- [x] Changing a limit or a weight changes the map at once, without moving it
 
 With the list:
 
-- [ ] Selecting a home in the list marks it on the map, and the other way round. The map moves only when the home is outside it
-- [ ] The user can switch between map and table, and the choice is remembered
-- [ ] Every home on the map can also be reached in the list by keyboard. The map itself is not a stop for each home
-- [ ] On a narrow screen, map and list stand below each other
+- [x] Selecting a home in the list marks it on the map, and the other way round. The map moves only when the home is outside it
+- [x] The user can switch between map and table, and the choice is remembered
+- [x] Every home on the map can also be reached in the list by keyboard. The map itself is not a stop for each home
+- [x] On a narrow screen, map and list stand below each other
 
 The house page:
 
-- [ ] A small map shows the home. When the address is not found, the page says so instead of showing a wrong place
+- [x] A small map shows the home. When the address is not found, the page says so instead of showing a wrong place
 
 When the map does not load:
 
-- [ ] The homes still stand in the list, and the page says that the map is missing
-- [ ] Tests, the demo and the end-to-end test work without a request to the map provider
+- [x] Without the map file, the homes and regions stand on an empty background, with the button to download it
+- [x] When the browser cannot draw a map, the homes still stand in the list, and the page says so
+- [x] Tests, the demo and the end-to-end test work without a request to the map provider
+
+Measured on 27 December 2026, with 966 invented homes: the map opens in 0.8 seconds, moves at 60 frames per second, and a changed weight has its answer in about 20 ms. On a copy of a real database, every home and every region of the searches was on the map.

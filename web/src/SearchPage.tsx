@@ -1,14 +1,18 @@
+import { useState } from "react";
+
 import { useEvaluation, type Catalogue, type Field, type Search, type Show } from "./api";
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
 import { HomeTable } from "./HomeTable";
+import { MapPanel } from "./map/MapPanel";
 import { useShortcuts } from "./shortcuts";
 import { NewsBar } from "./NewsBar";
-import { ROWS, TOP, type ListPlace } from "./place";
+import { moveTo, ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
 import { sumUp } from "./summary";
 import { useDebounced } from "./useDebounced";
+import { useView } from "./view";
 
 interface Props {
   id: number;
@@ -25,9 +29,11 @@ interface Props {
   onOpen: (home: number) => void;
 }
 
-/** One search: its homes in a table, or the editor with the ranked homes beside it. */
+/** One search: its homes on the map or in a table, or the editor with the ranked homes beside it. */
 export function SearchPage(props: Props) {
   const { search, fields, place, isEditing, onChange, onEdit, onOpen, onPlace } = props;
+  const [view, setView] = useView();
+  const [pointed, setPointed] = useState<number | null>(null);
   const show = isEditing ? "matches" : place.show;
   const showsHidden = show === "hidden";
   const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), place.rows, show);
@@ -35,11 +41,20 @@ export function SearchPage(props: Props) {
     e: () => {
       onEdit(true);
     },
-    ...(isEditing && {
-      Escape: () => {
-        onEdit(false);
-      },
-    }),
+    ...(isEditing
+      ? {
+          Escape: () => {
+            onEdit(false);
+          },
+        }
+      : {
+          m: () => {
+            setView("map");
+          },
+          t: () => {
+            setView("table");
+          },
+        }),
   });
 
   const count = evaluation?.order.length;
@@ -96,46 +111,115 @@ export function SearchPage(props: Props) {
       </div>
     );
   }
-  return (
+  const summary = (
+    <div className="summary">
+      <button
+        onClick={() => {
+          onEdit(true);
+        }}
+      >
+        Edit search
+      </button>
+      {sumUp(search, fields).map((part) => (
+        <span key={part}>{part}</span>
+      ))}
+    </div>
+  );
+  const tools = (
     <>
-      <div className="summary">
-        <button
-          onClick={() => {
-            onEdit(true);
-          }}
-        >
-          Edit search
-        </button>
-        {sumUp(search, fields).map((part) => (
-          <span key={part}>{part}</span>
-        ))}
-      </div>
-      <main>
-        <div className="row tools">
-          {heading}
-          {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
+      <div className="row tools">
+        {heading}
+        {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
+        <span className="row" role="group" aria-label="View">
           <button
-            aria-pressed={showsHidden}
+            aria-pressed={view === "map"}
             onClick={() => {
-              setShow(showsHidden ? "matches" : "hidden");
+              setView("map");
             }}
           >
-            Show what the limits hide
+            Map
           </button>
-        </div>
-        <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
-        {evaluation && (
-          <NewsBar
+          <button
+            aria-pressed={view === "table"}
+            onClick={() => {
+              setView("table");
+            }}
+          >
+            Table
+          </button>
+        </span>
+        <button
+          aria-pressed={showsHidden}
+          onClick={() => {
+            setShow(showsHidden ? "matches" : "hidden");
+          }}
+        >
+          Show what the limits hide
+        </button>
+      </div>
+      <CollectionBar search={search} municipalities={props.catalogue.municipalities} />
+      {evaluation && (
+        <NewsBar
+          search={props.id}
+          evaluation={evaluation}
+          fields={fields}
+          show={show}
+          onShow={setShow}
+          onOpen={onOpen}
+        />
+      )}
+      {error && <p role="alert">{error.message}</p>}
+      {nothing}
+    </>
+  );
+  if (view === "map") {
+    return (
+      <>
+        {summary}
+        <main className="map-first">
+          <MapPanel
             search={props.id}
-            evaluation={evaluation}
-            fields={fields}
-            show={show}
-            onShow={setShow}
+            regions={search.regions}
+            municipalities={props.catalogue.municipalities}
+            places={evaluation?.places}
+            chosen={place.home}
+            pointed={pointed}
+            onChoose={(home) => {
+              onPlace(moveTo(place, home, evaluation?.order.indexOf(home) ?? 0));
+            }}
             onOpen={onOpen}
           />
-        )}
-        {error && <p role="alert">{error.message}</p>}
-        {nothing}
+          <section className="map-side" aria-label="Homes">
+            {tools}
+            <SortChoice
+              fields={fields}
+              sort={search.sort}
+              hasScores={search.wishes.length > 0}
+              onSort={setSort}
+            />
+            {evaluation && (
+              <HomeCards
+                rows={evaluation.rows}
+                fields={fields}
+                onOpen={onOpen}
+                chosen={place.home}
+                onChoose={(home) => {
+                  onPlace({ ...place, home });
+                }}
+                onPoint={setPointed}
+              />
+            )}
+            {more}
+          </section>
+        </main>
+      </>
+    );
+  }
+  return (
+    <>
+      {summary}
+      <main>
+        {tools}
         {evaluation && evaluation.rows.length > 0 && (
           <HomeTable
             rows={evaluation.rows}

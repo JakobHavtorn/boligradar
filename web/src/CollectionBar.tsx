@@ -54,7 +54,7 @@ export function CollectionBar({ search, municipalities }: Props) {
             </p>
           ),
       )}
-      {state.address_problem && !state.is_running && <p role="status">{state.address_problem}</p>}
+      {state.register_problem && !state.is_running && <p role="status">{state.register_problem}</p>}
     </div>
   );
 }

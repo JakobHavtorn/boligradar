@@ -15,6 +15,7 @@ dependencies = [
     "fastapi>=0.115",
     "httpx2>=2.18.2",
     "platformdirs>=4.3",
+    "pmtiles>=3.8",
     "pydantic>=2.10",
     "pyproj>=3.7",
     "rapidfuzz>=3.10",
@@ -50,6 +51,7 @@ mypy_path = "src"
 explicit_package_bases = true
 namespace_packages = true
 plugins = ["pydantic.mypy"]
+untyped_calls_exclude = ["pmtiles"]
 
 [[tool.mypy.overrides]]
 # The calculator has type hints, but does not declare them.
@@ -79,7 +81,7 @@ type = "layers"
 containers = ["boligradar"]
 layers = [
     "app",
-    "sources | search | costs | registers | extraction | travel",
+    "sources | search | costs | registers | basemap | extraction | travel",
     "model",
 ]
 exhaustive = true
