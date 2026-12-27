@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
-import { fakeApi, row, search } from "../test/fakeApi";
+import { fakeApi, region, row, search, SHAPE } from "../test/fakeApi";
 import type { CanvasProps } from "./MapCanvas";
 
 // jsdom cannot draw a map. This one shows what the real one gets, and the end-to-end test draws the real one.
@@ -15,7 +15,12 @@ vi.mock("./MapCanvas", () => ({
     return (
       <div role="region" aria-label={props.label}>
         <output>
-          {JSON.stringify({ chosen: props.chosen, pointed: props.pointed, build: props.build })}
+          {JSON.stringify({
+            chosen: props.chosen,
+            pointed: props.pointed,
+            build: props.build,
+            regions: props.regions.map((one) => one.name),
+          })}
         </output>
         {props.places.map((place) => (
           <button key={place.id} onClick={() => props.onChoose?.(place.id)}>
@@ -23,6 +28,7 @@ vi.mock("./MapCanvas", () => ({
           </button>
         ))}
         <button onClick={() => props.onSameSpot?.([1, 2])}>group</button>
+        {props.onDrawn && <button onClick={() => props.onDrawn?.(SHAPE)}>stroke</button>}
       </div>
     );
   },
@@ -85,7 +91,7 @@ describe("the map of a search", () => {
   });
 
   it("lists the homes and the regions that it cannot show", async () => {
-    fakeApi([search({ regions: [{ name: "A", postcodes: ["9999"], municipalities: [] }] })]);
+    fakeApi([search({ regions: [{ name: "A", postcodes: ["9999"], municipalities: [], drawing: null }] })]);
     const user = show();
     await user.click(await screen.findByText("1 home is not on the map"));
     expect(screen.queryByRole("button", { name: "pin 3" })).toBeNull();
@@ -166,5 +172,107 @@ describe("the map of one home", () => {
     show("/searches/1/homes/1");
     expect(await screen.findByText("We do not know where the home is on a map.")).toBeDefined();
     expect(screen.queryByRole("region", { name: /^Map/ })).toBeNull();
+  });
+});
+
+describe("drawing a region", () => {
+  const panel = () => within(screen.getByRole("group", { name: "Draw a region" }));
+  const draw = async (user: ReturnType<typeof show>) => {
+    await user.click(await screen.findByRole("button", { name: "Draw a region" }));
+    await user.click(await screen.findByRole("button", { name: "stroke" }));
+    return screen.findByRole("textbox", { name: /Name of the region/ });
+  };
+
+  it("says what the drawing means before it stores anything", async () => {
+    const api = fakeApi([search({ regions: [region({ postcodes: ["8700"] })] })]);
+    const user = show();
+    const name = await draw(user);
+    expect(panel().getByText(/2 collected homes are inside.*1 more/)).toBeDefined();
+    expect(panel().getByText(/touches 2 postcodes. We have not collected 8200 yet/)).toBeDefined();
+    expect(api.stored[0]?.search.regions).toHaveLength(1);
+    // Nothing else may cover the map while the user draws.
+    expect(screen.queryByText(/A square counts homes/)).toBeNull();
+    // The map does not take a second stroke now.
+    expect(screen.queryByRole("button", { name: "stroke" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "a");
+    expect(panel().getByText("Another region has this name.")).toBeDefined();
+    await user.clear(name);
+    await user.type(name, "By the sea{Enter}");
+    await waitFor(() => {
+      expect(api.stored[0]?.search.regions).toEqual([
+        region({ postcodes: ["8700"] }),
+        { name: "By the sea", postcodes: ["8000", "8200"], municipalities: [], drawing: SHAPE },
+      ]);
+    });
+    expect(screen.queryByRole("group", { name: "Draw a region" })).toBeNull();
+    // The map shows it at once, although the search is stored a moment later.
+    await waitFor(async () => {
+      expect(await state()).toMatchObject({ regions: ["A", "By the sea"] });
+    });
+  });
+
+  it("stops with Escape at each step", async () => {
+    const api = fakeApi([search()]);
+    const user = show();
+    await map();
+    await user.keyboard("d");
+    await screen.findByRole("button", { name: "stroke" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Draw a region" })).toBeNull();
+    await draw(user);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Draw a region" })).toBeNull();
+    expect(api.stored[0]?.search.regions).toEqual([]);
+  });
+
+  it("gives the reason for a drawing that cannot be used, and a new chance", async () => {
+    const api = fakeApi([search()]);
+    api.drawings.refusal = "The line crosses itself.";
+    const user = show();
+    await user.click(await screen.findByRole("button", { name: "Draw a region" }));
+    await user.click(await screen.findByRole("button", { name: "stroke" }));
+    expect(await panel().findByText("The line crosses itself.")).toBeDefined();
+    api.drawings.refusal = null;
+    await user.click(panel().getByRole("button", { name: "Draw again" }));
+    await user.click(await screen.findByRole("button", { name: "stroke" }));
+    expect(await panel().findByRole("button", { name: "Save and collect" })).toBeDefined();
+  });
+
+  it("asks for a clear yes when a drawing brings many requests", async () => {
+    const api = fakeApi([search()]);
+    const codes = Array.from({ length: 11 }, (_, index) => String(8000 + index));
+    api.drawings.answer = { ...api.drawings.answer, postcodes: codes, new_postcodes: codes };
+    const user = show();
+    await draw(user);
+    expect(panel().getByText(/Collecting 11 postcodes takes long/)).toBeDefined();
+    expect(panel().getByRole("button", { name: "Collect all 11 and save" })).toBeDefined();
+  });
+
+  it("explains why it needs a key", async () => {
+    fakeApi([search()]).drawings.problem = "This needs a key.";
+    const user = show();
+    await user.click(await screen.findByRole("button", { name: "Draw a region" }));
+    expect(await panel().findByText("This needs a key.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "stroke" })).toBeNull();
+    await user.click(panel().getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("group", { name: "Draw a region" })).toBeNull();
+  });
+
+  it("draws a region again from the editor, and comes back to it", async () => {
+    const drawn = region({ name: "Old", postcodes: ["8700"], drawing: SHAPE.toReversed() });
+    const api = fakeApi([search({ regions: [drawn, region({ name: "Other", postcodes: ["8700"] })] })]);
+    const user = show("/searches/1/edit");
+    const box = within(await screen.findByRole("group", { name: "Region Old" }));
+    expect(box.queryByRole("textbox", { name: "Postcodes" })).toBeNull();
+    await user.click(box.getByRole("button", { name: "Draw again" }));
+    await user.click(await screen.findByRole("button", { name: "stroke" }));
+    await user.click(await screen.findByRole("button", { name: "Save and collect" }));
+    expect(await screen.findByRole("group", { name: "Region Old" })).toBeDefined();
+    await waitFor(() => {
+      const [first, second] = api.stored[0]?.search.regions ?? [];
+      expect(first).toEqual({ ...drawn, postcodes: ["8000", "8200"], drawing: SHAPE });
+      expect(second?.name).toBe("Other");
+    });
   });
 });

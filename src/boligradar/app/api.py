@@ -16,6 +16,7 @@ from boligradar.app.border_store import BorderStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.database import Database
+from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_store import HomeStore
 from boligradar.app.map_api import map_routes
@@ -62,6 +63,7 @@ def create_api(
     settings: Settings,
     collector: Collector,
     maps: MapStore,
+    postcodes: Postcodes,
     page_folder: Path = PAGE_FOLDER,
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
@@ -94,7 +96,8 @@ def create_api(
     )
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
-    api.include_router(map_routes(searches, BorderStore(database), maps))
+    api.include_router(drawing_routes(postcodes, homes, collector))
+    api.include_router(map_routes(BorderStore(database), maps))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

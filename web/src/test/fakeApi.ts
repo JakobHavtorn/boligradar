@@ -1,8 +1,9 @@
 import type { Collection, RegionCoverage } from "../collection";
 import type { MapState } from "../map/api";
+import type { CheckedDrawing } from "../map/drawing";
 import { vi } from "vitest";
 
-import type { House, Catalogue, Evaluation, Field, Row, Search, StoredSearch, Notes } from "../api";
+import type { House, Catalogue, Evaluation, Field, Region, Row, Search, StoredSearch, Notes } from "../api";
 
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
   key,
@@ -50,6 +51,20 @@ export const CATALOGUE: Catalogue = {
     tax_deduction: "couple",
   },
 };
+
+export const SHAPE: [number, number][] = [
+  [10, 56],
+  [10.1, 56],
+  [10.1, 56.1],
+];
+
+export const region = (changes: Partial<Region> = {}): Region => ({
+  name: "A",
+  postcodes: [],
+  municipalities: [],
+  drawing: null,
+  ...changes,
+});
 
 export const search = (changes: Partial<Search> = {}): Search => ({
   name: "Test search",
@@ -157,6 +172,17 @@ export function fakeApi(
   const coverage: RegionCoverage[] = [];
   /** The homes that the user took apart, and those that the user allowed again. */
   const apart: string[] = [];
+  const drawings = {
+    problem: null as string | null,
+    refusal: null as string | null,
+    answer: {
+      drawing: SHAPE,
+      postcodes: ["8000", "8200"],
+      new_postcodes: ["8200"],
+      homes: 2,
+      unplaced: 1,
+    } as CheckedDrawing,
+  };
   const mapFile: MapState = { installed: null, download: null, problem: null };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
@@ -181,20 +207,22 @@ export function fakeApi(
       const home = rows.find((one) => one.id === id);
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
+    if (path === "/api/drawings") {
+      if (method === "GET") return [200, { problem: drawings.problem }];
+      return drawings.refusal ? [422, { detail: drawings.refusal }] : [200, drawings.answer];
+    }
     if (path.startsWith("/api/map")) {
       if (method === "POST") mapFile.download = { done: 100_000_000, total: 600_000_000 };
       if (method === "DELETE") mapFile.download = null;
       return [200, mapFile];
     }
-    if (path.endsWith("/regions")) {
-      const { regions = [] } = stored[Number(path.split("/")[3]) - 1]?.search ?? {};
-      return [
-        200,
-        {
-          credit: "Border credit",
-          regions: regions.map(({ name, postcodes }) => ({ name, borders: [], missing: postcodes })),
-        },
-      ];
+    if (path === "/api/regions") {
+      const regions = (body as unknown as Region[]).map(({ name, postcodes, drawing }) => ({
+        name,
+        borders: drawing ? [[drawing]] : [],
+        missing: drawing ? [] : postcodes,
+      }));
+      return [200, { credit: "Border credit", regions }];
     }
     if (path === "/api/collection") {
       if (method === "POST") collection.is_running = true;
@@ -224,7 +252,7 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, collection, coverage, apart, mapFile, asked: () => asked };
+  return { stored, evaluated, collection, coverage, apart, mapFile, drawings, asked: () => asked };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {

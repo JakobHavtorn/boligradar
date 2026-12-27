@@ -142,9 +142,13 @@ class Collector:
         The page calls this after every change of a search. So an area that failed waits for the user, and so
         do all areas of a source that failed.
         """
+        self._add(self.untried(areas))
+
+    def untried(self, areas: Iterable[Area]) -> list[Area]:
+        """The areas that `collect_new` would collect."""
         results = self._runs.results()
         usable = [name for name in self._sources.indexes if name not in self._stopped]
-        self._add(area for area in areas if any((name, area) not in results for name in usable))
+        return [area for area in areas if any((name, area) not in results for name in usable)]
 
     def wait(self, seconds: float) -> None:
         """Wait until all work is done. For tests."""

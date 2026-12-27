@@ -9,9 +9,9 @@ from pydantic import BaseModel
 
 from boligradar.app.border_store import BorderStore
 from boligradar.app.map_store import MapStore
-from boligradar.app.search_store import SearchStore
 from boligradar.model import Border
 from boligradar.registers.borders import BorderRegister
+from boligradar.search.search import Region
 
 
 class InstalledView(BaseModel):
@@ -44,7 +44,7 @@ class RegionsView(BaseModel):
     credit: str
 
 
-def map_routes(searches: SearchStore, borders: BorderStore, maps: MapStore) -> APIRouter:
+def map_routes(borders: BorderStore, maps: MapStore) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
     @routes.get("/map")
@@ -80,14 +80,15 @@ def map_routes(searches: SearchStore, borders: BorderStore, maps: MapStore) -> A
         packed = {"Content-Encoding": "gzip"}
         return Response(tile, media_type="application/vnd.mapbox-vector-tile", headers=kept | packed)
 
-    @routes.get("/searches/{search_id}/regions")
-    def get_regions(search_id: int) -> RegionsView:
-        search = searches.get(search_id)
-        if search is None:
-            raise HTTPException(404, "There is no such search.")
+    @routes.post("/regions")
+    def show_regions(asked: list[Region]) -> RegionsView:
+        """The borders of regions that the user may still be editing, without storing them."""
         known = borders.all()
         regions = []
-        for region in search.regions:
+        for region in asked:
+            if shape := region.drawing:
+                regions.append(RegionView(name=region.name, borders=(((*shape, shape[0]),),), missing=[]))
+                continue
             areas = sorted(region.areas, key=str)
             regions.append(
                 RegionView(

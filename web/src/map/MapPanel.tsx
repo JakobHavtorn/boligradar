@@ -2,9 +2,12 @@ import { useState } from "react";
 
 import type { Place, Region } from "../api";
 import { useMapFile, useRegions } from "./api";
+import { drawnBorders, useDrawingCheck, useDrawingProblem } from "./drawing";
+import { DrawingPanel } from "./DrawingPanel";
 import { LazyMap } from "./LazyMap";
 import { MapFileBar } from "./MapFileBar";
 import { isPlaced } from "./pins";
+import { freeName, isNameFree } from "../regions";
 
 const ADDRESS_CREDIT = "Adressedata: Klimadatastyrelsen, CC BY 4.0";
 
@@ -19,18 +22,35 @@ interface Props {
   pointed: number | null;
   onChoose: (home: number) => void;
   onOpen: (home: number) => void;
+  /** What the user draws: a new region, or the shape of the region at this place. `null` when they do not. */
+  drawing: { at: number | null } | null;
+  onDraw: () => void;
+  /** The drawing has ended, with a region or without one. */
+  onDrawn: (region: Region | null) => void;
 }
 
 /** The map of a search, with what the map itself cannot show. */
 export function MapPanel(props: Props) {
   const { search, regions, municipalities, places, chosen, pointed, onChoose, onOpen } = props;
+  const { drawing, onDraw, onDrawn } = props;
+  const drawingProblem = useDrawingProblem(drawing !== null);
+  const check = useDrawingCheck();
+  const canDraw = drawingProblem.data?.problem === null;
+  const endDrawing = (region: Region | null) => {
+    check.reset();
+    onDrawn(region);
+  };
   const file = useMapFile();
-  const { data: borders, error } = useRegions(search, regions);
+  const { data: borders, error } = useRegions(regions);
   const [sameSpot, setSameSpot] = useState<number[]>([]);
   // The map starts where the regions are, so it waits for them.
   const hasBorders = borders !== undefined || error !== null;
   const isReady = places !== undefined && file.state !== undefined && hasBorders;
   const elsewhere = places?.filter((place) => !isPlaced(place)) ?? [];
+  const shownRegions = (borders?.regions ?? []).filter((_, index) => index !== drawing?.at);
+  const shape = check.data?.drawing ?? check.variables;
+  if (drawing && shape) shownRegions.push(drawnBorders(shape));
+  const redrawn = drawing?.at == null ? undefined : regions[drawing.at];
   const missing = borders?.regions.flatMap((region) => region.missing) ?? [];
   const here = places?.filter((place) => sameSpot.includes(place.id)) ?? [];
   const link = (place: Place, onClick: (id: number) => void) => (
@@ -51,7 +71,7 @@ export function MapPanel(props: Props) {
         <LazyMap
           label="Map of the homes"
           places={places.filter(isPlaced)}
-          regions={borders?.regions ?? []}
+          regions={shownRegions}
           chosen={chosen}
           pointed={pointed}
           build={file.state?.installed?.build ?? null}
@@ -62,9 +82,30 @@ export function MapPanel(props: Props) {
             onChoose(home);
           }}
           onSameSpot={setSameSpot}
+          onDrawn={drawing && canDraw && check.isIdle ? check.mutate : undefined}
         />
       )}
-      {here.length > 0 && (
+      {drawing ? (
+        <DrawingPanel
+          problem={
+            drawingProblem.data?.problem ?? drawingProblem.error?.message ?? check.error?.message ?? null
+          }
+          isChecking={check.isPending}
+          checked={check.data}
+          name={redrawn?.name ?? freeName(regions)}
+          isNameFree={(name) => isNameFree(regions, name, drawing.at)}
+          onAgain={canDraw ? check.reset : undefined}
+          onSave={endDrawing}
+          onCancel={() => {
+            endDrawing(null);
+          }}
+        />
+      ) : (
+        <button className="draw-button" onClick={onDraw}>
+          Draw a region
+        </button>
+      )}
+      {!drawing && here.length > 0 && (
         <div className="map-note same-spot" role="group" aria-label="Homes on the same spot">
           <div className="row spread">
             <b>{here.length} homes on the same spot</b>
@@ -79,29 +120,31 @@ export function MapPanel(props: Props) {
           <ul>{here.map((place) => link(place, onChoose))}</ul>
         </div>
       )}
-      <div className="map-note map-corner">
-        <MapFileBar file={file} />
-        <small>
-          {places?.some((place) => place.score) &&
-            "The number in a circle is the score. A dashed edge means that much is unknown. "}
-          A square counts homes that stand close together.
-        </small>
-        {elsewhere.length > 0 && (
-          <details>
-            <summary>
-              {elsewhere.length} {elsewhere.length === 1 ? "home is" : "homes are"} not on the map
-            </summary>
-            <p>We do not know where {elsewhere.length === 1 ? "it is" : "they are"}.</p>
-            <ul>{elsewhere.map((place) => link(place, onOpen))}</ul>
-          </details>
-        )}
-        {missing.length > 0 && (
-          <p role="status">
-            No border to show for {missing.map((code) => municipalities[code] ?? code).join(", ")}.
-          </p>
-        )}
-        {error && <p role="alert">{error.message}</p>}
-      </div>
+      {!drawing && (
+        <div className="map-note map-corner">
+          <MapFileBar file={file} />
+          <small>
+            {places?.some((place) => place.score) &&
+              "The number in a circle is the score. A dashed edge means that much is unknown. "}
+            A square counts homes that stand close together.
+          </small>
+          {elsewhere.length > 0 && (
+            <details>
+              <summary>
+                {elsewhere.length} {elsewhere.length === 1 ? "home is" : "homes are"} not on the map
+              </summary>
+              <p>We do not know where {elsewhere.length === 1 ? "it is" : "they are"}.</p>
+              <ul>{elsewhere.map((place) => link(place, onOpen))}</ul>
+            </details>
+          )}
+          {missing.length > 0 && (
+            <p role="status">
+              No border to show for {missing.map((code) => municipalities[code] ?? code).join(", ")}.
+            </p>
+          )}
+          {error && <p role="alert">{error.message}</p>}
+        </div>
+      )}
     </section>
   );
 }

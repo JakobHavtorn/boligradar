@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
 import { HOME_TYPE_NAMES } from "../format";
+import { freeName, isNameFree } from "../regions";
 import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
 import { downloadSearch } from "./download";
@@ -20,10 +21,12 @@ interface Props {
   onCopy: () => void;
   onDelete: () => void;
   onDone: () => void;
+  /** Go to the map to draw a new region, or the shape of the region at this place. */
+  onDraw: (at: number | null) => void;
 }
 
 export function SearchEditor(props: Props) {
-  const { search, fields, catalogue, evaluation, onChange, onCopy, onDelete, onDone } = props;
+  const { search, fields, catalogue, evaluation, onChange, onCopy, onDelete, onDone, onDraw } = props;
   const editor = useRef<HTMLElement>(null);
   const focusNext = useRef<string | null>(null);
 
@@ -98,17 +101,26 @@ export function SearchEditor(props: Props) {
             : "Without a region, every collected home counts."
         }
         action={
-          <button
-            onClick={() => {
-              focusNext.current = ".regions .box";
-              setRegions([
-                ...search.regions,
-                { name: freeRegionName(search), postcodes: [], municipalities: [] },
-              ]);
-            }}
-          >
-            Add a region
-          </button>
+          <span className="row">
+            <button
+              onClick={() => {
+                onDraw(null);
+              }}
+            >
+              Draw a region
+            </button>
+            <button
+              onClick={() => {
+                focusNext.current = ".regions .box";
+                setRegions([
+                  ...search.regions,
+                  { name: freeName(search.regions), postcodes: [], municipalities: [], drawing: null },
+                ]);
+              }}
+            >
+              Add a region
+            </button>
+          </span>
         }
       >
         <div className="boxes regions">
@@ -118,11 +130,10 @@ export function SearchEditor(props: Props) {
               region={region}
               municipalities={catalogue.municipalities}
               homes={evaluation?.regions[index]}
-              isNameFree={(name) =>
-                search.regions.every(
-                  (one, at) => at === index || one.name.toLowerCase() !== name.toLowerCase(),
-                )
-              }
+              isNameFree={(name) => isNameFree(search.regions, name, index)}
+              onDraw={() => {
+                onDraw(index);
+              }}
               onChange={(changed) => {
                 setRegions(search.regions.with(index, changed));
               }}
@@ -207,11 +218,4 @@ function newLimit(field: Field): Limit {
   const wanted = field.group === "costs" ? "<=" : ">=";
   const op = field.kind === "number" ? wanted : (field.operators[0] ?? "=");
   return { field: field.key, op, value: null, if_unknown: "flag" };
-}
-
-function freeRegionName(search: Search): string {
-  const taken = new Set(search.regions.map((region) => region.name));
-  let number = search.regions.length + 1;
-  while (taken.has(`Region ${number}`)) number += 1;
-  return `Region ${number}`;
 }

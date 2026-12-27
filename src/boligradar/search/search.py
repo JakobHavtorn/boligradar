@@ -11,6 +11,7 @@ from pydantic import Field as Constrained
 from pydantic import StrictBool, model_validator
 
 from boligradar.model import Area, AreaKind, Budget, Frozen, Home, HomeType, IfUnknown, Number
+from boligradar.search.drawing import MOST_CORNERS, Shape, crosses_itself, is_inside
 from boligradar.search.fields import Field, Group, Kind
 from boligradar.search.municipalities import MUNICIPALITIES
 
@@ -31,11 +32,25 @@ OPERATORS = {
 
 
 class Region(Frozen):
-    """A named part of the country. A home is inside when one of its postcodes or municipalities fits."""
+    """A named part of the country.
+
+    A home is inside when one of its postcodes or municipalities fits. With a drawing, the postcodes only say
+    what to collect, and the drawing decides which homes are inside.
+    """
 
     name: str
     postcodes: tuple[Annotated[str, Constrained(pattern=r"^\d{4}$")], ...] = ()
     municipalities: tuple[str, ...] = ()  # official codes
+    drawing: Shape | None = None  # what the user drew on the map. It touches all of `postcodes`.
+
+    @model_validator(mode="after")
+    def drawing_has_postcodes(self) -> Region:
+        if self.drawing is not None:
+            if not 3 <= len(self.drawing) <= MOST_CORNERS:
+                raise ValueError(f"a drawing has 3 to {MOST_CORNERS} corners")
+            if not self.postcodes or self.municipalities:
+                raise ValueError("a drawn region has the postcodes that it touches, and no municipalities")
+        return self
 
     @property
     def areas(self) -> frozenset[Area]:
@@ -44,7 +59,12 @@ class Region(Frozen):
             + [Area(kind=AreaKind.MUNICIPALITY, code=code) for code in self.municipalities]
         )
 
-    def contains(self, home: Home) -> bool:
+    def contains(self, home: Home) -> bool | None:
+        """None when the region is drawn, and we do not know where in its postcodes the home is."""
+        if self.drawing is not None:
+            if position := home.position:
+                return is_inside(self.drawing, (position.longitude, position.latitude))
+            return None if home.address.postcode in self.postcodes else False
         return home.address.postcode in self.postcodes or not self.areas.isdisjoint(home.areas)
 
 
@@ -144,6 +164,8 @@ def problems(search: Search, fields: Mapping[str, Field]) -> list[str]:
             for code in region.municipalities
             if code not in MUNICIPALITIES
         ]
+        if region.drawing and crosses_itself(region.drawing):
+            found.append(f"the drawing of {region.name} crosses itself")
     for limit in search.must:
         found += _limit_problems(limit, fields)
     for wish in search.wishes:

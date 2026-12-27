@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { useEvaluation, type Catalogue, type Field, type Search, type Show } from "./api";
+import { useEvaluation, type Catalogue, type Field, type Region, type Search, type Show } from "./api";
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
@@ -34,20 +34,48 @@ export function SearchPage(props: Props) {
   const { search, fields, place, isEditing, onChange, onEdit, onOpen, onPlace } = props;
   const [view, setView] = useView();
   const [pointed, setPointed] = useState<number | null>(null);
+  const [drawing, setDrawing] = useState<{ at: number | null } | null>(null);
+  // Where the editor was when the user left it to draw. It comes back to the same place.
+  const editorPlace = useRef<number | null>(null);
+  useEffect(() => {
+    if (!isEditing || editorPlace.current === null) return;
+    window.scrollTo(0, editorPlace.current);
+    editorPlace.current = null;
+  }, [isEditing]);
+  const startDrawing = (at: number | null) => {
+    if (isEditing) {
+      editorPlace.current = window.scrollY;
+      onEdit(false);
+    }
+    setDrawing({ at });
+  };
+  const endDrawing = (region: Region | null) => {
+    setDrawing(null);
+    if (region) {
+      const at = drawing?.at ?? search.regions.length;
+      onChange({ ...search, regions: search.regions.toSpliced(at, 1, region) });
+    }
+    if (editorPlace.current !== null) onEdit(true);
+  };
   const show = isEditing ? "matches" : place.show;
   const showsHidden = show === "hidden";
   const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), place.rows, show);
   useShortcuts({
-    e: () => {
-      onEdit(true);
-    },
+    ...(!drawing && {
+      e: () => {
+        onEdit(true);
+      },
+      d: () => {
+        startDrawing(null);
+      },
+    }),
     ...(isEditing
       ? {
           Escape: () => {
             onEdit(false);
           },
         }
-      : {
+      : !drawing && {
           m: () => {
             setView("map");
           },
@@ -93,7 +121,7 @@ export function SearchPage(props: Props) {
   if (isEditing) {
     return (
       <div className="work">
-        <SearchEditor {...props} evaluation={evaluation} onDone={() => onEdit(false)} />
+        <SearchEditor {...props} evaluation={evaluation} onDone={() => onEdit(false)} onDraw={startDrawing} />
         <section className="live" aria-label="Homes">
           {heading}
           <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
@@ -172,7 +200,7 @@ export function SearchPage(props: Props) {
       {nothing}
     </>
   );
-  if (view === "map") {
+  if (view === "map" || drawing) {
     return (
       <>
         {summary}
@@ -188,6 +216,11 @@ export function SearchPage(props: Props) {
               onPlace(moveTo(place, home, evaluation?.order.indexOf(home) ?? 0));
             }}
             onOpen={onOpen}
+            drawing={drawing}
+            onDraw={() => {
+              startDrawing(null);
+            }}
+            onDrawn={endDrawing}
           />
           <section className="map-side" aria-label="Homes">
             {tools}

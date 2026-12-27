@@ -64,6 +64,7 @@ export function useCollection() {
   useEffect(() => {
     void client.invalidateQueries({ queryKey: ["evaluation"] });
     void client.invalidateQueries({ queryKey: ["house"] });
+    void client.invalidateQueries({ queryKey: ["regions"] });
   }, [client, step]);
 
   const start = useMutation({

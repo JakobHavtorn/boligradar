@@ -49,7 +49,7 @@ def look_up_borders(register: Borders, database: Database, clock: Callable[[], d
     """Look up the areas of all searches that need it. Returns why some have to wait for the next time."""
     at, store = clock(), BorderStore(database)
     known = store.answered_since(at - _ASK_AGAIN_AFTER)
-    waiting = [area for area in SearchStore(database).areas() if area not in known]
+    waiting = [area for area in SearchStore(database).bordered_areas() if area not in known]
     problem = None
     for area, answer in zip(waiting, register.lookup(waiting), strict=True):
         if isinstance(answer, Unavailable):
