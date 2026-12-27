@@ -123,6 +123,16 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("region", { name: /^Map with / })).toHaveAttribute("data-ready", "true");
   });
 
+  await test.step("a home that two indexes show is one home, until the user takes it apart", async () => {
+    const found = await combinedHome(page);
+    await page.goto(found.path);
+    const listings = page.getByRole("region", { name: "Listings of this home" });
+    await expect(listings.getByText(/^Also on /).first()).toBeVisible();
+    await listings.getByRole("button", { name: "Not the same home" }).first().press("Enter");
+    await expect(listings.getByText(/^You keep this home apart from /)).toBeVisible();
+    expect(await homesOnMarket(page)).toBe(found.homes + 1);
+  });
+
   await test.step("groups stand beside each other, and their homes can be picked", async () => {
     await page.keyboard.press("Escape");
     await expect(readyMap(page)).toBeVisible();
@@ -226,6 +236,36 @@ test("two different searches, from the first region to the news of a later run",
 const live = (page: Page) => page.getByRole("region", { name: "Homes" });
 
 const readyMap = (page: Page) => page.locator('.map-canvas[data-ready="true"]');
+
+/** The page of a home for which the tool combined the listings of both invented sources. */
+const combinedHome = async (page: Page) => {
+  const { search, homes } = await evaluated(page);
+  const home = await page.evaluate(
+    async ([id, all]) => {
+      for (const one of all) {
+        const house = await (await fetch(`/api/searches/${id}/homes/${one}`)).json();
+        if (house.other_listings.some((listing: { combined_from: number | null }) => listing.combined_from)) {
+          return one;
+        }
+      }
+      throw new Error("no home has listings of two sources");
+    },
+    [search, homes] as const,
+  );
+  return { path: `/searches/${search}/homes/${home}`, homes: homes.length };
+};
+
+const homesOnMarket = async (page: Page) => (await evaluated(page)).homes.length;
+
+/** The first search, with all homes in it. */
+const evaluated = (page: Page) =>
+  page.evaluate(async () => {
+    const [first] = await (await fetch("/api/searches")).json();
+    const body = JSON.stringify({ ...first.search, must: [], budget: {} });
+    const headers = { "Content-Type": "application/json" };
+    const answer = await fetch("/api/evaluate?rows=0", { method: "POST", headers, body });
+    return { search: first.id as number, homes: (await answer.json()).order as number[] };
+  });
 
 /** Draws a circle around the middle of the map, with one stroke of the mouse. */
 async function draw(page: Page) {
