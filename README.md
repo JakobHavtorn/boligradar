@@ -29,7 +29,19 @@ Boligradar finds each home in the official address register, to know where it is
 
 A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so.
 
-The register gets the addresses of the homes, and nothing about your searches.
+The same key gives the borders of your regions for the map. The service gets the addresses of the homes, and the postcodes and municipalities of your searches. It gets no budget, limit or score.
+
+## Map
+
+The map of Denmark is one file of about 625 MB on your own computer. Press "Download the map" on the page, or run:
+
+```bash
+uv run boligradar map download
+```
+
+The page gets the streets from that file, and it never contacts another computer. So nobody can see where you look. [Protomaps](https://protomaps.com), which provides the map, only sees that you download Denmark. Download it again when you want newer streets.
+
+Without the file, the homes and the regions still show, on an empty background.
 
 ## Documents
 

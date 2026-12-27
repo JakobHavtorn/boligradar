@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -8,6 +10,7 @@ from boligradar.registers.base import NotFound, Unavailable
 from boligradar.registers.bifrost import Bifrost
 from boligradar.registers.borders import BorderRegister
 
+LIVE_KEY_FILE = "BOLIGRADAR_LIVE_ADDRESS_KEY_FILE"
 TOWN = Area(kind=AreaKind.POSTCODE, code="8000")
 MUNICIPALITY = Area(kind=AreaKind.MUNICIPALITY, code="751")
 RING = [[500000, 6206000], [501000, 6206000], [501000, 6207000], [500000, 6206000]]
@@ -58,3 +61,19 @@ def test_after_a_fault_the_rest_waits(reply):
     answers, asked = ask([TOWN, MUNICIPALITY], reply)
     assert all(isinstance(answer, Unavailable) for answer in answers)
     assert len(asked) == 1
+
+
+@pytest.mark.skipif(LIVE_KEY_FILE not in os.environ, reason=f"set {LIVE_KEY_FILE} to call the real service")
+def test_the_real_service_still_has_the_borders():
+    key = Path(os.environ[LIVE_KEY_FILE]).expanduser().read_text().strip()
+    town, municipality, missing = BorderRegister(Bifrost(lambda: key)).lookup(
+        [TOWN, MUNICIPALITY, Area(kind=AreaKind.POSTCODE, code="0001")]
+    )
+    for border in (town.value, municipality.value):
+        longitudes, latitudes = zip(
+            *(point for rings in border for ring in rings for point in ring), strict=True
+        )
+        # The city hall of Aarhus is inside the outer edges.
+        assert min(longitudes) < 10.203 < max(longitudes)
+        assert min(latitudes) < 56.152 < max(latitudes)
+    assert missing == NotFound()
