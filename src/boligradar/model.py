@@ -126,6 +126,8 @@ class ListingFields(Frozen):
     toilets: int | None = None
     floors: int | None = None
     build_year: int | None = None
+    # The last year of a rebuilding or an extension. It does not say what was done. None is not "never".
+    rebuilt_year: int | None = None
     energy_label: str | None = None
     latitude: float | None = None
     longitude: float | None = None

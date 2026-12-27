@@ -172,7 +172,8 @@ def test_a_part_that_the_page_leaves_out_is_not_a_problem():
 
 def test_each_fact_of_a_part_is_a_listing_field():
     details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
-    assert details.unreadable == {*ListingFields.model_fields, "text"}
+    # The page never states a year of rebuilding, so nothing changed there.
+    assert details.unreadable == {*ListingFields.model_fields, "text"} - {"rebuilt_year"}
 
 
 @pytest.mark.parametrize(

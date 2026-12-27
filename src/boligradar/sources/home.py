@@ -73,7 +73,7 @@ class HomeAgent:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows everything on home.dk.",
     )
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -335,9 +335,10 @@ def _date(value: Any) -> date | None:
     return read if read.year >= _FIRST_YEAR else None
 
 
-def _build_year(page: Node) -> int | None:
-    built = _date(page.get("stats.yearBuilt"))
-    return built.year if built else None
+def _year(page: Node, path: str) -> int | None:
+    """The site states a year as its first day."""
+    first_day = _date(page.get(path))
+    return first_day.year if first_day else None
 
 
 def _coordinate(value: Any) -> float | None:
@@ -372,7 +373,8 @@ _FACTS: dict[str, Callable[[Node], object]] = {
     "rooms": lambda page: _whole(page.get("stats.rooms")),
     "bathrooms": lambda page: _whole(page.get("stats.bathrooms")),
     "floors": lambda page: _whole(page.get("stats.floors")),
-    "build_year": _build_year,
+    "build_year": lambda page: _year(page, "stats.yearBuilt"),
+    "rebuilt_year": lambda page: _year(page, "stats.yearRenovated"),
     "energy_label": lambda page: energy_label(page.get("stats.energyLabel")),
     "latitude": lambda page: _coordinate(page.get("address.latitude")),
     "longitude": lambda page: _coordinate(page.get("address.longitude")),

@@ -40,6 +40,7 @@ def case(number=CASE, **parts):
             "rooms": 7,
             "bathrooms": 2,
             "yearBuilt": "1937-01-01T00:00:00",
+            "yearRenovated": "1965-01-01T00:00:00",
             "floors": 2,
             "hasGarage": None,
             "garageArea": None,

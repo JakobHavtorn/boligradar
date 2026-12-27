@@ -59,6 +59,7 @@ def test_the_page_gives_the_details():
         rooms=7,
         floors=2,
         build_year=1937,
+        rebuilt_year=1965,
         energy_label="D",
         latitude=56.15,
         longitude=10.2,
@@ -87,11 +88,21 @@ def test_the_data_gives_the_rooms_and_a_zero_is_unknown(rooms, expected):
 
 
 @pytest.mark.parametrize(
-    ("built", "year"), [("1905/1965", 1905), ("1950", 1950), ("/1965", None), ("0000/1965", None), ("", None)]
+    ("stated", "built", "rebuilt"),
+    [
+        ("1905/1965", 1905, 1965),
+        ("1950", 1950, None),
+        ("1950/", 1950, None),
+        ("1950/0000", 1950, None),
+        ("/1965", None, 1965),
+        ("0000/1965", None, 1965),
+        ("", None, None),
+    ],
 )
-def test_the_year_of_rebuilding_is_never_the_build_year(built, year):
-    details = read(listing_page(HOME | {"Bygget/Ombygget": built}))
-    assert (details.fields.build_year, details.problems) == (year, ())
+def test_the_build_year_and_the_year_of_rebuilding_never_mix(stated, built, rebuilt):
+    details = read(listing_page(HOME | {"Bygget/Ombygget": stated}))
+    assert (details.fields.build_year, details.fields.rebuilt_year) == (built, rebuilt)
+    assert details.problems == ()
 
 
 @pytest.mark.parametrize("nothing", ["0", "-", ""])
@@ -116,7 +127,11 @@ def test_a_row_that_the_page_leaves_out_is_unknown():
         ),
         (listing_page(renamed(HOME, "Boligareal", "Areal")), "Boligareal", {"living_area"}),
         (listing_page(HOME | {"Grundst&#248;rrelse": "stor"}), "plot size", {"plot_size"}),
-        (listing_page(HOME | {"Bygget/Ombygget": "før krigen"}), "build year", {"build_year"}),
+        (
+            listing_page(HOME | {"Bygget/Ombygget": "før krigen"}),
+            "Bygget/Ombygget",
+            {"build_year", "rebuilt_year"},
+        ),
         (listing_page(economy={}), "Økonomien i boligen", {"price", "owner_cost"}),
         (listing_page(data=linked(numberOfRooms="mange")), "rooms", {"rooms"}),
         (listing_page(data=linked() | {"datePosted": "i går"}), "posted", {"posted"}),
