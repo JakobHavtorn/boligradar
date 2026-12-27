@@ -1,15 +1,17 @@
 import type { Search } from "./api";
 import { areasOf, useCollection, type Area, type Collection } from "./collection";
-import { formatMoment } from "./format";
+import { Coverage } from "./Coverage";
+import { formatMoment, sourceName } from "./format";
 import { useShortcuts } from "./shortcuts";
 
 interface Props {
+  id: number;
   search: Search;
   municipalities: Record<string, string>;
 }
 
 /** Where the homes come from and how old they are, with the button to collect again. */
-export function CollectionBar({ search, municipalities }: Props) {
+export function CollectionBar({ id, search, municipalities }: Props) {
   const { state, start, error } = useCollection();
   const canStart = state !== undefined && !state.is_running;
   useShortcuts({
@@ -26,7 +28,8 @@ export function CollectionBar({ search, municipalities }: Props) {
     <div className="collection">
       <div className="row">
         <span>
-          Homes from {state.sources.join(" and ") || "no source, because all are off in the settings"}
+          Homes from{" "}
+          {state.sources.map(sourceName).join(" and ") || "no source, because all are off in the settings"}
           {state.is_running ? "" : `, ${age(areas.map((one) => one.last_complete))}`}
         </span>
         {state.is_running ? (
@@ -41,9 +44,10 @@ export function CollectionBar({ search, municipalities }: Props) {
           </button>
         )}
       </div>
+      <Coverage search={id} />
       {messages.map(({ source, area, message, failed }) => (
         <p role={failed ? "alert" : "status"} key={`${source} ${area.kind} ${area.code}`}>
-          {nameOf(area)}: {message}
+          {sourceName(source)}, {nameOf(area)}: {message}
         </p>
       ))}
       {[state.problem, error?.message].map(
@@ -70,7 +74,7 @@ function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) =>
         {...(pages === null ? {} : { max: Math.max(1, pages), value: pages === 0 ? 1 : read })}
       />
       <span>
-        {nameOf(activity.area)}: {found} homes
+        {sourceName(activity.source)}, {nameOf(activity.area)}: {found} homes
         {pages !== null && pages > 0 && `, ${read} of ${pages} pages`}
         {waiting > 0 && `. Then ${waiting} more ${waiting === 1 ? "region" : "regions"}`}
       </span>

@@ -4,7 +4,7 @@ import type { Field, Row } from "./api";
 import { Failures } from "./Failures";
 import { HOME_TYPE_NAMES } from "./format";
 import { FieldValue } from "./FieldValue";
-import { UnknownMarks } from "./HomeTable";
+import { TwiceMark, UnknownMarks } from "./HomeTable";
 import { NewsTags } from "./NewsTags";
 import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
@@ -57,6 +57,7 @@ export function HomeCards({ rows, fields, onOpen, chosen = null, onChoose, onPoi
           {row.score && <ScoreBar score={row.score} />}
           <NewsTags news={row.news} />
           <UnknownMarks row={row} />
+          <TwiceMark row={row} />
           <Failures failures={row.failures} fields={fields} />
         </li>
       ))}

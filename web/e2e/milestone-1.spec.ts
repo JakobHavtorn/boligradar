@@ -148,6 +148,8 @@ async function makeSearch(page: Page, name: string, postcodes: string) {
   await fill(page, "Name of the search", name);
   await page.getByRole("button", { name: "Add a region" }).click();
   await fill(page, "Postcodes", postcodes);
-  await expect(live(page).getByText(/^Homes from invented, collected/)).toBeVisible();
+  await expect(
+    live(page).getByText(/^Homes from Invented source and Eksempelmægleren, collected/),
+  ).toBeVisible();
   await expect(live(page).getByRole("heading", { level: 1 })).toHaveText(/^[1-9]\d* homes$/);
 }

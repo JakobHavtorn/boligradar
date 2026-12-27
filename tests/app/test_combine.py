@@ -1,0 +1,424 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
+
+from boligradar.app.collector import Collector, collect_round
+from boligradar.app.combine import allow_together, combine_homes, keep_apart
+from boligradar.app.coverage import coverage
+from boligradar.app.database import Database, migrations
+from boligradar.app.event_store import EventStore
+from boligradar.app.home_store import HomeStore
+from boligradar.app.look_up import Registers
+from boligradar.app.note_store import Notes, NoteStore
+from boligradar.app.rating_store import RatingStore
+from boligradar.app.run_store import RunStore
+from boligradar.app.search_store import SearchStore
+from boligradar.app.source_list import Sources
+from boligradar.model import Address, ListingFields, RegisteredAddress, Status
+from boligradar.registers.base import Found
+from boligradar.search.search import Region, Search
+from boligradar.sources.base import AreaNotCovered, SourceBlocked, SourceError
+
+START = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+class Index(FakeSource):
+    """One of two indexes. Each gives its own numbers to the homes."""
+
+    def __init__(self, name, *homes):
+        super().__init__(*homes)
+        self.name = name
+
+
+class World:
+    """A database with two indexes, `a` and `b`. Each round is one day later."""
+
+    def __init__(self, database):
+        self.database = database
+        self.a, self.b = Index("a"), Index("b")
+        self.now = START
+        self.homes = HomeStore(database)
+
+    def clock(self):
+        self.now += timedelta(seconds=1)
+        return self.now
+
+    def round(self, *indexes):
+        """Collect from these indexes. The others are switched off."""
+        self.now += timedelta(days=1)
+        sources = Sources({index.name: lambda index=index: index for index in indexes or (self.a, self.b)})
+        found = collect_round(sources, [AREA], self.database, lambda _: None, {}, self.clock)
+        return [one.result for one in found]
+
+    def events(self, after=0):
+        return {
+            home: [change.kind.value for change in changes]
+            for home, changes in EventStore(self.database).since(after).items()
+        }
+
+    def register(self, **ids):
+        """Store what the address register says, by street with "_" for a space."""
+        with self.database.connect() as db:
+            for street, register_id in ids.items():
+                db.execute(
+                    """REPLACE INTO address_lookups SELECT id, street, postcode, ?, ?, '751', 56.1, 10.2
+                    FROM homes WHERE street = ?""",
+                    (self.now.isoformat(), register_id, street.replace("_", " ")),
+                )
+        combine_homes(self.database, self.clock)
+
+    @property
+    def statuses(self):
+        return [home.status for home in self.homes.all()]
+
+
+@pytest.fixture
+def world(database):
+    return World(database)
+
+
+def entry(source, number, street="Prøvevej 1", price=3_000_000, area=120, **changes):
+    address = Address(street=street, postcode="8000", city="Aarhus C")
+    fields = ListingFields(price=Decimal(price), living_area=Decimal(area) if area else None)
+    return listing(number, own=False, **{"source": source, "address": address, "fields": fields, **changes})
+
+
+def sources_of(home):
+    return [one.source for one in home.listings]
+
+
+def test_the_same_address_in_two_indexes_is_one_home(world):
+    world.a.homes = [entry("a", 1, "Prøve Allé 1"), entry("a", 2, "Prøvevej 2")]
+    world.b.homes = [entry("b", 9, "Prøve Alle 1", price=2_900_000), entry("b", 8, "Prøvevej 3")]
+    world.round()
+    both, only_a, only_b = world.homes.all()
+    assert (sources_of(both), sources_of(only_a), sources_of(only_b)) == (["a", "b"], ["a"], ["b"])
+    # The values of both stay, and the newest index value counts.
+    assert {one.fields.price for one in both.listings} == {Decimal(3_000_000), Decimal(2_900_000)}
+    assert world.homes.get(3).id == 1
+
+
+def test_the_register_decides_when_it_knows_both_addresses(world):
+    world.a.homes = [entry("a", 1, "Prøvevej 1"), entry("a", 2, "Prøvevej 2")]
+    world.b.homes = [entry("b", 1, "Prøvegade 1"), entry("b", 2, "Prøvevej 2")]
+    world.round()
+    assert len(world.homes.all()) == 3
+    world.register(Prøvevej_1="x", Prøvegade_1="x")
+    assert len(world.homes.all()) == 2
+    # A new answer about one of them takes the match back.
+    world.register(Prøvegade_1="y")
+    assert len(world.homes.all()) == 3
+
+
+def test_an_address_without_a_floor_may_be_the_same_home(world):
+    world.a.homes = [entry("a", 1, "Prøvevej 1"), entry("a", 2, "Prøvevej 2"), entry("a", 3, "Prøvevej 3")]
+    world.b.homes = [
+        entry("b", 1, "Prøvevej 1, st."),
+        entry("b", 2, "Prøvevej 2, st.", area=80),
+        entry("b", 3, "Prøvevej 3B", area=None),
+    ]
+    world.round()
+    possible = {home.address.street: home.possible_duplicates for home in world.homes.all()}
+    assert possible == {
+        "Prøvevej 1": (4,),
+        "Prøvevej 2": (),
+        "Prøvevej 3": (6,),
+        "Prøvevej 1, st.": (1,),
+        "Prøvevej 2, st.": (),
+        "Prøvevej 3B": (3,),
+    }
+    world.b.homes = []
+    world.round()
+    assert all(not home.possible_duplicates for home in world.homes.all())
+
+
+def test_two_entries_of_one_index_stay_apart_and_are_flagged(world):
+    world.a.homes = [entry("a", 1), entry("a", 2)]
+    world.round(world.a)
+    assert [home.possible_duplicates for home in world.homes.all()] == [(2,), (1,)]
+
+
+def test_a_home_with_a_new_number_in_its_index_is_back_and_keeps_its_ratings(world):
+    world.a.homes = [entry("a", 1)]
+    world.round()
+    RatingStore(world.database, ["Ea"]).rate(add_search(world), 1, "Ea", 2)
+    world.a.homes = []
+    world.round()
+    assert world.statuses == [Status.GONE]
+    world.a.homes = [entry("a", 2)]
+    world.round()
+    assert (world.statuses, world.events()) == ([Status.FOR_SALE], {1: ["gone", "back"]})
+    assert ratings(world) == {1: 2}
+
+
+def test_a_home_for_sale_long_after_a_sale_is_another_case(world):
+    world.a.homes = [entry("a", 1)]
+    world.round()
+    world.a.homes = [entry("a", 1, status=Status.SOLD)]
+    world.round()
+    world.now += timedelta(days=60)
+    world.a.homes = [entry("a", 2)]
+    world.round()
+    assert world.statuses == [Status.SOLD, Status.FOR_SALE]
+
+
+def add_search(world):
+    return SearchStore(world.database).add(Search(name="A"))
+
+
+def ratings(world, search=1):
+    return RatingStore(world.database, ["Ea"]).averages(search)
+
+
+def test_ratings_and_notes_survive_a_match_and_its_end(world):
+    world.a.homes, world.b.homes = [entry("a", 1, "Prøvevej 1")], [entry("b", 1, "Prøvegade 1")]
+    world.round()
+    search, notes = add_search(world), NoteStore(world.database)
+    store = RatingStore(world.database, ["Ea", "Bo"])
+    store.rate(search, 1, "Ea", 2)
+    store.rate(search, 2, "Ea", 0)
+    store.rate(search, 2, "Bo", 1)
+    notes.save(1, Notes(text="one"))
+    notes.save(2, Notes(text="two"))
+    world.register(Prøvevej_1="x", Prøvegade_1="x")
+    # The first home counts when a person rated both, and nobody else loses a rating.
+    assert store.of_home(search, 1) == {"Ea": 2, "Bo": 1}
+    assert store.averages(search) == {1: Decimal("1.5")}
+    assert notes.get(1).text == notes.get(2).text == "one\n\ntwo"
+    notes.save(1, Notes(text="one, two and three"))
+    assert notes.get(1).text == "one, two and three"
+    keep_apart(world.database, 2, world.clock)
+    assert (notes.get(1).text, notes.get(2).text) == ("one, two and three", "two")
+    assert (store.of_home(search, 1), store.of_home(search, 2)) == (
+        {"Ea": 2, "Bo": None},
+        {"Ea": 0, "Bo": 1},
+    )
+    assert [home.kept_apart for home in world.homes.all()] == [(2,), (1,)]
+    world.round()
+    assert len(world.homes.all()) == 2
+    allow_together(world.database, 1, world.clock)
+    [home] = world.homes.all()
+    assert (sources_of(home), notes.get(1).text) == (["a", "b"], "one, two and three")
+
+
+def test_a_rating_that_the_user_takes_back_does_not_return(world):
+    world.a.homes, world.b.homes = [entry("a", 1, "Prøvevej 1")], [entry("b", 1, "Prøvegade 1")]
+    world.round()
+    search, store = add_search(world), RatingStore(world.database, ["Ea"])
+    store.rate(search, 2, "Ea", 0)
+    world.register(Prøvevej_1="x", Prøvegade_1="x")
+    store.rate(search, 2, "Ea", None)
+    assert store.of_home(search, 1) == {"Ea": None}
+
+
+def test_the_price_history_of_both_listings_stays(world):
+    world.a.homes, world.b.homes = [entry("a", 1, "Prøvevej 1")], [entry("b", 1, "Prøvegade 1")]
+    world.round()
+    world.b.homes = [entry("b", 1, "Prøvegade 1", price=2_500_000)]
+    world.round()
+    before = world.homes.snapshots(1) | world.homes.snapshots(2)
+    world.register(Prøvevej_1="x", Prøvegade_1="x")
+    assert world.homes.snapshots(1) == before
+    assert [len(one) for one in before.values()] == [1, 2]
+
+
+def test_a_home_is_gone_when_no_index_shows_it(world):
+    world.a.homes, world.b.homes = [entry("a", 1)], [entry("b", 1)]
+    world.round()
+    world.a.homes = []
+    assert [result.gone for result in world.round()] == [0, 0]
+    assert (world.statuses, world.events()) == ([Status.FOR_SALE], {})
+    world.b.homes = []
+    assert [result.gone for result in world.round()] == [0, 1]
+    assert (world.statuses, world.events()) == ([Status.GONE], {1: ["gone"]})
+
+
+def test_an_index_that_fails_ends_nothing_and_the_other_one_adds_homes(world):
+    world.a.homes, world.b.homes = [entry("a", 1)], [entry("b", 1)]
+    world.round()
+    world.a.homes = [SourceBlocked("answered 403")]
+    world.b.homes = [entry("b", 2, "Prøvevej 2")]
+    failed, complete = world.round()
+    assert isinstance(failed, SourceBlocked)
+    assert complete.gone == 0
+    assert world.statuses == [Status.FOR_SALE, Status.FOR_SALE]
+    assert list(world.events().values()) == [["new"]]
+
+
+def test_an_index_with_far_fewer_homes_ends_nothing(world):
+    world.a.homes = [entry("a", number, f"Prøvevej {number}") for number in range(1, 13)]
+    world.round()
+    world.a.homes = world.a.homes[:1]
+    world.b.homes = [entry("b", 1, "Prøvevej 20")]
+    world.round()
+    assert set(world.statuses) == {Status.FOR_SALE}
+
+
+def test_a_new_home_in_both_indexes_is_one_piece_of_news(world):
+    world.round()
+    world.a.homes, world.b.homes = [entry("a", 1)], [entry("b", 1)]
+    world.round()
+    assert world.events() == {1: ["new"]}
+
+
+def test_a_known_home_that_the_other_index_finds_later_is_no_news(world):
+    world.a.homes = [entry("a", 1)]
+    world.round()
+    world.b.homes = [entry("b", 1, price=2_900_000)]
+    world.round()
+    assert (len(world.homes.all()), world.events()) == (1, {})
+
+
+def test_switching_an_index_on_or_off_is_no_news(world):
+    world.a.homes = [entry("a", 1)]
+    world.b.homes = [entry("b", 1), entry("b", 2, "Prøvevej 2")]
+    world.round(world.a)
+    world.round()
+    assert (len(world.homes.all()), world.events()) == (2, {})
+    world.round(world.a)
+    assert (world.statuses, world.events()) == ([Status.FOR_SALE] * 2, {})
+    # It comes back with a home that is new to us only.
+    world.b.homes.append(entry("b", 3, "Prøvevej 3"))
+    world.round()
+    assert (len(world.homes.all()), world.events()) == (3, {})
+    world.b.homes.append(entry("b", 4, "Prøvevej 4"))
+    world.round()
+    assert list(world.events().values()) == [["new"]]
+
+
+def test_an_index_that_is_off_cannot_keep_a_home_for_sale(world):
+    world.a.homes, world.b.homes = [entry("a", 1)], [entry("b", 1)]
+    world.round()
+    world.a.homes = []
+    world.round()
+    assert world.statuses == [Status.FOR_SALE]
+    [result] = world.round(world.a)
+    assert (result.gone, world.statuses) == (1, [Status.GONE])
+
+
+def test_each_index_keeps_its_own_way_to_write_the_address(world):
+    world.a.homes, world.b.homes = [entry("a", 1, "Prøve Allé 1")], [entry("b", 1, "Prøve Alle 1")]
+    world.round()
+    world.round()
+    assert world.homes.get(1).address.street == "Prøve Allé 1"
+    world.a.homes = [entry("a", 1, "Prøve Allé 1A")]
+    world.round()
+    assert [home.address.street for home in world.homes.all()] == ["Prøve Allé 1A", "Prøve Alle 1"]
+
+
+def test_an_area_that_one_index_does_not_cover_stops_nothing(world):
+    world.a.homes, world.b.homes = [AreaNotCovered("no such postcode")], [entry("b", 1)]
+    stopped: dict[str, SourceError] = {}
+    sources = Sources({"a": lambda: world.a, "b": lambda: world.b})
+    list(collect_round(sources, [AREA], world.database, lambda _: None, stopped, world.clock))
+    assert (stopped, len(world.homes.all())) == ({}, 1)
+    result = RunStore(world.database).results()["a", AREA]
+    assert (result.complete, result.message) == (False, "no such postcode")
+
+
+def test_coverage_counts_what_each_index_shows(world):
+    world.a.homes = [entry("a", 1), entry("a", 2, "Prøvevej 2"), entry("a", 3, "Prøvevej 3")]
+    world.b.homes = [entry("b", 1), entry("b", 4, "Prøvevej 4")]
+    world.round()
+    search = Search(name="A", regions=(Region(name="R", postcodes=("8000",)), Region(name="Empty")))
+    results = RunStore(world.database).results()
+    region, empty = coverage(search, world.homes.all(), ["a", "b"], results)
+    assert region.homes == 4
+    assert [(one.source, one.homes, one.only_here, one.is_complete) for one in region.indexes] == [
+        ("a", 3, 2, True),
+        ("b", 2, 1, True),
+    ]
+    assert empty.homes == 0
+    world.b.homes = [SourceBlocked("answered 403")]
+    world.round()
+    [region, _] = coverage(search, world.homes.all(), ["a", "b"], RunStore(world.database).results())
+    assert [one.is_complete for one in region.indexes] == [True, False]
+
+
+def test_the_seller_index_does_not_ask_for_a_page_that_it_has(world):
+    """The chain's page names the home. Its own result list then shows the same listing."""
+    world.a.homes = [entry("a", 1, seller="b")]
+    world.b.homes = [entry("b", 1, seller="b")]
+    world.b.pages["1"] = FakeAgent.page()
+    world.round()
+    assert (len(world.homes.all()), world.b.fetched) == (1, ["1"])
+    world.b.homes = [entry("b", 1, seller="b", price=2_800_000)]
+    world.round()
+    assert world.b.fetched == ["1", "1"]
+
+
+def test_the_page_shows_every_listing_and_takes_a_match_apart(client, world):
+    world.a.homes, world.b.homes = [entry("a", 1)], [entry("b", 1)]
+    world.round()
+    client.post("/api/searches", json={"name": "A"})
+
+    def shown(home=1):
+        return client.get(f"/api/searches/1/homes/{home}").json()
+
+    [other] = shown()["other_listings"]
+    assert other["is_shown"]
+    assert other["combined_from"] in (1, 2)
+    assert client.post("/api/evaluate", json={"name": "A"}).json()["order"] == [1]
+    assert client.put("/api/homes/2/apart").status_code == 204
+    assert client.post("/api/evaluate", json={"name": "A"}).json()["order"] == [1, 2]
+    [related] = shown(2)["related"]
+    assert (related["id"], related["is_kept_apart"], shown(2)["other_listings"]) == (1, True, [])
+    assert client.delete("/api/homes/2/apart").status_code == 204
+    assert shown(2)["id"] == 1
+    assert client.put("/api/homes/99/apart").status_code == 404
+    assert client.get("/api/searches/1/coverage").json() == []
+    assert client.get("/api/searches/9/coverage").status_code == 404
+
+
+def test_the_migration_keeps_homes_ratings_and_notes(tmp_path):
+    file = tmp_path / "old.sqlite3"
+    old = sqlite3.connect(file)
+    for version, sql in migrations()[:12]:
+        old.executescript(f"BEGIN; {sql}; PRAGMA user_version = {version}; COMMIT;")
+    old.executescript(
+        """
+        INSERT INTO homes VALUES (1, 'Prøvevej 1', '8000', 'Aarhus C', 'house');
+        INSERT INTO listings (id, home_id, source, external_id, url, own, status, fields, list_fields,
+                              first_seen, updated)
+            VALUES (1, 1, 'a', '1', 'https://a.example/1', 0, 'for_sale', '{"price": "3000000"}',
+                    '{"price": "3000000"}', '2025-12-01T00:00:00+00:00', '2025-12-01T00:00:00+00:00');
+        INSERT INTO listing_areas VALUES (1, 'postcode:8000');
+        INSERT INTO runs (source, area, started, finished, found, complete)
+            VALUES ('a', 'postcode:8000', '2025-12-01T00:00:00+00:00', '2025-12-01T00:00:01+00:00', 1, 1);
+        INSERT INTO searches VALUES (1, '{"name": "A"}');
+        INSERT INTO ratings VALUES (1, 1, 'Ea', 2);
+        INSERT INTO notes VALUES (1, '{"text": "roof"}');
+        """
+    )
+    old.close()
+    world = World(Database(file))
+    assert (ratings(world), NoteStore(world.database).get(1).text) == ({1: 2}, "roof")
+    # The first run of the second index brings no news, and the next run of the first one does.
+    world.a.homes = [entry("a", 1), entry("a", 2, "Prøvevej 2")]
+    world.b.homes = [entry("b", 1), entry("b", 3, "Prøvevej 3")]
+    world.round()
+    assert world.events() == {2: ["new"]}
+    assert (ratings(world), len(world.homes.all())) == ({1: 2}, 3)
+
+
+def test_homes_are_combined_after_the_register_has_answered(database):
+    class Register:
+        name, credit = "fake", "invented"
+
+        def lookup(self, questions):
+            place = RegisteredAddress(register_id="x", municipality="751", latitude=56.1, longitude=10.2)
+            return [Found(place) for _ in questions]
+
+    class Borders(Register):
+        def lookup(self, questions):
+            return []
+
+    a, b = Index("a", entry("a", 1, "Prøvevej 1")), Index("b", entry("b", 1, "Prøvegade 1"))
+    sources = Sources({"a": lambda: a, "b": lambda: b})
+    collector = Collector(database, sources, registers=Registers(Register(), Borders()))
+    collector.collect_all([AREA])
+    collector.wait(5)
+    assert len(HomeStore(database).all()) == 1

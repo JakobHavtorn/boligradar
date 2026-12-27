@@ -1,4 +1,4 @@
-import type { Collection } from "../collection";
+import type { Collection, RegionCoverage } from "../collection";
 import type { MapState } from "../map/api";
 import { vi } from "vitest";
 
@@ -87,6 +87,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   },
   news: [],
   score: null,
+  may_be_twice: false,
   unknown: [],
   failures: [],
   ...changes,
@@ -104,6 +105,8 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     agent: null,
     posted: null,
   },
+  other_listings: [],
+  related: [],
   address: {
     state: "not_looked_up",
     looked_up: null,
@@ -151,6 +154,9 @@ export function fakeApi(
     areas: [],
   };
 
+  const coverage: RegionCoverage[] = [];
+  /** The homes that the user took apart, and those that the user allowed again. */
+  const apart: string[] = [];
   const mapFile: MapState = { installed: null, download: null, problem: null };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
@@ -160,6 +166,11 @@ export function fakeApi(
       const person = decodeURIComponent(path.split("/").at(-1) ?? "");
       const { rating } = body as unknown as { rating: number | null };
       details.ratings = { ...details.ratings, [person]: rating };
+      return [204];
+    }
+    if (path.endsWith("/coverage")) return [200, coverage];
+    if (path.endsWith("/apart")) {
+      apart.push(`${method} ${path}`);
       return [204];
     }
     if (path.endsWith("/notes")) {
@@ -213,7 +224,7 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, collection, mapFile, asked: () => asked };
+  return { stored, evaluated, collection, coverage, apart, mapFile, asked: () => asked };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {

@@ -28,6 +28,27 @@ export interface Collection {
   areas: AreaState[];
 }
 
+export interface RegionCoverage {
+  region: string;
+  /** Homes for sale that any index shows, before the limits. */
+  homes: number;
+  indexes: {
+    source: string;
+    homes: number;
+    /** Homes that no other index shows. */
+    only_here: number;
+    /** Whether the last run was complete in the whole region. */
+    is_complete: boolean;
+  }[];
+}
+
+/** What each index shows in the regions of a stored search. It follows the collection, like the homes. */
+export const useCoverage = (search: number) =>
+  useQuery({
+    queryKey: ["evaluation", search, "coverage"],
+    queryFn: () => send<RegionCoverage[]>(`/api/searches/${search}/coverage`),
+  });
+
 export const COLLECTION = ["collection"];
 const POLL_EVERY = 1_000;
 
