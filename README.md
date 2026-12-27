@@ -17,12 +17,14 @@ Make a search and add a region. Boligradar then collects its homes from danbolig
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 
-For a home that the chain home or Nybolig sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, for example:
+For a home that the chain home, Nybolig or EDC sells, it also reads the page on the chain's own site. Each source has a switch. New settings files show all switches. To an older file you can add one, with the name `danbolig`, `home`, `Nybolig` or `EDC`. For example:
 
 ```toml
-[sources.Nybolig]
+[sources.EDC]
 enabled = false
 ```
+
+EDC's [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. EDC is on by default. To send EDC no requests, use the switch above.
 
 `uv run boligradar collect --postcode 8000` does the same without the page. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
 
