@@ -134,4 +134,5 @@ def test_each_agent_reads_its_own_homes_on_its_own_site(agent):
     assert reader.read(sold_by(agent.name, "12340009999")) is None
     with pytest.raises(ValueError, match="its own homes"):
         reader.read(sold_by("home"))
+    assert reader.cases_at(ADDRESS) == [CASE]
     assert client.asked == ["/sitemap.xml", link(agent.site)]

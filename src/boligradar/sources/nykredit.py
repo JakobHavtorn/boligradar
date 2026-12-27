@@ -123,7 +123,7 @@ class NykreditChain:
 
     @classmethod
     def _case_link(cls) -> re.Pattern[str]:
-        return re.compile(rf"{re.escape(cls._site())}/[^?]*/(\w+)/?")
+        return re.compile(rf"{re.escape(cls._site())}/[^?]*/(?P<case>\w+)/?")
 
     def read(self, ref: ListingRef) -> ListingDetails | None:
         if ref.seller_listing is None or ref.seller_listing.source != self.name:
@@ -158,7 +158,7 @@ class _Page(NamedTuple):
         """The case number in the link that the page gives for itself."""
         canonical = self.tree.css_first('link[rel="canonical"]')
         match = link.fullmatch((canonical.attributes.get("href") if canonical else None) or "")
-        return match[1] if match else None
+        return match["case"] if match else None
 
     def is_at(self, address: Address) -> bool:
         try:

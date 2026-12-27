@@ -58,7 +58,10 @@ class MindworkingAgent:
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(self.site)
-        link = re.compile(rf"{re.escape(self.site)}/[^/?]+/(LL\d+|\d{{11}})/[^/?]+/?")
+        link = re.compile(
+            rf"{re.escape(self.site)}/[^/?]+/(?P<case>LL\d+|\d{{11}})/"
+            r"(?:(?P<street>[^/?]+)-(?P<postcode>\d{4})-)?[^/?]+/?"
+        )
         self._sitemap = Sitemap(self._client, "/sitemap.xml", link)
 
     def read(self, ref: ListingRef) -> ListingDetails | None:
@@ -67,6 +70,9 @@ class MindworkingAgent:
         case = ref.seller_listing.external_id
         link = self._sitemap.find(case)
         return parse_listing(self._client.get(link), link, case, ref.address) if link else None
+
+    def cases_at(self, address: Address) -> list[str]:
+        return self._sitemap.cases_at(address)
 
 
 class LokaltLiebhaveri(MindworkingAgent):

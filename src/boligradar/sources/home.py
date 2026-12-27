@@ -70,7 +70,7 @@ _HOME_TYPES = {
     "Condo": HomeType.APARTMENT,
     "VillaApartment": HomeType.APARTMENT,
 }
-_CASE_LINK = re.compile(rf"{re.escape(SITE)}/salg/.*/sag-(\d+)/?")
+_CASE_LINK = re.compile(rf"{re.escape(SITE)}/salg/.*/sag-(?P<case>\d+)/?")
 # A date before this one is an empty value of the site's own system, which writes the year 1.
 _FIRST_YEAR = 1000
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.

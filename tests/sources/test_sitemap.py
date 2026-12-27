@@ -3,11 +3,12 @@ import re
 import pytest
 from tests.sources.home_pages import sitemap
 
+from boligradar.model import Address
 from boligradar.sources.base import PageChanged, SourceUnavailable
 from boligradar.sources.sitemap import Sitemap, parse_sitemap
 
 LINK = "https://agent.example/house/a&b/7"
-PATTERN = re.compile(r"https://agent\.example/house/.*/(\d+)")
+PATTERN = re.compile(r"https://agent\.example/house/.*/(?P<case>\d+)")
 
 
 class FakeClient:
@@ -47,3 +48,29 @@ def test_a_file_that_fails_is_not_asked_for_again():
         with pytest.raises(SourceUnavailable):
             pages.find("7")
     assert len(client.asked) == 1
+
+
+@pytest.mark.parametrize(
+    ("street", "cases"),
+    [
+        ("Prøvevej 7 A", ["1", "2"]),
+        ("prøvevej 7a", ["1", "2"]),
+        ("Prøvevej 7", []),
+        ("Müllers Allé 1, 12. tv.", ["3"]),
+        ("Müllers Allé 11, 2. tv.", []),
+        ("Aagade 3", ["4"]),
+        ("Ågade 3", ["4"]),
+    ],
+)
+def test_the_links_give_the_cases_at_an_address(street, cases):
+    places = (
+        "proevevej-7a-8000",
+        "pr%C3%B8vevej-7-a-8000",
+        "m%C3%BCllers-alle-1-12.-tv.-8000",
+        "aagade-3-8000",
+        "proevevej-7a-8200",
+    )
+    links = [f"https://agent.example/{place}/{number}" for number, place in enumerate(places, start=1)]
+    pattern = re.compile(r"https://agent\.example/(?P<street>.+)-(?P<postcode>\d{4})/(?P<case>\d+)")
+    pages = Sitemap(FakeClient(sitemap(*links)), "/a.xml", pattern)
+    assert pages.cases_at(Address(street=street, postcode="8000", city="Aarhus C")) == cases

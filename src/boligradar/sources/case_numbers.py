@@ -13,6 +13,8 @@ _FORMS = {
     "Nybolig": re.compile(r".*nyb|\d{7}_\d{6}"),
     "EDC": re.compile(r"\d{8}"),
     "LokalBolig": re.compile(r"\d{2}-.*lok"),
+    # The first digits are the office, and the index repeats them.
+    "RealMæglerne": re.compile(r"(\d{3})\d{4,5}\(\1\)"),
     # The rest have one office or a few. Its number, such as 1977, tells the agent as much as the letters do.
     "Lokalt Liebhaveri": re.compile(r"LL\d+(1977lok|\(1977\))"),
     "&Living": re.compile(r"\d{15}and"),
@@ -26,9 +28,10 @@ _OWN_NUMBERS = (
     ("home", re.compile(r"(\d{10})\d*hom"), r"\1"),
     ("Estate", re.compile(r"\d{4}(\d{7})(\d{6})est"), r"n\2\1"),
     ("Nybolig", re.compile(r"\d{4}(\d{7})(\d{6})nyb"), r"n\2\1"),
-    ("Nybolig", re.compile(r"(\d{7})_(\d{6})"), r"n\2\1"),
+    ("Nybolig", re.compile(r"(\d{7})_\d{6}"), r"\1"),  # the six digits are the office
     ("EDC", re.compile(r"(\d{8})"), r"\1"),
     ("LokalBolig", re.compile(r"(\d{2}-X\d{7})\d{5}lok"), r"\1"),  # the five digits are the office
+    ("RealMæglerne", re.compile(r"((\d{3})\d{4,5})\(\2\)"), r"\1"),
     ("Lokalt Liebhaveri", re.compile(r"(LL\d+)(?:1977lok|\(1977\))"), r"\1"),
     # The rest write 11 digits. The indexes add four digits for the office, and three letters.
     ("&Living", re.compile(r"(\d{11})\d{4}and"), r"\1"),
