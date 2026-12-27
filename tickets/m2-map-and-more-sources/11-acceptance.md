@@ -2,7 +2,7 @@
 
 **What to build:** Proof that the milestone's "Done when" list holds, and a list of what to improve.
 
-**Blocked by:** m2-03, m2-07, m2-08, m2-09, m2-10
+**Blocked by:** m2-03, m2-07, m2-08, m2-09, m2-10, m2-12, m2-13
 
 **Status:** needs-detail
 
