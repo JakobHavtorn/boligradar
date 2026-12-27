@@ -1,4 +1,5 @@
 import type { Collection, RegionCoverage } from "../collection";
+import type { AddressKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
 import { vi } from "vitest";
@@ -183,6 +184,7 @@ export function fakeApi(
       unplaced: 1,
     } as CheckedDrawing,
   };
+  const key = { state: "works" as AddressKey["state"], renewed: false };
   const mapFile: MapState = { installed: null, download: null, problem: null };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
@@ -206,6 +208,11 @@ export function fakeApi(
     if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === id);
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
+    }
+    if (path.startsWith("/api/address-key")) {
+      if (method === "POST" && key.renewed) key.state = "works";
+      const { state } = key;
+      return [200, { state, account_url: "https://account.example/", guide_url: "https://guide.example/" }];
     }
     if (path === "/api/drawings") {
       if (method === "GET") return [200, { problem: drawings.problem }];
@@ -252,7 +259,7 @@ export function fakeApi(
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
-  return { stored, evaluated, collection, coverage, apart, mapFile, drawings, asked: () => asked };
+  return { stored, evaluated, collection, coverage, apart, mapFile, drawings, key, asked: () => asked };
 }
 
 function evaluationOf(body: Search, rows: Row[]): Evaluation {

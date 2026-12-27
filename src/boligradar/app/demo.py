@@ -24,6 +24,7 @@ from boligradar.model import (
     RegisteredAddress,
 )
 from boligradar.registers.base import Answer, Found, NotFound
+from boligradar.registers.bifrost import KeyState
 from boligradar.sources.base import TermsCheck
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
@@ -149,6 +150,13 @@ def _box(postcode: str) -> tuple[float, float, float, float]:
     """The west, south, east and north of an invented town."""
     latitude, longitude = _CENTRES[postcode]
     return longitude - 0.08, latitude - 0.05, longitude + 0.08, latitude + 0.05
+
+
+class InventedKey:
+    """A key that always works, because nobody asks for it."""
+
+    def key_state(self, *, try_now: bool = False) -> KeyState:
+        return KeyState.WORKS
 
 
 class InventedPostcodes:

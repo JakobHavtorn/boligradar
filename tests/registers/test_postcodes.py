@@ -59,7 +59,8 @@ def test_a_fault_is_never_an_empty_answer(reply):
 
 def test_says_before_the_question_that_the_key_is_missing():
     assert "needs a key" in PostcodeRegister(Bifrost(lambda: None)).problem
-    assert PostcodeRegister(Bifrost(lambda: "key")).problem is None
+    service = httpx2.MockTransport(lambda request: httpx2.Response(200, json={"matches": []}))
+    assert PostcodeRegister(Bifrost(lambda: "key", service)).problem is None
 
 
 @pytest.mark.skipif(LIVE_KEY_FILE not in os.environ, reason=f"set {LIVE_KEY_FILE} to call the real service")

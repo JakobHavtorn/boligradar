@@ -6,7 +6,7 @@ from tests.app.fake_source import FakeSource
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedPostcodes
+from boligradar.app.demo import InventedKey, InventedPostcodes
 from boligradar.app.map_store import MapStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
@@ -33,7 +33,9 @@ def open_client(database, collector, tmp_path):
     def open_client(postcodes=None):
         maps = MapStore(tmp_path / "map")
         postcodes = postcodes or InventedPostcodes()
-        api = create_api(database, Settings(), collector, maps, postcodes, tmp_path / "no-page")
+        api = create_api(
+            database, Settings(), collector, maps, postcodes, InventedKey(), tmp_path / "no-page"
+        )
         return TestClient(api, base_url="http://localhost:8765")
 
     return open_client
