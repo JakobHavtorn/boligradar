@@ -40,7 +40,7 @@ class CollectionView(BaseModel):
     activity: ActivityView | None
     waiting: int
     problem: str | None
-    address_problem: str | None  # why some homes have not been looked up in the address register
+    register_problem: str | None  # why some addresses or borders have not been looked up
     sources: list[str]
     areas: list[AreaView]
 
@@ -69,7 +69,7 @@ def collection_routes(searches: SearchStore, runs: RunStore, collector: Collecto
             activity=ActivityView.of(activity) if activity else None,
             waiting=collector.waiting,
             problem=collector.problem,
-            address_problem=collector.address_problem,
+            register_problem=collector.register_problem,
             sources=collector.source_names,
             areas=areas,
         )

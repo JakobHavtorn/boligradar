@@ -7,7 +7,10 @@ from tests.app.fake_source import FakeAgent, FakeSource, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
+from boligradar.app.demo import InventedBorders
 from boligradar.app.home_store import HomeStore
+from boligradar.app.look_up import Registers
+from boligradar.app.map_store import MapStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
@@ -60,7 +63,7 @@ def collector(database, source, clock):
 
 @pytest.fixture
 def client(database, collector, tmp_path):
-    api = create_api(database, Settings(), collector, tmp_path / "no-page")
+    api = create_api(database, Settings(), collector, MapStore(tmp_path / "map"), tmp_path / "no-page")
     return TestClient(api, base_url="http://localhost:8765")
 
 
@@ -212,20 +215,22 @@ class BrokenRegister:
 
 def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, source, clock, tmp_path):
     register = BrokenRegister(Unavailable("The key has expired."), RuntimeError("secret"), NotFound())
-    collector = Collector(database, Sources({source.name: lambda: source}), clock, register)
-    api = create_api(database, Settings(), collector, tmp_path / "no-page")
+    collector = Collector(
+        database, Sources({source.name: lambda: source}), clock, Registers(register, InventedBorders())
+    )
+    api = create_api(database, Settings(), collector, MapStore(tmp_path / "map"), tmp_path / "no-page")
     client = TestClient(api, base_url="http://localhost:8765")
     collector.collect_all([FIRST])
     collector.wait(5)
     # The homes are there, although nobody could look them up.
     assert len(HomeStore(database).all()) == 2
-    assert client.get("/api/collection").json()["address_problem"] == "The key has expired."
+    assert client.get("/api/collection").json()["register_problem"] == "The key has expired."
     collector.collect_due([FIRST])
     collector.wait(5)
     assert not collector.is_running
-    assert collector.address_problem.endswith("because of a fault: RuntimeError")
+    assert collector.register_problem.endswith("because of a fault: RuntimeError")
     collector.collect_due([FIRST])
     collector.wait(5)
-    assert collector.address_problem is None
+    assert collector.register_problem is None
     assert all(home.address_lookup for home in HomeStore(database).all())
     assert source.areas == [str(FIRST)]

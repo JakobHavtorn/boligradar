@@ -4,14 +4,21 @@ import { useShortcuts } from "./shortcuts";
 
 /**
  * Keyboard movement through a list of homes. One item is in the tab order, and the arrow keys move to the others.
- * `startAt` is the home that gets the focus first, such as the one the user comes back from.
+ * `startAt` is the home that gets the focus first, such as the one the user comes back from or chose on the map.
+ * `onCurrent` tells which home the focus moved to.
  */
 export function useRowKeys<T extends HTMLElement>(
   ids: number[],
   startAt: number | null,
   onOpen: (id: number) => void,
+  onCurrent?: (id: number) => void,
 ) {
   const [current, setCurrent] = useState(startAt);
+  const [lastStart, setLastStart] = useState(startAt);
+  if (startAt !== lastStart) {
+    setLastStart(startAt);
+    setCurrent(startAt);
+  }
   const list = useRef<T>(null);
   const position = Math.max(0, current === null ? 0 : ids.indexOf(current));
 
@@ -45,6 +52,7 @@ export function useRowKeys<T extends HTMLElement>(
     },
     onFocus: () => {
       setCurrent(id);
+      onCurrent?.(id);
     },
     onClick: () => {
       onOpen(id);

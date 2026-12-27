@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 const SHORTCUTS: [keys: string, action: string][] = [
   ["1 to 9", "Open a search"],
   ["e", "Edit the search"],
+  ["m or t", "Show the homes on the map or in the table"],
   ["c", "Collect the homes again"],
   ["g", "Go to the list of homes"],
   ["↑ ↓ or j k", "Move through the homes"],

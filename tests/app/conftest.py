@@ -9,6 +9,7 @@ from boligradar.app.api import create_api
 from boligradar.app.collect import collect
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore, now
+from boligradar.app.map_store import MapStore
 from boligradar.app.read_pages import PageReading
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
@@ -18,7 +19,11 @@ from boligradar.app.source_list import Sources
 def client(database, tmp_path):
     return TestClient(
         create_api(
-            database, Settings(people=["Ea", "Bo"]), Collector(database, Sources({})), tmp_path / "no-page"
+            database,
+            Settings(people=["Ea", "Bo"]),
+            Collector(database, Sources({})),
+            MapStore(tmp_path / "map.pmtiles"),
+            tmp_path / "no-page",
         ),
         base_url="http://localhost:8765",
     )

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from boligradar.app.history import Change, ChangeKind
 from boligradar.costs.financing import LoanTerms
-from boligradar.model import HomeType, LoanType, Status, plain_number
+from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind, Subject, Value
@@ -189,6 +189,28 @@ class RowView(HomeView):
     failures: list[FailureView]
 
 
+class PlaceView(BaseModel):
+    """What the map needs of a home."""
+
+    id: int
+    street: str
+    postcode: str
+    city: str
+    point: Point | None  # None when we do not know where the home is
+    score: ScoreView | None
+
+    @classmethod
+    def of(cls, match: Match) -> PlaceView:
+        home = match.subject.home
+        position = home.position
+        return cls(
+            id=home.id,
+            **home.address.model_dump(),
+            point=position and (position.longitude, position.latitude),
+            score=ScoreView.of(match.score),
+        )
+
+
 class DistributionView(BaseModel):
     counts: list[int]
     unknown: int
@@ -218,6 +240,7 @@ class EvaluationView(BaseModel):
     considered: int
     order: list[int]  # the ids of all matching homes, in order
     rows: list[RowView]  # the first of them, with their values
+    places: list[PlaceView]  # all of them, in the same order
     gone: list[RowView]  # homes that would fit, and that left the market since the last visit
     news: int  # how many of the matching and gone homes have news
     regions: list[int]
@@ -253,6 +276,7 @@ class EvaluationView(BaseModel):
             considered=evaluation.considered,
             order=[match.subject.home.id for match in matches],
             rows=[row(match) for match in matches[:limit]],
+            places=[PlaceView.of(match) for match in matches],
             gone=[row(match) for match in gone],
             news=len(with_news) + len(gone),
             regions=evaluation.regions,

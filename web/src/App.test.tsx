@@ -7,7 +7,8 @@ import type { House } from "./api";
 import { App } from "./App";
 import { fakeApi, row, search } from "./test/fakeApi";
 
-function show(path = "/") {
+function show(path = "/", view = "table") {
+  localStorage.setItem("boligradar:view", view);
   window.history.replaceState(null, "", path);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

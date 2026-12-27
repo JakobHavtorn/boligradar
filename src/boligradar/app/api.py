@@ -12,11 +12,14 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.assess import Assessor
+from boligradar.app.border_store import BorderStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.database import Database
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_store import HomeStore
+from boligradar.app.map_api import map_routes
+from boligradar.app.map_store import MapStore
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
 from boligradar.app.rating_store import RatingStore
@@ -27,6 +30,19 @@ from boligradar.app.settings import Settings
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
+# The browser refuses every request of the page to another computer, also when a library or a mistake makes
+# one. So nobody else can see where the user looks on the map. A link that the user follows still works.
+ONLY_THIS_COMPUTER = "; ".join(
+    [
+        "default-src 'self'",
+        "img-src 'self' data: blob:",
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline'",  # React and the map set styles on elements
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+    ]
+)
 
 
 def is_local_request(host: str, origin: str | None) -> bool:
@@ -42,7 +58,11 @@ def is_local_request(host: str, origin: str | None) -> bool:
 
 
 def create_api(
-    database: Database, settings: Settings, collector: Collector, page_folder: Path = PAGE_FOLDER
+    database: Database,
+    settings: Settings,
+    collector: Collector,
+    maps: MapStore,
+    page_folder: Path = PAGE_FOLDER,
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
     ratings = RatingStore(database, settings.people)
@@ -74,6 +94,8 @@ def create_api(
     )
     api.include_router(collection_routes(searches, RunStore(database), collector))
 
+    api.include_router(map_routes(searches, BorderStore(database), maps))
+
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:
         raise HTTPException(404, "There is no such endpoint.")
@@ -84,6 +106,7 @@ def create_api(
         @api.get("/{_:path}")
         def page() -> FileResponse:
             """Every other path is a view inside the page."""
-            return FileResponse(page_folder / "index.html")
+            headers = {"Content-Security-Policy": ONLY_THIS_COMPUTER}
+            return FileResponse(page_folder / "index.html", headers=headers)
 
     return api
