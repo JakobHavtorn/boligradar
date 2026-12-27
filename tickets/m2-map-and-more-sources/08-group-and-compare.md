@@ -64,6 +64,6 @@ We tried ten rules on 100 real homes for sale in two regions, on 27 December 202
 
 - [ ] The fields "Price beside similar homes" and "Price beside the postcode" are percentages, below or above. A search can use them as a limit or a wish, and can sort by them
 - [ ] The page names how many homes a value is based on, and shows them on request
-- [ ] The comparison uses all collected homes for sale, not only those that fit the search
+- [ ] The comparison uses all homes for sale that a search asks for now, by type and area, also those that do not fit the search on the page. A stored home that no search asks for any more is never checked again, so its price can be old, and it is left out
 - [ ] With too few similar homes, the value is unknown, and the page says how many there are
 - [ ] The page never calls a home cheap or a bargain

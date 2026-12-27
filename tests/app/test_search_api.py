@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from boligradar.model import ListingFields
+from boligradar.model import HomeType, ListingFields
 
 CHEAP = {
     "name": "Cheap",
@@ -81,3 +81,67 @@ def test_the_map_gets_every_home_that_fits_also_without_a_point(client, save):
     assert [place["id"] for place in reply["places"]] == reply["order"]
     points = {place["id"]: place["point"] for place in reply["places"]}
     assert points == {1: [9.5, 55.5], 2: None}
+
+
+def test_groups_come_with_their_first_homes_and_medians(client, save):
+    for number, price in enumerate([1_000_000, 2_000_000, 3_000_000, 4_000_000], 1):
+        save(number, price=price)
+    everything = {"name": "All", "must": [{"field": "price", "op": "<=", "value": 3_500_000}]}
+    path = "/api/groups?by=price&borders=1500000&rows=1"
+    first, second = client.post(path, json=everything).json()["groups"]
+    assert (first["low"], first["high"], first["count"]) == (None, 1_500_000, 1)
+    assert (second["low"], second["count"], second["considered"]) == (1_500_000, 2, 3)
+    assert [row["id"] for row in second["rows"]] == [2]
+    assert second["medians"][1] == {
+        "field": "price",
+        "value": None,
+        "known": 2,
+        "unknown": 0,
+        "not_applicable": 0,
+    }
+    first, second = client.post(f"{path}&only=1&show=hidden", json=everything).json()["groups"]
+    assert (first["rows"], [row["id"] for row in second["rows"]]) == ([], [4])
+
+
+def test_a_grouping_that_makes_no_sense_is_refused(client):
+    answer = client.post("/api/groups?by=energy_label&borders=1", json={"name": "All"})
+    assert (answer.status_code, "only a number" in answer.json()["detail"]) == (422, True)
+
+
+HERE = {"name": "Here", "regions": [{"name": "Town", "postcodes": ["8000"]}]}
+BELOW = {
+    "name": "Below",
+    "must": [{"field": "price_vs_postcode", "op": "<=", "value": -5, "if_unknown": "exclude"}],
+}
+
+
+def test_a_comparison_follows_a_change_of_another_home(client, save):
+    """The other homes count also when they do not fit the search."""
+    client.post("/api/searches", json=HERE)
+    for number in range(1, 7):
+        save(number, price=3_000_000 if number > 1 else 2_700_000)
+    result = client.post("/api/evaluate", json=BELOW).json()
+    assert result["order"] == [1]
+    assert result["rows"][0]["values"]["price_vs_postcode"] == -10
+    assert result["rows"][0]["comparisons"]["price_vs_postcode"] == {"others": 5, "gap": None}
+    for number in range(2, 7):
+        save(number, price=2_700_000)
+    assert client.post("/api/evaluate", json=BELOW).json()["order"] == []
+
+
+def test_a_comparison_leaves_out_homes_that_no_search_asks_for_any_more(client, save):
+    """No collection checks them again, so their price can be old."""
+    for number in range(1, 7):
+        save(number, home_type=HomeType.TERRACED_HOUSE if number == 6 else HomeType.HOUSE)
+    search_id = client.post("/api/searches", json=HERE).json()["id"]
+
+    def comparison():
+        rows = client.post("/api/evaluate", json={"name": "All"}).json()["rows"]
+        return next(row["comparisons"]["price_vs_postcode"] for row in rows if row["id"] == 1)
+
+    assert comparison() == {"others": 5, "gap": None}
+    client.put(f"/api/searches/{search_id}", json=HERE | {"home_types": ["house"]})
+    assert comparison() == {"others": 4, "gap": "too_few"}
+    elsewhere = {"regions": [{"name": "Town", "postcodes": ["8700"]}]}
+    client.put(f"/api/searches/{search_id}", json=HERE | elsewhere)
+    assert comparison() == {"others": 0, "gap": "too_few"}

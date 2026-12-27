@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import Field
 
 from boligradar.app.assess import Assessor
 from boligradar.app.collector import Collector
@@ -13,10 +15,11 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.news import NewsDesk
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
-from boligradar.app.views import CatalogueView, EvaluationView, SearchView
+from boligradar.app.views import CatalogueView, EvaluationView, GroupingView, SearchView, having_news
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import FIELDS
+from boligradar.search.groups import group_homes, problem_with
 from boligradar.search.search import Search, problems
 
 
@@ -108,5 +111,29 @@ def search_routes(
         )
         gone_matches = evaluate(search, assessor.assess(gone, search, search_id)).matches
         return EvaluationView.of(search, evaluation, gone_matches, found, rows, only_news=show is Show.NEWS)
+
+    @routes.post("/groups")
+    def group_search(
+        search: CheckedSearch,
+        by: str,
+        borders: Annotated[list[Annotated[Decimal, Field(allow_inf_nan=False)]], Query()] = [],  # noqa: B006
+        rows: Annotated[int, Query(ge=0, le=10_000)] = 3,
+        only: str | None = None,
+        show: Show = Show.MATCHES,
+        search_id: int | None = None,
+    ) -> GroupingView:
+        """The homes of a search in groups: by region, or by the values of a field.
+
+        A number has groups between `borders`, and round borders of our own when there are none.
+        """
+        if problem := problem_with(by, borders):
+            raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
+        found = {} if search_id is None else news.of(search_id)
+        for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
+        subjects = assessor.assess(for_sale, search, search_id)
+        matches = evaluate(search, subjects, hidden=show is Show.HIDDEN).matches
+        if show is Show.NEWS:
+            matches = having_news(matches, found)
+        return GroupingView.of(search, group_homes(search, subjects, matches, by, borders), found, rows, only)
 
     return routes

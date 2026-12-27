@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from boligradar.app.database import Database
-from boligradar.model import Area, HomeType
+from boligradar.model import Area, Home, HomeType
 from boligradar.search.search import Search
 
 
@@ -24,6 +26,14 @@ class SearchStore:
             for area in search.areas:
                 found[area] = found.get(area, frozenset()) | search.home_types
         return dict(sorted(found.items(), key=lambda one: str(one[0])))
+
+    def followed(self, homes: Iterable[Home]) -> list[Home]:
+        """The homes that a collection still checks, because a search asks for their type in their area.
+
+        Any other stored home keeps its last status and price, which can be old.
+        """
+        wanted = self.wanted()
+        return [home for home in homes if any(home.home_type in wanted.get(area, ()) for area in home.areas)]
 
     def bordered_areas(self) -> list[Area]:
         """The areas whose own borders show on the map. A drawn region shows its drawing instead."""

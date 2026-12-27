@@ -159,3 +159,19 @@ def test_a_home_with_two_listings_shows_both_when_they_differ(client, run):
     listing_view = home["listing"]
     assert (listing_view["source"], listing_view["url"]) == ("chain", "https://chain.example/a")
     assert (listing_view["own"], home["is_read"]) == (True, True)
+
+
+def test_the_homes_behind_a_comparison_come_with_the_home(client, save):
+    for number in range(1, 4):
+        save(number, price=4_000_000 - number * 100_000)
+    search_id = client.post(
+        "/api/searches", json={"name": "A", "regions": [{"name": "Town", "postcodes": ["8000"]}]}
+    ).json()["id"]
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    assert home["comparisons"] == {
+        "price_vs_similar": {"others": 0, "gap": "no_place"},
+        "price_vs_postcode": {"others": 2, "gap": "too_few"},
+    }
+    assert home["values"]["price_vs_postcode"] is None
+    assert [other["id"] for other in home["neighbours"]["price_vs_postcode"]] == [3, 2]
+    assert home["neighbours"]["price_vs_postcode"][0]["price_per_m2"] == round(3_700_000 / 120)

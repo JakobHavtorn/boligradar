@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ from boligradar.model import (
     Status,
 )
 from boligradar.search.fields import Subject
+from boligradar.search.market import NOBODY, Market
 
 TODAY = date(2026, 6, 1)
 
@@ -37,7 +39,14 @@ def stated(number=1, day=1, status=Status.FOR_SALE, own=True, in_index=True, is_
 
 
 def subject(
-    number=1, postcode="8000", home_type=HomeType.HOUSE, areas=(), calculated=None, at_least=None, **fields
+    number=1,
+    postcode="8000",
+    home_type=HomeType.HOUSE,
+    areas=(),
+    calculated=None,
+    at_least=None,
+    market=NOBODY,
+    **fields,
 ):
     """An invented home. Numbers in `fields` become exact decimals where the model wants them."""
     numbers = {
@@ -51,7 +60,7 @@ def subject(
         areas=frozenset(Area.parse(area) for area in areas),
         listings=(stated(**numbers),),
     )
-    return Subject(home, TODAY, calculated or {}, at_least or {})
+    return Subject(home, TODAY, calculated or {}, at_least or {}, market)
 
 
 def garage(area=None):
@@ -64,3 +73,9 @@ def carport(area=None):
 
 def ids(evaluation):
     return [match.subject.home.id for match in evaluation.matches]
+
+
+def with_market(*subjects):
+    """The same homes, each with all of them as the homes for sale."""
+    market = Market(one.home for one in subjects)
+    return [replace(one, market=market) for one in subjects]

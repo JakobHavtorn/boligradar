@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Literal
@@ -15,6 +15,8 @@ from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
 from boligradar.search.fields import FIELDS, Answer, Field, Group, Kind, NotApplicable, Subject
+from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
+from boligradar.search.market import Basis, Gap
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import OPERATORS, Op, Search
@@ -42,6 +44,9 @@ class FieldView(BaseModel):
     needs: list[str]  # For a calculated value: the fields without which it is unknown.
     options: list[str]
     operators: list[Op]
+    is_whole: bool
+    compared_with: Basis | None  # for a percentage above or below other homes
+    note: str
 
     @classmethod
     def of(cls, field: Field) -> FieldView:
@@ -58,6 +63,9 @@ class FieldView(BaseModel):
             needs=list(field.needs),
             options=list(field.options),
             operators=list(OPERATORS[field.kind]),
+            is_whole=field.is_whole,
+            compared_with=field.compared_with,
+            note=field.note,
         )
 
 
@@ -104,6 +112,13 @@ class SearchView(BaseModel):
     search: Search
 
 
+class ComparisonView(BaseModel):
+    """What a percentage beside other homes is based on."""
+
+    others: int
+    gap: Gap | None  # why there is no value
+
+
 class HomeView(BaseModel):
     id: int
     street: str
@@ -117,6 +132,7 @@ class HomeView(BaseModel):
     # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
     values: dict[str, PlainValue]
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
+    comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -137,6 +153,11 @@ class HomeView(BaseModel):
             ],
             values=values,
             not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(home)],
+            comparisons={
+                key: ComparisonView(others=len(found.others), gap=found.gap)
+                for key, field in FIELDS.items()
+                if field.compared_with and (found := subject.market.compare(home, field.compared_with))
+            },
         )
 
 
@@ -197,6 +218,17 @@ class RowView(HomeView):
     unknown: list[str]  # the labels of what we could not check for this home
     failures: list[FailureView]
 
+    @classmethod
+    def of_match(cls, search: Search, match: Match, news: Sequence[Change]) -> RowView:
+        return cls(
+            **HomeView.of(match.subject).model_dump(),
+            news=[ChangeView.of(change) for change in news],
+            score=ScoreView.of(match.score),
+            may_be_twice=bool(match.subject.home.possible_duplicates),
+            unknown=[FIELDS[key].label for key in match.unknown] + ["Place"] * match.is_place_unknown,
+            failures=FailureView.all_of(search, match.subject),
+        )
+
 
 class PlaceView(BaseModel):
     """What the map needs of a home."""
@@ -218,6 +250,10 @@ class PlaceView(BaseModel):
             point=position and (position.longitude, position.latitude),
             score=ScoreView.of(match.score),
         )
+
+
+def having_news(matches: Sequence[Match], news: Collection[int]) -> list[Match]:
+    return [match for match in matches if match.subject.home.id in news]
 
 
 class DistributionView(BaseModel):
@@ -273,16 +309,9 @@ class EvaluationView(BaseModel):
         """`limit` is the number of rows with values. `news` has the changes by home."""
 
         def row(match: Match) -> RowView:
-            return RowView(
-                **HomeView.of(match.subject).model_dump(),
-                news=[ChangeView.of(change) for change in news.get(match.subject.home.id, [])],
-                score=ScoreView.of(match.score),
-                may_be_twice=bool(match.subject.home.possible_duplicates),
-                unknown=[FIELDS[key].label for key in match.unknown] + ["Place"] * match.is_place_unknown,
-                failures=FailureView.all_of(search, match.subject),
-            )
+            return RowView.of_match(search, match, news.get(match.subject.home.id, []))
 
-        with_news = [match for match in evaluation.matches if match.subject.home.id in news]
+        with_news = having_news(evaluation.matches, news)
         matches = with_news if only_news else evaluation.matches
         return cls(
             considered=evaluation.considered,
@@ -298,4 +327,73 @@ class EvaluationView(BaseModel):
                 for key, effect in zip(BUDGET_FIELDS, evaluation.limits[len(search.must) :], strict=True)
             },
             distributions={key: DistributionView.of(one) for key, one in evaluation.distributions.items()},
+        )
+
+
+class MedianView(BaseModel):
+    field: str
+    value: PlainValue  # None when too few homes have a known value
+    known: int
+    unknown: int
+    not_applicable: int
+
+    @classmethod
+    def of(cls, median: Median) -> MedianView:
+        return cls(**median._asdict() | {"value": plain(median.value)})
+
+
+class GroupView(BaseModel):
+    """Homes that have something in common, such as a region or a range of build years."""
+
+    key: str
+    membership: Membership
+    value: PlainValue
+    low: float | None
+    high: float | None
+    considered: int
+    count: int  # the homes that the page asked for: those that fit, those with news, or the hidden ones
+    rows: list[RowView]  # the first of them
+    medians: list[MedianView]
+
+    @classmethod
+    def of(cls, group: HomeGroup, rows: list[RowView]) -> GroupView:
+        return cls(
+            key=group.key,
+            membership=group.membership,
+            value=plain(group.value),
+            low=None if group.low is None else float(group.low),
+            high=None if group.high is None else float(group.high),
+            considered=group.considered,
+            count=len(group.matches),
+            rows=rows,
+            medians=[MedianView.of(median) for median in group.medians],
+        )
+
+
+class GroupingView(BaseModel):
+    borders: list[float]
+    groups: list[GroupView]
+
+    @classmethod
+    def of(
+        cls,
+        search: Search,
+        grouping: Grouping,
+        news: Mapping[int, Sequence[Change]],
+        limit: int,
+        only: str | None,
+    ) -> GroupingView:
+        """`limit` is the number of rows in each group. With `only`, just that group has rows."""
+        return cls(
+            borders=[float(border) for border in grouping.borders],
+            groups=[
+                GroupView.of(
+                    group,
+                    [
+                        RowView.of_match(search, match, news.get(match.subject.home.id, []))
+                        for match in group.matches[: limit if only in (None, group.key) else 0]
+                    ],
+                )
+                for group in grouping.groups
+            ],
         )

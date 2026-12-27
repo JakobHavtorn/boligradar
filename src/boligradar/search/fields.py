@@ -13,6 +13,7 @@ from enum import Enum, StrEnum
 from typing import TypeIs
 
 from boligradar.model import Home, HomeType, ListingFields, ParkingKind
+from boligradar.search.market import AREA_WITHIN, NEAR_KM, NOBODY, Basis, Market
 
 type Value = Decimal | str | bool
 
@@ -58,6 +59,7 @@ class Subject:
     calculated: Mapping[str, Value | None] = field(default_factory=dict)
     # For an unknown number: what it is at least, from the parts that we do know.
     at_least: Mapping[str, Decimal] = field(default_factory=dict)
+    market: Market = NOBODY  # the homes for sale to compare with, also those that do not fit the search
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,9 @@ class Field:
     facts: tuple[str, ...] = ()  # the names of the listing fields that `read` uses directly
     needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
     applies_to: Callable[[Home], bool] = lambda _: True  # whether this home can have a value
+    is_whole: bool = False  # Whether a number is always whole, so that "2 to 3" holds nothing between them.
+    compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
+    note: str = ""  # what the user must know to read the value
 
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
@@ -115,6 +120,24 @@ def _days_on_market(subject: Subject) -> Decimal | None:
     return Decimal(max(0, (subject.today - posted).days)) if posted else None
 
 
+def _beside(basis: Basis, key: str, label: str, note: str) -> Field:
+    """How far the price per m² is above other homes, in percent. It is negative below them."""
+    return Field(
+        key,
+        label,
+        Kind.NUMBER,
+        Group.COSTS,
+        lambda subject: subject.market.compare(subject.home, basis).percent,
+        "%",
+        Decimal(5),
+        (-50, 50),
+        needs=("price", "living_area"),
+        is_whole=True,
+        compared_with=basis,
+        note=note,
+    )
+
+
 def _number(
     key: str,
     label: str,
@@ -128,6 +151,7 @@ def _number(
     stated: Stated | None = None,
     facts: tuple[str, ...] = (),
     applies_to: Callable[[Home], bool] = lambda _: True,
+    is_whole: bool = False,
 ) -> Field:
     """A number that a listing states, by default under the same key. An estimate is calculated instead."""
     if read is None and is_estimate:
@@ -149,6 +173,7 @@ def _number(
         facts=facts,
         needs=needs,
         applies_to=applies_to,
+        is_whole=is_whole,
     )
 
 
@@ -179,6 +204,20 @@ FIELDS: dict[str, Field] = {
             500,
             _price_per_m2,
             needs=("price", "living_area"),
+        ),
+        _beside(
+            Basis.SIMILAR,
+            "price_vs_similar",
+            "Price beside similar homes",
+            "The price per m² beside homes of the same type, with a living area within "
+            f"{AREA_WITHIN:.0%}, and within {NEAR_KM:.0f} km.",
+        ),
+        _beside(
+            Basis.POSTCODE,
+            "price_vs_postcode",
+            "Price beside the postcode",
+            "The price per m² beside all homes in the postcode. Apartments are compared with apartments "
+            "only, and houses and terraced houses with each other.",
         ),
         _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
         _number(
@@ -222,14 +261,23 @@ FIELDS: dict[str, Field] = {
             5,
             _days_on_market,
             facts=("posted",),
+            is_whole=True,
         ),
         _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5),
         _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50, applies_to=_can_have_plot),
-        _number("rooms", "Rooms", Group.HOME, "", (1, 10)),
-        _number("bathrooms", "Bathrooms", Group.HOME, "", (0, 4)),
-        _number("toilets", "Toilets", Group.HOME, "", (0, 4)),
-        _number("floors", "Number of floors", Group.HOME, "", (1, 4), applies_to=_is_house),
-        _number("floor", "Floor (ground floor is 0)", Group.HOME, "", (0, 6), applies_to=_is_apartment),
+        _number("rooms", "Rooms", Group.HOME, "", (1, 10), is_whole=True),
+        _number("bathrooms", "Bathrooms", Group.HOME, "", (0, 4), is_whole=True),
+        _number("toilets", "Toilets", Group.HOME, "", (0, 4), is_whole=True),
+        _number("floors", "Number of floors", Group.HOME, "", (1, 4), applies_to=_is_house, is_whole=True),
+        _number(
+            "floor",
+            "Floor (ground floor is 0)",
+            Group.HOME,
+            "",
+            (0, 6),
+            applies_to=_is_apartment,
+            is_whole=True,
+        ),
         Field(
             "has_lift",
             "Lift",
@@ -254,8 +302,10 @@ FIELDS: dict[str, Field] = {
             )
             for kind, label in [(ParkingKind.GARAGE, "Garage"), (ParkingKind.CARPORT, "Carport")]
         ),
-        _number("build_year", "Build year", Group.CONDITION, "year", (1850, 2026), 5),
-        _number("rebuilt_year", "Rebuilt or extended", Group.CONDITION, "year", (1950, 2026), 5),
+        _number("build_year", "Build year", Group.CONDITION, "year", (1850, 2026), 5, is_whole=True),
+        _number(
+            "rebuilt_year", "Rebuilt or extended", Group.CONDITION, "year", (1950, 2026), 5, is_whole=True
+        ),
         Field(
             "energy_label",
             "Energy label",
