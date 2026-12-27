@@ -457,6 +457,8 @@ def test_the_page_shows_every_listing_and_takes_a_match_apart(client, world):
 
     [other] = shown()["other_listings"]
     assert other["is_shown"]
+    # An index has no page of its own for the home of another agent.
+    assert other["url"] is None
     assert other["combined_from"] in (1, 2)
     assert client.post("/api/evaluate", json={"name": "A"}).json()["order"] == [1]
     assert client.put("/api/homes/2/apart").status_code == 204

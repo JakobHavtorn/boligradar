@@ -163,7 +163,9 @@ class OtherListingView(BaseModel):
     """Another place where the same home is for sale."""
 
     source: str
-    url: str
+    # The page of the listing. None for the entry of an index about another agent's home, because its link
+    # only leads on to that agent.
+    url: str | None
     is_shown: bool  # whether the source still shows it for sale
     # The stored home that it came with, when we combined that one with this home. The user can take it apart.
     combined_from: int | None
@@ -178,7 +180,7 @@ class OtherListingView(BaseModel):
             views.append(
                 cls(
                     source=listing.source,
-                    url=listing.url,
+                    url=listing.url if listing.own else None,
                     is_shown=listing.status is Status.FOR_SALE,
                     combined_from=listing.home_id if listing.home_id in separable else None,
                 )

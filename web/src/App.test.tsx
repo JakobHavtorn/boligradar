@@ -419,12 +419,16 @@ describe("a home", () => {
     const { apart } = fakeApi([search()], undefined, {
       other_listings: [
         other,
-        { ...other, url: "https://other.example/2", is_shown: false, combined_from: null },
+        { ...other, source: "EDC", is_shown: false, combined_from: null },
+        { ...other, source: "home", url: null, combined_from: null },
       ],
     });
     const user = show("/searches/1/homes/1");
     const button = await screen.findByRole("button", { name: "Not the same home" });
     expect(screen.getByText(/which no longer shows it/)).toBeTruthy();
+    // Only a seller has a page of its own. An index would lead to the seller's page again.
+    expect(screen.getByText("home shows it too")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "home" })).toBeNull();
     button.focus();
     await user.keyboard("{Enter}");
     await waitFor(() => {
@@ -788,4 +792,32 @@ it("says so when a home does not exist", async () => {
   fakeApi([search()]);
   show("/searches/1/homes/99");
   expect((await screen.findByRole("alert")).textContent).toContain("There is no such home.");
+});
+
+it("sorts the fields of every menu by name, within each section", async () => {
+  fakeApi([search()]);
+  const user = show("/searches/1/edit");
+  const names = (menu: HTMLElement) =>
+    within(menu)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+  const sorted = (all: (string | null)[]) => all.toSorted((a, b) => (a ?? "").localeCompare(b ?? "", "en"));
+  const limits = names(await screen.findByRole("combobox", { name: "Add a limit" }));
+  expect(limits.length).toBeGreaterThan(5);
+  expect(limits).toEqual(sorted(limits));
+  const groups = within(screen.getByRole("combobox", { name: "Add a wish" })).getAllByRole("group");
+  expect(groups.length).toBeGreaterThan(1);
+  for (const group of groups) expect(names(group)).toEqual(sorted(names(group)));
+  expect(names(screen.getByRole("combobox", { name: "Sort" }))).toEqual(limits);
+  await user.keyboard("{Escape}");
+  const [nothing, ...rest] = names(await screen.findByRole("combobox", { name: "Group by" }));
+  expect([nothing, rest]).toEqual(["Nothing", limits]);
+});
+
+it("keeps the searches apart from the ways to start a new one", async () => {
+  fakeApi([search({ name: "East" }), search({ name: "West" })]);
+  show();
+  const searches = within(await screen.findByRole("navigation", { name: "Searches" }));
+  expect(searches.getAllByRole("button").map((button) => button.textContent)).toEqual(["East", "West"]);
+  expect(screen.getByRole("button", { name: "Import" })).toBeDefined();
 });

@@ -92,9 +92,9 @@ export function App() {
                 {one.search.name}
               </button>
             ))}
-            {start}
           </nav>
         )}
+        {searches && searches.length > 0 && <div className="row start">{start}</div>}
         <button
           className="link last"
           onClick={() => {

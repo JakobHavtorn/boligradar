@@ -14,6 +14,8 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: join(data, "results"),
   forbidOnly: Boolean(process.env.CI),
+  // One test follows the whole path, and takes about 25 seconds in CI. Each step has a shorter limit of its own.
+  timeout: 90_000,
   use: {
     baseURL: `http://localhost:${PORT}`,
     actionTimeout: 5_000,

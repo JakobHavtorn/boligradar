@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { Evaluation, Field, Group, Search } from "../api";
+import { FieldOptions } from "../FieldOptions";
 import { GROUP_NAMES, newWish, NORMAL_WEIGHT, withWishes } from "../wishes";
 import { AddMenu } from "./AddMenu";
 import { Section } from "./Section";
@@ -47,11 +48,7 @@ export function WishSection({ search, fields, evaluation, onChange, onAdd }: Pro
             return (
               free.length > 0 && (
                 <optgroup key={group} label={GROUP_NAMES[group]}>
-                  {free.map((field) => (
-                    <option key={field.key} value={field.key}>
-                      {field.label}
-                    </option>
-                  ))}
+                  <FieldOptions fields={free} />
                 </optgroup>
               )
             );

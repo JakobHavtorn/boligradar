@@ -127,7 +127,7 @@ test("two different searches, from the first region to the news of a later run",
     const found = await combinedHome(page);
     await page.goto(found.path);
     const listings = page.getByRole("region", { name: "Listings of this home" });
-    await expect(listings.getByText(/^Also on /).first()).toBeVisible();
+    await expect(listings.getByText(/ shows it too$/).first()).toBeVisible();
     await listings.getByRole("button", { name: "Not the same home" }).first().press("Enter");
     await expect(listings.getByText(/^You keep this home apart from /)).toBeVisible();
     expect(await homesOnMarket(page)).toBe(found.homes + 1);

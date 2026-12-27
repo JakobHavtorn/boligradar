@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
+import { FieldOptions } from "../FieldOptions";
 import { HOME_TYPE_NAMES, HOME_TYPES } from "../format";
 import { freeName, isNameFree } from "../regions";
 import { AddMenu } from "./AddMenu";
@@ -169,11 +170,7 @@ export function SearchEditor(props: Props) {
               setLimits([...search.must, newLimit(field)]);
             }}
           >
-            {[...fields.values()].map((field) => (
-              <option key={field.key} value={field.key}>
-                {field.label}
-              </option>
-            ))}
+            <FieldOptions fields={fields.values()} />
           </AddMenu>
         }
       >
