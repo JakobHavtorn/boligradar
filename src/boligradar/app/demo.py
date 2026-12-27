@@ -20,6 +20,7 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     ParkingKind,
+    Polygon,
     RegisteredAddress,
 )
 from boligradar.registers.base import Answer, Found, NotFound
@@ -140,9 +141,36 @@ class InventedBorders:
     def _find(area: Area) -> Answer[Border]:
         if area.kind is not AreaKind.POSTCODE or area.code not in _CENTRES:
             return NotFound()
-        latitude, longitude = _CENTRES[area.code]
-        south, north, west, east = latitude - 0.05, latitude + 0.05, longitude - 0.08, longitude + 0.08
+        west, south, east, north = _box(area.code)
         return Found(((((west, south), (east, south), (east, north), (west, north), (west, south)),),))
+
+
+def _box(postcode: str) -> tuple[float, float, float, float]:
+    """The west, south, east and north of an invented town."""
+    latitude, longitude = _CENTRES[postcode]
+    return longitude - 0.08, latitude - 0.05, longitude + 0.08, latitude + 0.05
+
+
+class InventedPostcodes:
+    """The invented towns that the box around a shape touches."""
+
+    name = "Invented register"
+    credit = "Invented data"
+    problem: str | None = None
+
+    def lookup(self, questions: Sequence[Polygon]) -> list[Answer[tuple[str, ...]]]:
+        return [self._find(shape) for shape in questions]
+
+    @staticmethod
+    def _find(shape: Polygon) -> Answer[tuple[str, ...]]:
+        longitudes, latitudes = zip(*shape[0], strict=True)
+        found = []
+        for code in _CENTRES:
+            west, south, east, north = _box(code)
+            is_beside = min(longitudes) > east or max(longitudes) < west
+            if not is_beside and min(latitudes) <= north and max(latitudes) >= south:
+                found.append(code)
+        return Found(tuple(sorted(found))) if found else NotFound()
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:

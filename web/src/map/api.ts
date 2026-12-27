@@ -58,9 +58,9 @@ export function useMapFile() {
   };
 }
 
-/** The borders of a stored search. They follow a change of its regions, and each step of a collection. */
-export const useRegions = (search: number, regions: Region[]) =>
+/** The borders of regions, also of one that is not stored yet. They follow each step of a collection. */
+export const useRegions = (regions: Region[]) =>
   useQuery({
-    queryKey: ["regions", search, regions],
-    queryFn: () => send<Regions>(`/api/searches/${search}/regions`),
+    queryKey: ["regions", regions],
+    queryFn: () => send<Regions>("/api/regions", "POST", regions),
   });

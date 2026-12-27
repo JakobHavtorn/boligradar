@@ -35,6 +35,7 @@ class Match(NamedTuple):
     score: Score | None  # None for a search without wishes
     # The limited fields that are unknown for this home and that the user wants to hear about.
     unknown: list[str]
+    is_place_unknown: bool  # The home may be outside the drawn region that it counts for.
 
 
 class LimitEffect(NamedTuple):
@@ -86,7 +87,9 @@ def evaluate(
         if any(_rules_out(limit, verdict) for limit, verdict in zip(limits, own, strict=True)) == hidden:
             wished = [values[wish.field][number] for wish in wishes]
             own_score = score(search, wish_shares, wished, fields)
-            matches.append(Match(subject, own_score, _flagged(limits, own)))
+            matches.append(
+                Match(subject, own_score, _flagged(limits, own), _is_place_unknown(search, subject))
+            )
     effects = [
         LimitEffect(sum(_rules_out(limit, verdict) for verdict in column), column.count(Verdict.UNKNOWN))
         for limit, column in zip(limits, verdicts, strict=True)
@@ -94,7 +97,7 @@ def evaluate(
     return Evaluation(
         considered=len(considered),
         matches=_sorted(search, matches, fields),
-        regions=[sum(region.contains(one.home) for one in considered) for region in search.regions],
+        regions=[sum(region.contains(one.home) is True for one in considered) for region in search.regions],
         limits=effects,
         distributions={key: distribution(fields[key], column) for key, column in values.items()},
     )
@@ -118,7 +121,12 @@ def failures(search: Search, subject: Subject, fields: Mapping[str, Field] = FIE
 def is_considered(search: Search, subject: Subject) -> bool:
     if search.home_types and subject.home.home_type not in search.home_types:
         return False
-    return not search.regions or any(region.contains(subject.home) for region in search.regions)
+    # A home whose place we do not know stays, with a mark.
+    return not search.regions or any(region.contains(subject.home) is not False for region in search.regions)
+
+
+def _is_place_unknown(search: Search, subject: Subject) -> bool:
+    return bool(search.regions) and not any(region.contains(subject.home) for region in search.regions)
 
 
 def judge(limit: Limit, value: Value | None, subject: Subject) -> Verdict:

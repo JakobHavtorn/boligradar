@@ -34,6 +34,8 @@ export interface Region {
   name: string;
   postcodes: string[];
   municipalities: string[];
+  /** What the user drew on the map. It decides which homes are inside, and the postcodes what to collect. */
+  drawing: [number, number][] | null;
 }
 
 export interface Limit {

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from boligradar.app.api import create_api
 from boligradar.app.border_store import look_up_borders
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders
+from boligradar.app.demo import InventedBorders, InventedPostcodes
 from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
@@ -30,7 +30,14 @@ REGION = {"name": "Town", "postcodes": ["8000", "9999"]}
 @pytest.fixture
 def open_client(database, tmp_path):
     def open_client(maps):
-        api = create_api(database, Settings(), Collector(database, Sources({})), maps, tmp_path / "no-page")
+        api = create_api(
+            database,
+            Settings(),
+            Collector(database, Sources({})),
+            maps,
+            InventedPostcodes(),
+            tmp_path / "no-page",
+        )
         return TestClient(api, base_url="http://localhost:8765")
 
     return open_client
@@ -95,10 +102,10 @@ def test_a_file_that_is_not_a_map_counts_as_no_map(open_client, tmp_path):
 
 
 def test_a_region_shows_its_borders_and_names_what_is_missing(database, client):
-    search = client.post("/api/searches", json={"name": "A", "regions": [REGION]}).json()["id"]
+    client.post("/api/searches", json={"name": "A", "regions": [REGION]})
 
     def region():
-        [found] = client.get(f"/api/searches/{search}/regions").json()["regions"]
+        [found] = client.post("/api/regions", json=[REGION]).json()["regions"]
         return len(found["borders"]), found["missing"]
 
     class Counting(InventedBorders):
@@ -120,4 +127,3 @@ def test_a_region_shows_its_borders_and_names_what_is_missing(database, client):
     assert region() == (1, ["9999"])
     # Both areas once, and the one that was not found again after a month.
     assert register.asked == 3
-    assert client.get("/api/searches/99/regions").status_code == 404

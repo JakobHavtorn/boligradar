@@ -123,6 +123,26 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("region", { name: /^Map with / })).toHaveAttribute("data-ready", "true");
   });
 
+  await test.step("a drawn region counts the homes inside it", async () => {
+    await page.keyboard.press("Escape");
+    await expect(readyMap(page)).toBeVisible();
+    await page.keyboard.press("d");
+    await draw(page);
+    const panel = page.getByRole("group", { name: "Draw a region" });
+    await expect(panel.getByText(/collected homes? (is|are) inside/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Edit search" }).click();
+    await page.getByRole("button", { name: "Draw a region" }).click();
+    await draw(page);
+    await panel.getByRole("textbox").fill("By hand");
+    await page.keyboard.press("Enter");
+    const box = page.getByRole("group", { name: "Region By hand" });
+    await expect(box.getByText(/^Drawn on the map/)).toBeVisible();
+    await expect(box.getByText(/^[1-9]\d* homes$/)).toBeVisible();
+  });
+
   expect(outside).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -131,6 +151,21 @@ test("two different searches, from the first region to the news of a later run",
 const live = (page: Page) => page.getByRole("region", { name: "Homes" });
 
 const readyMap = (page: Page) => page.locator('.map-canvas[data-ready="true"]');
+
+/** Draws a circle around the middle of the map, with one stroke of the mouse. */
+async function draw(page: Page) {
+  const layer = page.locator(".drawing-layer");
+  await expect(layer).toBeVisible();
+  const { x, y, width, height } = (await layer.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const at = (turn: number): [number, number] => [
+    x + width / 2 + Math.cos(turn) * width * 0.3,
+    y + height / 2 + Math.sin(turn) * height * 0.3,
+  ];
+  await page.mouse.move(...at(0));
+  await page.mouse.down();
+  for (let turn = 0.2; turn < 6.2; turn += 0.2) await page.mouse.move(...at(turn));
+  await page.mouse.up();
+}
 
 const count = async (page: Page) =>
   Number.parseInt(await live(page).getByRole("heading", { level: 1 }).innerText(), 10);

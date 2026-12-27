@@ -4,6 +4,7 @@ from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
+from boligradar.app.demo import InventedPostcodes
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
@@ -20,7 +21,14 @@ def client(database, tmp_path):
     (page / "assets").mkdir(parents=True)
     (page / "index.html").write_text("<title>Boligradar</title>")
     return TestClient(
-        create_api(database, Settings(), Collector(database, Sources({})), MapStore(page / "map"), page),
+        create_api(
+            database,
+            Settings(),
+            Collector(database, Sources({})),
+            MapStore(page / "map"),
+            InventedPostcodes(),
+            page,
+        ),
         base_url=ADDRESS,
     )
 

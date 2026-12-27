@@ -13,9 +13,10 @@ interface Props {
   isNameFree: (name: string) => boolean;
   onChange: (region: Region) => void;
   onRemove: () => void;
+  onDraw: () => void;
 }
 
-export function RegionBox({ region, municipalities, homes, isNameFree, onChange, onRemove }: Props) {
+export function RegionBox({ region, municipalities, homes, isNameFree, onChange, onRemove, onDraw }: Props) {
   const [problem, setProblem] = useState("");
   const free = Object.entries(municipalities)
     .filter(([code]) => !region.municipalities.includes(code))
@@ -34,48 +35,60 @@ export function RegionBox({ region, municipalities, homes, isNameFree, onChange,
         <small>{homes ?? 0} homes</small>
         <RemoveButton label={`Remove the region ${region.name}`} onRemove={onRemove} />
       </div>
-      <div>
-        <small>Postcodes</small>
-        <TextField
-          label="Postcodes"
-          value={region.postcodes.join(", ")}
-          placeholder="8000, 8200"
-          isValid={(text) => {
-            const wrong = split(text).filter((code) => !/^\d{4}$/.test(code));
-            setProblem(wrong.length ? `${wrong.join(", ")} is not a postcode of four digits.` : "");
-            return wrong.length === 0;
-          }}
-          onChange={(text) => {
-            onChange({ ...region, postcodes: [...new Set(split(text))] });
-          }}
-        />
-      </div>
-      {problem && <small role="alert">{problem}</small>}
-      <div className="row">
-        {region.municipalities.map((code) => (
-          <span className="chip" key={code}>
-            {municipalities[code]}
-            <RemoveButton
-              label={`Remove ${municipalities[code] ?? code}`}
-              onRemove={() => {
-                onChange({ ...region, municipalities: region.municipalities.filter((one) => one !== code) });
+      {region.drawing ? (
+        <div className="row spread">
+          <small>Drawn on the map. It touches {region.postcodes.join(", ")}.</small>
+          <button onClick={onDraw}>Draw again</button>
+        </div>
+      ) : (
+        <>
+          <div>
+            <small>Postcodes</small>
+            <TextField
+              label="Postcodes"
+              value={region.postcodes.join(", ")}
+              placeholder="8000, 8200"
+              isValid={(text) => {
+                const wrong = split(text).filter((code) => !/^\d{4}$/.test(code));
+                setProblem(wrong.length ? `${wrong.join(", ")} is not a postcode of four digits.` : "");
+                return wrong.length === 0;
+              }}
+              onChange={(text) => {
+                onChange({ ...region, postcodes: [...new Set(split(text))] });
               }}
             />
-          </span>
-        ))}
-        <AddMenu
-          label="Add a municipality"
-          onAdd={(code) => {
-            onChange({ ...region, municipalities: [...region.municipalities, code] });
-          }}
-        >
-          {free.map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </AddMenu>
-      </div>
+          </div>
+          {problem && <small role="alert">{problem}</small>}
+          <div className="row">
+            {region.municipalities.map((code) => (
+              <span className="chip" key={code}>
+                {municipalities[code]}
+                <RemoveButton
+                  label={`Remove ${municipalities[code] ?? code}`}
+                  onRemove={() => {
+                    onChange({
+                      ...region,
+                      municipalities: region.municipalities.filter((one) => one !== code),
+                    });
+                  }}
+                />
+              </span>
+            ))}
+            <AddMenu
+              label="Add a municipality"
+              onAdd={(code) => {
+                onChange({ ...region, municipalities: [...region.municipalities, code] });
+              }}
+            >
+              {free.map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </AddMenu>
+          </div>
+        </>
+      )}
     </div>
   );
 }

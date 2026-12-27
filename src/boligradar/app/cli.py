@@ -16,6 +16,7 @@ from boligradar.app.demo import (
     DEMO_AREAS,
     InventedAgent,
     InventedBorders,
+    InventedPostcodes,
     InventedRegister,
     InventedSource,
 )
@@ -37,6 +38,7 @@ from boligradar.model import Area, AreaKind
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.bifrost import Bifrost
 from boligradar.registers.borders import BorderRegister
+from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
 
@@ -161,7 +163,13 @@ def main(arguments: list[str] | None = None) -> int:
                 registers=invented_registers if options.demo else registers,
             )
             maps = MapStore(folder / MAP_FILE, invented_map_provider() if options.demo else None)
-            api = create_api(database, settings, collector, maps)
+            api = create_api(
+                database,
+                settings,
+                collector,
+                maps,
+                InventedPostcodes() if options.demo else PostcodeRegister(service),
+            )
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
             return _collect(_invented(options.count), DEMO_AREAS, database, invented_registers)

@@ -10,7 +10,8 @@ import {
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type { RegionBorders } from "./api";
+import type { Point, RegionBorders } from "./api";
+import { DrawingLayer } from "./DrawingLayer";
 import { drawPin, homeFeatures, regionFeatures, startBounds, type Placed } from "./pins";
 import { backgroundStyle, FONT } from "./style";
 import { readColours, useTheme, type Theme } from "./theme";
@@ -41,6 +42,8 @@ export interface CanvasProps {
   onChoose?: (home: number) => void;
   /** The user opened a group of homes that stand on the same spot. */
   onSameSpot?: (homes: number[]) => void;
+  /** While this is here, the user draws and does not move the map. It gets the corners of the drawing. */
+  onDrawn?: ((corners: Point[]) => void) | undefined;
 }
 
 interface Camera {
@@ -58,7 +61,7 @@ export default function MapCanvas(props: CanvasProps) {
 }
 
 function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
-  const { places, regions, chosen, pointed, label } = props;
+  const { places, regions, chosen, pointed, label, onDrawn } = props;
   const marked = pointed ?? chosen;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
@@ -120,7 +123,25 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
     if (map) show(map);
   }, [map, chosen]);
 
-  return <div ref={box} className="map-canvas" role="region" aria-label={label} data-ready={map !== null} />;
+  return (
+    <>
+      <div ref={box} className="map-canvas" role="region" aria-label={label} data-ready={map !== null} />
+      {map && onDrawn && (
+        <DrawingLayer
+          onDrawn={(corners) => {
+            onDrawn(corners.map((corner) => toPoint(map, corner)));
+          }}
+          onWheel={(event) => map.getCanvas().dispatchEvent(new WheelEvent(event.type, event))}
+        />
+      )}
+    </>
+  );
+}
+
+/** Five digits are about one metre. */
+function toPoint(map: MapLibre, corner: Point): Point {
+  const { lng, lat } = map.unproject(corner);
+  return [Number(lng.toFixed(5)), Number(lat.toFixed(5))];
 }
 
 function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): MapLibre {

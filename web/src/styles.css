@@ -825,6 +825,41 @@ tbody tr:focus-visible {
   inset: auto auto 34px 10px;
 }
 
+.draw-button {
+  position: absolute;
+  z-index: 2;
+  inset: 10px auto auto 52px;
+}
+
+.drawing-panel {
+  inset: 10px auto auto 52px;
+  max-width: min(340px, calc(100% - 62px));
+}
+
+.drawing-panel form,
+.drawing-panel label {
+  display: grid;
+  gap: 6px;
+}
+
+/* A finger draws here, and does not scroll the page. */
+.drawing-layer {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.drawing-layer polygon {
+  fill: color-mix(in srgb, var(--signal) 12%, transparent);
+  stroke: var(--signal);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
 .same-spot {
   inset: 10px 10px auto auto;
 }

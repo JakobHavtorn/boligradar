@@ -38,7 +38,7 @@ Boligradar finds each home in the official address register, to know where it is
 
 A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so.
 
-The same key gives the borders of your regions for the map. The service gets the addresses of the homes, and the postcodes and municipalities of your searches. It gets no budget, limit or score.
+The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. The service gets the addresses of the homes, the postcodes and municipalities of your searches, and the shapes that you draw. It gets no budget, limit or score.
 
 ## Map
 
@@ -51,6 +51,8 @@ uv run boligradar map download
 The page gets the streets from that file, so the map works offline and does not depend on a map service. The file comes from [Protomaps](https://protomaps.com), with data from OpenStreetMap. Download it again when you want newer streets.
 
 Without the file, the homes and the regions still show, on an empty background.
+
+To draw a region, press "Draw a region" or the key `d`. Then draw around the area with the mouse or a finger. Homes inside the line count.
 
 ## Documents
 

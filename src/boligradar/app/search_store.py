@@ -20,6 +20,11 @@ class SearchStore:
         """The areas of all searches, each one once, in a fixed order."""
         return sorted({area for search in self.all().values() for area in search.areas}, key=str)
 
+    def bordered_areas(self) -> list[Area]:
+        """The areas whose own borders show on the map. A drawn region shows its drawing instead."""
+        regions = [region for search in self.all().values() for region in search.regions]
+        return sorted({area for one in regions if one.drawing is None for area in one.areas}, key=str)
+
     def get(self, search_id: int) -> Search | None:
         with self._database.connect() as db:
             row = db.execute("SELECT body FROM searches WHERE id = ?", (search_id,)).fetchone()

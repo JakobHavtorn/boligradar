@@ -59,7 +59,7 @@ describe("the list of homes", () => {
 
   it("sums up the search in one line", async () => {
     const must = [{ field: "price", op: "<=", value: 5_000_000, if_unknown: "flag" } as const];
-    const regions = [{ name: "East", postcodes: ["8000"], municipalities: [] }];
+    const regions = [{ name: "East", postcodes: ["8000"], municipalities: [], drawing: null }];
     fakeApi([search({ must, regions, home_types: ["house"] })]);
     show();
     expect(await screen.findByText("House in East")).toBeTruthy();
@@ -110,7 +110,7 @@ describe("news", () => {
 });
 
 describe("collecting", () => {
-  const region = { name: "North", postcodes: ["8000"], municipalities: ["615"] };
+  const region = { name: "North", postcodes: ["8000"], municipalities: ["615"], drawing: null };
   const area = { kind: "postcode", code: "8000" } as const;
   const other = { kind: "municipality", code: "615" } as const;
   const state = { source: "danbolig", last_complete: "2026-06-01T12:00:00Z", failed: false, message: null };
@@ -556,7 +556,7 @@ describe("the editor", () => {
     await user.selectOptions(region.getByRole("combobox", { name: "Add a municipality" }), "Horsens");
     await waitFor(() => {
       expect(stored[0]?.search.regions).toEqual([
-        { name: "Region 1", postcodes: ["8000", "8200"], municipalities: ["615"] },
+        { name: "Region 1", postcodes: ["8000", "8200"], municipalities: ["615"], drawing: null },
       ]);
     });
   });
