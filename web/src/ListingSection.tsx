@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import { useApart, type House } from "./api";
 import { formatNumber, sourceName } from "./format";
 import { goTo } from "./route";
@@ -5,11 +7,16 @@ import { goTo } from "./route";
 /** The other listings of this home, and the homes that may be the same one. */
 export function ListingSection({ search, house }: { search: number; house: House }) {
   const { mutate, isPending, error } = useApart();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that the user pressed goes away, so the focus moves to the start of its section.
+  const onSuccess = () => heading.current?.focus();
   const { other_listings: others, related } = house;
   if (others.length === 0 && related.length === 0) return null;
   return (
     <section aria-labelledby="listings">
-      <h2 id="listings">Listings of this home</h2>
+      <h2 id="listings" ref={heading} tabIndex={-1}>
+        Listings of this home
+      </h2>
       {others.length > 0 && (
         <ul className="listings">
           {others.map(({ source, url, is_shown: isShown, combined_from: from }) => (
@@ -25,7 +32,7 @@ export function ListingSection({ search, house }: { search: number; house: House
                 <button
                   disabled={isPending}
                   onClick={() => {
-                    mutate({ home: from, isApart: true });
+                    mutate({ home: from, isApart: true }, { onSuccess });
                   }}
                 >
                   Not the same home
@@ -54,7 +61,7 @@ export function ListingSection({ search, house }: { search: number; house: House
             <button
               disabled={isPending}
               onClick={() => {
-                mutate({ home: house.id, isApart: false });
+                mutate({ home: house.id, isApart: false }, { onSuccess });
               }}
             >
               Compare the addresses again

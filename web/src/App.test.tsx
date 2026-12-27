@@ -273,6 +273,9 @@ describe("a home", () => {
     await waitFor(() => {
       expect(apart).toEqual(["PUT /api/homes/7/apart"]);
     });
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe("Listings of this home");
+    });
   });
 
   it("names a possible duplicate, and lets the user undo a separation", async () => {
