@@ -64,8 +64,7 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
       )}
       <div className="row effect">
         <small>
-          Hides {effect?.ruled_out ?? 0}
-          {doesNotApply(distribution)}
+          {[`Hides ${effect?.ruled_out ?? 0}`, doesNotApply(distribution)].filter(Boolean).join(", ")}
         </small>
         {effect !== undefined && effect.unknown > 0 && (
           <IfUnknownChoice

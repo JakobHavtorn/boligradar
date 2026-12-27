@@ -23,8 +23,9 @@ export function WishBox({ field, wish, distribution, onChange, onRemove }: Props
       <div className="row">
         <b>{field.label}</b>
         <small>
-          {distribution?.unknown ? `${distribution.unknown} not known` : ""}
-          {doesNotApply(distribution)}
+          {[distribution?.unknown && `${distribution.unknown} not known`, doesNotApply(distribution)]
+            .filter(Boolean)
+            .join(", ")}
         </small>
         <span className="end">
           <WeightDots

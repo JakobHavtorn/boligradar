@@ -122,17 +122,15 @@ class InventedRegister:
         chance = random.Random(f"{address.street}/{address.postcode}")
         if chance.random() < 0.08:
             return NotFound()
-        register_id = str(UUID(int=chance.getrandbits(128)))
-        building, is_inside, _ = address.street.partition(",")
-        if is_inside:  # All apartments of a building have the same point.
-            chance = random.Random(f"{building}/{address.postcode}")
+        # All apartments of a building have the same point.
+        place = random.Random(f"{address.street.partition(',')[0]}/{address.postcode}/place")
         latitude, longitude = _CENTRES[address.postcode]
         return Found(
             RegisteredAddress(
-                register_id=register_id,
+                register_id=str(UUID(int=chance.getrandbits(128))),
                 municipality=_MUNICIPALITIES[address.postcode],
-                latitude=latitude + chance.uniform(-0.04, 0.04),
-                longitude=longitude + chance.uniform(-0.06, 0.06),
+                latitude=latitude + place.uniform(-0.04, 0.04),
+                longitude=longitude + place.uniform(-0.06, 0.06),
             )
         )
 

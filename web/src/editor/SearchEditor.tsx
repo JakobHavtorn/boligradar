@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
-import { HOME_TYPE_NAMES } from "../format";
+import { HOME_TYPE_NAMES, HOME_TYPES } from "../format";
 import { freeName, isNameFree } from "../regions";
 import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
@@ -11,8 +11,6 @@ import { RegionBox } from "./RegionBox";
 import { Section } from "./Section";
 import { TextField } from "./TextField";
 import { WishSection } from "./WishSection";
-
-const HOME_TYPES = Object.keys(HOME_TYPE_NAMES) as HomeType[];
 
 interface Props {
   search: Search;

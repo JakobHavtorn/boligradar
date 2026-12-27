@@ -34,6 +34,9 @@ export const HOME_TYPE_NAMES: Record<HomeType, string> = {
   apartment: "Apartment",
 };
 
+/** All types, in the order in which the page shows them. */
+export const HOME_TYPES = Object.keys(HOME_TYPE_NAMES) as HomeType[];
+
 export const OP_NAMES: Record<Op, string> = {
   "<=": "at most",
   ">=": "at least",
