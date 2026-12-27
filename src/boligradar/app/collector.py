@@ -144,6 +144,10 @@ class Collector:
         """
         self._add(self.untried(areas))
 
+    def look_up(self) -> None:
+        """Look up the homes and borders that wait for a register."""
+        self._add([], start=self._registers is not None)
+
     def untried(self, areas: Iterable[Area]) -> list[Area]:
         """The areas that `collect_new` would collect."""
         results = self._runs.results()

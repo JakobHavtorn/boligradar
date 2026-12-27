@@ -164,6 +164,12 @@ header .last {
   border-block: 1.5px solid var(--brick);
 }
 
+.key-notice {
+  display: grid;
+  gap: 4px;
+  background: var(--land);
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;
