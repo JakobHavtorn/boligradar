@@ -198,6 +198,7 @@ FIELDS: dict[str, Field] = {
             for kind, label in [(ParkingKind.GARAGE, "Garage"), (ParkingKind.CARPORT, "Carport")]
         ),
         _number("build_year", "Build year", Group.CONDITION, "year", (1850, 2026), 5),
+        _number("rebuilt_year", "Rebuilt or extended", Group.CONDITION, "year", (1950, 2026), 5),
         Field(
             "energy_label",
             "Energy label",

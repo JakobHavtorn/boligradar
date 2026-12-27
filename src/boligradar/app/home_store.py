@@ -148,15 +148,14 @@ class HomeStore:
     def to_read(self, refs: Iterable[ListingRef], reader_version: int) -> list[ListingRef]:
         """The homes for sale whose seller's page we must read.
 
-        We have not read it since the home's entry in the result list changed, or an older reader could not
-        read a part of it.
+        We have not read it since the home's entry in the result list changed, or an older reader read it. A
+        newer reader can read more, so each page is read once more.
         """
         with self._database.connect() as db:
             done = {
                 ListingId(source=row["source"], external_id=row["external_id"])
                 for row in db.execute(
-                    """SELECT source, external_id FROM listings
-                    WHERE has_details AND (problems = '[]' OR reader_version >= ?)""",
+                    "SELECT source, external_id FROM listings WHERE has_details AND reader_version >= ?",
                     (reader_version,),
                 )
             }

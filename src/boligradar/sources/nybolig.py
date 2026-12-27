@@ -35,7 +35,7 @@ _SITEMAPS = {
 }
 _CASE_LINK = re.compile(rf"{re.escape(SITE)}/[^?]*/(\w+)/?")
 _LISTING_PAGE = "Nybolig's listing page"
-_BUILT = re.compile(r"(\d{4})?\s*(?:/\s*(?:\d{4})?)?")
+_YEARS = re.compile(r"(\d{4})?\s*(?:/\s*(\d{4})?)?")
 
 
 class Nybolig:
@@ -45,7 +45,7 @@ class Nybolig:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows the listing pages and the sitemaps.",
     )
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -189,15 +189,14 @@ def _rooms(page: _Page) -> int | None:
     return None if number is None else int(number)
 
 
-def _build_year(page: _Page) -> int | None:
-    """The first year in "1905/1965". The second one is the year of rebuilding."""
-    built = page.row(_HOME, "Bygget/Ombygget")
-    if built is None:
-        return None
-    match = _BUILT.fullmatch(built)
+def _years(page: _Page) -> tuple[int | None, int | None]:
+    """The build year and the year of rebuilding, from a value such as "1905/1965"."""
+    label = "Bygget/Ombygget"
+    match = _YEARS.fullmatch(page.row(_HOME, label) or "")
     if match is None:
-        raise ValueError("not a year")
-    return int(match[1]) or None if match[1] else None
+        raise PageChanged(_LISTING_PAGE, f'the row "{label}"')
+    built, rebuilt = (int(year or 0) or None for year in match.groups())
+    return built, rebuilt
 
 
 def _coordinate(page: _Page, name: str) -> float | None:
@@ -231,7 +230,8 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "plot_size": lambda page: _number(page.row(_HOME, "Grundstørrelse")),
     "rooms": _rooms,
     "floors": lambda page: _whole(page.row(_HOME, "Plan", is_optional=True)),
-    "build_year": _build_year,
+    "build_year": lambda page: _years(page)[0],
+    "rebuilt_year": lambda page: _years(page)[1],
     "energy_label": lambda page: energy_label(page.row(_HOME, "Energimærke")),
     "latitude": lambda page: _coordinate(page, "data-lat"),
     "longitude": lambda page: _coordinate(page, "data-long"),

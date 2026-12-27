@@ -161,7 +161,10 @@ def test_a_page_with_a_problem_is_read_again_only_for_a_reason(run, homes):
     source.reader_version = 2
     source.pages.clear()
     assert run(source).warning is None
-    assert source.fetched == ["1", "2", "1", "1"]
+    # A new reader can find more on every page, also on those without a problem.
+    assert source.fetched == ["1", "2", "1", "1", "2"]
+    run(source)
+    assert len(source.fetched) == 5
     assert homes.all()[0].unreadable == frozenset()
 
 

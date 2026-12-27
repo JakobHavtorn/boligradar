@@ -154,7 +154,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 
 | Milestone | Home | Costs | Location | Condition | Red flags |
 |---|---|---|---|---|---|
-| 1 | Area, plot, rooms, floors, bathrooms, garage and carport area, own rating | Price, monthly cost, price per m², days on market, price cuts | | Build year, energy label | |
+| 1 | Area, plot, rooms, floors, bathrooms, garage and carport area, own rating | Price, monthly cost, price per m², days on market, price cuts | | Build year, year of rebuilding or extension, energy label | |
 | 2 | | Price per m² against similar homes nearby | | | |
 | 3 | Basement, unused attic, allowed to extend, room for solar panels | Heating type | Road, rail and aircraft noise, slope, wind turbines and power lines (verify), planned building nearby, fibre (verify) | Roof material | Flood, groundwater, soil contamination, radon (verify), asbestos roof, heavy noise |
 | 4 | | | Travel time, nearest shop, school, daycare, station, coast, forest and park, safe school route, sports clubs | | |
@@ -443,7 +443,8 @@ What we saw:
 - **EDC** has pages per home type and postcode, with the results as JSON in the page. Its own homes come first. Other agents' homes carry a case number that contains the selling agent's own number. For one danbolig home, that number gave the danbolig link. Verify the pattern for other agents.
 - **home** has a page for each home type and municipality, and for each town, such as `/til-salg/villa/region-midtjylland/horsens-kommune/`. They show homes from all agents, 12 on each page, as JSON. No page takes a postcode. An entry from another agent has `isExternal`, a link through Boligsiden, and the same case number as in danbolig's index. A place without homes of a type answers 404.
 - **home** also has a sitemap with address, postcode and case number in each link. Its listing pages hold all facts as JSON. The first 10 digits of danbolig's case number for a home from this agent are home's own case number.
-- **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
+- **Nybolig** has sitemaps per home type, with postcode, street and case number in each link. Its listing pages show owner cost, build year, year of rebuilding, plot size, energy label, coordinates, posting date and the full text. They do not show bathrooms, and we have not seen a row for a garage or carport. danbolig's case number holds Nybolig's in another order: `12340000567891234nyb` is `n8912340000567`.
+- **Rebuilt or extended:** home and Nybolig state one year for both, and danbolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
 - Links to other agents' homes go through Boligsiden. Do not follow them automatically. Find the home on the selling agent's site instead. These links can also fail for a person, so the home page offers a web search for the address first. The adapter of the selling agent replaces both with a direct link.
 
 ### One interface
@@ -478,7 +479,7 @@ Keep what we can read, and say what we could not. A reader returns facts and pro
 | It is not a listing page, or we cannot tell which home it shows | Rejects the page |
 
 - The page's own link tells which home it shows. Three rejected pages in a row stop the run.
-- A page with a problem is read again when its listing changes, or when the reader has a new version. Until then, every collection repeats the warning.
+- A page is read again when its listing changes, or when the reader has a new version. A new version reads each page once more, so give a reader one only when it can read more. Until then, every collection repeats the warning about a problem.
 - A home that we cannot read in a result list is skipped and reported. It still counts as seen, so it never becomes "gone" for that reason. When we cannot tell which home it is, that run marks no home as "gone".
 - When no home in a result list can be read, the run fails.
 - Compare how often each fact is found, per source and over time. When a fact that most pages had disappears, the site has probably changed. This works for every fact, but it needs some history first.

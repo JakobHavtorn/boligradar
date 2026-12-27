@@ -53,6 +53,7 @@ def test_the_page_gives_the_details():
         bathrooms=2,
         floors=2,
         build_year=1937,
+        rebuilt_year=1965,
         energy_label="D",
         latitude=56.15,
         longitude=10.2,
@@ -85,8 +86,10 @@ def test_a_garage_can_be_stated_with_or_without_its_area(parts, parking):
 
 
 def test_an_empty_date_is_unknown():
-    fields = read(listing_page(case(stats__yearBuilt="0001-01-01T00:00:00", listingDate=None))).fields
-    assert (fields.build_year, fields.posted) == (None, None)
+    empty = "0001-01-01T00:00:00"
+    page = listing_page(case(stats__yearBuilt=empty, stats__yearRenovated=empty, listingDate=None))
+    fields = read(page).fields
+    assert (fields.build_year, fields.rebuilt_year, fields.posted) == (None, None, None)
 
 
 def test_a_sold_home_is_sold():

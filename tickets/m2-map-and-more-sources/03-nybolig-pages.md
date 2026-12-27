@@ -28,7 +28,7 @@ The adapter then read 22 pages on 27 December 2026. Of 24 homes, 2 were in neith
 - [x] It reads only the sitemap files of the home types that a search uses
 - [x] The page is rejected when its case number or its address is not that of the home
 - [x] Price, owner cost, living area, plot size, build year, energy label, rooms, floors, coordinates, posting date and text are stored
-- [x] "Bygget/Ombygget" gives the build year, and never the year of rebuilding
+- [x] "Bygget/Ombygget" gives the build year, and never the year of rebuilding. That year has its own field since 27 December 2026
 - [x] A 0 for rooms is unknown. The number of rooms comes from the JSON-LD, not from "Stue/Værelser"
 - [x] A garage or carport counts only when a fact on the page states it. Its name in a photo list or in the text is not enough
 - [x] The reader follows "Reading a page" in the spec
