@@ -47,13 +47,15 @@ enabled = true
 # Checked {nybolig.checked}. {nybolig.result}
 enabled = true
 
+[sources.Estate]
+# Reads the pages of the homes that the chain Estate sells. danbolig and home find these homes.
+# Checked {estate.checked}. {estate.result}
+enabled = true
+
 [sources.EDC]
 # Reads the pages of the homes that the chain EDC sells. danbolig and home find these homes.
 # Checked {edc.checked}. {edc.result}
 # This source is on by default. Set it to false if you do not want requests to EDC.
-[sources.Estate]
-# Reads the pages of the homes that the chain Estate sells. danbolig and home find these homes.
-# Checked {estate.checked}. {estate.result}
 enabled = true
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
