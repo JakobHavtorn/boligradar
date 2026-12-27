@@ -10,6 +10,7 @@ from boligradar.model import (
     ListingFields,
     ListingId,
     ListingRef,
+    UnreadableEntry,
 )
 from boligradar.sources.base import TermsCheck
 
@@ -47,7 +48,8 @@ class FakeSource:
         for home in self.homes:
             if isinstance(home, Exception):
                 raise home
-            yield home
+            if isinstance(home, UnreadableEntry) or home.home_type in home_types:
+                yield home
 
     def read(self, ref):
         self.fetched.append(ref.external_id)

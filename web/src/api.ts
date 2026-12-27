@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type HomeType = "house" | "terraced_house";
+export type HomeType = "house" | "terraced_house" | "apartment";
 export type Kind = "number" | "category" | "yes_no";
 export type Group = "home" | "costs" | "location" | "condition";
 export type Op = "=" | "<=" | ">=" | "in" | "not_in";
@@ -106,7 +106,10 @@ export interface StoredSearch {
   search: Search;
 }
 
-/** A home as the API sends it. A value of `null` is unknown, which is different from "no". */
+/**
+ * A home as the API sends it. A value of `null` is unknown, which is different from "no". When its field is in
+ * `not_applicable`, the home cannot have a value.
+ */
 export interface Home {
   id: number;
   street: string;
@@ -119,6 +122,8 @@ export interface Home {
   /** The unknown fields that stand in a part of that page that looks changed. */
   unreadable: string[];
   values: Record<string, Value | null>;
+  /** The fields that this home cannot have, such as a plot for an apartment. */
+  not_applicable: string[];
 }
 
 /** A limit that hides a home. */
@@ -201,6 +206,8 @@ export interface Costs {
   monthly_known: number;
   monthly_missing: string[];
   not_counted: string[];
+  /** What no amount can say about the association of an apartment. `quotes` has the listing's own words. */
+  remarks: { label: string; text: string; quotes: string[] }[];
   maintenance: { label: string; yearly: number; reason: string }[];
   /** The fields that we did not know. */
   maintenance_missing: string[];
@@ -251,6 +258,8 @@ export interface House extends Home {
     state: "found" | "not_found" | "not_looked_up";
     looked_up: string | null;
     municipality: string | null;
+    /** For an apartment: whether we found its house number only. */
+    is_whole_building: boolean;
     register_name: string;
     /** Must stand wherever the data of the register is shown. */
     credit: string;
@@ -288,6 +297,8 @@ export interface LimitEffect {
 export interface Distribution {
   counts: number[];
   unknown: number;
+  /** Homes that cannot have a value, such as a plot for an apartment. */
+  not_applicable: number;
   low: number;
   high: number;
 }

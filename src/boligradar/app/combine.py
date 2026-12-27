@@ -19,7 +19,7 @@ from boligradar.app.database import Database
 from boligradar.app.event_store import add_change
 from boligradar.app.history import Change, ChangeKind
 from boligradar.app.home_store import MEMBERS, read_home
-from boligradar.model import ListingFields, Status
+from boligradar.model import HomeType, ListingFields, Status
 from boligradar.registers.street_address import StreetAddress
 
 # Sources learn of a sale at different times. After this time, a home for sale is a new case.
@@ -38,11 +38,14 @@ class Stored(NamedTuple):
     id: int
     written: str  # the address in plain letters
     address: StreetAddress | None  # None when we cannot take the address apart
-    register_id: str | None  # None when the register does not know the address, or has not answered
+    register_id: str | None  # None when the register does not know this home, or has not answered
+    cases: frozenset[str]  # the case numbers of its selling agents, as the indexes write them
     offered_by: frozenset[str]  # the indexes that show it for sale
     living_areas: frozenset[Decimal]
     first_seen: datetime
     sold: datetime | None  # when a source said so
+    # Whether the address tells this dwelling from all others. For an apartment, a house number is not enough.
+    names_dwelling: bool
 
     def was_sold_before(self, other: Stored) -> bool:
         return self.sold is not None and self.sold + _RESALE_AFTER < other.first_seen
@@ -52,19 +55,22 @@ def compare(one: Stored, other: Stored) -> Verdict:
     """Whether two homes with the same postcode are the same home."""
     if one.was_sold_before(other) or other.was_sold_before(one):
         return Verdict.DIFFERENT
+    may_be_same_address = one.address and other.address and one.address.may_be(other.address)
+    if may_be_same_address and one.cases & other.cases and not one.offered_by & other.offered_by:
+        return Verdict.SAME  # One index can leave out the floor or the door that the other one gives.
     if one.register_id and other.register_id:
         is_same_address = one.register_id == other.register_id
     else:
         is_same_address = one.written == other.written
-    if is_same_address:
+    is_offered = one.offered_by and other.offered_by
+    if is_same_address and one.names_dwelling and other.names_dwelling:
         # An index shows a home once. Two entries can be two dwellings with one house number.
         return Verdict.MAYBE if one.offered_by & other.offered_by else Verdict.SAME
-    is_offered = one.offered_by and other.offered_by
     return Verdict.MAYBE if is_offered and _may_be_same(one, other) else Verdict.DIFFERENT
 
 
 def _may_be_same(one: Stored, other: Stored) -> bool:
-    """Whether one address only says less than the other, such as no floor, and the living areas can agree."""
+    """Whether one address says no more than the other, such as no floor, and the living areas can agree."""
     if one.address is None or other.address is None or not one.address.may_be(other.address):
         return False
     areas = one.living_areas, other.living_areas
@@ -137,14 +143,15 @@ def _near(homes: list[Stored]) -> list[list[Stored]]:
 
 def _by_postcode(db: sqlite3.Connection) -> dict[str, list[Stored]]:
     rows = db.execute(
-        """SELECT homes.id, homes.street, homes.postcode, lookup.register_id FROM homes
+        """SELECT homes.id, homes.street, homes.postcode, homes.home_type, lookup.register_id,
+            lookup.is_house_number FROM homes
         LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
             AND lookup.postcode = homes.postcode
         ORDER BY homes.id"""
     ).fetchall()
     listings = defaultdict(list)
     for listing in db.execute(
-        """SELECT home_id, source, status, fields, first_seen, updated,
+        """SELECT home_id, source, status, fields, first_seen, updated, case_number,
             EXISTS (SELECT 1 FROM listing_areas WHERE listing_id = listings.id) AS in_index
         FROM listings"""
     ):
@@ -160,17 +167,24 @@ def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
     address = StreetAddress.parse(row["street"], row["postcode"])
     areas = [ListingFields.model_validate_json(one["fields"]).living_area for one in listings]
     sold = [datetime.fromisoformat(one["updated"]) for one in listings if one["status"] == Status.SOLD]
+    is_in_building = row["home_type"] == HomeType.APARTMENT
+    # All apartments of a house number share its ID.
+    register_id = None if is_in_building and row["is_house_number"] else row["register_id"]
+    has_both = bool(address and address.floor and address.door)
     return Stored(
         id=row["id"],
         written=str(address.normalised) if address else "".join(row["street"].casefold().split()),
         address=address,
-        register_id=row["register_id"],
+        register_id=register_id,
+        cases=frozenset(one["case_number"] for one in listings if one["case_number"]),
         offered_by=frozenset(
             one["source"] for one in listings if one["in_index"] and one["status"] == Status.FOR_SALE
         ),
         living_areas=frozenset(area for area in areas if area is not None),
         first_seen=min(datetime.fromisoformat(one["first_seen"]) for one in listings),
         sold=max(sold, default=None),
+        # With a floor and no door, the register decides whether the address names one dwelling.
+        names_dwelling=not is_in_building or register_id is not None or has_both,
     )
 
 

@@ -3,7 +3,7 @@ import { formatDate, sourceName } from "./format";
 
 /** What the official address register says about the home, and where its position comes from. */
 export function AddressSection({ house: { address } }: { house: House }) {
-  const { state, looked_up, municipality, register_name, credit, position } = address;
+  const { state, looked_up, municipality, is_whole_building, register_name, credit, position } = address;
   const read = looked_up && `${register_name}, read ${formatDate(looked_up)}`;
   return (
     <section>
@@ -15,6 +15,9 @@ export function AddressSection({ house: { address } }: { house: House }) {
             {read}. {credit}
           </small>
         </p>
+      )}
+      {is_whole_building && (
+        <p>We know the building, but not which apartment. A listing can leave out the floor or the door.</p>
       )}
       {state === "not_found" && (
         <p>

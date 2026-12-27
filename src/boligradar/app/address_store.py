@@ -30,7 +30,7 @@ def look_up_addresses(register: Addresses, database: Database, clock: Callable[[
                 continue
             found = answer.value if isinstance(answer, Found) else None
             db.execute(
-                "REPLACE INTO address_lookups VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "REPLACE INTO address_lookups VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     home_id,
                     address.street,
@@ -40,6 +40,7 @@ def look_up_addresses(register: Addresses, database: Database, clock: Callable[[
                     found and found.municipality,
                     found and found.latitude,
                     found and found.longitude,
+                    found is None or found.is_house_number,
                 ),
             )
     return problem

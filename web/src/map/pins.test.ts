@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { homeFeatures, pinOf, startBounds, type Placed } from "./pins";
+import { byAddress, homeFeatures, pinOf, startBounds, type Placed } from "./pins";
 
 const place = (id: number, point: [number, number], changes: Partial<Placed> = {}): Placed => ({
   id,
@@ -10,6 +10,17 @@ const place = (id: number, point: [number, number], changes: Partial<Placed> = {
   score: null,
   point,
   ...changes,
+});
+
+it("puts the apartments of a building in the order of floor and door", () => {
+  const streets = ["Prøvevej 1, 10. tv", "Prøvevej 1, 2. th", "Prøvevej 1, st. tv", "Prøvevej 1, 2. mf"];
+  const places = streets.map((street, id) => place(id, [10, 56], { street }));
+  expect(places.sort(byAddress).map(({ street }) => street.slice(12))).toEqual([
+    "st. tv",
+    "2. mf",
+    "2. th",
+    "10. tv",
+  ]);
 });
 
 it("gives a home without a score another look than one with a low score", () => {

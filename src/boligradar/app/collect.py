@@ -14,8 +14,6 @@ from boligradar.app.run_store import RunStore
 from boligradar.model import Area, HomeType, ListingRef, UnreadableEntry
 from boligradar.sources.base import ListingIndex, SourceError
 
-HOME_TYPES = {HomeType.HOUSE, HomeType.TERRACED_HOUSE}
-
 
 class Progress(NamedTuple):
     """How far a run is. `pages` is None until the result list is complete."""
@@ -34,33 +32,35 @@ class Outcome(NamedTuple):
 def collect(
     index: ListingIndex,
     area: Area,
+    home_types: frozenset[HomeType],
     database: Database,
     pages: PageReading,
     report: Callable[[Progress], None] = lambda _: None,
     clock: Callable[[], datetime] = now,
     switched_on: Collection[str] = (),
 ) -> Outcome:
-    """Store the homes for sale in the area. Raises `SourceError` when the index gives no usable answer.
+    """Store the homes of these types for sale in the area.
 
-    That includes its own pages. When the site of another agent fails, the run is complete, with a warning.
+    Raises `SourceError` when the index gives no usable answer. That includes its own pages. When the site of
+    another agent fails, the run is complete, with a warning.
     Homes are stored as they arrive. Only a complete run can mark a home as gone, and only when no index in
     `switched_on` shows it.
     """
     homes, runs = HomeStore(database), RunStore(database)
     started = clock()
-    before = runs.last_found(index.name, area)
-    is_first_run = runs.is_first_run(index.name, area)
-    run_id = runs.start(index.name, area, started)
+    before = runs.last_found(index.name, area, home_types)
+    first_time = {one for one in home_types if runs.is_first_run(index.name, area, one)}
+    run_id = runs.start(index.name, area, home_types, started)
     report(Progress(0))
     found: int | None = None
     try:
         refs: dict[str, ListingRef] = {}
         skipped: list[UnreadableEntry] = []
-        for entry in index.search(area, HOME_TYPES):
+        for entry in index.search(area, set(home_types)):
             if isinstance(entry, UnreadableEntry):
                 skipped.append(entry)
                 continue
-            homes.save_ref(entry, area, started, is_first_run=is_first_run)
+            homes.save_ref(entry, area, started, is_first_run=entry.home_type in first_time)
             refs[entry.external_id] = entry
             report(Progress(len(refs)))
         if skipped and not refs:
@@ -84,7 +84,7 @@ def collect(
             )
         else:
             seen = {entry.external_id for entry in skipped if entry.external_id} | set(refs)
-            gone = homes.mark_gone(index.name, area, seen, started, {index.name, *switched_on})
+            gone = homes.mark_gone(index.name, area, home_types, seen, started, {index.name, *switched_on})
         warning = " ".join(warnings) or None
     except BaseException as error:
         runs.finish(run_id, clock(), found, str(error) or type(error).__name__, complete=False)

@@ -34,6 +34,10 @@ _STREETS = ["Prøvevej", "Opdigtet Allé", "Eksempelstien", "Fantasivænget", "M
 _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
 _ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
+_APARTMENTS = 200_000  # the numbers of the apartments start here
+_SQUARE = "Opdigtet Plads"  # where the apartments are
+_FLOORS = ["st.", "1.", "2.", "3.", "4."]
+_DOORS = ["tv.", "mf.", "th."]
 DEMO_AREAS = [Area(kind=AreaKind.POSTCODE, code=code) for code in _TOWNS]
 
 
@@ -45,7 +49,8 @@ class InventedSource:
     reader_version = 1
 
     def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
-        self._homes = dict(_invent(number, seed, today or date.today()) for number in range(1, count + 1))
+        numbers = [*range(1, count + 1), *_apartment_numbers(count)]
+        self._homes = dict(_invent(number, seed, today or date.today()) for number in numbers)
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
         for ref in self._homes:
@@ -67,7 +72,8 @@ class InventedAgent:
     reader_version = 1
 
     def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
-        numbers = [*range(1, count + 1), *range(_ONLY_CHAIN, _ONLY_CHAIN + count // 10)]
+        only_here = range(_ONLY_CHAIN, _ONLY_CHAIN + count // 10)
+        numbers = [*range(1, count + 1), *only_here, *_apartment_numbers(count)]
         self._homes = {str(one): _invent(one, seed, today or date.today()) for one in numbers}
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
@@ -78,7 +84,7 @@ class InventedAgent:
 
     def _entry(self, ref: ListingRef) -> ListingRef:
         """The same home in this index, which gives its own numbers to the homes of other agents."""
-        is_own = ref.agent == _CHAIN or int(ref.external_id) >= _ONLY_CHAIN
+        is_own = ref.agent == _CHAIN or _ONLY_CHAIN <= int(ref.external_id) < _APARTMENTS
         number = ref.external_id if is_own else f"x{ref.external_id}"
         return ref.model_copy(
             update={
@@ -118,13 +124,18 @@ class InventedRegister:
         chance = random.Random(f"{address.street}/{address.postcode}")
         if chance.random() < 0.08:
             return NotFound()
+        register_id = str(UUID(int=chance.getrandbits(128)))
+        building = address.street.partition(",")[0]
+        if building.startswith(_SQUARE):  # All apartments of a building have the same point.
+            chance = random.Random(f"{building}/{address.postcode}")
         latitude, longitude = _CENTRES[address.postcode]
         return Found(
             RegisteredAddress(
-                register_id=str(UUID(int=chance.getrandbits(128))),
+                register_id=register_id,
                 municipality=_MUNICIPALITIES[address.postcode],
                 latitude=latitude + chance.uniform(-0.04, 0.04),
                 longitude=longitude + chance.uniform(-0.06, 0.06),
+                is_house_number="," not in address.street,
             )
         )
 
@@ -181,7 +192,61 @@ class InventedPostcodes:
         return Found(tuple(sorted(found))) if found else NotFound()
 
 
+def _apartment_numbers(count: int) -> range:
+    return range(_APARTMENTS, _APARTMENTS + count // 4)
+
+
+def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
+    """The apartments fill one building in each town, and then the next. A few listings leave out the floor.
+
+    As on real pages, the plot and the number of floors are those of the building.
+    """
+    chance = random.Random(f"{seed}/{number}")
+    place, town = divmod(number - _APARTMENTS, len(_TOWNS))
+    building, inside = divmod(place, len(_FLOORS) * len(_DOORS))
+    floor, door = divmod(inside, len(_DOORS))
+    postcode = list(_TOWNS)[town]
+    has_floor = inside != 7
+    street = f"{_SQUARE} {building + 1}"
+    if has_floor:
+        street += f", {_FLOORS[floor]} {_DOORS[door]}"
+    area = chance.randrange(40, 130)
+    agent = chance.choice([InventedSource.name, _CHAIN])
+    ref = ListingRef(
+        source=InventedSource.name,
+        external_id=str(number),
+        url=f"https://example.com/homes/{number}",
+        seller_listing=ListingId(source=agent, external_id=str(number)),
+        agent=agent,
+        address=Address(street=street, postcode=postcode, city=_TOWNS[postcode]),
+        home_type=HomeType.APARTMENT,
+        fields=ListingFields(
+            price=Decimal(chance.randrange(15_000, 50_000, 500) * area // 5_000 * 5_000),
+            living_area=Decimal(area),
+            rooms=max(1, area // 28),
+            floor=floor if has_floor else None,
+            energy_label=chance.choice("ABCD"),
+        ),
+    )
+    loan = "Ejerforeningen har et fælleslån, som er opdigtet. " if inside % 4 == 0 else ""
+    details = ListingDetails(
+        text=f"{street} is an invented apartment of {area} m². {loan}It has a balcony.",
+        fields=ListingFields(
+            owner_cost=Decimal(chance.randrange(1_500, 5_500)),
+            plot_size=Decimal(1_200),
+            floors=len(_FLOORS),
+            has_lift=True if building == 0 else None,
+            bathrooms=1,
+            build_year=1950 + building,
+            posted=today - timedelta(days=chance.randrange(1, 400)),
+        ),
+    )
+    return ref, details
+
+
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
+    if number >= _APARTMENTS:
+        return _invent_apartment(number, seed, today)
     chance = random.Random(f"{seed}/{number}")
     postcode = chance.choice(list(_TOWNS))
     home_type = chance.choice([HomeType.HOUSE, HomeType.HOUSE, HomeType.TERRACED_HOUSE])

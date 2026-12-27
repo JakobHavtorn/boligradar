@@ -40,7 +40,10 @@ def subject(
     number=1, postcode="8000", home_type=HomeType.HOUSE, areas=(), calculated=None, at_least=None, **fields
 ):
     """An invented home. Numbers in `fields` become exact decimals where the model wants them."""
-    numbers = {name: Decimal(str(v)) if isinstance(v, int | float) else v for name, v in fields.items()}
+    numbers = {
+        name: Decimal(str(v)) if isinstance(v, int | float) and not isinstance(v, bool) else v
+        for name, v in fields.items()
+    }
     home = Home(
         id=number,
         address=Address(street=f"Prøvevej {number}", postcode=postcode, city="Aarhus C"),

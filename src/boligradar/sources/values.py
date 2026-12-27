@@ -12,7 +12,8 @@ from selectolax.lexbor import LexborHTMLParser
 # What Python raises when a value has another form than we expect, such as a text in place of a number.
 UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
-_FLOOR = re.compile(r"(st|kl|\d{1,2})\b", re.IGNORECASE)
+_FLOOR = re.compile(r"(st|kld?|\d{1,2})\b", re.IGNORECASE)
+_NAMED_FLOORS = {"st": 0, "kl": -1, "kld": -1}
 
 
 def positive(value: Decimal) -> Decimal | None:
@@ -72,6 +73,33 @@ def plain_text(source: str | None) -> str | None:
     return re.sub(r"\n{3,}", "\n\n", text).strip() or None
 
 
+def floor_number(text: str | None) -> int | None:
+    """The number of a floor, such as "st.", "3." or "1. sal". The ground floor is 0, and the basement -1."""
+    match = _FLOOR.match((text or "").strip())
+    if match is None:
+        return None
+    name = match[1].lower()
+    return _NAMED_FLOORS[name] if name in _NAMED_FLOORS else int(name)
+
+
+def floor_in(street: str) -> int | None:
+    """The floor in an address such as "Prøvevej 7, 2. tv.". None when the address names no floor."""
+    floors = (floor_number(part) for part in street.split(",")[1:])
+    return next((floor for floor in floors if floor is not None), None)
+
+
+def street_in(full: str, postcode: str, city: str) -> str | None:
+    """The street, number, floor and door in a text such as "Prøvevej 7, 2. tv., Landsby, 8000 Aarhus C".
+
+    It leaves out the name of the village, because other sources do. None when the text has another end.
+    """
+    text = " ".join(full.split())
+    end = f", {postcode} {' '.join(city.split())}"
+    if not text.endswith(end):
+        return None
+    return street_without_village(text.removesuffix(end))
+
+
 def street_without_village(text: str) -> str:
     """The street, floor and door in a text such as "Prøvevej 7, 1. tv, Landsby".
 
@@ -81,12 +109,20 @@ def street_without_village(text: str) -> str:
     return ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
 
 
-def is_same_street(one: str, other: str) -> bool:
-    """Whether two texts name the same street, number, floor and door.
+def is_same_address(one: str, other: str) -> bool:
+    """Whether the street, number, floor and door in a page and in a result list can be the same.
 
-    Sources differ in spaces, points and capitals only.
+    Sources differ in spaces, points and capitals. One of them can also leave out the door, or the floor and
+    the door. The case number tells which home it is, so that is no reason to reject a page.
     """
-    return _letters(one) == _letters(other)
+    (house, inside), (other_house, other_inside) = _parts(one), _parts(other)
+    return house == other_house and all(a == b for a, b in zip(inside, other_inside, strict=False))
+
+
+def _parts(address: str) -> tuple[str, list[str]]:
+    """The street with its number, and then the floor and the door."""
+    house, _, inside = address.partition(",")
+    return _letters(house), re.findall(r"\w+", inside.casefold())
 
 
 def _letters(street: str) -> str:

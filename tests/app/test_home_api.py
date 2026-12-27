@@ -5,7 +5,7 @@ import pytest
 from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
 
 from boligradar.app.home_store import HomeStore, now
-from boligradar.model import ListingDetails, ListingFields, Problem
+from boligradar.model import HomeType, ListingDetails, ListingFields, Problem
 
 
 def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
@@ -83,6 +83,28 @@ def test_the_maintenance_has_lines_with_reasons(client, save):
     assert [line["label"] for line in costs["maintenance"]] == ["Upkeep", "Age"]
     assert "100 m²" in costs["maintenance"][0]["reason"]
     assert costs["maintenance_missing"] == ["build_year"]
+
+
+def test_an_apartment_says_what_does_not_apply_and_what_its_costs_leave_open(client, save):
+    fields = ListingFields(
+        price=Decimal(2_000_000), living_area=Decimal(80), plot_size=Decimal(900), floor=0, has_lift=True
+    )
+    save(1, home_type=HomeType.APARTMENT, fields=fields)
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    assert home["not_applicable"] == ["plot_size", "floors"]
+    assert (home["values"]["plot_size"], home["values"]["floor"], home["values"]["has_lift"]) == (
+        None,
+        0,
+        True,
+    )
+    assert "plot_size" not in home["stated"]
+    assert home["costs"]["maintenance_missing"] == []
+    assert [one["label"] for one in home["costs"]["remarks"]] == [
+        "Fee to the association (fællesudgifter)",
+        "Loan of the association (fælleslån)",
+    ]
+    assert home["address"]["is_whole_building"] is False
 
 
 def test_all_searches_share_the_notes_of_a_home(client, save):

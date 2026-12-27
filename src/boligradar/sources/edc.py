@@ -21,7 +21,8 @@ from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
     UNEXPECTED_FORM,
     energy_label,
-    is_same_street,
+    floor_in,
+    is_same_address,
     plain_text,
     stated_number,
     stated_whole,
@@ -85,7 +86,21 @@ def parse_listing(text: str, url: str, case: str, address: Address, read_on: dat
 # The rows of the page's fact tables that we have seen, by the site's own names. Some pages lack the optional
 # ones.
 _OPTIONAL_ROWS = frozenset(
-    {"areaLand", "numberOfFloors", "yearRebuilt", "areaBasement", "areaWeighted", "balcony", "elevator"}
+    {
+        "areaLand",
+        "numberOfFloors",
+        "yearRebuilt",
+        "areaBasement",
+        "areaWeighted",
+        "balcony",
+        "elevator",
+        "basementRoom",
+        "bicycleStorage",
+        "doorPhone",
+        "laundryRoom",
+        "parentPurchaseSuitable",
+        "petsAllowed",
+    }
 )
 _KNOWN_ROWS = _OPTIONAL_ROWS | {
     "livingArea",
@@ -124,7 +139,7 @@ class _Page(NamedTuple):
     def is_at(self, address: Address) -> bool:
         try:
             street = street_without_village(self.value("address"))
-            return self.value("zipCode") == address.postcode and is_same_street(street, address.street)
+            return self.value("zipCode") == address.postcode and is_same_address(street, address.street)
         except (PageChanged, *UNEXPECTED_FORM):
             return False
 
@@ -161,6 +176,11 @@ def _rooms(page: _Page) -> int | None:
     return stated_whole((page.row("rooms") or "").partition("/")[0])
 
 
+def _has_lift(page: _Page) -> bool | None:
+    answer = page.row("elevator")
+    return {"Ja": True, "Nej": False}[answer] if answer else None
+
+
 def _coordinate(page: _Page, name: str) -> float | None:
     return float(page.value(f"geoCoordinates.{name}") or 0) or None
 
@@ -190,6 +210,8 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "plot_size": lambda page: stated_number(page.row("areaLand")),
     "rooms": _rooms,
     "floors": lambda page: stated_whole(page.row("numberOfFloors")),
+    "floor": lambda page: floor_in(page.value("address")),
+    "has_lift": _has_lift,
     "build_year": lambda page: stated_whole(page.row("yearBuilt")),
     "rebuilt_year": lambda page: stated_whole(page.row("yearRebuilt")),
     "energy_label": lambda page: energy_label(page.row("energyRating")),

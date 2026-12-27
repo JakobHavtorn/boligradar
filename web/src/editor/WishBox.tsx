@@ -4,8 +4,10 @@ import { asNumberWish, asRangeWish, pointsAt, pointsLine } from "../wishes";
 import { Chart, chartRange, type Handle } from "./Chart";
 import { NumberField } from "./NumberField";
 import { OptionButtons } from "./OptionButtons";
+import { doesNotApply } from "./notApplicable";
 import { RemoveButton } from "./RemoveButton";
 import { WeightDots } from "./WeightDots";
+import { YesNoButtons } from "./YesNoButtons";
 
 interface Props {
   field: Field;
@@ -16,12 +18,15 @@ interface Props {
 }
 
 export function WishBox({ field, wish, distribution, onChange, onRemove }: Props) {
-  const unknown = distribution?.unknown ?? 0;
   return (
     <div className="box" role="group" aria-label={`Wish: ${field.label}`}>
       <div className="row">
         <b>{field.label}</b>
-        {unknown > 0 && <small>{unknown} not known</small>}
+        <small>
+          {[distribution?.unknown && `${distribution.unknown} not known`, doesNotApply(distribution)]
+            .filter(Boolean)
+            .join(", ")}
+        </small>
         <span className="end">
           <WeightDots
             of={field.label}
@@ -60,6 +65,15 @@ export function WishBox({ field, wish, distribution, onChange, onRemove }: Props
             }}
           />
         </>
+      )}
+      {field.kind === "yes_no" && (
+        <YesNoButtons
+          chosen={wish.value}
+          counts={distribution?.counts}
+          onChange={(value) => {
+            onChange({ ...wish, value });
+          }}
+        />
       )}
     </div>
   );

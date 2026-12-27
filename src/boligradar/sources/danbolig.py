@@ -13,7 +13,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, NamedTuple, Protocol
 
-from selectolax.lexbor import LexborHTMLParser
+from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from boligradar.model import (
     Address,
@@ -37,6 +37,8 @@ from boligradar.sources.values import (
     UNEXPECTED_FORM,
     danish_number,
     energy_label,
+    floor_in,
+    floor_number,
     linked_data,
     plain_text,
     positive,
@@ -45,7 +47,13 @@ from boligradar.sources.values import (
 SITE = "https://danbolig.dk"
 _SEARCH = "/api/v1/properties/list"
 _FILTERS = {AreaKind.POSTCODE: "ZipcodeString", AreaKind.MUNICIPALITY: "District"}
-_HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
+_HOME_TYPES = {
+    "Villa": HomeType.HOUSE,
+    "Rækkehus": HomeType.TERRACED_HOUSE,
+    "Lejlighed": HomeType.APARTMENT,
+    "Villalejlighed": HomeType.APARTMENT,
+}
+_COOPERATIVE = "Andelsbolig"
 _PARKING = {"Garage": ParkingKind.GARAGE, "Carport": ParkingKind.CARPORT}
 _ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
 _AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
@@ -73,7 +81,7 @@ class Danbolig:
         "robots.txt allows the search and the listing pages.",
     )
 
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: Client | None = None) -> None:
         self._client: Client = client or PoliteClient(SITE)
@@ -119,7 +127,7 @@ def parse_search(text: str) -> SearchPage:
 
 
 def _entry(item: dict[str, Any], page: str) -> ListingRef | UnreadableEntry | None:
-    """One home of the result list. None when its type is not one of ours."""
+    """One home of the result list. None when it is for rent, or its type is not one of ours."""
     try:
         return _listing_ref(_need(item, "data", page), page)
     except PageChanged as error:
@@ -137,25 +145,31 @@ def _external_id(home: dict[str, Any], page: str) -> str:
 
 
 def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
-    # A combined type, such as "Villa / Fritidsbolig", counts as its first part.
-    home_type = _HOME_TYPES.get(_need(home, "type", page).split("/")[0].strip())
-    if home_type is None:
+    # A combined type, such as "Villa / Fritidsbolig", counts as its first part. But a cooperative home is
+    # never one of our types, because its price and its costs mean something else.
+    kinds = [kind.strip() for kind in _need(home, "type", page).split("/")]
+    home_type = _HOME_TYPES.get(kinds[0])
+    if home_type is None or _COOPERATIVE in kinds:
         return None
     facts = {fact["name"]: html.unescape(fact["value"]) for fact in _need(home, "factsDesktop", page)}
+    if "MonthlyPayment" in facts and "Price" not in facts:
+        return None  # It is for rent.
     case = _need(home, "propertyId", page)
     is_own = _need(home, "isDanbolig", page)
     external_id = _external_id(home, page)
     url = _need(home, "url", page)
+    street = _need(home, "address", page).strip()
     return ListingRef(
         source=Danbolig.name,
         external_id=external_id,
+        case_number=case,
         url=SITE + url if url.startswith("/") else url,
         seller_listing=ListingId(source=Danbolig.name, external_id=external_id)
         if is_own
         else seller_listing(case),
         agent=Danbolig.name if is_own else chain_of(case),
         address=Address(
-            street=_need(home, "address", page).strip(),
+            street=street,
             postcode=f"{_need(home, 'zipCode', page):04}",
             city=_need(home, "city", page),
         ),
@@ -167,6 +181,7 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
             plot_size=danish_number(facts.get("GroundAreaM2")),
             rooms=_whole(facts.get("Rooms")),
             energy_label=energy_label(facts.get("EnergyLabel")),
+            floor=floor_in(street) if home_type is HomeType.APARTMENT else None,
         ),
     )
 
@@ -222,10 +237,20 @@ def _read_home(page: _ListingPage) -> ListingFields:
         bathrooms=_whole(facts.get("Bad")),
         toilets=_whole(facts.get("Toilet")),
         floors=_whole(facts.get("Plan")),
+        floor=floor_number(facts.get("Etage")),
+        has_lift=_has_lift(page.tree),
         build_year=_whole(facts.get("Byggeår")),
+        rebuilt_year=_whole(facts.get("Ombygget")),
         energy_label=energy_label(facts.get("Energimærke")),
         covered_parking=_covered_parking(rows),
     )
+
+
+def _has_lift(tree: LexborHTMLParser) -> bool | None:
+    """The table "Faciliteter" names what a home has. What it leaves out is unknown, and not a "no"."""
+    table = _find_table(tree, "Faciliteter")
+    names = [name.text(strip=True) for name in table.css("li")] if table else []
+    return True if "Elevator" in names else None
 
 
 def _read_economy(page: _ListingPage) -> ListingFields:
@@ -266,7 +291,10 @@ _PARTS = (
             "bathrooms",
             "toilets",
             "floors",
+            "floor",
+            "has_lift",
             "build_year",
+            "rebuilt_year",
             "energy_label",
             "covered_parking",
         ),
@@ -329,12 +357,19 @@ def _covered_parking(rows: list[tuple[str, str]]) -> tuple[CoveredParking, ...] 
 
 def _table(tree: LexborHTMLParser, title: str, page: str) -> list[tuple[str, str]]:
     """The rows of the fact table with this title, as label and value. A label can occur more than once."""
+    table = _find_table(tree, title)
+    if table is None:
+        raise PageChanged(page, f'the table "{title}"')
+    rows = [[cell.text(strip=True) for cell in row.css("td")] for row in table.css("tr")]
+    return [(row[0], row[1]) for row in rows if len(row) == 2]
+
+
+def _find_table(tree: LexborHTMLParser, title: str) -> LexborNode | None:
     for table in tree.css("table"):
         heading = table.css_first("th")
         if heading and heading.text(strip=True) == title:
-            rows = [[cell.text(strip=True) for cell in row.css("td")] for row in table.css("tr")]
-            return [(row[0], row[1]) for row in rows if len(row) == 2]
-    raise PageChanged(page, f'the table "{title}"')
+            return table
+    return None
 
 
 def _whole(text: str | None) -> int | None:

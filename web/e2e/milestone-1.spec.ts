@@ -143,6 +143,27 @@ test("two different searches, from the first region to the news of a later run",
     await expect(box.getByText(/^[1-9]\d* homes$/)).toBeVisible();
   });
 
+  await test.step("an existing search gets apartments only when the user asks for them", async () => {
+    const types = page.getByRole("group", { name: "Home types" });
+    await expect(types.getByRole("button", { pressed: true })).toHaveText(["House", "Terraced house"]);
+    await expect(live(page).getByText(/, apartment,/)).toHaveCount(0);
+    await types.getByRole("button", { name: "Apartment" }).press("Space");
+    await types.getByRole("button", { name: "House", exact: true }).press("Space");
+    await types.getByRole("button", { name: "Terraced house" }).press("Space");
+    await expect(
+      live(page)
+        .getByText(/, apartment,/)
+        .first(),
+    ).toBeVisible();
+    // A search always has a type, so the last one stays.
+    await types.getByRole("button", { name: "Apartment" }).press("Space");
+    await expect(types.getByRole("button", { pressed: true })).toHaveText(["Apartment"]);
+
+    await live(page).locator("li").first().press("Enter");
+    await expect(page.getByText(/^Does not apply to this home: Plot; Number of floors\.$/)).toBeVisible();
+    await expect(page.getByText("Loan of the association (fælleslån)")).toBeVisible();
+  });
+
   expect(outside).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from boligradar.model import HomeType
 from boligradar.search.fields import FIELDS
 from boligradar.search.search import Search, problems
 
@@ -30,6 +31,13 @@ def test_a_search_survives_export_and_import():
     assert problems(search, FIELDS) == []
     assert search.must[1].value == Decimal(1)
     assert Search.model_validate_json(search.model_dump_json()) == search
+
+
+@pytest.mark.parametrize("older", [{}, {"home_types": []}])
+def test_a_search_from_before_apartments_does_not_get_them(older):
+    """An empty list meant all types then, and these two were all."""
+    types = Search.model_validate({"name": "A"} | older).home_types
+    assert types == {HomeType.HOUSE, HomeType.TERRACED_HOUSE}
 
 
 @pytest.mark.parametrize(

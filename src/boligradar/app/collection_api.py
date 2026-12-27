@@ -63,9 +63,11 @@ def collection_routes(
     def get_collection() -> CollectionView:
         activity, results = collector.activity, runs.results()
         areas = []
-        for area in searches.areas():
+        for area, home_types in searches.wanted().items():
             for source in collector.source_names:
                 result = results.get((source, area))
+                if result and not home_types <= result.home_types:
+                    result = None
                 areas.append(
                     AreaView(
                         source=source,
@@ -88,7 +90,7 @@ def collection_routes(
     @routes.post("/collection", status_code=202)
     def start_collection() -> CollectionView:
         """Collect the regions of all searches in the background."""
-        collector.collect_all(searches.areas())
+        collector.collect_all(searches.wanted())
         return get_collection()
 
     return routes

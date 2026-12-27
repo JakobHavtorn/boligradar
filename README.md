@@ -26,7 +26,9 @@ enabled = true
 
 EDC's [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. So decide for yourself whether to switch it on.
 
-`uv run boligradar collect --postcode 8000` does the same without the page. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
+A search has houses and terraced houses until you choose other types. Press "Apartment" in the search to add apartments. Boligradar then collects them too. It does not know the loan of an association (fælleslån), so ask the agent.
+
+`uv run boligradar collect --postcode 8000` does the same without the page. Add `--type apartment` for apartments. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
 
 Your data lives in a folder outside this repository. `serve` prints where. Set `BOLIGRADAR_DATA` or `--data` to move it.
 

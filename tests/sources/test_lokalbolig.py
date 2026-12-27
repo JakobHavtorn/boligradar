@@ -19,8 +19,8 @@ def read(page, address=ADDRESS):
     return parse_listing(page, LINK, CASE, address)
 
 
-def read_case(**parts):
-    return read(listing_page(case(**parts)))
+def read_case(at=ADDRESS, **parts):
+    return read(listing_page(case(**parts)), at)
 
 
 def parking(kind, area=None):
@@ -90,7 +90,22 @@ def test_a_text_that_the_page_repeats_counts_once():
 
 def test_the_plot_of_an_association_is_not_the_plot_of_the_home():
     details = read_case(caseDataGeneral={"Boligtype": "Rækkehus (Ejerlejlighed)"})
-    assert (details.fields.plot_size, details.problems) == (None, ())
+    assert (details.fields.plot_size, details.fields.is_plot_shared, details.problems) == (None, True, ())
+    # Without any plot, we do not know who owns one.
+    assert read_case(caseDataGeneral={"Boligtype": "Villa"}, plotArea=0).fields.is_plot_shared is None
+
+
+@pytest.mark.parametrize(
+    ("written", "door", "street", "floor"), [("st", "th", "st. th", 0), ("2", None, "2.", 2)]
+)
+def test_an_apartment_has_a_floor_and_can_have_a_lift(written, door, street, floor):
+    place = {"address__floor": written, "address__doorLocation": door}
+    table = {"Boligtype": "Ejerlejlighed", "Elevator": "Ja"}
+    address = ADDRESS.model_copy(update={"street": f"Prøvevej 7 A, {street}"})
+    fields = read_case(address, caseDataGeneral=table, **place).fields
+    assert (fields.floor, fields.has_lift) == (floor, True)
+    del table["Elevator"]
+    assert read_case(address, caseDataGeneral=table, **place).fields.has_lift is None
 
 
 @pytest.mark.parametrize(
@@ -132,7 +147,7 @@ def test_only_a_known_mark_says_whether_the_home_is_sold(state, is_sold):
     [
         ("monthlyOwnerCosts", MISSING, "monthlyOwnerCosts", {"owner_cost"}),
         ("cashPrice", "2.195.000 kr.", "price", {"price"}),
-        ("caseDataGeneral", MISSING, "caseDataGeneral", {"plot_size"}),
+        ("caseDataGeneral", MISSING, "caseDataGeneral", {"plot_size", "is_plot_shared", "has_lift"}),
         ("coordinates", MISSING, "coordinates", {"latitude", "longitude"}),
         ("createdDate", "i går", "posted", {"posted"}),
         ("caseDataBuildings", ["Garage"], "covered parking", {"covered_parking"}),
@@ -161,7 +176,6 @@ def test_a_changed_part_costs_only_its_own_facts(path, value, part, unreadable):
         listing_page(case(address=None)),
         listing_page(case(address__streetNumber="7B")),
         listing_page(case(address__zip=8200)),
-        listing_page(case(address__floor="1", address__doorLocation="tv")),
     ],
 )
 def test_a_page_that_does_not_show_this_home_is_rejected(page):
@@ -172,6 +186,8 @@ def test_a_page_that_does_not_show_this_home_is_rejected(page):
 def test_the_address_of_an_apartment_has_its_floor_and_door():
     page = listing_page(case(address__floor="st", address__doorLocation="th"))
     assert read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7A, st. th."})).problems == ()
+    with pytest.raises(WrongPage):
+        read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7A, 1. th."}))
 
 
 def test_the_sitemap_is_read_once_and_gives_the_link():

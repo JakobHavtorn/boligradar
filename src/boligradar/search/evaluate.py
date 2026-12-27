@@ -9,8 +9,8 @@ from typing import NamedTuple
 
 from boligradar.model import IfUnknown
 from boligradar.search.distribution import Distribution, distribution
-from boligradar.search.fields import FIELDS, Field, Subject, Value
-from boligradar.search.score import Score, score, shares
+from boligradar.search.fields import FIELDS, Answer, Field, NotApplicable, Subject, Value, is_known
+from boligradar.search.score import Score, score
 from boligradar.search.search import BEST_SCORE, SCORE, Limit, Op, Search, Sort
 
 
@@ -18,6 +18,7 @@ class Verdict(Enum):
     PASSES = 1
     FAILS = 2
     UNKNOWN = 3
+    NOT_APPLICABLE = 4  # The limit rules only on homes that can have the value, so this home passes.
 
 
 class Failure(NamedTuple):
@@ -74,7 +75,6 @@ def evaluate(
     limits = all_limits(search)
     considered = [subject for subject in subjects if is_considered(search, subject)]
     wishes = search.scored_wishes
-    wish_shares = shares(search, fields)
     keys = dict.fromkeys([limit.field for limit in limits] + [wish.field for wish in search.wishes])
     values = {key: [fields[key].read(subject) for subject in considered] for key in keys}
     verdicts = [
@@ -86,12 +86,15 @@ def evaluate(
         own = [column[number] for column in verdicts]
         if any(_rules_out(limit, verdict) for limit, verdict in zip(limits, own, strict=True)) == hidden:
             wished = [values[wish.field][number] for wish in wishes]
-            own_score = score(search, wish_shares, wished, fields)
+            own_score = score(search, wished, fields)
             matches.append(
                 Match(subject, own_score, _flagged(limits, own), _is_place_unknown(search, subject))
             )
     effects = [
-        LimitEffect(sum(_rules_out(limit, verdict) for verdict in column), column.count(Verdict.UNKNOWN))
+        LimitEffect(
+            ruled_out=sum(_rules_out(limit, verdict) for verdict in column),
+            unknown=column.count(Verdict.UNKNOWN),
+        )
         for limit, column in zip(limits, verdicts, strict=True)
     ]
     return Evaluation(
@@ -109,7 +112,7 @@ def failures(search: Search, subject: Subject, fields: Mapping[str, Field] = FIE
     for limit in all_limits(search):
         value = fields[limit.field].read(subject)
         verdict = judge(limit, value, subject)
-        if not _rules_out(limit, verdict):
+        if isinstance(value, NotApplicable) or not _rules_out(limit, verdict):
             continue
         if value is None and verdict is Verdict.FAILS:
             found.append(Failure(limit, subject.at_least[limit.field], is_least=True))
@@ -119,7 +122,7 @@ def failures(search: Search, subject: Subject, fields: Mapping[str, Field] = FIE
 
 
 def is_considered(search: Search, subject: Subject) -> bool:
-    if search.home_types and subject.home.home_type not in search.home_types:
+    if subject.home.home_type not in search.home_types:
         return False
     # A home whose place we do not know stays, with a mark.
     return not search.regions or any(region.contains(subject.home) is not False for region in search.regions)
@@ -129,11 +132,13 @@ def _is_place_unknown(search: Search, subject: Subject) -> bool:
     return bool(search.regions) and not any(region.contains(subject.home) for region in search.regions)
 
 
-def judge(limit: Limit, value: Value | None, subject: Subject) -> Verdict:
+def judge(limit: Limit, value: Answer, subject: Subject) -> Verdict:
     """Whether a value passes a limit. An unknown value is never the same as "no"."""
     wanted = limit.value
     if wanted is None or wanted == ():
         return Verdict.PASSES
+    if isinstance(value, NotApplicable):
+        return Verdict.NOT_APPLICABLE
     if value is None:
         least = subject.at_least.get(limit.field)
         is_over = limit.op is Op.AT_MOST and least is not None and least > _number(wanted)
@@ -173,12 +178,11 @@ def _flagged(limits: tuple[Limit, ...], verdicts: list[Verdict]) -> list[str]:
 
 def score_of(search: Search, subject: Subject, fields: Mapping[str, Field] = FIELDS) -> Score | None:
     """The score of one home."""
-    values = [fields[wish.field].read(subject) for wish in search.scored_wishes]
-    return score(search, shares(search, fields), values, fields)
+    return score(search, [fields[wish.field].read(subject) for wish in search.scored_wishes], fields)
 
 
 def _sorted(search: Search, matches: list[Match], fields: Mapping[str, Field]) -> list[Match]:
-    """In the chosen order. Homes with an unknown value or no score come last, in both directions."""
+    """In the chosen order. Homes without a known value or a score come last, in both directions."""
     sort = search.sort
     if sort.field in (SCORE, BEST_SCORE):
         # The user can remove the last wish while the list sorts by score.
@@ -191,6 +195,8 @@ def _sorted(search: Search, matches: list[Match], fields: Mapping[str, Field]) -
             return match.score.value if sort.field == SCORE else match.score.best
         field = fields[sort.field]
         value = field.read(match.subject)
+        if not is_known(value):
+            return None
         return field.options.index(value) if isinstance(value, str) and value in field.options else value
 
     known = [(place, match) for match in matches if (place := position(match)) is not None]

@@ -1,11 +1,11 @@
 import type { Field, Limit, Search } from "./api";
-import { formatNumber, formatValue, HOME_TYPE_NAMES, OP_NAMES } from "./format";
+import { formatNumber, formatValue, HOME_TYPE_NAMES, HOME_TYPES, OP_NAMES } from "./format";
 
 /** The search in a few short parts, for the line above the list. */
 export function sumUp(search: Search, fields: Map<string, Field>): string[] {
-  const types = search.home_types.length
-    ? search.home_types.map((type) => HOME_TYPE_NAMES[type]).join(" or ")
-    : "All types";
+  const types = HOME_TYPES.filter((type) => search.home_types.includes(type))
+    .map((type) => HOME_TYPE_NAMES[type])
+    .join(" or ");
   const regions = search.regions.length
     ? search.regions.map((region) => region.name).join(" and ")
     : "every collected region";

@@ -108,7 +108,14 @@ def test_a_price_of_zero_is_unknown():
 
 
 @pytest.mark.parametrize(
-    "parts", [{"type": "Condo"}, {"isRentalCase": True}, {"isPlot": True}, {"isComingSoon": True}]
+    "parts",
+    [
+        {"type": "HousingCooperative"},
+        {"type": "Vacation"},
+        {"isRentalCase": True},
+        {"isPlot": True},
+        {"isComingSoon": True},
+    ],
 )
 def test_homes_that_we_do_not_use_are_left_out_but_count_as_shown(parts):
     page = parse_results(result_page(result(**parts)))
@@ -150,6 +157,30 @@ def test_a_municipality_is_read_page_by_page_for_each_type():
         ("4", HomeType.TERRACED_HOUSE),
     ]
     assert len(site.asked) == 3
+
+
+def test_apartments_in_blocks_and_in_villas_have_pages_of_their_own():
+    blocks, villas = (f"/til-salg/{kind}/{PLACE}/" for kind in ("lejlighed", "villalejlighed"))
+    site = Site(
+        {
+            blocks: result_page(result("1", "Prøvevej 7, 2. tv.", type="Condo")),
+            villas: result_page(result("2", "Prøvevej 9, st.", type="VillaApartment")),
+        }
+    )
+    homes = search(site, home_types={HomeType.APARTMENT})
+    assert [(home.home_type, home.address.street, home.fields.floor) for home in homes] == [
+        (HomeType.APARTMENT, "Prøvevej 7, 2. tv.", 2),
+        (HomeType.APARTMENT, "Prøvevej 9, st.", 0),
+    ]
+    assert site.asked == [blocks, villas]
+
+
+def test_a_municipality_can_have_no_apartments():
+    countrywide = {f"/til-salg/{kind}/": result_page() for kind in ("lejlighed", "villalejlighed")}
+    assert search(Site(countrywide | {VILLAS: result_page(result())}), home_types={HomeType.APARTMENT}) == []
+    # Without its page of houses, the link of the municipality has changed.
+    with pytest.raises(PageChanged):
+        search(Site(countrywide), home_types={HomeType.APARTMENT})
 
 
 def test_a_result_with_far_fewer_homes_than_announced_fails():

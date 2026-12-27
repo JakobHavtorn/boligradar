@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
-import { HOME_TYPE_NAMES } from "../format";
+import { HOME_TYPE_NAMES, HOME_TYPES } from "../format";
 import { freeName, isNameFree } from "../regions";
 import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
@@ -46,11 +46,11 @@ export function SearchEditor(props: Props) {
     onChange({ ...search, must });
   };
   const toggleType = (type: HomeType) => {
-    const chosen = search.home_types.includes(type)
-      ? search.home_types.filter((one) => one !== type)
-      : [...search.home_types, type];
-    onChange({ ...search, home_types: chosen });
+    const chosen = HOME_TYPES.filter((one) => search.home_types.includes(one) !== (one === type));
+    // A search always has a type. So the last one stays, and the button says why.
+    if (chosen.length > 0) onChange({ ...search, home_types: chosen });
   };
+  const isOnly = (type: HomeType) => search.home_types.length === 1 && search.home_types.includes(type);
   const count = evaluation?.order.length ?? 0;
   return (
     <main className="editor" ref={editor}>
@@ -65,10 +65,11 @@ export function SearchEditor(props: Props) {
           }}
         />
         <div className="row" role="group" aria-label="Home types">
-          {(Object.keys(HOME_TYPE_NAMES) as HomeType[]).map((type) => (
+          {HOME_TYPES.map((type) => (
             <button
               key={type}
               aria-pressed={search.home_types.includes(type)}
+              title={isOnly(type) ? "A search needs at least one type" : undefined}
               onClick={() => {
                 toggleType(type);
               }}

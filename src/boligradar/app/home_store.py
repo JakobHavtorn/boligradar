@@ -50,7 +50,8 @@ _SELECT = """
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
             WHERE homes.id IN (home_id, other_id)) AS apart,
-           lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude
+           lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
+           lookup.is_house_number
     FROM homes JOIN listings ON listings.home_id = homes.id
     -- An answer about an earlier address of the home does not count.
     LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
@@ -110,8 +111,8 @@ class HomeStore:
                     db, home_id, _id_of(ref), ref.url, ref.agent, at, ref.own, ref.status, ref.fields
                 )
             db.execute(
-                "UPDATE listings SET place = ? WHERE id = ?",
-                (_PLACE.dump_json(_place(ref)).decode(), listing_id),
+                "UPDATE listings SET place = ?, case_number = ? WHERE id = ?",
+                (_PLACE.dump_json(_place(ref)).decode(), ref.case_number, listing_id),
             )
             db.execute(
                 "INSERT OR IGNORE INTO listing_areas (area, listing_id) VALUES (?, ?)",
@@ -232,9 +233,15 @@ class HomeStore:
         )
 
     def mark_gone(
-        self, source: str, area: Area, seen: set[str], at: datetime, switched_on: Collection[str]
+        self,
+        source: str,
+        area: Area,
+        home_types: Collection[HomeType],
+        seen: set[str],
+        at: datetime,
+        switched_on: Collection[str],
     ) -> int:
-        """Mark the listings in this area that the source no longer shows.
+        """Mark the listings of these types in this area that the source no longer shows.
 
         An index that is switched off cannot say that a home is still for sale. Its last word ends when an
         index that is on has shown the home too, and none of them shows it now. Returns how many homes no
@@ -242,10 +249,13 @@ class HomeStore:
         """
         with self._database.connect() as db:
             rows = db.execute(
-                """SELECT listings.id, external_id, status, coalesce(same_as, homes.id) AS first_id
+                f"""SELECT listings.id, external_id, status, coalesce(same_as, homes.id) AS first_id
                 FROM listings JOIN listing_areas ON listing_id = listings.id JOIN homes ON homes.id = home_id
-                WHERE source = ? AND area = ?""",
-                (source, str(area)),
+                WHERE source = ? AND area = ?
+                    -- The type that this source gives. Another source can give the same home another one.
+                    AND coalesce(json_extract(place, '$[3]'), home_type)
+                        IN ({", ".join("?" * len(home_types))})""",
+                (source, str(area), *home_types),
             ).fetchall()
             missing = [row for row in rows if row["external_id"] not in seen]
             ended = [(row["id"], row["first_id"]) for row in missing if row["status"] == Status.FOR_SALE]
@@ -443,7 +453,7 @@ def _address_lookup(row: sqlite3.Row) -> AddressLookup | None:
         return None
     found = None
     if row["register_id"] is not None:
-        names = ("register_id", "municipality", "latitude", "longitude")
+        names = ("register_id", "municipality", "latitude", "longitude", "is_house_number")
         found = RegisteredAddress(**{name: row[name] for name in names})
     return AddressLookup(looked_up=datetime.fromisoformat(row["looked_up"]), found=found)
 

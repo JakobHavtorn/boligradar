@@ -34,6 +34,7 @@ def linked(**changes):
         "@type": "House",
         "description": "<b>Hus med have</b>Et dejligt hus.",
         "numberOfRooms": 7,
+        "name": "Prøvevej 7A, 8000 Aarhus C",
         "address": {"streetAddress": "Prøvevej 7A", "postalCode": "8000", "addressLocality": "Aarhus C"},
     }
     return {"@type": "RealEstateListing", "datePosted": "2026-12-08", "mainEntity": home | changes}

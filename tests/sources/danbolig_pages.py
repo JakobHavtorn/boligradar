@@ -68,8 +68,17 @@ def _table(title, rows):
     return f'<table><thead><tr>\n<th colspan="2">{title}</th></tr></thead><tbody>{body}</tbody></table>'
 
 
+def _facilities(names):
+    tags = "".join(f"<li>\n{name}\n</li>" for name in names)
+    return f"<table><tr><th>Faciliteter</th></tr><tr><td colspan=2><ul>{tags}</ul></td></tr></table>"
+
+
 def listing_page(
-    facts=FACTS, economy=ECONOMY, text="Et <b>dejligt</b> hus.<br><br>Med garage &amp; have.", url=URL
+    facts=FACTS,
+    economy=ECONOMY,
+    text="Et <b>dejligt</b> hus.<br><br>Med garage &amp; have.",
+    url=URL,
+    facilities=(),
 ):
     blocks = [
         {"@type": ["product"], "description": text},
@@ -78,5 +87,6 @@ def listing_page(
     ]
     scripts = "".join(f'<script type="application/ld+json">{json.dumps(block)}</script>' for block in blocks)
     tables = _table("Boligfakta", facts) + (_table("Økonomi", economy) if economy else "")
+    tables += _facilities(facilities) if facilities else ""
     link = f'<link rel="canonical" href="{url}" />'
     return f"<html>{link}{scripts}{tables}</html>"

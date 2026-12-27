@@ -14,7 +14,7 @@ from boligradar.app.map_store import MapStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
-from boligradar.model import Area, Status
+from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status
 from boligradar.registers.base import NotFound, Unavailable
 from boligradar.sources.base import SourceBlocked
 
@@ -141,12 +141,12 @@ def test_a_home_is_in_the_list_before_the_run_is_complete(client, collector, sou
 
 
 def test_a_source_that_blocks_gets_no_more_requests_until_the_user_asks(client, collector, source, database):
-    collector.collect_all([FIRST])
+    collector.collect_all({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     source.homes = [SourceBlocked("answered 403")]
     made = client.post("/api/searches", json={"name": "A", "regions": REGIONS}).json()
     collector.wait(5)
-    collector.collect_all([FIRST, SECOND])
+    collector.collect_all(dict.fromkeys([FIRST, SECOND], DEFAULT_HOME_TYPES))
     collector.wait(5)
     tried = len(source.areas)
     client.put(f"/api/searches/{made['id']}", json={"name": "New name", "regions": REGIONS})
@@ -170,8 +170,28 @@ def test_another_collection_gives_a_reason_and_no_requests(client, collector, so
     assert (state["is_running"], state["waiting"], source.areas) == (False, 0, [])
 
 
+def test_a_new_home_type_is_collected_in_an_area_that_we_know(client, collector, source, clock):
+    region = [{"name": "One", "postcodes": ["8000"]}]
+    source.homes = [listing(1), listing(2, home_type=HomeType.APARTMENT)]
+    first = client.post("/api/searches", json={"name": "A", "regions": region}).json()
+    collector.wait(5)
+    considered = client.post("/api/evaluate", json={"name": "A", "home_types": list(HomeType)}).json()
+    assert (source.areas, considered["considered"]) == ([str(FIRST)], 1)
+    search = {"name": "B", "regions": region, "home_types": ["apartment"]}
+    client.post("/api/searches", json=search)
+    collector.wait(5)
+    # One run collects what both searches need, so that neither search asks for the area again.
+    clock.time += timedelta(hours=1)
+    client.put(f"/api/searches/{first['id']}", json=first["search"])
+    collector.wait(5)
+    assert source.areas == [str(FIRST)] * 2
+    assert client.post("/api/evaluate", json=search).json()["considered"] == 1
+    [area] = client.get("/api/collection").json()["areas"]
+    assert area["last_complete"] is not None
+
+
 def test_a_run_that_stopped_with_the_program_starts_again(client, collector, source, database, clock):
-    RunStore(database).start(source.name, FIRST, clock())
+    RunStore(database).start(source.name, FIRST, DEFAULT_HOME_TYPES, clock())
     client.post("/api/searches", json={"name": "A", "regions": [{"name": "One", "postcodes": ["8000"]}]})
     collector.wait(5)
     [area] = client.get("/api/collection").json()["areas"]
@@ -195,7 +215,7 @@ def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database
     )
     assert collector.source_names == ["fake"]
     for area in (FIRST, SECOND):
-        collector.collect_new([area])
+        collector.collect_new({area: DEFAULT_HOME_TYPES})
         collector.wait(5)
     results = RunStore(database).results()
     for area in (FIRST, SECOND):
@@ -203,7 +223,7 @@ def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database
         assert result.complete
         assert "answered 403" in result.message
     assert len(agent.asked) == 1
-    collector.collect_all([FIRST])
+    collector.collect_all({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert len(agent.asked) == 2
 
@@ -236,16 +256,16 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
         tmp_path / "no-page",
     )
     client = TestClient(api, base_url="http://localhost:8765")
-    collector.collect_all([FIRST])
+    collector.collect_all({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     # The homes are there, although nobody could look them up.
     assert len(HomeStore(database).all()) == 2
     assert client.get("/api/collection").json()["register_problem"] == "The key has expired."
-    collector.collect_due([FIRST])
+    collector.collect_due({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert not collector.is_running
     assert collector.register_problem.endswith("because of a fault: RuntimeError")
-    collector.collect_due([FIRST])
+    collector.collect_due({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert collector.register_problem is None
     assert all(home.address_lookup for home in HomeStore(database).all())

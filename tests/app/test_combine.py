@@ -17,7 +17,14 @@ from boligradar.app.rating_store import RatingStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.source_list import Sources
-from boligradar.model import Address, ListingFields, RegisteredAddress, Status
+from boligradar.model import (
+    DEFAULT_HOME_TYPES,
+    Address,
+    HomeType,
+    ListingFields,
+    RegisteredAddress,
+    Status,
+)
 from boligradar.registers.base import Found
 from boligradar.search.search import Region, Search
 from boligradar.sources.base import AreaNotCovered, SourceBlocked, SourceError
@@ -46,11 +53,13 @@ class World:
         self.now += timedelta(seconds=1)
         return self.now
 
-    def round(self, *indexes):
+    def round(self, *indexes, home_types=HomeType):
         """Collect from these indexes. The others are switched off."""
         self.now += timedelta(days=1)
         sources = Sources({index.name: lambda index=index: index for index in indexes or (self.a, self.b)})
-        found = collect_round(sources, [AREA], self.database, lambda _: None, {}, self.clock)
+        found = collect_round(
+            sources, [(AREA, frozenset(home_types))], self.database, lambda _: None, {}, self.clock
+        )
         return [one.result for one in found]
 
     def events(self, after=0):
@@ -64,7 +73,8 @@ class World:
         with self.database.connect() as db:
             for street, register_id in ids.items():
                 db.execute(
-                    """REPLACE INTO address_lookups SELECT id, street, postcode, ?, ?, '751', 56.1, 10.2
+                    """REPLACE INTO address_lookups SELECT id, street, postcode, ?, ?, '751', 56.1, 10.2,
+                        street NOT LIKE '%,%'
                     FROM homes WHERE street = ?""",
                     (self.now.isoformat(), register_id, street.replace("_", " ")),
                 )
@@ -139,6 +149,89 @@ def test_two_entries_of_one_index_stay_apart_and_are_flagged(world):
     world.a.homes = [entry("a", 1), entry("a", 2)]
     world.round(world.a)
     assert [home.possible_duplicates for home in world.homes.all()] == [(2,), (1,)]
+
+
+def apartment(source, number, street, **changes):
+    return entry(source, number, street, home_type=HomeType.APARTMENT, **changes)
+
+
+def test_two_apartments_in_one_building_are_never_one_home(world):
+    world.a.homes = [apartment("a", 1, "Prøvevej 1, 1. tv"), apartment("a", 2, "Prøvevej 1, 1. th")]
+    world.b.homes = [apartment("b", 1, "Prøvevej 1, 2. tv"), apartment("b", 2, "Prøvevej 1, 1. th.")]
+    world.round()
+    assert [sources_of(home) for home in world.homes.all()] == [["a"], ["a", "b"], ["b"]]
+    assert all(not home.possible_duplicates for home in world.homes.all())
+
+
+@pytest.mark.parametrize("street", ["Prøvevej 1", "Prøvevej 1, 1."])
+def test_an_apartment_without_floor_or_door_is_uncertain_also_when_the_address_is_equal(world, street):
+    world.a.homes, world.b.homes = [apartment("a", 1, street)], [apartment("b", 1, street)]
+    world.round()
+    assert [home.possible_duplicates for home in world.homes.all()] == [(2,), (1,)]
+    # The living areas can tell two apartments apart.
+    world.b.homes = [apartment("b", 1, street, area=60)]
+    world.round()
+    assert [home.possible_duplicates for home in world.homes.all()] == [(), ()]
+
+
+def test_the_register_decides_whether_a_floor_without_a_door_is_one_dwelling(world):
+    world.a.homes = [apartment("a", 1, "Prøvevej 1"), apartment("a", 2, "Prøvevej 2, st.")]
+    world.b.homes = [apartment("b", 1, "Prøvevej 1"), apartment("b", 2, "Prøvevej 2, st.")]
+    world.round()
+    # Without a floor, the ID belongs to the house number, which all its apartments share.
+    world.register(Prøvevej_1="entrance", **{"Prøvevej_2,_st.": "dwelling"})
+    assert [sources_of(home) for home in world.homes.all()] == [["a"], ["a", "b"], ["b"]]
+
+
+def test_one_case_number_in_two_indexes_is_one_home(world):
+    """An index can leave out the floor, or the letter of the house."""
+    world.a.homes = [
+        apartment("a", 1, "Prøvevej 1, st.", case_number="123lok"),
+        apartment("a", 2, "Prøvevej 1, 1.", case_number="456lok"),
+        apartment("a", 3, "Prøvevej 2, 1.", case_number="789lok"),
+    ]
+    world.b.homes = [
+        apartment("b", 1, "Prøvevej 1", case_number="456lok"),
+        # Another address is never the same home, whatever the number says.
+        apartment("b", 2, "Prøvevej 3, 1.", case_number="789lok"),
+    ]
+    world.round()
+    found = {home.address.street: sources_of(home) for home in world.homes.all()}
+    assert found == {
+        "Prøvevej 1, st.": ["a"],
+        "Prøvevej 1, 1.": ["a", "b"],
+        "Prøvevej 2, 1.": ["a"],
+        "Prøvevej 3, 1.": ["b"],
+    }
+
+
+def test_only_the_types_that_a_run_asked_for_can_be_new_or_gone(world):
+    world.a.homes = [entry("a", 1), apartment("a", 2, "Prøvevej 2, st.")]
+    world.round(world.a, home_types=[HomeType.HOUSE])
+    # The first run with apartments brings no news of them.
+    world.round(world.a)
+    assert (len(world.homes.all()), world.events()) == (2, {})
+    # A run without apartments says nothing about the ones that we know.
+    world.round(world.a, home_types=[HomeType.HOUSE])
+    assert world.statuses == [Status.FOR_SALE, Status.FOR_SALE]
+    world.a.homes = [entry("a", 1)]
+    world.round(world.a)
+    assert world.statuses == [Status.FOR_SALE, Status.GONE]
+
+
+def test_coverage_counts_the_home_types_of_the_search(world):
+    world.a.homes = [entry("a", 1), apartment("a", 2, "Prøvevej 2, st.")]
+    world.round(world.a, home_types=[HomeType.HOUSE, HomeType.TERRACED_HOUSE])
+
+    def shown(*home_types):
+        search = Search(name="A", home_types=home_types, regions=(Region(name="R", postcodes=("8000",)),))
+        results = RunStore(world.database).results()
+        [region] = coverage(search, world.homes.all(), ["a"], results)
+        return region.homes, region.indexes[0].is_complete
+
+    assert (shown(HomeType.HOUSE), shown(HomeType.APARTMENT)) == ((1, True), (0, False))
+    world.round(world.a)
+    assert (shown(HomeType.HOUSE), shown(*HomeType)) == ((1, True), (2, True))
 
 
 def test_a_home_with_a_new_number_in_its_index_is_back_and_keeps_its_ratings(world):
@@ -313,7 +406,11 @@ def test_an_area_that_one_index_does_not_cover_stops_nothing(world):
     world.a.homes, world.b.homes = [AreaNotCovered("no such postcode")], [entry("b", 1)]
     stopped: dict[str, SourceError] = {}
     sources = Sources({"a": lambda: world.a, "b": lambda: world.b})
-    list(collect_round(sources, [AREA], world.database, lambda _: None, stopped, world.clock))
+    list(
+        collect_round(
+            sources, [(AREA, frozenset(HomeType))], world.database, lambda _: None, stopped, world.clock
+        )
+    )
     assert (stopped, len(world.homes.all())) == ({}, 1)
     result = RunStore(world.database).results()["a", AREA]
     assert (result.complete, result.message) == (False, "no such postcode")
@@ -419,6 +516,6 @@ def test_homes_are_combined_after_the_register_has_answered(database):
     a, b = Index("a", entry("a", 1, "Prøvevej 1")), Index("b", entry("b", 1, "Prøvegade 1"))
     sources = Sources({"a": lambda: a, "b": lambda: b})
     collector = Collector(database, sources, registers=Registers(Register(), Borders()))
-    collector.collect_all([AREA])
+    collector.collect_all({AREA: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert len(HomeStore(database).all()) == 1

@@ -274,6 +274,10 @@ tbody tr:focus-visible {
   border-bottom: 2px dotted var(--mute);
 }
 
+.not-applicable {
+  color: var(--mute);
+}
+
 /* one box for each region, limit or wish, and one column count for all sections */
 .work {
   display: grid;
@@ -1015,6 +1019,26 @@ tbody tr:focus-visible {
 
 .stack i:nth-child(3) {
   background: var(--brick);
+}
+
+.remarks {
+  display: grid;
+  gap: 8px;
+}
+
+.remarks dt {
+  font-weight: 700;
+}
+
+.remarks dd {
+  margin: 0;
+}
+
+.remarks q {
+  display: block;
+  margin-block-start: 4px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--line);
 }
 
 .stack i.hatched {

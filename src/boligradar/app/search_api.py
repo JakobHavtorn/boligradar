@@ -47,6 +47,11 @@ def search_routes(
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
+    def collect_new(search: Search) -> None:
+        """Another search can need more home types in the same areas, and one run collects them all."""
+        wanted = searches.wanted()
+        collector.collect_new({area: wanted[area] for area in search.areas})
+
     @routes.get("/catalogue")
     def catalogue() -> CatalogueView:
         return CatalogueView.current(settings.loan)
@@ -59,7 +64,7 @@ def search_routes(
     def add_search(search: CheckedSearch) -> SearchView:
         search_id = searches.add(search)
         news.mark_seen(search_id, search)
-        collector.collect_new(search.areas)
+        collect_new(search)
         return SearchView(id=search_id, search=search)
 
     @routes.put("/searches/{search_id}", status_code=204)
@@ -67,7 +72,7 @@ def search_routes(
         if not searches.replace(search_id, search):
             raise HTTPException(404, "There is no such search.")
         news.follow(search_id, search)
-        collector.collect_new(search.areas)
+        collect_new(search)
 
     @routes.delete("/searches/{search_id}", status_code=204)
     def delete_search(search_id: int) -> None:

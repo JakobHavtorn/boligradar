@@ -107,6 +107,13 @@ def test_an_owner_cost_that_is_not_stated_is_unknown_and_never_zero(nothing):
     assert (details.fields.owner_cost, details.problems) == (None, ())
 
 
+@pytest.mark.parametrize(("answer", "has_lift"), [("Ja", True), ("Nej", False), (None, None)])
+def test_an_apartment_has_a_floor_and_says_whether_it_has_a_lift(answer, has_lift):
+    page = listing_page(HOME | {"elevator": answer}, data=view(address="Prøvevej 7A, st. tv, Landsby"))
+    details = read(page, ADDRESS.model_copy(update={"street": "Prøvevej 7 A, st. tv."}))
+    assert (details.fields.floor, details.fields.has_lift, details.problems) == (0, has_lift, ())
+
+
 def test_a_row_that_the_page_leaves_out_is_unknown():
     details = read(listing_page(without(HOME, "areaLand", "yearRebuilt", "yearBuilt") | {"newRow": "1"}))
     assert (details.fields.plot_size, details.fields.rebuilt_year) == (None, None)

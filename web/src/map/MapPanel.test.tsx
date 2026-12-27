@@ -156,6 +156,7 @@ describe("the map of one home", () => {
     state: "not_found",
     looked_up: "2026-06-02T12:00:00Z",
     municipality: null,
+    is_whole_building: false,
     register_name: "Test register",
     credit: "Test credit",
   } as const;

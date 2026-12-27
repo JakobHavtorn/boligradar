@@ -20,6 +20,8 @@ def estimate(components=COMPONENTS, rates=RATES, **home):
         ({"living_area": 100, "build_year": 1976}, 13_000),
         ({"living_area": 100, "build_year": 1800}, 17_000),
         ({"living_area": 100, "build_year": 2020, "home_type": HomeType.TERRACED_HOUSE}, 7_000),
+        # The association pays for the building, so its age adds nothing.
+        ({"living_area": 100, "build_year": 1900, "home_type": HomeType.APARTMENT}, 5_925),
     ],
 )
 def test_the_amount_follows_area_type_and_age(home, yearly):
@@ -40,6 +42,12 @@ def test_an_unknown_build_year_assumes_an_age_and_says_so():
     result = estimate(living_area=100)
     assert result.missing == ["build_year"]
     assert result.yearly == Decimal(13_000)
+
+
+def test_an_apartment_needs_no_build_year():
+    result = estimate(living_area=100, home_type=HomeType.APARTMENT)
+    assert result.missing == []
+    assert "the inside of an apartment" in result.lines[0].reason
 
 
 def test_an_unknown_area_gives_no_estimate_and_not_zero():

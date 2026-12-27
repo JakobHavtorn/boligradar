@@ -9,10 +9,10 @@ from pydantic import BaseModel
 
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore
-from boligradar.model import Area, AreaKind, Point, Polygon, Status
+from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, Point, Polygon, Status
 from boligradar.registers.base import NotFound, PublicRegister, Unavailable
 from boligradar.search.drawing import DrawingError, repair
-from boligradar.search.search import Region
+from boligradar.search.search import HomeTypes, Region
 
 
 class Postcodes(PublicRegister[Polygon, tuple[str, ...]], Protocol):
@@ -24,6 +24,7 @@ class Postcodes(PublicRegister[Polygon, tuple[str, ...]], Protocol):
 
 class DrawingBody(BaseModel):
     points: list[Point]
+    home_types: HomeTypes = DEFAULT_HOME_TYPES  # those of the search that gets the region
 
 
 class DrawingView(BaseModel):
@@ -32,7 +33,7 @@ class DrawingView(BaseModel):
     drawing: list[Point]  # repaired
     postcodes: list[str]  # all that it touches
     new_postcodes: list[str]  # those that we have to collect first
-    homes: int  # collected homes for sale inside the drawing
+    homes: int  # collected homes of these types for sale inside the drawing
     unplaced: int  # collected homes in its postcodes whose place we do not know
 
 
@@ -57,11 +58,15 @@ def drawing_routes(postcodes: Postcodes, homes: HomeStore, collector: Collector)
             raise HTTPException(422, "The drawing touches no Danish postcode.")
         region = Region(name="", postcodes=answer.value, drawing=shape)
         areas = [Area(kind=AreaKind.POSTCODE, code=code) for code in answer.value]
-        placed = [region.contains(home) for home in homes.all() if home.status is Status.FOR_SALE]
+        placed = [
+            region.contains(home)
+            for home in homes.all()
+            if home.status is Status.FOR_SALE and home.home_type in body.home_types
+        ]
         return DrawingView(
             drawing=list(shape),
             postcodes=list(answer.value),
-            new_postcodes=[area.code for area in collector.untried(areas)],
+            new_postcodes=[area.code for area in collector.untried(dict.fromkeys(areas, body.home_types))],
             homes=placed.count(True),
             unplaced=placed.count(None),
         )

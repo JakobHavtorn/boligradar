@@ -31,7 +31,11 @@ export function parseNumber(text: string, decimals = false): number | null {
 export const HOME_TYPE_NAMES: Record<HomeType, string> = {
   house: "House",
   terraced_house: "Terraced house",
+  apartment: "Apartment",
 };
+
+/** All types, in the order in which the page shows them. */
+export const HOME_TYPES = Object.keys(HOME_TYPE_NAMES) as HomeType[];
 
 export const OP_NAMES: Record<Op, string> = {
   "<=": "at most",
