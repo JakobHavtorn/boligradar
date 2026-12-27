@@ -9,7 +9,7 @@ from urllib.robotparser import RobotFileParser
 
 import httpx2
 
-from boligradar.sources.base import SourceBlocked, SourceUnavailable
+from boligradar.sources.base import PageMissing, SourceBlocked, SourceUnavailable
 
 USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
 PAUSE_SECONDS = 3.0
@@ -54,6 +54,8 @@ class PoliteClient:
         if not self._rules().can_fetch(USER_AGENT, url):
             raise self._refuse(f"robots.txt of {self._site} does not allow {path}")
         response = self._send(method, url, body)
+        if response.status_code == 404:
+            raise PageMissing(f"{url} answered 404")
         if response.status_code != 200:
             raise SourceUnavailable(f"{url} answered {response.status_code}")
         if any(mark in response.text for mark in _BOT_CHECK_MARKS):

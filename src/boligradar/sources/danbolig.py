@@ -31,6 +31,7 @@ from boligradar.model import (
     UnreadableEntry,
 )
 from boligradar.sources.base import PageChanged, SourceError, TermsCheck, WrongPage
+from boligradar.sources.case_numbers import chain_of, seller_listing
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.values import UNEXPECTED_FORM, energy_label, plain_text, positive
 
@@ -39,10 +40,6 @@ _SEARCH = "/api/v1/properties/list"
 _FILTERS = {AreaKind.POSTCODE: "ZipcodeString", AreaKind.MUNICIPALITY: "District"}
 _HOME_TYPES = {"Villa": HomeType.HOUSE, "Rækkehus": HomeType.TERRACED_HOUSE}
 _PARKING = {"Garage": ParkingKind.GARAGE, "Carport": ParkingKind.CARPORT}
-# The end of another agent's case number names its chain. Only endings that we have seen are here.
-_AGENTS = {"hom": "home", "est": "Estate", "nyb": "Nybolig"}
-# Where another agent's own case number stands in danbolig's.
-_SELLER_CASES = {"home": re.compile(r"(\d{10})\d*hom")}
 _ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
 _AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
@@ -139,14 +136,17 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
         return None
     facts = {fact["name"]: html.unescape(fact["value"]) for fact in _need(home, "factsDesktop", page)}
     case = _need(home, "propertyId", page)
-    agent = Danbolig.name if _need(home, "isDanbolig", page) else _AGENTS.get(case[-3:])
+    is_own = _need(home, "isDanbolig", page)
+    external_id = _external_id(home, page)
     url = _need(home, "url", page)
     return ListingRef(
         source=Danbolig.name,
-        external_id=_external_id(home, page),
+        external_id=external_id,
         url=SITE + url if url.startswith("/") else url,
-        seller_listing=_seller_listing(agent, case, _external_id(home, page)),
-        agent=agent,
+        seller_listing=ListingId(source=Danbolig.name, external_id=external_id)
+        if is_own
+        else seller_listing(case),
+        agent=Danbolig.name if is_own else chain_of(case),
         address=Address(
             street=_need(home, "address", page).strip(),
             postcode=f"{_need(home, 'zipCode', page):04}",
@@ -162,15 +162,6 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
             energy_label=energy_label(facts.get("EnergyLabel")),
         ),
     )
-
-
-def _seller_listing(agent: str | None, case: str, external_id: str) -> ListingId | None:
-    """The listing of the selling agent, when danbolig's case number tells which one it is."""
-    if agent == Danbolig.name:
-        return ListingId(source=Danbolig.name, external_id=external_id)
-    pattern = _SELLER_CASES.get(agent or "")
-    match = pattern.fullmatch(case) if pattern else None
-    return ListingId(source=agent, external_id=match[1]) if agent and match else None
 
 
 def parse_listing(text: str, url: str) -> ListingDetails:

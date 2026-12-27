@@ -1,4 +1,4 @@
-"""home: the pages of the homes that the chain home sells.
+"""home: an index of homes from many agents, and the pages of the homes that the chain home sells.
 
 The parsers take text and return typed values, without network access.
 """
@@ -6,33 +6,64 @@ The parsers take text and return typed values, without network access.
 from __future__ import annotations
 
 import html
-import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, NamedTuple, Protocol
 
-from selectolax.lexbor import LexborHTMLParser
-
 from boligradar.model import (
     Address,
+    Area,
+    AreaKind,
     CoveredParking,
+    HomeType,
     ListingDetails,
     ListingFields,
+    ListingId,
     ListingRef,
     ParkingKind,
     Problem,
+    UnreadableEntry,
 )
-from boligradar.sources.base import PageChanged, SourceError, TermsCheck, WrongPage
+from boligradar.sources.base import (
+    AreaNotCovered,
+    PageChanged,
+    PageMissing,
+    SourceError,
+    TermsCheck,
+    WrongPage,
+)
+from boligradar.sources.case_numbers import chain_of, seller_listing
+from boligradar.sources.home_places import (
+    MUNICIPALITY_PATHS,
+    parse_sitemap_index,
+    parse_towns,
+    towns_by_postcode,
+)
+from boligradar.sources.nuxt import Node, page_data
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.values import UNEXPECTED_FORM, energy_label, plain_text, positive
 
 SITE = "https://home.dk"
 _SITEMAP = "/sitemaps/case.xml"
+_TOWN_SITEMAPS = "/sitemaps/seo-landing-pages.xml"
+# The name of each home type in the links, and in the data of a result page.
+_CATEGORIES = {HomeType.HOUSE: "villa", HomeType.TERRACED_HOUSE: "raekkehus"}
+_HOME_TYPES = {"Villa": HomeType.HOUSE, "TerracedHouse": HomeType.TERRACED_HOUSE}
 _CASE_LINK = re.compile(rf"<loc>\s*({re.escape(SITE)}/salg/[^<\s]*/sag-(\d+)/?)\s*</loc>")
 # A date before this one is an empty value of the site's own system, which writes the year 1.
 _FIRST_YEAR = 1000
+_FLOOR = re.compile(r"(st|kl|\d{1,2})\b", re.IGNORECASE)
+# Homes can appear or disappear while we read the pages, so a few may be missing from the total.
+_TOLERATED_LOSS = 0.05
+
+
+class ResultPage(NamedTuple):
+    total: int  # how many homes the whole result has
+    has_next: bool
+    shown: list[str | None]  # the ID of each home on this page. None when we cannot read the ID
+    homes: list[ListingRef | UnreadableEntry]  # without those that are not for sale, or of another type
 
 
 class Client(Protocol):
@@ -44,19 +75,98 @@ class HomeAgent:
     terms = TermsCheck(
         checked=date(2026, 12, 26),
         result="No terms for use of the website found, by a web search and through the links on its pages. "
-        "robots.txt allows everything.",
+        "robots.txt allows everything on home.dk.",
     )
     reader_version = 1
 
     def __init__(self, client: Client | None = None) -> None:
         self._client: Client = client or PoliteClient(SITE)
         self._links: dict[str, str] | SourceError | None = None
+        self._towns: dict[str, set[str]] | None = None
+        self._checked_categories: set[str] = set()
+
+    def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef | UnreadableEntry]:
+        categories = [name for home_type, name in _CATEGORIES.items() if home_type in home_types]
+        given: set[str] = set()
+        has_page = False
+        for place in self._places(area):
+            for category in categories:
+                try:
+                    for home in self._results(f"/til-salg/{category}/{place}/", area):
+                        # A town page has homes of all postcodes of the town.
+                        is_outside = (
+                            isinstance(home, ListingRef)
+                            and area.kind is AreaKind.POSTCODE
+                            and home.address.postcode != area.code
+                        )
+                        if is_outside or home.external_id in given:
+                            continue
+                        if home.external_id is not None:
+                            given.add(home.external_id)
+                        yield home
+                    has_page = True
+                except PageMissing:
+                    self._check_category(category)
+        if categories and not has_page and area.kind is AreaKind.MUNICIPALITY:
+            raise PageChanged("home's site", f"a page with the homes in {area}")
+
+    def _results(self, path: str, area: Area) -> Iterator[ListingRef | UnreadableEntry]:
+        """The homes on all pages of a result. Raises `PageMissing` when the result has no page."""
+        seen: set[str] = set()
+        unnamed = 0
+        number = 1
+        while True:
+            page = parse_results(self._client.get(path if number == 1 else f"{path}?page={number}"))
+            yield from page.homes
+            seen.update(one for one in page.shown if one is not None)
+            unnamed += page.shown.count(None)
+            if not page.has_next or not page.shown:
+                break
+            number += 1
+        found = len(seen) + unnamed
+        if page.total - found > max(2, page.total * _TOLERATED_LOSS):
+            raise SourceError(f"home announced {page.total} homes in {area}, but showed {found}")
+
+    def _check_category(self, category: str) -> None:
+        """home answers 404 when a place has no homes of a type, and also for a link that it does not know.
+
+        So the page for the whole country must exist. Otherwise the links have changed.
+        """
+        if category in self._checked_categories:
+            return
+        try:
+            self._client.get(f"/til-salg/{category}/")
+        except PageMissing as error:
+            raise PageChanged("home's site", f'the page "/til-salg/{category}/"') from error
+        self._checked_categories.add(category)
+
+    def _places(self, area: Area) -> list[str]:
+        """The parts of the links that together cover the area."""
+        if area.kind is AreaKind.MUNICIPALITY:
+            return [MUNICIPALITY_PATHS[area.code]]
+        towns = towns_by_postcode(self._case_links().values()).get(area.code, set())
+        paths = {path for town in towns for path in self._town_paths().get(town, ())}
+        if not paths:
+            raise AreaNotCovered(
+                f"home has no page for the postcode {area.code} that we can find. "
+                "Its municipality can be used instead"
+            )
+        return sorted(paths)
+
+    def _town_paths(self) -> dict[str, set[str]]:
+        if self._towns is None:
+            towns: dict[str, set[str]] = {}
+            for sitemap in parse_sitemap_index(self._client.get(_TOWN_SITEMAPS)):
+                for town, paths in parse_towns(self._client.get(sitemap)).items():
+                    towns.setdefault(town, set()).update(paths)
+            self._towns = towns
+        return self._towns
 
     def read(self, ref: ListingRef) -> ListingDetails | None:
         if ref.seller_listing is None or ref.seller_listing.source != self.name:
             raise ValueError("home has pages for its own homes only")
         case = ref.seller_listing.external_id
-        link = self._case_links().get(case)
+        link = ref.url if ref.own else self._case_links().get(case)
         return parse_listing(self._client.get(link), link, case, ref.address) if link else None
 
     def _case_links(self) -> dict[str, str]:
@@ -77,6 +187,87 @@ def parse_sitemap(text: str) -> dict[str, str]:
     if not links:
         raise PageChanged("home's sitemap", "a link to a case")
     return links
+
+
+def parse_results(text: str) -> ResultPage:
+    """One page of homes for sale in a place."""
+    try:
+        data = page_data(text, _RESULT_PAGE)
+        # The name ends with a page number, which is 1 on every page.
+        name = next((name for name in data.root if name.startswith("case-catalog-search")), None)
+        if name is None:
+            raise PageChanged(_RESULT_PAGE, "the list of homes")
+        items = list(data.objects(f"{name}.results"))
+        total, has_next = data.get(f"{name}.total"), data.get(f"{name}.hasNextPage")
+    except UNEXPECTED_FORM as error:
+        raise PageChanged(_RESULT_PAGE, "the list of homes") from error
+    if not isinstance(total, int) or not isinstance(has_next, bool):
+        raise PageChanged(_RESULT_PAGE, "the number of homes")
+    homes = [_entry(item) for item in items]
+    return ResultPage(total, has_next, [_entry_id(item) for item in items], [home for home in homes if home])
+
+
+_RESULT_PAGE = "home's result page"
+
+
+def _entry_id(item: Node) -> str | None:
+    try:
+        return str(item.get("id") or "") or None
+    except PageChanged:
+        return None
+
+
+def _entry(item: Node) -> ListingRef | UnreadableEntry | None:
+    """One home of the result page. None when it is not for sale now, or its type is not one of ours."""
+    try:
+        return _listing_ref(item)
+    except PageChanged as error:
+        reason = f"{error.missing} is missing"
+    except UNEXPECTED_FORM:
+        reason = "a value has an unexpected form"
+    return UnreadableEntry(external_id=_entry_id(item), reason=reason)
+
+
+def _listing_ref(item: Node) -> ListingRef | None:
+    home_type = _HOME_TYPES.get(item.get("type"))
+    is_other = any(item.get(name) for name in ("isRentalCase", "isBusinessCase", "isPlot", "isComingSoon"))
+    if home_type is None or is_other:
+        return None
+    case = _entry_id(item)
+    if case is None:
+        raise PageChanged(_RESULT_PAGE, '"id"')
+    is_own = _yes_or_no(item.get("isExternal")) is False
+    url = item.get("url") if not is_own else f"{SITE}/{item.get('url').lstrip('/')}"
+    if not url.startswith("https://"):
+        raise ValueError("not a link")
+    return ListingRef(
+        source=HomeAgent.name,
+        external_id=case,
+        url=url,
+        seller_listing=ListingId(source=HomeAgent.name, external_id=case) if is_own else seller_listing(case),
+        agent=HomeAgent.name if is_own else chain_of(case),
+        address=_entry_address(item),
+        home_type=home_type,
+        fields=ListingFields(
+            price=_number(item.get("offer.price.amount")),
+            living_area=_number(item.get("stats.floorArea")),
+            plot_size=_number(item.get("stats.plotArea")),
+            latitude=_coordinate(item.get("address.latitude")),
+            longitude=_coordinate(item.get("address.longitude")),
+        ),
+    )
+
+
+def _entry_address(item: Node) -> Address:
+    """The address without the name of the village, which other sources leave out: "Prøvevej 7, Landsby"."""
+    postcode, city = item.get("address.postalCode"), item.get("address.city")
+    end = f", {postcode} {city}"
+    full = item.get("address.full")
+    if not full.endswith(end) or not re.fullmatch(r"\d{4}", postcode):
+        raise PageChanged(_RESULT_PAGE, "the address")
+    first, *rest = full.removesuffix(end).split(", ")
+    street = ", ".join([first, *(part for part in rest if _FLOOR.match(part))])
+    return Address(street=street, postcode=postcode, city=city)
 
 
 def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDetails:
@@ -111,57 +302,22 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     )
 
 
-class _Case(NamedTuple):
-    """The data of one case, in Nuxt's format.
-
-    `values` is a flat list. Each value inside an object or a list is the position of the real value.
-    """
-
-    values: list[Any]
-    root: dict[str, int]
-
-    def get(self, path: str) -> Any:
-        """The value at a path such as "stats.rooms". None when the page leaves it empty.
-
-        Raises `PageChanged` when the page does not have the name at all.
-        """
-        value: Any = self.root
-        for name in path.split("."):
-            if value is None:
-                return None
-            if name not in value:
-                raise PageChanged(_LISTING_PAGE, f'"{path}"')
-            value = _at(self.values, value[name])
-        return value
-
-
 _LISTING_PAGE = "home's listing page"
-_WRAPPERS = {"Reactive", "ShallowReactive", "Ref", "ShallowRef"}
 
 
-def _at(values: list[Any], position: int) -> Any:
-    """The value at this position. A negative position stands for a missing value."""
-    if position < 0:
-        return None
-    value = values[position]
-    is_wrapped = isinstance(value, list) and len(value) == 2 and value[0] in _WRAPPERS
-    return values[value[1]] if is_wrapped else value
-
-
-def _case(text: str, case: str) -> _Case:
-    script = LexborHTMLParser(text).css_first("script#__NUXT_DATA__")
+def _case(text: str, case: str) -> Node:
     try:
-        values = json.loads(script.text() if script else "")
-        data = _at(values, _at(values, 0)["data"])
-        found = _at(values, data[f"case-{case}"])
-    except UNEXPECTED_FORM as error:
+        name = f"case-{case}"
+        data = page_data(text, _LISTING_PAGE)
+        found = Node(_LISTING_PAGE, data.values, data.get(name))
+    except (PageChanged, *UNEXPECTED_FORM) as error:
         raise WrongPage("home's page has no data for this home, or is no longer a listing page") from error
-    if not isinstance(found, dict):
+    if not isinstance(found.root, dict):
         raise WrongPage("home's page has no data for this home")
-    return _Case(values, found)
+    return found
 
 
-def _is_at(page: _Case, address: Address) -> bool:
+def _is_at(page: Node, address: Address) -> bool:
     """Whether the page shows this address. Sources differ in spaces, points and capitals only."""
     names = ("road", "houseNumber", "floor", "door")
     street = " ".join(str(part) for name in names if (part := page.get(f"address.{name}")))
@@ -200,7 +356,7 @@ def _date(value: Any) -> date | None:
     return read if read.year >= _FIRST_YEAR else None
 
 
-def _build_year(page: _Case) -> int | None:
+def _build_year(page: Node) -> int | None:
     built = _date(page.get("stats.yearBuilt"))
     return built.year if built else None
 
@@ -210,7 +366,7 @@ def _coordinate(value: Any) -> float | None:
     return None if number is None else float(number)
 
 
-def _covered_parking(page: _Case) -> tuple[CoveredParking, ...] | None:
+def _covered_parking(page: Node) -> tuple[CoveredParking, ...] | None:
     """The garage can be stated without its area. The page has no such statement about a carport."""
     has_garage = _yes_or_no(page.get("stats.hasGarage"))
     garage, carport = _number(page.get("stats.garageArea")), _number(page.get("stats.carportArea"))
@@ -222,14 +378,14 @@ def _covered_parking(page: _Case) -> tuple[CoveredParking, ...] | None:
     return tuple(found) or None
 
 
-def _text(page: _Case) -> str | None:
+def _text(page: Node) -> str | None:
     names = ("headline", "subHeadline", "salesPresentationDescription")
     parts = [plain_text(page.get(name)) for name in names]
     return "\n\n".join(part for part in parts if part) or None
 
 
 # How to read each listing field. The page does not state the number of toilets.
-_FACTS: dict[str, Callable[[_Case], object]] = {
+_FACTS: dict[str, Callable[[Node], object]] = {
     "price": lambda page: _number(page.get("offer.cashPrice.amount")),
     "owner_cost": lambda page: _number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
     "living_area": lambda page: _number(page.get("stats.floorArea")),
