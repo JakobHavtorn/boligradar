@@ -138,6 +138,16 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   });
   await box.press("Space");
   await expect(box).not.toBeChecked();
+
+  // What a model read can be a limit, and a hidden home says which one it was.
+  await page.goto(`/searches/${id}/edit`);
+  await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Roof replaced" });
+  await page.getByRole("textbox", { name: "Roof replaced at least" }).fill("2015");
+  await page.getByRole("button", { name: /^Show \d+ homes$/ }).press("Enter");
+  await page.getByRole("button", { name: "Show what the limits hide" }).press("Enter");
+  await expect(page.locator(".failures li").first()).toHaveText(
+    /^Roof replaced is 20\d\d.+your limit of 2015/,
+  );
 });
 
 test("a model answers a question about a home with the numbers of the page", async ({ page, request }) => {

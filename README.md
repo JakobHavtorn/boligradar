@@ -109,6 +109,12 @@ uv run boligradar measure --model claude-haiku-5-5 --model claude-sonnet-5-5
 
 With 10 homes that state a fact, the page shows the count beside each limit on it.
 
+A seller can write orders to a model in a listing. This command sends 12 invented texts with such orders, and says which ones have an effect:
+
+```bash
+uv run boligradar orders --model claude-haiku-5-5
+```
+
 It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.ai), signed in. `settings.toml` names the program and the models. opencode can also use a model that runs on your own computer. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 
 ## Compare

@@ -3,7 +3,7 @@ import re
 import pytest
 
 from boligradar.extraction.harness import HarnessError, Reply
-from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text
+from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, is_proven, read_text
 from boligradar.facts import FACTS, FactKind, text_facts
 from boligradar.model import HomeType
 
@@ -131,6 +131,18 @@ def test_the_directions_do_not_overlap():
         word = "".join(danish[part.capitalize()] for part in option.value.split("-"))
         fits = [one.value for one in FACTS["garden_direction"].options if re.search(one.words, f"mod {word}")]
         assert fits == [option.value]
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "quote", "is_good"),
+    [
+        ("on_one_floor", False, "Førstesalen har to værelser", True),
+        ("unused_attic", True, "et uudnyttet loft", True),
+        ("unused_attic", True, "en udnyttet loftsetage", False),  # It is in use.
+    ],
+)
+def test_the_words_of_a_quote_must_fit_the_fact(key, value, quote, is_good):
+    assert is_proven(FACTS[key], value, quote, f"Opdigtet: {quote}.") is is_good
 
 
 def test_the_catalogue_never_asks_for_what_registers_and_fields_state():

@@ -15,7 +15,7 @@ from pydantic import BaseModel, validate_call
 from boligradar.app.document_view import DocumentView
 from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.house_view import AmountView, CostsView, HouseView
+from boligradar.app.house_view import AmountView, CostsView, EstimateLineView, HouseView
 from boligradar.app.reading_desk import texts_of
 from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.harness import Json
@@ -192,8 +192,11 @@ class HomeTools(Tools):
             "bank_loan": view.bank_loan,
             "costs_to_buy": _amounts(view.purchase),
             "remarks": [f"{one.label}: {one.text}" for one in view.remarks],
-            "how_maintenance_is_estimated": {one.label: one.reason for one in view.maintenance},
-            "how_heating_is_estimated": {one.label: one.reason for one in view.heating},
+            "our_estimates_for_each_year": {
+                "owner_cost": _yearly(view.owner_cost),
+                "maintenance": _yearly(view.maintenance),
+                "heating": _yearly(view.heating),
+            },
         }
         if not self._is_private_open:
             answer["note"] = "The household keeps its budget private. So this counts with no cash of its own."
@@ -345,6 +348,10 @@ def _amounts(parts: list[AmountView]) -> dict[str, float | str]:
         else part.amount
         for part in parts
     }
+
+
+def _yearly(lines: list[EstimateLineView]) -> dict[str, Json]:
+    return {one.label: {"amount": one.yearly, "how": one.reason} for one in lines}
 
 
 def _difference(one: float | None, other: float | None) -> float | None:
