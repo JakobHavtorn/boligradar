@@ -308,6 +308,17 @@ describe("collecting", () => {
     expect(screen.queryByRole("button", { name: "Collect now" })).toBeNull();
   });
 
+  it("counts the homes as collected while their places are checked", async () => {
+    const { collection } = fakeApi([search({ regions: [region] })]);
+    collection.areas = [{ ...state, area }];
+    collection.is_running = true;
+    collection.checking = { done: 12, all: 318 };
+    show();
+    expect(await screen.findByText("Checks plans and risks around the homes: 12 of 318")).toBeTruthy();
+    expect(screen.getByText(/, collected /)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Collect now" })).toBeTruthy();
+  });
+
   it("says what each index has, and what only one of them has", async () => {
     const { coverage } = fakeApi([search({ regions: [region] })]);
     const danbolig = { source: "danbolig", homes: 41, only_here: 2, is_complete: true };

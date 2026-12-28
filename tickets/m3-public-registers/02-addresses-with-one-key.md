@@ -12,6 +12,8 @@ Bifrost also gives the borders of postcodes and municipalities on the map, and t
 
 Bifrost searches in free text. DAR probably does not. But we compare every part of the address ourselves and ignore the score of Bifrost, so an exact question can be enough.
 
+Checked on 28 December 2026, with two town halls: `DAR_Husnummer` finds an exact address such as "Rådhuspladsen 1, 1550 København V", also several in one question, in 0.1 seconds. The ID of the one in Copenhagen is the same as in Bifrost. `DAGI/v2` answers too, and is the likely source of the borders.
+
 **Decide first.** On a copy of a real database, look up all homes in DAR, and compare the answers with those of Bifrost. Replace Bifrost only when DAR finds at least the same homes, with the same address IDs. Otherwise close the ticket and write down why.
 
 - [ ] The comparison is in this ticket, as counts

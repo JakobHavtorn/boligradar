@@ -295,3 +295,25 @@ def test_places_are_checked_after_the_collection_and_the_page_can_follow_it(data
     assert seen[0] == (None, Checking(0, len(seen)))
     assert background.checking is None
     assert background.register_problem == "The map is down."
+
+
+def test_a_new_collection_interrupts_the_questions_about_places(database, source, clock):
+    SearchStore(database).add(Search(name="A", regions=[Region(name="A", postcodes=[FIRST.code])]))
+    rounds = []
+
+    class Places:
+        name, credit = "places", "invented"
+
+        def lookup(self, questions):
+            rounds.append(len(source.areas))
+            if len(rounds) == 1:
+                background.collect_all({FIRST: DEFAULT_HOME_TYPES})
+            return [NotFound()]
+
+    checks = [SiteCheck("water", Places(), timedelta(days=7))]
+    registers = Registers(InventedRegister(), InventedBorders(), checks)
+    background = Collector(database, Sources({source.name: lambda: source}), clock, registers)
+    background.collect_all({FIRST: DEFAULT_HOME_TYPES})
+    background.wait(5)
+    # The second home waited for the second collection.
+    assert rounds == [1, 2]

@@ -17,7 +17,9 @@ export function CollectionBar({ id, search, municipalities }: Props) {
   const { data: key } = useAddressKey();
   // The notice about the key says the same, with the way to solve it.
   const isKeyFault = key?.state === "refused" || key?.state === "missing";
-  const canStart = state !== undefined && !state.is_running;
+  // The homes are complete when their places are checked. A new collection interrupts those questions.
+  const isCollecting = state?.is_running === true && state.checking === null;
+  const canStart = state !== undefined && !isCollecting;
   useShortcuts({
     c: () => {
       if (canStart) start();
@@ -34,9 +36,9 @@ export function CollectionBar({ id, search, municipalities }: Props) {
         <span>
           Homes from{" "}
           {state.sources.map(sourceName).join(" and ") || "no source, because all are off in the settings"}
-          {state.is_running ? "" : `, ${age(areas.map((one) => one.last_complete))}`}
+          {isCollecting ? "" : `, ${age(areas.map((one) => one.last_complete))}`}
         </span>
-        {state.is_running ? (
+        {isCollecting ? (
           <Running state={state} nameOf={nameOf} />
         ) : (
           <button
@@ -48,6 +50,11 @@ export function CollectionBar({ id, search, municipalities }: Props) {
           </button>
         )}
       </div>
+      {state.checking && (
+        <p role="status">
+          Checks plans and risks around the homes: {state.checking.done} of {state.checking.all}
+        </p>
+      )}
       <Coverage search={id} />
       {messages.map(({ source, area, message, failed }) => (
         <p role={failed ? "alert" : "status"} key={`${source} ${area.kind} ${area.code}`}>
@@ -70,15 +77,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
 }
 
 function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) => string }) {
-  const { activity, checking, waiting } = state;
-  if (checking) {
-    return (
-      <>
-        <progress aria-label="Checking places" max={Math.max(1, checking.all)} value={checking.done} />
-        <span>Checks plans and risks around the homes</span>
-      </>
-    );
-  }
+  const { activity, waiting } = state;
   if (!activity) return <span>Starts to collect</span>;
   const { pages, pages_read: read, found } = activity;
   return (
