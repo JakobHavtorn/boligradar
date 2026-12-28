@@ -40,6 +40,7 @@ class FactType:
     ask: str  # what the model must decide
     # A pattern, because a real quote can be about something else: "4 værelser" is not 4 bedrooms.
     words: str = ""
+    denied_by: str = ""  # What proves a "no", beside a word such as "ikke" or "without". A pattern too.
     options: tuple[Option, ...] = ()
     home_types: frozenset[HomeType] = field(default_factory=lambda: frozenset(HomeType))
     in_photos: bool = False  # whether a photo can show it
@@ -79,11 +80,33 @@ FACTS: Mapping[str, FactType] = {
             "The condition of the whole home, as the text describes it. Praise alone, such as 'lovely', "
             "says nothing.",
             options=(
-                Option("New", "built in the last years"),
-                Option("Renovated", "fully renovated or modernised"),
-                Option("Maintained", "well kept, or in good condition"),
-                Option("Dated", "sound, but old kitchen, bathroom or surfaces"),
-                Option("Needs work", "a renovation is needed, or it is offered as a project"),
+                Option(
+                    "New",
+                    "built in the last years",
+                    r"nybyg|nyopfør|som nyt?\b|helt nyt?\b|\bnyt? (hus|villa|bolig|rækkehus|lejlighed)"
+                    r"|opført i 20[12]\d|built in 20[12]\d|brand new|new(ly)?[- ]buil",
+                ),
+                Option(
+                    "Renovated",
+                    "fully renovated or modernised",
+                    r"renover|renovat|modernis|moderniz|istandsat|istandsæt|ombyg|refurbish",
+                ),
+                Option(
+                    "Maintained",
+                    "well kept, or in good condition",
+                    r"vedligehold|velhold|velplej|passet|stand\b|indflytningsklar|maintained|kept|condition",
+                ),
+                Option(
+                    "Dated",
+                    "sound, but old kitchen, bathroom or surfaces",
+                    r"ældre|gammel|gamle|original|oprindelig|tidssvarende|slidt|trænger|dated|\bold\b|worn",
+                ),
+                Option(
+                    "Needs work",
+                    "a renovation is needed, or it is offered as a project",
+                    r"renover|renovat|modernis|moderniz|istandsæt|håndværker|projekt|project|opdater|update"
+                    r"|trænger|kærlig hånd|needs",
+                ),
             ),
             in_photos=True,
         ),
@@ -118,6 +141,7 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether the kitchen is open to a living or dining room.",
             r"køkken|kitchen",
+            r"lukket|separat|adskilt|for sig|closed|separate",
             in_photos=True,
         ),
         FactType(
@@ -133,6 +157,8 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether kitchen, bathroom, living room and all bedrooms are on one floor.",
             r"plan|etage|\bsal\b|floor|niveau|level",
+            r"[1-9]\. ?sal|(første|anden) sal|overetage|(to|tre|[23]|flere) (plan|etager|niveauer)"
+            r"|first floor|upper floor|(two|three|several) (floors|levels)",
         ),
         FactType(
             "garden_direction",
@@ -140,8 +166,8 @@ FACTS: Mapping[str, FactType] = {
             FactKind.CATEGORY,
             "The direction that the garden or its terrace faces. Sunny alone says no direction.",
             r"have|terrasse|garden|gård|terrace",
-            _DIRECTIONS,
-            _HOUSES,
+            options=_DIRECTIONS,
+            home_types=_HOUSES,
         ),
         FactType(
             "private_garden",
@@ -149,6 +175,7 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether others cannot look into the garden.",
             r"ugener|privat|indkig|indblik|lukket|secluded|private|overlooked",
+            r"indkig|indblik|overlooked",
             home_types=_HOUSES,
             in_photos=True,
         ),
@@ -158,6 +185,7 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether there is an attic that is not used as living space, but could be. Storage counts.",
             r"\bloft|uudnyttet|tagetage|attic",
+            r"(?<!u)udnyttet|indrettet|converted",
             home_types=_HOUSES,
         ),
         FactType(
@@ -167,8 +195,16 @@ FACTS: Mapping[str, FactType] = {
             "What the home looks out on, if the text calls it a view.",
             options=(
                 Option("Water", "the sea, a fjord or a lake", r"vand|hav|fjord|sø|bugt|sea|lake|water"),
-                Option("Nature", "a forest, a park or fields", ""),
-                Option("Town", "over the roofs or the streets of a town", ""),
+                Option(
+                    "Nature",
+                    "a forest, a park or fields",
+                    r"natur|skov|park(?!er)|\bmark(er|en)?\b|\beng|ådal|grøn|nature|forest|field|green|meadow",
+                ),
+                Option(
+                    "Town",
+                    "over the roofs or the streets of a town",
+                    r"\bby(en|ens)?\b|\btag(e|ene)?\b|gade|city|town|street|roof",
+                ),
             ),
             words=r"udsigt|kig|udsyn|view",
             in_photos=True,
@@ -188,8 +224,8 @@ FACTS: Mapping[str, FactType] = {
             FactKind.CATEGORY,
             "The direction that the balcony faces.",
             r"altan|terrasse|balcon|terrace",
-            _DIRECTIONS,
-            _APARTMENTS,
+            options=_DIRECTIONS,
+            home_types=_APARTMENTS,
         ),
         FactType(
             "lift",

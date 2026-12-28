@@ -3,7 +3,7 @@ import re
 import pytest
 
 from boligradar.extraction.catalogue import FACTS, FactKind, facts_for
-from boligradar.extraction.harness import HarnessError, Reply
+from boligradar.extraction.harness import Fault, HarnessError, Reply
 from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text
 from boligradar.model import HomeType
 
@@ -67,6 +67,63 @@ def test_a_claim_without_proof_never_becomes_a_fact(key, wrong, reason):
     assert found.facts == {}
     assert found.unverified == {key}
     assert [one.rejected for one in found.attempts] == [reason] * MOST_TRIES
+
+
+@pytest.mark.parametrize(
+    ("home_type", "key", "value", "quote", "is_proven"),
+    [
+        (HomeType.APARTMENT, "lift", False, "Der er elevator", False),
+        (HomeType.APARTMENT, "lift", False, "Der er ingen elevator", True),
+        (HomeType.HOUSE, "open_kitchen", False, "Lyst køkken", False),
+        (HomeType.HOUSE, "open_kitchen", False, "Separat køkken", True),
+        (HomeType.HOUSE, "utility_room", False, "Dejligt bryggers", False),
+        (HomeType.HOUSE, "utility_room", True, "Dejligt bryggers", True),
+        (HomeType.HOUSE, "on_one_floor", False, "To værelser på 1. sal", True),
+        (HomeType.HOUSE, "condition", "New", "Villa", False),
+        (HomeType.HOUSE, "condition", "New", "Nyopført villa", True),
+        (HomeType.HOUSE, "condition", "Maintained", "i pæn stand", True),
+    ],
+)
+def test_the_quote_must_prove_this_value(home_type, key, value, quote, is_proven):
+    wrong = claim(value, quote)
+    again = {"fact_0": wrong}
+    found = read_text(quote, "", facts_for(home_type), Model({key: wrong}, again, again))
+    assert (key in found.facts) is is_proven
+    assert found.unverified == (frozenset() if is_proven else {key})
+
+
+@pytest.mark.parametrize(
+    ("part", "value", "quote", "is_proven"),
+    [
+        ("cars", 4, "4 værelser og carport", False),
+        ("cars", 2, "carport til 2 biler", True),
+        ("placement", "integrated", "god stand", False),
+        ("placement", "attached", "sammenbygget carport", True),
+        ("placement", "attached", "detached carport", False),
+        ("ev_charger", False, "carport med lader", False),
+    ],
+)
+def test_the_quote_must_prove_each_part_of_a_garage(part, value, quote, is_proven):
+    parts = dict.fromkeys(("cars", "placement", "ev_charger")) | {part: claim(value, quote)}
+    garage = {"kind": claim("open", "En carport.")} | parts
+    found = read_text(f"En carport. {quote}", "", HOUSE, Model({"parking": [garage]}, {}))
+    assert (getattr(found.parking[0], part) is not None) is is_proven
+
+
+def test_a_fault_in_a_later_try_keeps_what_the_first_one_proved():
+    answers = Model(
+        {"roof_year": claim(2023, "Taget er fra 2023"), "bedrooms": claim(6, "6 værelser")},
+    )
+
+    def ask(question):
+        if answers.answers:
+            return answers(question)
+        raise HarnessError(Fault.TIME_UP, "No answer.")
+
+    found = read_text(TEXT, "", HOUSE, ask)
+    assert set(found.facts) == {"roof_year"}
+    assert found.unverified == {"bedrooms"}
+    assert len(found.attempts) == 2
 
 
 def test_only_a_rejected_fact_goes_back_and_can_be_repaired():
