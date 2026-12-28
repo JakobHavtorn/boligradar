@@ -11,7 +11,7 @@
 The permission:
 
 - The user keeps the record of the permission outside this repository. It is not copied here
-- [ ] One request at a time, with at least 10 seconds between two. Each pause adds a random extra of 0 to 5 seconds, so that the requests have no fixed beat. The extra never makes a pause shorter than 10 seconds, and a test proves it
+- [ ] One request at a time, with at least 10 seconds between two. Each pause adds a random extra of 0 to 3 seconds, so that the requests have no fixed beat. The extra never makes a pause shorter than 10 seconds, and a test proves it
 - [ ] It is not clear that the permission holds for other people who run this public tool. So the source is off by default, and the page says that each user needs a permission
 
 The exception:
