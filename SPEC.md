@@ -169,10 +169,10 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 | 1 | Area, plot, rooms, floors, bathrooms, garage and carport area, own rating | Price, monthly cost, price per m², days on market, price cuts | | Build year, year of rebuilding or extension, energy label | |
 | 2 | | Price per m² against similar homes nearby | | | |
 | 3 | Basement, unused attic, share of the plot that is built on | Heating cost and type, earlier sales | Road, rail and aircraft noise, local plan, planned building nearby | Roof material, preservation value | Flood, soil contamination, asbestos roof, heavy noise |
-| 4 | | | Travel time, nearest shop, school, daycare, station, coast, forest and park, safe school route, sports clubs | | |
+| 4 | | | Travel time, nearest shop, school, daycare, station, coast, forest and park | | |
 | 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
-- Without a milestone yet: room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
+- Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - Whether we can get condition reports is an open question.
@@ -308,12 +308,12 @@ places:
 
 - **Categories:** daycare, kindergarten, school, grocery, station, park and so on. Each has its own fields for `where` and `rank_by`, in the same form as `must`.
 - **choose:** `closest` or `best` (needs `rank_by` and `within`).
-- **closest_to:** `home` by default. `route` picks the place that adds the least time to the trip it is part of, which may be a different daycare from the one nearest home.
+- **closest_to:** `home` by default. `route` picks the place that gives the lowest weekly time over all trips that use it, which may be a different daycare from the one nearest home. A home has one such place, not one for each trip.
 - **Order:** apply `where`, then `within`, then `choose`. Ties go to the shortest travel time.
 - **No match:** say so and leave the trip out as "unknown". Don't quietly use a place outside the limits.
 - **Missing figures:** never count as a bad rating. With `best`, places without figures are listed separately.
 - **Show the choice:** the house page shows the chosen place, why it was chosen and the next two options. The user can pin another one for that home.
-- **Speed:** shortlist by straight-line distance, then calculate routes only for the shortlist. For a time limit, the shortlist radius must be wide enough not to miss any place that is reachable in time.
+- **Speed:** try places in the order of the straight line, and stop when the next straight line is longer than the best route. For `route`, the order is that of the detour in a straight line.
 
 What ratings mean:
 
@@ -873,7 +873,7 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 
 | Question | Needed for |
 |---|---|
-| Do we get access to Rejseplanen, for public transport? Only the user can ask. | Milestone 4, ticket 08 |
+| Do we get access to Rejseplanen, for public transport? Only the user can ask. | Milestone 4, ticket 10 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
 | Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
 | How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |

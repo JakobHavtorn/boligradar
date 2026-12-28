@@ -2,7 +2,7 @@
 
 **What to build:** Travel time stands beside price and size when the user compares regions or homes.
 
-**Blocked by:** m4-03
+**Blocked by:** m4-04
 
 **Status:** ready-for-agent
 
