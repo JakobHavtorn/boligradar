@@ -1,0 +1,61 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from boligradar.app.api import Services, create_api
+from boligradar.app.collector import Collector
+from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRoads
+from boligradar.app.map_store import MapStore
+from boligradar.app.settings import Settings
+from boligradar.app.source_list import Sources
+from boligradar.model import RegisteredAddress
+from boligradar.registers.base import Found, NotFound, Unavailable
+
+KNOWN = RegisteredAddress(
+    register_id="1", municipality="751", latitude=56.15, longitude=10.2, is_house_number=True
+)
+
+
+@pytest.fixture
+def find(database, tmp_path):
+    def ask(answer, street="Prøvevej 1", postcode="8000"):
+        class Register:
+            name = credit = "Test"
+
+            def lookup(self, questions):
+                return [answer for _ in questions]
+
+        api = create_api(
+            database,
+            Settings(),
+            Collector(database, Sources({})),
+            MapStore(tmp_path / "map"),
+            InventedRoads(),
+            Services(Register(), InventedPostcodes(), InventedKey()),
+            tmp_path / "no-page",
+        )
+        client = TestClient(api, base_url="http://localhost:8765")
+        return client.post("/api/places/find", json={"street": street, "postcode": postcode})
+
+    return ask
+
+
+def test_an_address_gets_its_position(find):
+    assert find(Found(KNOWN)).json() == {"point": [10.2, 56.15]}
+
+
+@pytest.mark.parametrize(
+    ("answer", "status", "reason"),
+    [
+        (NotFound(), 404, "The address register does not know this address"),
+        (Unavailable("Datafordeler does not answer."), 503, "Datafordeler does not answer. You can choose"),
+        (Unavailable("There is no key."), 503, "There is no key. You can choose the place on the map"),
+    ],
+)
+def test_each_way_to_fail_has_its_own_reason(find, answer, status, reason):
+    reply = find(answer)
+    assert reply.status_code == status
+    assert reason in reply.json()["detail"]
+
+
+def test_a_postcode_has_four_digits(find):
+    assert find(Found(KNOWN), postcode="80").status_code == 422

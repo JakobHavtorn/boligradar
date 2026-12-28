@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
 import { FieldOptions } from "../FieldOptions";
 import { HOME_TYPE_NAMES, HOME_TYPES } from "../format";
-import { freeName, isNameFree } from "../regions";
-import { RoadBar } from "../RoadBar";
+import { freeName, isNameFree } from "../names";
+import { isLessBetter } from "../wishes";
 import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
 import { downloadSearch } from "./download";
@@ -12,6 +12,7 @@ import { LimitBox } from "./LimitBox";
 import { RegionBox } from "./RegionBox";
 import { Section } from "./Section";
 import { TextField } from "./TextField";
+import { TravelSection } from "./TravelSection";
 import { WishSection } from "./WishSection";
 
 interface Props {
@@ -53,6 +54,7 @@ export function SearchEditor(props: Props) {
     if (chosen.length > 0) onChange({ ...search, home_types: chosen });
   };
   const isOnly = (type: HomeType) => search.home_types.length === 1 && search.home_types.includes(type);
+  const hasAddresses = search.travel.places.some((place) => place.point !== null);
   const count = evaluation?.order.length ?? 0;
   return (
     <main className="editor" ref={editor}>
@@ -90,6 +92,7 @@ export function SearchEditor(props: Props) {
             Export
           </button>
           <button onClick={onDelete}>Delete</button>
+          {hasAddresses && <small>The exported file holds the addresses of your places.</small>}
         </div>
         <button className="primary done" onClick={onDone}>
           Show {count === 1 ? "1 home" : `${count} homes`}
@@ -158,9 +161,16 @@ export function SearchEditor(props: Props) {
         }}
       />
 
-      <Section title="Places and trips" text="The time that the household needs to get around.">
-        <RoadBar />
-      </Section>
+      <TravelSection
+        travel={search.travel}
+        people={catalogue.people}
+        onChange={(travel) => {
+          onChange({ ...search, travel });
+        }}
+        onAdd={(selector) => {
+          focusNext.current = selector;
+        }}
+      />
 
       <Section
         title="Must have"
@@ -216,9 +226,9 @@ export function SearchEditor(props: Props) {
   );
 }
 
-/** A limit without a value. For a cost, people want less. For other numbers, more. */
+/** A limit without a value. */
 function newLimit(field: Field): Limit {
-  const wanted = field.group === "costs" ? "<=" : ">=";
+  const wanted = isLessBetter(field) ? "<=" : ">=";
   const op = field.kind === "number" ? wanted : (field.operators[0] ?? "=");
   return { field: field.key, op, value: null, if_unknown: "flag" };
 }

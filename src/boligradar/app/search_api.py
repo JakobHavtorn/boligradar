@@ -54,7 +54,7 @@ def search_routes(
 
     @routes.get("/catalogue")
     def catalogue() -> CatalogueView:
-        return CatalogueView.current(settings.loan)
+        return CatalogueView.current(settings.loan, settings.people)
 
     @routes.get("/searches")
     def list_searches() -> list[SearchView]:

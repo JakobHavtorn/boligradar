@@ -9,7 +9,7 @@ import { MapFileBar } from "./MapFileBar";
 import { byAddress, isPlaced } from "./pins";
 import { PickBox, PickButton } from "../PickControls";
 import type { Picks } from "../picks";
-import { freeName, isNameFree } from "../regions";
+import { freeName, isNameFree } from "../names";
 
 const ADDRESS_CREDIT = "Adressedata: Klimadatastyrelsen, CC BY 4.0";
 

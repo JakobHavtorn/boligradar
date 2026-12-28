@@ -101,13 +101,15 @@ class CatalogueView(BaseModel):
     fields: list[FieldView]
     municipalities: dict[str, str]
     loan: LoanView
+    people: list[str]  # the household, from the settings
 
     @classmethod
-    def current(cls, loan: LoanTerms) -> CatalogueView:
+    def current(cls, loan: LoanTerms, people: Collection[str]) -> CatalogueView:
         return cls(
             fields=[FieldView.of(field) for field in FIELDS.values()],
             municipalities=MUNICIPALITIES,
             loan=LoanView.of(loan),
+            people=list(people),
         )
 
 

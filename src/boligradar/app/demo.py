@@ -162,7 +162,7 @@ class InventedRegister:
     @staticmethod
     def _find(address: Address) -> Answer[RegisteredAddress]:
         chance = random.Random(f"{address.street}/{address.postcode}")
-        if chance.random() < 0.08:
+        if address.postcode not in _CENTRES or chance.random() < 0.08:
             return NotFound()
         register_id = str(UUID(int=chance.getrandbits(128)))
         building = address.street.partition(",")[0]
