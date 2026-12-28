@@ -132,6 +132,8 @@ export interface Home {
   /** The unknown fields that stand in a part of that page that looks changed. */
   unreadable: string[];
   values: Record<string, Value | null>;
+  /** The fields that a listing normally states, and that we estimated for this home. */
+  estimated: string[];
   /** The fields that this home cannot have, such as a plot for an apartment. */
   not_applicable: string[];
   /** For each field that compares the home with others. */
@@ -252,13 +254,15 @@ export interface Costs {
   monthly_total: number | null;
   monthly_known: number;
   monthly_missing: string[];
-  /** What no amount can say about the association of an apartment. `quotes` has the listing's own words. */
+  /** What no amount can say. `quotes` has the listing's own words. */
   remarks: { label: string; text: string; quotes: string[]; is_known: boolean }[];
   maintenance: EstimateLine[];
   /** The fields that we did not know. */
   maintenance_missing: string[];
   heating: EstimateLine[];
   heating_missing: string[];
+  /** Our estimate, also when the listing states the owner cost. */
+  owner_cost: EstimateLine[];
   loan: number | null;
   purchase: Amount[];
   mortgage: number | null;
@@ -378,6 +382,20 @@ export interface Surroundings {
     all_roads_mapped: boolean;
     rail: NoiseLevel;
     airport: NoiseLevel;
+  }> | null;
+  valuation: Checked<{
+    /** The year whose prices it has. */
+    year: number;
+    property_value: number;
+    land_value: number;
+    /** From before the reform, so that it says nothing about the tax. */
+    is_from_old_system: boolean;
+    /** An older valuation, moved to the prices of `year`. */
+    is_indexed: boolean;
+    has_own_land: boolean;
+    /** Per mille, in `tax_year`. */
+    land_tax_rate: number;
+    tax_year: number;
   }> | null;
 }
 

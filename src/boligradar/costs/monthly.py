@@ -37,11 +37,12 @@ def monthly_cost(
     maintenance: Decimal | None,
     heating: Decimal | None,
     *,
+    is_owner_cost_stated: bool = True,
     counts_heating: bool = True,
 ) -> MonthlyCost:
     parts = [
         Part("Loan after tax", payment, needs="price", is_estimate=True),
-        Part("Owner cost (ejerudgift)", owner_cost, needs="owner_cost"),
+        Part("Owner cost (ejerudgift)", owner_cost, needs="owner_cost", is_estimate=not is_owner_cost_stated),
         Part("Maintenance", maintenance, needs="living_area", is_estimate=True),
     ]
     if counts_heating:

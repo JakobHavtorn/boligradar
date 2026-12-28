@@ -85,7 +85,7 @@ class EstimateLineView(BaseModel):
 
 
 class RemarkView(BaseModel):
-    """What no amount can say about the costs of an apartment."""
+    """What the reader must know about the costs, and no amount can say."""
 
     label: str
     text: str
@@ -105,6 +105,7 @@ class CostsView(BaseModel):
     maintenance_missing: list[str]  # the fields that we did not know
     heating: list[EstimateLineView]
     heating_missing: list[str]
+    owner_cost: list[EstimateLineView]  # our estimate, also when the listing states the owner cost
     loan: float | None
     purchase: list[AmountView]
     mortgage: float | None
@@ -134,6 +135,7 @@ class CostsView(BaseModel):
             maintenance_missing=costs.maintenance.missing,
             heating=EstimateLineView.all_of(costs.heating.lines),
             heating_missing=costs.heating.missing,
+            owner_cost=EstimateLineView.all_of(costs.owner_cost.lines),
             loan=float(financing.loan) if financing else None,
             purchase=[
                 AmountView(label=cost.label, amount=float(cost.amount), is_estimate=True)

@@ -278,6 +278,21 @@ class Noise(Frozen):
     airport: NoiseLevel
 
 
+class Valuation(Frozen):
+    """The newest public valuation of a home, and the rate that its municipality takes of the land."""
+
+    year: int  # the year whose prices it has
+    property_value: Number
+    land_value: Number
+    is_from_old_system: (
+        bool  # from before the reform, so that it says little about value and nothing about tax
+    )
+    is_indexed: bool  # an older valuation, moved to the prices of `year`
+    has_own_land: bool  # False for an apartment, and for a house on the land of another
+    land_tax_rate: Number  # per mille
+    tax_year: int  # the year of that rate
+
+
 class LocalPlan(Frozen):
     """A local plan (lokalplan), adopted or proposed."""
 
@@ -335,6 +350,7 @@ class Surroundings(Frozen):
     buildings: Checked[Buildings] | None = None
     soil: Checked[Soil] | None = None
     noise: Checked[Noise] | None = None
+    valuation: Checked[Valuation] | None = None
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None

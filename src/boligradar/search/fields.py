@@ -99,6 +99,11 @@ class Field:
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
 
+    def is_filled_by_estimate(self, subject: Subject) -> bool:
+        """Whether we have an estimate for a value that listings state, but none does for this home."""
+        is_stated = self.stated is None or self.stated(subject.home.fields) is not None
+        return not is_stated and is_known(self.read(subject))
+
 
 def _stored(name: str) -> Stated:
     def read(fields: ListingFields) -> Value | None:
@@ -118,6 +123,12 @@ def _from_listing(stated: Stated) -> Callable[[Subject], Value | None]:
 
 def _calculated(name: str) -> Callable[[Subject], Value | None]:
     return lambda subject: subject.calculated.get(name)
+
+
+def _owner_cost(subject: Subject) -> Value | None:
+    """What a listing states, or else our estimate."""
+    stated = subject.home.fields.owner_cost
+    return subject.calculated.get("owner_cost") if stated is None else stated
 
 
 def _price_per_m2(subject: Subject) -> Decimal | None:
@@ -267,7 +278,17 @@ FIELDS: dict[str, Field] = {
             "The price per m² beside all homes in the postcode. Apartments are compared with apartments "
             "only, and houses and terraced houses with each other.",
         ),
-        _number("owner_cost", "Owner cost (ejerudgift)", Group.COSTS, "kr./month", (0, 8_000), 100),
+        _number(
+            "owner_cost",
+            "Owner cost (ejerudgift)",
+            Group.COSTS,
+            "kr./month",
+            (0, 8_000),
+            100,
+            _owner_cost,
+            stated=_stored("owner_cost"),
+            facts=("owner_cost",),
+        ),
         _number(
             "association_fee",
             "Association fee, in the owner cost",

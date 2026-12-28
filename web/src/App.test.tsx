@@ -586,6 +586,7 @@ describe("a home", () => {
           water: null,
           soil: null,
           noise: null,
+          valuation: null,
           ...surroundings,
         },
       });
@@ -652,6 +653,7 @@ describe("a home", () => {
         water: null,
         soil: null,
         noise: null,
+        valuation: null,
       },
     });
     show("/searches/1/homes/1");
@@ -705,6 +707,7 @@ describe("a home", () => {
         water: null,
         soil: null,
         noise: null,
+        valuation: null,
       },
       stated: {
         living_area: [

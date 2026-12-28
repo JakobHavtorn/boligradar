@@ -11,11 +11,13 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
-from boligradar.costs.association import Remark, association_remarks
+from boligradar.costs.association import association_remarks
 from boligradar.costs.financing import Financing, finance
 from boligradar.costs.heating import HeatingCost, estimate_heating
 from boligradar.costs.maintenance import Maintenance, estimate_maintenance
 from boligradar.costs.monthly import MonthlyCost, monthly_cost
+from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
+from boligradar.costs.remark import Remark
 from boligradar.model import Budget, Home
 from boligradar.search.fields import Subject
 from boligradar.search.market import NOBODY, Market
@@ -27,7 +29,8 @@ class Costs(NamedTuple):
     maintenance: Maintenance
     heating: HeatingCost
     monthly: MonthlyCost
-    remarks: list[Remark]  # about the association of an apartment
+    owner_cost: OwnerCost  # our estimate, also when the listing states the owner cost
+    remarks: list[Remark]
 
 
 def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Costs:
@@ -37,14 +40,17 @@ def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Cos
     maintenance = estimate_maintenance(home, settings.maintenance, today.year)
     payment = financing.payment if financing else None
     heating = estimate_heating(home, settings.heating)
+    stated, owner_cost = home.fields.owner_cost, estimate_owner_cost(home, settings.owner_cost)
     monthly = monthly_cost(
         payment,
-        home.fields.owner_cost,
+        owner_cost.monthly if stated is None else stated,
         maintenance.monthly,
         heating.monthly,
         counts_heating=budget.counts_heating,
+        is_owner_cost_stated=stated is not None,
     )
-    return Costs(financing, maintenance, heating, monthly, association_remarks(home))
+    remarks = [*owner_cost_remarks(home, owner_cost), *association_remarks(home)]
+    return Costs(financing, maintenance, heating, monthly, owner_cost, remarks)
 
 
 def assess(
@@ -60,6 +66,7 @@ def assess(
         home,
         today,
         calculated={
+            "owner_cost": costs.owner_cost.monthly,
             "maintenance": costs.maintenance.monthly,
             "heating_cost": costs.heating.monthly,
             "loan": costs.financing.loan if costs.financing else None,

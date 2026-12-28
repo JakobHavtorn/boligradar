@@ -4,7 +4,7 @@ import { RegisterPart } from "./RegisterPart";
 
 /** What the registers say about the home itself: its buildings, and its land. */
 export function PropertySection({ house }: { house: House }) {
-  const { can_check, property, buildings } = house.surroundings;
+  const { can_check, property, buildings, valuation } = house.surroundings;
   if (!can_check) return null; // "Plans and risks" says why.
   return (
     <section aria-labelledby="property">
@@ -22,6 +22,13 @@ export function PropertySection({ house }: { house: House }) {
       </RegisterPart>
       <RegisterPart title="Property" answer={property}>
         {property?.found ? <Land property={property.found} /> : <p>The register has no land here.</p>}
+      </RegisterPart>
+      <RegisterPart title="Public valuation" answer={valuation}>
+        {valuation?.found ? (
+          <Valuation valuation={valuation.found} />
+        ) : (
+          <p>The register has no valuation of this home alone.</p>
+        )}
       </RegisterPart>
     </section>
   );
@@ -114,6 +121,32 @@ function Facts({ name, facts }: { name: string | null; facts: [string, string | 
           ))}
       </tbody>
     </table>
+  );
+}
+
+type ValuationFound = NonNullable<NonNullable<Surroundings["valuation"]>["found"]>;
+
+function Valuation({ valuation }: { valuation: ValuationFound }) {
+  const { year, property_value, land_value, is_from_old_system, is_indexed } = valuation;
+  return (
+    <>
+      <p>
+        {`${formatNumber(property_value)} kr. in ${year}, of which the land is ${formatNumber(land_value)} kr.`}
+      </p>
+      {is_indexed && <p>It is an older valuation, moved to the prices of {year}.</p>}
+      {is_from_old_system && (
+        <p>
+          It is from the system before the reform, so no tax comes from it. A new valuation is on its way.
+        </p>
+      )}
+      <p>
+        A preliminary valuation is not in this register. The{" "}
+        <a href="https://www.vurderingsportalen.dk" target="_blank" rel="noreferrer">
+          portal of the authorities
+        </a>{" "}
+        has it.
+      </p>
+    </>
   );
 }
 

@@ -246,8 +246,8 @@ Limits, wishes and sorting use one **comparable total**:
 
 When the owner cost is missing:
 
-- **Taxes:** calculate from the public valuation and the municipality's land tax rate. The valuation is public through the Datafordeler. The actual bill is not known to be open, and it can include a discount that the buyer does not get. Verify the national rates and the thresholds for the year against skat.dk: the secondary sources disagree.
-- **Insurance:** estimate from home type and area. We know of no public register.
+- **Taxes:** calculate from the public valuation and the municipality's land tax rate. The valuation is public through the Datafordeler. The actual bill is not known to be open, and it can include a discount that the buyer does not get. The national rates and the limit stand in `costs/owner_cost.py`, with their official source. They must be checked each year.
+- **Insurance and other fixed costs:** typical amounts from the settings file. We know of no public register.
 
 When the valuation is available, also compare the calculated tax with the listing's owner cost, and flag a large gap.
 

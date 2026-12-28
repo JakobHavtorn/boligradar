@@ -47,7 +47,7 @@ export function FieldValue({ field, home, fields, isInWords = false }: Props) {
       </>
     );
   }
-  if (!field.is_estimate) return <>{formatValue(field, value)}</>;
+  if (!field.is_estimate && !home.estimated.includes(field.key)) return <>{formatValue(field, value)}</>;
   return (
     <span className="estimate" title="Estimate">
       {formatValue(field, typeof value === "number" ? Math.round(value) : value)}

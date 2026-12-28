@@ -55,6 +55,10 @@ A search can leave out heating: untick "Count heating" in its budget. A search f
 
 The same key gives the property number and the land of each home from the cadastre, and its buildings from the building register (BBR). Boligradar uses a fact from there when the listing does not state it, and the page says so. When the two differ, the listing counts, and the page shows both. Owners report the facts in BBR, so they can be old or wrong.
 
+## Public valuation and owner cost
+
+The page of a home shows its public valuation. When no listing states the owner cost (ejerudgift) of a house, Boligradar estimates it from the taxes, the insurance and other fixed costs. The page and the lists mark it as an estimate. When a listing states an owner cost that is far from the estimate, the page says so. An apartment gets no estimate, because the fee of its association is unknown.
+
 ## Plans and risks
 
 After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "The key for public registers".
