@@ -13,6 +13,13 @@ MOST_RAIN = Decimal(100)  # millimetres
 LEAST_DEPTH = Decimal("0.3")  # metres
 
 
+# From which step of the noise map we warn, in dB over a day (Lden). Each is the first step above the limit of
+# Miljøstyrelsen for homes: 58 dB for roads, 64 dB for railways and 55 dB for airports. For roads the step
+# that starts at 60 dB is so common in towns that a warning would say little, and the spec has 65 dB.
+# https://mst.dk/erhverv/rent-miljoe-og-sikker-forsyning/stoej/kortlaegning-af-stoej
+LOUD_ROAD, LOUD_RAILWAY, LOUD_AIRPORT = 65, 65, 55
+
+
 class RedFlag(NamedTuple):
     key: str
     label: str
@@ -21,7 +28,7 @@ class RedFlag(NamedTuple):
 
 def red_flags(home: Home) -> list[RedFlag]:
     """What we know to warn about. An empty list can also mean that nothing has been checked."""
-    return [*_about_buildings(home), *_about_water(home), *_about_soil(home)]
+    return [*_about_buildings(home), *_about_water(home), *_about_soil(home), *_about_noise(home)]
 
 
 def _about_buildings(home: Home) -> list[RedFlag]:
@@ -77,6 +84,23 @@ def _about_soil(home: Home) -> list[RedFlag]:
         reason = "The region has a reason to suspect contamination on this land (V1)."
         return [RedFlag("soil", "Contaminated soil?", reason)]
     return []
+
+
+def _about_noise(home: Home) -> list[RedFlag]:
+    noise = home.surroundings.noise
+    if noise is None or noise.found is None:
+        return []
+    sources = [
+        ("roads", noise.found.road, LOUD_ROAD, 58),
+        ("railways", noise.found.rail, LOUD_RAILWAY, 64),
+        ("an airport", noise.found.airport, LOUD_AIRPORT, 55),
+    ]
+    loud = [
+        f"The noise from {name} is at least {level.day} dB over a day. The limit for homes is {limit} dB."
+        for name, level, least, limit in sources
+        if level.day is not None and level.day >= least
+    ]
+    return [RedFlag("noise", "Heavy noise", " ".join(loud))] if loud else []
 
 
 def _counts(hollow: Hollow) -> bool:

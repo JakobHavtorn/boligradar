@@ -321,6 +321,12 @@ export interface SoilCase {
   on_plot: boolean;
 }
 
+/** Where a step of 5 dB starts. `null` is below the first step of the map. */
+export interface NoiseLevel {
+  day: number | null;
+  night: number | null;
+}
+
 /** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
@@ -365,6 +371,13 @@ export interface Surroundings {
     near: number;
     in_classified_area: boolean;
     report_url: string | null;
+  }> | null;
+  noise: Checked<{
+    road: NoiseLevel;
+    /** False where the map has only the large roads. */
+    all_roads_mapped: boolean;
+    rail: NoiseLevel;
+    airport: NoiseLevel;
   }> | null;
 }
 

@@ -17,6 +17,7 @@ from boligradar.costs.maintenance import Line
 from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
+from boligradar.registers.noise import NoiseRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -282,7 +283,7 @@ _COMPARED = ("price", "living_area")
 
 
 # The registers whose values a search can use, by their part of `Surroundings`.
-_REGISTER_NAMES = {"buildings": BuildingRegister.name}
+_REGISTER_NAMES = {"buildings": BuildingRegister.name, "noise": NoiseRegister.name}
 
 
 def _stated(subject: Subject, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:

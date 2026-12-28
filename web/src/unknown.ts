@@ -8,7 +8,8 @@ export function readState(
   field?: Field,
 ): string {
   const register = field?.register_part;
-  if (register) return home.checked.includes(register) ? "not in the register" : "not checked yet";
+  if (register && !home.checked.includes(register)) return "not checked yet";
+  if (register) return register === "noise" ? "not mapped here" : "not in the register";
   if (!home.is_read) return "not read yet";
   return home.unreadable.includes(key) ? "could not be read" : "not found";
 }

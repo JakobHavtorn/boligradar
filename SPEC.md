@@ -610,7 +610,7 @@ We build our own integrations in Python, directly against the official services.
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
 | `plans` | Local plans and proposals | Plandata.dk, WFS | Open |
 | `soil` | Soil contamination on the plot and nearby | Danmarks Miljøportal (DKJord), WFS | Open |
-| `noise` | Noise from roads, railways and airports | MiljøGIS, WFS | Open |
+| `noise` | Noise from roads, railways and airports | MiljøGIS, pictures of the map of 2022 (WMTS) | Open |
 | `water` | Hollows that fill with rain, and areas that the municipality has marked for flooding or erosion | MiljøGIS and Plandata.dk, WFS | Open |
 | `sales` | Earlier sales of the home | Datafordeler: EJF | Needs MitID Erhverv, OAuth and approval. Without it, the user enters sales by hand |
 | `heritage` | Listed buildings, preservation value | FBB, WFS | Open |

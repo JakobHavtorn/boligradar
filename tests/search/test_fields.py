@@ -4,7 +4,7 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
-from boligradar.model import Heating, HomeType, ListingFields
+from boligradar.model import Heating, HomeType, ListingFields, Noise, NoiseLevel
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
 
@@ -60,3 +60,14 @@ def test_facts_that_only_the_building_register_has_are_unknown_until_it_has_answ
     known, unchecked = subject(registers={"buildings": found}), subject()
     assert [FIELDS[key].read(known) for key in keys] == ["Heat pump", None, 60]
     assert [FIELDS[key].read(unchecked) for key in keys] == [None, None, None]
+
+
+@pytest.mark.parametrize(
+    ("day", "all_roads_mapped", "value"),
+    [(65, True, 65), (65, False, 65), (None, True, 50), (None, False, None)],
+)
+def test_road_noise_is_unknown_and_not_low_where_the_map_lacks_roads(day, all_roads_mapped, value):
+    quiet = NoiseLevel(day=None, night=None)
+    road = NoiseLevel(day=day, night=None)
+    noise = Noise(road=road, all_roads_mapped=all_roads_mapped, rail=quiet, airport=quiet)
+    assert FIELDS["road_noise"].read(subject(registers={"noise": noise})) == value

@@ -12,7 +12,17 @@ from decimal import Decimal
 from enum import Enum, StrEnum
 from typing import Literal, TypeIs
 
-from boligradar.model import Buildings, Heating, Home, HomeType, ListingFields, ParkingKind, Roof
+from boligradar.model import (
+    FIRST_STEP,
+    STEP,
+    Buildings,
+    Heating,
+    Home,
+    HomeType,
+    ListingFields,
+    ParkingKind,
+    Roof,
+)
 from boligradar.search.market import AREA_WITHIN, NEAR_KM, NOBODY, Basis, Market
 
 type Value = Decimal | str | bool
@@ -84,7 +94,7 @@ class Field:
     compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
     note: str = ""  # what the user must know to read the value
     # For a value that only a public register gives: the part of `Surroundings` that has it.
-    register: Literal["buildings"] | None = None
+    register: Literal["buildings", "noise"] | None = None
 
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
@@ -201,6 +211,18 @@ def _of_building(
         options=tuple(options),
         register="buildings",
     )
+
+
+def _road_noise(subject: Subject) -> Decimal | None:
+    """The step of the noise map as one number. Below its first step counts as the step under it, but only
+    where the map has all roads. Elsewhere a street with much traffic can be missing from the map."""
+    answer = subject.home.surroundings.noise
+    if answer is None or answer.found is None:
+        return None
+    noise = answer.found
+    if noise.road.day is not None:
+        return Decimal(noise.road.day)
+    return Decimal(FIRST_STEP - STEP) if noise.all_roads_mapped else None
 
 
 def _is_apartment(home: Home) -> bool:
@@ -365,6 +387,19 @@ FIELDS: dict[str, Field] = {
             (0, 120),
             applies_to=_is_house,
             register="buildings",
+        ),
+        Field(
+            "road_noise",
+            "Road noise",
+            Kind.NUMBER,
+            Group.LOCATION,
+            _road_noise,
+            "dB",
+            Decimal(STEP),
+            (50, 75),
+            is_whole=True,
+            note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
+            register="noise",
         ),
     ]
 }
