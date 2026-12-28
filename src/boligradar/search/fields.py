@@ -5,14 +5,14 @@ To add a field, add an entry to `FIELDS`. Nothing else needs to change.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import Enum, StrEnum
-from typing import TypeIs
+from typing import Literal, TypeIs
 
-from boligradar.model import Home, HomeType, ListingFields, ParkingKind
+from boligradar.model import Buildings, Heating, Home, HomeType, ListingFields, ParkingKind, Roof
 from boligradar.search.market import AREA_WITHIN, NEAR_KM, NOBODY, Basis, Market
 
 type Value = Decimal | str | bool
@@ -83,6 +83,8 @@ class Field:
     is_whole: bool = False  # Whether a number is always whole, so that "2 to 3" holds nothing between them.
     compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
     note: str = ""  # what the user must know to read the value
+    # For a value that only a public register gives: the part of `Surroundings` that has it.
+    register: Literal["buildings"] | None = None
 
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
@@ -174,6 +176,30 @@ def _number(
         needs=needs,
         applies_to=applies_to,
         is_whole=is_whole,
+    )
+
+
+def _from_buildings(read: Callable[[Buildings], Value | None]) -> Callable[[Subject], Value | None]:
+    """A value of the building register. Unknown until it has found the home."""
+
+    def value(subject: Subject) -> Value | None:
+        answer = subject.home.surroundings.buildings
+        return read(answer.found) if answer and answer.found else None
+
+    return value
+
+
+def _of_building(
+    key: str, label: str, group: Group, options: Iterable[str], read: Callable[[Buildings], str | None]
+) -> Field:
+    return Field(
+        key,
+        label,
+        Kind.CATEGORY,
+        group,
+        _from_buildings(read),
+        options=tuple(options),
+        register="buildings",
     )
 
 
@@ -315,6 +341,20 @@ FIELDS: dict[str, Field] = {
             options=_ENERGY_LABELS,
             stated=_stored("energy_label"),
             facts=("energy_label",),
+        ),
+        _of_building("heating", "Heating", Group.CONDITION, Heating, lambda found: found.main.heating),
+        _of_building("roof", "Roof", Group.CONDITION, Roof, lambda found: found.main.roof),
+        Field(
+            "basement_area",
+            "Basement",
+            Kind.NUMBER,
+            Group.HOME,
+            _from_buildings(lambda found: found.basement),
+            "m²",
+            Decimal(5),
+            (0, 120),
+            applies_to=_is_house,
+            register="buildings",
         ),
     ]
 }

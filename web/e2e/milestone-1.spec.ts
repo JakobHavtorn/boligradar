@@ -226,7 +226,9 @@ test("two different searches, from the first region to the news of a later run",
     await expect(types.getByRole("button", { pressed: true })).toHaveText(["Apartment"]);
 
     await live(page).locator("li").first().press("Enter");
-    await expect(page.getByText(/^Does not apply to this home: Plot; Number of floors\.$/)).toBeVisible();
+    await expect(
+      page.getByText(/^Does not apply to this home: Plot; Number of floors; Basement\.$/),
+    ).toBeVisible();
     await expect(page.getByText("Loan of the association (fælleslån)")).toBeVisible();
   });
 

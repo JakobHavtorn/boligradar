@@ -28,6 +28,8 @@ export interface Field {
   compared_with: "similar" | "postcode" | null;
   /** What the user must know to read the value. */
   note: string;
+  /** For a value that only a public register gives: which one, as in `checked` of a home. */
+  register_part: string | null;
 }
 
 export interface Catalogue {
@@ -134,6 +136,8 @@ export interface Home {
   comparisons: Record<string, Comparison>;
   /** Warnings that a good score must not hide. */
   red_flags: RedFlag[];
+  /** The registers that have answered about this home. */
+  checked: string[];
 }
 
 export interface RedFlag {
@@ -277,6 +281,24 @@ export interface Checked<T> {
   credit: string;
 }
 
+/** One building in the building register. `null` means "not stated". All areas are in m². */
+export interface Building {
+  kind: string;
+  build_year: number | null;
+  rebuilt_year: number | null;
+  area: number | null;
+  living_area: number | null;
+  /** How much land it covers. */
+  footprint: number | null;
+  garage: number | null;
+  carport: number | null;
+  floors: number | null;
+  walls: string | null;
+  roof: string | null;
+  heating: string | null;
+  extra_heating: string | null;
+}
+
 /** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
@@ -288,7 +310,17 @@ export interface Surroundings {
     land_number: number;
     /** False for a condominium, and for a building on the land of another. */
     has_own_land: boolean;
-    parcels: { number: string; district: string; area: string }[];
+    parcels: { number: string; district: string; area: number }[];
+  }> | null;
+  buildings: Checked<{
+    unit: Record<"living_area" | "rooms" | "bathrooms" | "toilets", number | null>;
+    /** The building with the home. An apartment shares it. */
+    main: Building;
+    basement: number;
+    basement_to_live_in: number;
+    used_attic: number;
+    /** The other buildings on the home's own land. */
+    others: Building[];
   }> | null;
   plans: Checked<{
     adopted: LocalPlan[];

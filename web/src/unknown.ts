@@ -2,7 +2,13 @@ import type { Field, Home } from "./api";
 import { whyNotCompared } from "./comparison";
 
 /** What we did to find this fact. A fact table can leave out what the text or a photo shows. */
-export function readState(home: Pick<Home, "is_read" | "unreadable">, key: string): string {
+export function readState(
+  home: Pick<Home, "is_read" | "unreadable" | "checked">,
+  key: string,
+  field?: Field,
+): string {
+  const register = field?.register_part;
+  if (register) return home.checked.includes(register) ? "not in the register" : "not checked yet";
   if (!home.is_read) return "not read yet";
   return home.unreadable.includes(key) ? "could not be read" : "not found";
 }
@@ -11,7 +17,7 @@ export function readState(home: Pick<Home, "is_read" | "unreadable">, key: strin
 export function missingFields(keys: string[], home: Home, fields: Map<string, Field>): string {
   const names = new Map<string, string[]>();
   for (const key of keys) {
-    const state = readState(home, key);
+    const state = readState(home, key, fields.get(key));
     names.set(state, [...(names.get(state) ?? []), lowerFirst(fields.get(key)?.label ?? key)]);
   }
   return [...names].map(([state, labels]) => `${labels.join(" and ")}, ${state}`).join("; ");
@@ -23,7 +29,9 @@ export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>)
   const notCompared = whyNotCompared(field, home);
   if (notCompared) return notCompared;
   const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);
-  return missing.length === 0 ? readState(home, field.key) : `needs ${missingFields(missing, home, fields)}`;
+  return missing.length === 0
+    ? readState(home, field.key, field)
+    : `needs ${missingFields(missing, home, fields)}`;
 }
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

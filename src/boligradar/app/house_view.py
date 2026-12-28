@@ -16,6 +16,7 @@ from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, 
 from boligradar.costs.monthly import NOT_COUNTED
 from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
 from boligradar.registers.addresses import AddressRegister
+from boligradar.registers.buildings import BuildingRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -275,13 +276,21 @@ class StatedView(BaseModel):
 _COMPARED = ("price", "living_area")
 
 
-def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:
+# The registers whose values a search can use, by their part of `Surroundings`.
+_REGISTER_NAMES = {"buildings": BuildingRegister.name}
+
+
+def _stated(subject: Subject, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:
     """What the listings and the registers state, by field.
 
     The value that counts comes first, then others that differ.
     """
-    found = {}
+    home, found = subject.home, {}
     for key, field in FIELDS.items():
+        if field.register and (known := plain(field.read(subject))) is not None:
+            answer = getattr(home.surroundings, field.register)
+            name = _REGISTER_NAMES[field.register]
+            found[key] = [StatedView(source=name, value=known, since=answer.looked_up)]
         read = field.stated
         if read is None or not field.applies_to(home) or (value := read(home.fields)) is None:
             continue
@@ -388,7 +397,7 @@ class HouseView(HomeView):
             related=related,
             address=AddressView.of(home),
             surroundings=SurroundingsView.of(home),
-            stated=_stated(home, snapshots),
+            stated=_stated(subject, snapshots),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
             notes=notes,

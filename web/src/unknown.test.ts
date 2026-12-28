@@ -30,3 +30,11 @@ it("tells a changed part of the page from a fact that the page does not state", 
     "needs price, not found; owner cost (ejerudgift), could not be read",
   );
 });
+
+it("tells a register that has not answered from one without the value", () => {
+  const heating = { ...field("heating", "Heating"), register_part: "buildings" };
+  expect(whyUnknown(heating, row(1, { values: {} }), fields)).toBe("not checked yet");
+  expect(whyUnknown(heating, row(1, { values: {}, checked: ["buildings"] }), fields)).toBe(
+    "not in the register",
+  );
+});

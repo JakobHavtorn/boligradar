@@ -1,9 +1,10 @@
 from decimal import Decimal
 
 import pytest
+from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
-from boligradar.model import HomeType, ListingFields
+from boligradar.model import Heating, HomeType, ListingFields
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
 
@@ -25,7 +26,7 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
 @pytest.mark.parametrize(
     ("home", "fields"),
     [
-        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors"}),
+        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors", "basement_area"}),
         ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"}),
         (
             {"home_type": HomeType.TERRACED_HOUSE, "is_plot_shared": True},
@@ -51,3 +52,11 @@ def test_the_facts_behind_a_field_are_listing_fields():
     for field in FIELDS.values():
         assert set(field.facts) <= set(ListingFields.model_fields)
         assert field.facts or not field.stated
+
+
+def test_facts_that_only_the_building_register_has_are_unknown_until_it_has_answered():
+    keys = ("heating", "roof", "basement_area")
+    found = buildings(heating=Heating.HEAT_PUMP, basement=60)
+    known, unchecked = subject(registers={"buildings": found}), subject()
+    assert [FIELDS[key].read(known) for key in keys] == ["Heat pump", None, 60]
+    assert [FIELDS[key].read(unchecked) for key in keys] == [None, None, None]

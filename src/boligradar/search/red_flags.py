@@ -21,6 +21,21 @@ class RedFlag(NamedTuple):
 
 def red_flags(home: Home) -> list[RedFlag]:
     """What we know to warn about. An empty list can also mean that nothing has been checked."""
+    return [*_about_buildings(home), *_about_water(home)]
+
+
+def _about_buildings(home: Home) -> list[RedFlag]:
+    buildings = home.surroundings.buildings
+    if not (buildings and buildings.found and buildings.found.main.can_have_asbestos_roof):
+        return []
+    reason = (
+        "The building register gives the roof a material that can contain asbestos. "
+        "Such a roof is costly to replace."
+    )
+    return [RedFlag("asbestos", "Asbestos in the roof?", reason)]
+
+
+def _about_water(home: Home) -> list[RedFlag]:
     water = home.surroundings.water
     if water is None or water.found is None:
         return []

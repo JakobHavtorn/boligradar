@@ -6,7 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from boligradar.model import Checked, Heritage, Home, Plans, Property, WaterThreat
+from boligradar.model import Buildings, Checked, Heritage, Home, Plans, Property, WaterThreat
+from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
@@ -37,6 +38,7 @@ class SurroundingsView(BaseModel):
 
     can_check: bool  # whether we know the place, because the address register found the home
     property: PartView[Property] | None
+    buildings: PartView[Buildings] | None
     plans: PartView[Plans] | None
     heritage: PartView[Heritage] | None
     water: PartView[WaterView] | None
@@ -61,6 +63,7 @@ class SurroundingsView(BaseModel):
         return cls(
             can_check=home.site is not None,
             property=_part(about.property, CadastreRegister.credit),
+            buildings=_part(about.buildings, BuildingRegister.credit),
             plans=_part(about.plans, PlanRegister.credit),
             heritage=_part(about.heritage, HeritageRegister.credit),
             water=water,

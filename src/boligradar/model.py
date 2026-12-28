@@ -126,7 +126,7 @@ class Parcel(Frozen):
 
     number: str
     district: str  # ejerlav
-    area: Decimal  # m²
+    area: Number  # m²
 
 
 class Property(Frozen):
@@ -142,6 +142,85 @@ class Property(Frozen):
     def plot_size(self) -> Decimal | None:
         """None when the home has no land of its own."""
         return sum((one.area for one in self.parcels), Decimal(0)) or None if self.has_own_land else None
+
+
+class BuildingKind(StrEnum):
+    HOME = "home"
+    GARAGE = "garage"
+    CARPORT = "carport"
+    OUTBUILDING = "outbuilding"
+    GREENHOUSE = "greenhouse"
+    OPEN_ROOF = "open_roof"
+    GARDEN_ROOM = "garden_room"
+    OTHER = "other"
+
+
+class Heating(StrEnum):
+    """The main kind of heating. The page shows these texts, and searches store them."""
+
+    DISTRICT = "District heating"
+    HEAT_PUMP = "Heat pump"
+    GAS = "Gas"
+    OIL = "Oil"
+    ELECTRIC = "Electric heating"
+    SOLID = "Solid fuel"
+    OTHER = "Other heating"
+    NONE = "No heating"
+
+
+class Roof(StrEnum):
+    """The main material of a roof. The page shows these texts, and searches store them."""
+
+    CLAY = "Clay tiles"
+    CONCRETE = "Concrete tiles"
+    FELT = "Roofing felt"
+    FIBRE_CEMENT = "Fibre cement, can contain asbestos"
+    SAFE_FIBRE_CEMENT = "Fibre cement without asbestos"
+    METAL = "Metal"
+    THATCH = "Thatch"
+    GREEN = "Green roof"
+    PLASTIC = "Plastic"
+    GLASS = "Glass"
+    OTHER = "Another material"
+
+
+class Building(Frozen):
+    """One building in the building register. None means "not stated"."""
+
+    kind: BuildingKind
+    build_year: int | None
+    rebuilt_year: int | None  # the last rebuilding or extension
+    area: Number | None  # all floors, without the basement
+    living_area: Number | None
+    footprint: Number | None  # how much land it covers
+    garage: Number | None  # the area of a garage inside it
+    carport: Number | None
+    floors: int | None
+    walls: str | None
+    roof: Roof | None
+    can_have_asbestos_roof: bool  # False also when the register does not say it
+    heating: Heating | None
+    extra_heating: str | None
+
+
+class Unit(Frozen):
+    """One dwelling in a building."""
+
+    living_area: Number | None
+    rooms: int | None
+    bathrooms: int | None
+    toilets: int | None
+
+
+class Buildings(Frozen):
+    """What the building register says about a home. All areas are in m²."""
+
+    unit: Unit
+    main: Building  # the building with the home. An apartment shares it.
+    basement: Number  # of the whole building. 0 when the register has none.
+    basement_to_live_in: Number
+    used_attic: Number
+    others: tuple[Building, ...]  # the other buildings on the home's own land
 
 
 class LocalPlan(Frozen):
@@ -198,6 +277,7 @@ class Surroundings(Frozen):
     """What the registers say about a home and its place. None means "not checked", never "no risk"."""
 
     property: Checked[Property] | None = None
+    buildings: Checked[Buildings] | None = None
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None
@@ -262,6 +342,33 @@ class RegisterFacts(Frozen):
     register_name: str
     looked_up: datetime
     fields: ListingFields
+
+
+def _facts_of(buildings: Buildings, *, is_own_building: bool) -> ListingFields:
+    main = buildings.main
+    fields = ListingFields(
+        living_area=buildings.unit.living_area,
+        rooms=buildings.unit.rooms,
+        bathrooms=buildings.unit.bathrooms,
+        toilets=buildings.unit.toilets,
+        build_year=main.build_year,
+        rebuilt_year=main.rebuilt_year,
+    )
+    if not is_own_building:
+        return fields
+    parking = [
+        CoveredParking(kind=kind, area=area)
+        for kind, area in [(ParkingKind.GARAGE, main.garage), (ParkingKind.CARPORT, main.carport)]
+        if area
+    ]
+    parking += [
+        CoveredParking(kind=ParkingKind(one.kind), area=one.footprint or one.area)
+        for one in buildings.others
+        if one.kind in (BuildingKind.GARAGE, BuildingKind.CARPORT)
+    ]
+    # Nothing in the register is "not stated", because an owner can have forgotten to report it. The floors
+    # are left out, because agents count the attic and the basement too.
+    return fields.model_copy(update={"covered_parking": tuple(parking) or None})
 
 
 class ListingId(Frozen):
@@ -421,6 +528,11 @@ class Home(Frozen):
         if land and land.found and (plot_size := land.found.plot_size):
             fields = ListingFields(plot_size=plot_size)
             facts.append(RegisterFacts(register_name="Matriklen", looked_up=land.looked_up, fields=fields))
+        buildings = self.surroundings.buildings
+        if buildings and buildings.found:
+            is_own_building = self.home_type is not HomeType.APARTMENT
+            fields = _facts_of(buildings.found, is_own_building=is_own_building)
+            facts.append(RegisterFacts(register_name="BBR", looked_up=buildings.looked_up, fields=fields))
         return tuple(facts)
 
     def stated_by(self, read: Callable[[ListingFields], object]) -> Listing | None:
