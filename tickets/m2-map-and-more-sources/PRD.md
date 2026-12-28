@@ -63,6 +63,7 @@ flowchart LR
     t10 --> t11
     t12 --> t11
     t13 --> t11
+    t14["14 Vary the pause"]
 ```
 
-02 and 04 can run at the same time. After them, 03, 05 and 06 can.
+02 and 04 can run at the same time. After them, 03, 05 and 06 can. 14 came after acceptance, and can start at any time.
