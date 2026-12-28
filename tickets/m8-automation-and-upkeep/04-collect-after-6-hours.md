@@ -1,8 +1,8 @@
-# 15: Collect by itself after 6 hours
+# 04: Collect by itself after 6 hours
 
 **What to build:** While the tool runs, it keeps its homes fresh. It collects each region whose last complete run is more than 6 hours old, without a press of the button.
 
-**Blocked by:** nothing
+**Blocked by:** m6-03, because the open PRs of milestones 3 to 6 change the same code
 
 **Status:** ready-for-agent
 
