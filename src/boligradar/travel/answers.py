@@ -82,6 +82,7 @@ class Answers:
 def _read(answer: str) -> Nearest:
     stored = json.loads(answer)
     return {
-        PlaceKind(kind): place and NearPlace(place[0], place[1], place[2], place[3] and tuple(place[3]))
+        PlaceKind(kind): place and NearPlace(name, km, minutes, point and tuple(point), ferry)
         for kind, place in stored.items()
+        for name, km, minutes, point, ferry in [place or [None] * 5]
     }
