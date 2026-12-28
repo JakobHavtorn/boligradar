@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -13,42 +13,35 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.address_store import Addresses
-from boligradar.app.assess import Assessor
 from boligradar.app.auto_reader import AutoReader
 from boligradar.app.border_store import BorderStore
-from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.database import Database
 from boligradar.app.drawing_api import Postcodes, drawing_routes
+from boligradar.app.exchange_store import ExchangeStore, LookUp
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_store import HomeStore
+from boligradar.app.home_tools import HomeTools
 from boligradar.app.key_api import KeyCheck, key_routes
 from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
 from boligradar.app.model_api import model_routes
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.news import NewsDesk
-from boligradar.app.note_store import NoteStore
 from boligradar.app.place_api import place_routes
 from boligradar.app.question_api import question_routes
 from boligradar.app.question_desk import QuestionDesk
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_api import auto_reading_routes, fact_routes, reading_routes
 from boligradar.app.reading_desk import ReadingDesk
-from boligradar.app.reading_store import ReadingStore
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
 from boligradar.app.run_store import RunStore
 from boligradar.app.sale_api import sale_routes
-from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_api import search_routes
-from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.tool_server import command_for
-from boligradar.app.travel_desk import TravelDesk
 from boligradar.extraction.harness import Harness, ToolServer
 
 PAGE_FOLDER = Path(__file__).parent / "page"
@@ -101,14 +94,10 @@ def create_api(
     is_demo: bool = False,
 ) -> FastAPI:
     """`is_demo` gives the tools of the model the invented roads too."""
-    searches, homes = SearchStore(database), HomeStore(database)
-    ratings = RatingStore(database, settings.people)
-    travel = TravelDesk(roads)
-    choices = ChoiceStore(database)
-    assessor = Assessor(settings, ratings, homes, searches, travel, choices)
+    desk = HomeDesk.of(database, settings, roads)
+    searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
     news = NewsDesk(database, homes, assessor)
     model = ModelDesk(database, harness, settings.model)
-    readings = ReadingStore(database)
     reader = ReadingDesk(homes, readings, model)
     auto = AutoReader(
         homes,
@@ -121,13 +110,15 @@ def create_api(
         settings.model.readings_per_day,
     )
     collector.on_done = auto.wake
-    sales = SaleStore(database)
-    desk = HomeDesk(homes, ratings, NoteStore(database), sales, choices, readings, travel, assessor)
 
     def tools_for(home_id: int, search_id: int, is_private_open: bool) -> ToolServer:
         return command_for(
             database.folder, home_id, search_id, is_private_open=is_private_open, is_demo=is_demo
         )
+
+    def fingerprint(home_id: int, search_id: int, is_private_open: bool, look_ups: Iterable[LookUp]) -> str:
+        tools = HomeTools(desk, home_id, search_id, is_private_open=is_private_open)
+        return tools.fingerprint(look_ups)
 
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
@@ -149,10 +140,11 @@ def create_api(
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(searches, homes, settings, assessor, news, collector, travel))
-    api.include_router(home_routes(database, searches, desk, news, reader, settings.people))
-    api.include_router(question_routes(searches, homes, QuestionDesk(model, tools_for)))
-    api.include_router(sale_routes(homes, sales))
+    api.include_router(search_routes(searches, homes, settings, assessor, news, collector, desk.travel))
+    api.include_router(home_routes(database, desk, news, reader, settings.people))
+    questions = QuestionDesk(ExchangeStore(database), model, tools_for, fingerprint)
+    api.include_router(question_routes(searches, homes, questions))
+    api.include_router(sale_routes(homes, desk.sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
     api.include_router(drawing_routes(services.postcodes, homes, collector))

@@ -100,7 +100,13 @@ function Sections({ search, house, fields, onOpen }: SectionsProps) {
       <Head house={house} fields={fields} />
       <div className="columns">
         <div>
-          <AskSection key={`ask ${house.id}`} search={search.id} house={house} notes={notes} />
+          <AskSection
+            key={`ask ${house.id}`}
+            search={search.id}
+            house={house}
+            fields={fields}
+            notes={notes}
+          />
           <CostSection home={house} fields={fields} />
           <ComparisonSection house={house} fields={fields} onOpen={onOpen} />
           <ReadingSection house={house} fields={fields} />

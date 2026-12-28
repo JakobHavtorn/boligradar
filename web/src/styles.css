@@ -1674,3 +1674,11 @@ mark {
 .doubt {
   color: var(--brick);
 }
+
+.answer {
+  margin-bottom: 12px;
+}
+
+[aria-labelledby="ask"] > .link {
+  justify-self: start;
+}

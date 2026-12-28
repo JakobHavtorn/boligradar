@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
+import type { Field } from "./api";
 import type { AnswerPart, Exchange } from "./ask";
 import { AskSection } from "./AskSection";
 import type { NoteBook } from "./noteBook";
@@ -12,6 +13,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
+const FIELDS = new Map([
+  [
+    "roof_year",
+    { key: "roof_year", label: "Roof replaced", kind: "number", unit: "year" } as unknown as Field,
+  ],
+]);
+
 const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   text: "",
   quote: null,
@@ -19,6 +27,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   tool: "costs",
   doubts: [],
   numbers: [],
+  fact: null,
   ...changes,
 });
 
@@ -32,13 +41,14 @@ const exchange = (changes: Partial<Exchange>): Exchange => ({
   parts: [],
   question_for_agent: null,
   model: "large",
+  is_old: false,
   ...changes,
 });
 
-function show(answer: Exchange | null, isOn = true) {
-  const { model, asking } = fakeApi([search()]);
+function show(answers: Exchange[], isOn = true) {
+  const { model, asking, corrections } = fakeApi([search()]);
   model.is_on = isOn;
-  asking.exchange = answer;
+  asking.exchanges = answers;
   const addQuestion = vi.fn();
   const notes: NoteBook = {
     notes: { text: "", questions: [] },
@@ -48,14 +58,14 @@ function show(answer: Exchange | null, isOn = true) {
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AskSection search={1} house={house(row(1))} notes={notes} />
+      <AskSection search={1} house={house(row(1))} fields={FIELDS} notes={notes} />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup(), asking, addQuestion };
+  return { user: userEvent.setup(), asking, corrections, addQuestion };
 }
 
 it("asks by keyboard, with the budget only while the switch is on", async () => {
-  const { user, asking } = show(null);
+  const { user, asking } = show([]);
   await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Why?{Enter}");
   await user.click(screen.getByRole("checkbox", { name: /may see your budget/ }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Why not?{Enter}");
@@ -66,7 +76,7 @@ it("asks by keyboard, with the budget only while the switch is on", async () => 
 });
 
 it("shows each part with what it rests on, and with what is in doubt", async () => {
-  show(
+  show([
     exchange({
       parts: [
         part({
@@ -83,7 +93,7 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
         }),
       ],
     }),
-  );
+  ]);
   expect((await screen.findByText("Taget er fra 2015")).tagName).toBe("Q");
   expect(screen.getByText(/does not know this number: 700/)).toBeTruthy();
   expect(screen.getByText(/does not say where this is from/)).toBeTruthy();
@@ -95,7 +105,7 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
 });
 
 it("says what the model looks at, and can stop it", async () => {
-  const { user } = show(exchange({ state: "answering", looked_up: ["costs", "home"] }));
+  const { user } = show([exchange({ state: "answering", looked_up: ["costs", "home"] })]);
   expect(await screen.findByText(/looks at: the costs, all fields/)).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ask" }).disabled).toBe(true);
   await user.click(screen.getByRole("button", { name: "Stop" }));
@@ -103,13 +113,35 @@ it("says what the model looks at, and can stop it", async () => {
 });
 
 it("adds a question that nobody can answer to the list for the agent", async () => {
-  const { user, addQuestion } = show(exchange({ question_for_agent: "Hvor gammelt er taget?" }));
+  const { user, addQuestion } = show([exchange({ question_for_agent: "Hvor gammelt er taget?" })]);
   await user.click(await screen.findByRole("button", { name: "Add to your questions" }));
   expect(addQuestion).toHaveBeenCalledWith("Hvor gammelt er taget?");
 });
 
 it("asks nothing while the model is off", async () => {
-  show(null, false);
+  show([], false);
   expect(await screen.findByText(/The model is off/)).toBeTruthy();
   expect(screen.getByRole<HTMLInputElement>("textbox").disabled).toBe(true);
+});
+
+it("keeps the conversation, says what is old, and forgets it", async () => {
+  const first = exchange({ question: "The first?", at: "2026-12-01T10:00:00Z", is_old: true });
+  const { user } = show([first, exchange({ question: "The second?" })]);
+  await user.click(await screen.findByText("Earlier questions (1)"));
+  expect(screen.getByText(/The data has changed since/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Delete this conversation" }));
+  await waitFor(() => {
+    expect(screen.queryByText("The second?")).toBeNull();
+  });
+});
+
+it("saves a fact that a quote proves", async () => {
+  const proven = part({
+    text: "From 2015.",
+    quote: "Taget er fra 2015",
+    fact: { key: "roof_year", value: 2015 },
+  });
+  const { user, corrections } = show([exchange({ parts: [proven] })]);
+  await user.click(await screen.findByRole("button", { name: "Save as Roof replaced: 2015" }));
+  expect(corrections).toEqual([["roof_year", { value: 2015 }]]);
 });

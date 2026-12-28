@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from boligradar.app.assess import Assessor
 from boligradar.app.choice_store import ChoiceStore
+from boligradar.app.database import Database
 from boligradar.app.history import Change
 from boligradar.app.home_store import HomeStore
 from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
@@ -15,7 +16,10 @@ from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import Progress, State
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
+from boligradar.app.road_store import Roads
 from boligradar.app.sale_store import SaleStore
+from boligradar.app.search_store import SearchStore
+from boligradar.app.settings import Settings
 from boligradar.app.travel_desk import TravelDesk
 from boligradar.app.travel_view import TravelView
 from boligradar.model import Home
@@ -27,6 +31,7 @@ _IDLE = Progress(State.IDLE, None)
 @dataclass(frozen=True)
 class HomeDesk:
     homes: HomeStore
+    searches: SearchStore
     ratings: RatingStore
     notes: NoteStore
     sales: SaleStore
@@ -34,6 +39,23 @@ class HomeDesk:
     readings: ReadingStore
     travel: TravelDesk
     assessor: Assessor
+
+    @classmethod
+    def of(cls, database: Database, settings: Settings, roads: Roads) -> HomeDesk:
+        homes, searches = HomeStore(database), SearchStore(database)
+        ratings, choices = RatingStore(database, settings.people), ChoiceStore(database)
+        travel = TravelDesk(roads)
+        return cls(
+            homes,
+            searches,
+            ratings,
+            NoteStore(database),
+            SaleStore(database),
+            choices,
+            ReadingStore(database),
+            travel,
+            Assessor(settings, ratings, homes, searches, travel, choices),
+        )
 
     def view(
         self,

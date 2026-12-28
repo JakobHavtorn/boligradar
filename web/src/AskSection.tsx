@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import type { House } from "./api";
-import { LOOKED_UP, useQuestion, type AnswerPart, type Exchange } from "./ask";
-import { sourceName } from "./format";
+import { useCorrection, type Field, type House, type Value } from "./api";
+import { LOOKED_UP, useConversation, type AnswerPart, type Exchange } from "./ask";
+import { formatDate, formatValue, sourceName } from "./format";
 import { useModel } from "./model";
 import type { NoteBook } from "./noteBook";
 
@@ -11,20 +11,42 @@ const PRIVACY = "boligradar:ask-without-private";
 interface Props {
   search: number;
   house: House;
+  fields: Map<string, Field>;
   notes: NoteBook;
 }
 
 /** Asks the model about this home. Each part of the answer shows what it rests on. */
-export function AskSection({ search, house, notes }: Props) {
+export function AskSection({ search, house, fields, notes }: Props) {
   const { data: model } = useModel();
-  const { exchange, ask, stop } = useQuestion(search, house.id);
+  const { exchanges, ask, stop, forget } = useConversation(search, house.id);
   const [text, setText] = useState("");
   const [isPrivateOpen, setIsPrivateOpen] = useState(() => localStorage.getItem(PRIVACY) === null);
   if (!model) return null;
-  const isAnswering = exchange?.state === "answering";
+  const last = exchanges.at(-1);
+  const earlier = exchanges.slice(0, -1);
+  const isAnswering = last?.state === "answering";
+  const answer = (exchange: Exchange) => (
+    <Answer
+      key={exchange.at}
+      exchange={exchange}
+      house={house}
+      fields={fields}
+      notes={notes}
+      onStop={() => {
+        stop.mutate();
+      }}
+    />
+  );
   return (
     <section aria-labelledby="ask">
       <h2 id="ask">Ask about this home</h2>
+      {earlier.length > 0 && (
+        <details>
+          <summary>Earlier questions ({earlier.length})</summary>
+          {earlier.map(answer)}
+        </details>
+      )}
+      {last && answer(last)}
       <form
         className="new-question"
         onSubmit={(event) => {
@@ -69,20 +91,21 @@ export function AskSection({ search, house, notes }: Props) {
         <small>The model is off. Switch it on under Model, at the top.</small>
       )}
       {ask.error && <p role="alert">{ask.error.message}</p>}
-      {exchange && (
-        <Answer
-          exchange={exchange}
-          notes={notes}
-          onStop={() => {
-            stop.mutate();
-          }}
-        />
-      )}
       {model.is_on && model.account && (
         <small>
           Your question and the data that it needs go to {model.account.provider}. The model can be wrong.
           Boligradar checks each quote and each number.
         </small>
+      )}
+      {last && (
+        <button
+          className="link"
+          onClick={() => {
+            forget.mutate();
+          }}
+        >
+          Delete this conversation
+        </button>
       )}
     </section>
   );
@@ -90,11 +113,13 @@ export function AskSection({ search, house, notes }: Props) {
 
 interface AnswerProps {
   exchange: Exchange;
+  house: House;
+  fields: Map<string, Field>;
   notes: NoteBook;
   onStop: () => void;
 }
 
-function Answer({ exchange, notes, onStop }: AnswerProps) {
+function Answer({ exchange, house, fields, notes, onStop }: AnswerProps) {
   const { question, state, parts, looked_up: lookedUp, problem, question_for_agent: forAgent } = exchange;
   const names = lookedUp.map((tool) => LOOKED_UP[tool]?.name ?? tool);
   const isListed = notes.notes.questions.some((one) => one.text === forAgent);
@@ -103,9 +128,14 @@ function Answer({ exchange, notes, onStop }: AnswerProps) {
       <h3>{question}</h3>
       <div aria-live="polite">
         {parts.map((part, index) => (
-          <PartOfAnswer key={index} part={part} />
+          <PartOfAnswer key={index} part={part} house={house} fields={fields} />
         ))}
       </div>
+      {exchange.is_old && (
+        <small className="doubt">
+          Answered on {formatDate(exchange.at)}. The data has changed since, so ask again.
+        </small>
+      )}
       {state === "answering" && (
         <p className="row" role="status">
           {names.length > 0 ? `The model looks at: ${names.join(", ").toLowerCase()}.` : "The model thinks."}
@@ -136,9 +166,16 @@ function Answer({ exchange, notes, onStop }: AnswerProps) {
   );
 }
 
+interface PartProps {
+  part: AnswerPart;
+  house: House;
+  fields: Map<string, Field>;
+}
+
 /** The text stays plain text. Only this code makes links, and only to parts of this page. */
-function PartOfAnswer({ part }: { part: AnswerPart }) {
-  const { text, quote, source, tool, doubts, numbers } = part;
+function PartOfAnswer({ part, house, fields }: PartProps) {
+  const { text, quote, source, tool, doubts, numbers, fact } = part;
+  const field = fact ? fields.get(fact.key) : undefined;
   const basis = tool ? LOOKED_UP[tool] : undefined;
   return (
     <div className="part">
@@ -158,6 +195,7 @@ function PartOfAnswer({ part }: { part: AnswerPart }) {
           )}
         </small>
       )}
+      {fact && field && <SaveFact house={house} field={field} value={fact.value} />}
       {doubts.includes("unknown_number") && (
         <small className="doubt">Boligradar does not know this number: {numbers.join(", ")}</small>
       )}
@@ -168,5 +206,24 @@ function PartOfAnswer({ part }: { part: AnswerPart }) {
         <small className="doubt">The model does not say where this is from</small>
       )}
     </div>
+  );
+}
+
+/** Saves what the quote proves as the user's own word about the home, if that is new. */
+function SaveFact({ house, field, value }: { house: House; field: Field; value: Value }) {
+  const { mutate, error } = useCorrection(house.id);
+  const shown = `${field.label}: ${formatValue(field, value)}`;
+  if (house.values[field.key] === value) return <small>{shown} is in the values of this home.</small>;
+  return (
+    <p>
+      <button
+        onClick={() => {
+          mutate({ fact: field.key, value });
+        }}
+      >
+        Save as {shown}
+      </button>
+      {error && <small role="alert">{error.message}</small>}
+    </p>
   );
 }
