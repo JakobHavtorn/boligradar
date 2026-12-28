@@ -7,6 +7,7 @@ import threading
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
+from itertools import accumulate
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
@@ -24,6 +25,8 @@ _NO_ROUTE = {  # https://valhalla.github.io/valhalla/api/turn-by-turn/api-refere
     171,  # no road near the place
     442,  # no path
 }
+
+ANY_BIKE = 18.0  # The speed of a bike changes nothing for a car or a walk.
 
 
 class Mode(StrEnum):
@@ -49,6 +52,10 @@ class Router(Protocol):
         """
         ...
 
+    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
+        """The points of a leg, to draw it on a map. Empty when there is no route."""
+        ...
+
 
 class ValhallaRouter:
     """Asks for one route at a time.
@@ -71,26 +78,55 @@ class ValhallaRouter:
         self._own.planner = Actor(self._config)
 
     def legs(self, pairs: Iterable[tuple[Point, Point]], mode: Mode, bike_speed: float) -> list[Leg | None]:
-        questions = [
-            {
-                "locations": [_location(start), _location(end)],
-                "costing": _COSTING[mode],
-                "costing_options": {"bicycle": {"bicycle_type": "City", "cycling_speed": bike_speed}},
-                "directions_type": "none",
-                "units": "kilometers",
-            }
-            for start, end in pairs
-        ]
+        questions = [_question(start, end, mode, bike_speed) for start, end in pairs]
         return list(self._threads.map(self._leg, questions))
 
+    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
+        trip = self._threads.submit(self._route, _question(start, end, mode, bike_speed)).result()
+        return [point for leg in trip["legs"] for point in read_line(leg["shape"])] if trip else []
+
     def _leg(self, question: dict[str, Any]) -> Leg | None:
+        trip = self._route(question)
+        if trip is None:
+            return None
+        found = trip["summary"]
+        return Leg(found["time"] / 60, found["length"], found["has_ferry"])
+
+    def _route(self, question: dict[str, Any]) -> dict[str, Any] | None:
         try:
-            found = self._own.planner.route(question)["trip"]["summary"]
+            trip: dict[str, Any] = self._own.planner.route(question)["trip"]
         except ValhallaError as error:
             if error.code in _NO_ROUTE:
                 return None
             raise
-        return Leg(found["time"] / 60, found["length"], found["has_ferry"])
+        return trip
+
+
+def _question(start: Point, end: Point, mode: Mode, bike_speed: float) -> dict[str, Any]:
+    return {
+        "locations": [_location(start), _location(end)],
+        "costing": _COSTING[mode],
+        "costing_options": {"bicycle": {"bicycle_type": "City", "cycling_speed": bike_speed}},
+        "directions_type": "none",
+        "units": "kilometers",
+    }
+
+
+def read_line(text: str) -> list[Point]:
+    """The points in a line of Valhalla: https://valhalla.github.io/valhalla/decoding/
+
+    Each number is the difference to the last one, in parts of five bits. The lowest part comes first.
+    """
+    numbers, number, shift = [], 0, 0
+    for letter in text:
+        part = ord(letter) - 63
+        number |= (part & 31) << shift
+        shift += 5
+        if part < 32:  # the last part
+            numbers.append(~(number >> 1) if number & 1 else number >> 1)
+            number = shift = 0
+    points = zip(accumulate(numbers[::2]), accumulate(numbers[1::2]), strict=True)
+    return [(round(east / 1e6, 6), round(north / 1e6, 6)) for north, east in points]
 
 
 def _location(point: Point) -> dict[str, float]:

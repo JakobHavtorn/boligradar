@@ -558,3 +558,7 @@ class InventedRouter:
         speed = {Mode.BIKE: bike_speed, Mode.CAR: 40.0, Mode.WALK: 5.0}[mode]
         lengths = [distance_km(start, end) * 4 / 3 for start, end in pairs]
         return [Leg(minutes=km / speed * 60, km=km) for km in lengths]
+
+    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
+        """Around one corner, as in a town with straight streets."""
+        return [start, (end[0], start[1]), end]

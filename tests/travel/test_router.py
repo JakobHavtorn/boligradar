@@ -1,10 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
 
 import pytest
 from tests.travel.invented_roads import EAST, HARBOUR, ISLAND, NORTH, SEA, WEST
 
 from boligradar.travel.distance import distance_km
-from boligradar.travel.router import Mode, ValhallaRouter
+from boligradar.travel.router import Mode, ValhallaRouter, read_line
 
 BIKE = 18
 
@@ -53,3 +54,17 @@ def test_several_threads_can_ask_at_the_same_time(router):
 
     with ThreadPoolExecutor(8) as pool:
         assert len({str(answer) for answer in pool.map(ask, range(40))}) == 1
+
+
+def test_a_line_goes_along_the_route(router):
+    line = router.line(WEST, NORTH, Mode.BIKE, BIKE)
+    [leg] = router.legs([(WEST, NORTH)], Mode.BIKE, BIKE)
+    assert distance_km(line[0], WEST) < 0.05
+    assert distance_km(line[-1], NORTH) < 0.05
+    assert sum(distance_km(start, end) for start, end in pairwise(line)) == pytest.approx(leg.km, abs=0.05)
+    assert router.line(WEST, ISLAND, Mode.WALK, BIKE) == []
+
+
+def test_a_line_as_text():
+    """The example from the documentation of the format, with 6 decimals instead of 5."""
+    assert read_line("_p~iF~ps|U_ulLnnqC_mqNvxq`@") == [(-12.02, 3.85), (-12.095, 4.07), (-12.6453, 4.3252)]

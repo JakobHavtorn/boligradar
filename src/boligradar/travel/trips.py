@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections import ChainMap
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from functools import cache
 from typing import NamedTuple
 
 from boligradar.model import HOME, Point, StopPlace, Travel, TravelMode, Trip
 from boligradar.travel.distance import distance_km
 from boligradar.travel.nearest import Nearest
 from boligradar.travel.places import Place, Places
-from boligradar.travel.router import Leg, Mode
+from boligradar.travel.router import ANY_BIKE, Leg, Mode, Router
 
-ALONE = 20  # The places that we compare for one that is on the way.
-TOGETHER = 8  # For each of two that depend on each other, because every pair counts.
+_NEAR = 20  # The places that we look at for one that is on the way, by their detour in a straight line.
+_PAIRS = 40  # When two such places depend on each other: the pairs that we calculate routes for.
 _MODES = {TravelMode.BIKE: Mode.BIKE, TravelMode.CAR: Mode.CAR, TravelMode.WALK: Mode.WALK}
 
 
@@ -80,22 +82,30 @@ class _Missing(Exception):
 
 
 type Known = Mapping[Question, Leg | None]
-type _Choice = dict[str, Place]
+type Choice = dict[str, Place]  # the automatic places, by name
 
 
 class Planner:
     """Plans the trips from one home. It needs the nearest places, and then the legs that are `missing`."""
 
-    def __init__(self, travel: Travel, home: Point, near: Nearest, places: Places) -> None:
+    def __init__(
+        self, travel: Travel, home: Point, near: Nearest, places: Places, choice: Choice | None = None
+    ) -> None:
+        """`choice` has the automatic places that the user chose for this home."""
+        self._places = places
         self._travel = travel
         self._points = {HOME: home}
-        self._closest: _Choice = {}
+        self._settled: Choice = {}
         used = {stop for trip in travel.trips for stop in trip.stops}
         on_the_way = []
         for place in travel.places:
             if place.name not in used:
                 continue
-            if place.point:
+            own = choice.get(place.name) if choice else None
+            if own and own.kind is place.kind:
+                self._settled[place.name] = own
+                self._points[place.name] = own.point
+            elif place.point:
                 self._points[place.name] = place.point
             elif place.on_the_way:
                 on_the_way.append(place)
@@ -103,27 +113,43 @@ class Planner:
                 found = near[place.kind]
                 if found is None or found.point is None:
                     raise NoPlace(f"we found no way to {place.name}")
-                self._closest[place.name] = Place(place.kind, found.name, found.point)
+                self._settled[place.name] = Place(place.kind, found.name, found.point)
                 self._points[place.name] = found.point
         self._groups = [
-            (trips, list(self._choices(names, trips, on_the_way, places)))
+            (trips, (self._choices(trips, [place for place in on_the_way if place.name in names])))
             for names, trips in _together([place.name for place in on_the_way], travel.trips)
         ]
 
-    def _choices(
-        self, names: Sequence[str], trips: Sequence[Trip], on_the_way: Sequence[StopPlace], places: Places
-    ) -> Iterator[_Choice]:
-        """Every combination of the automatic places in `names` that is worth a calculation."""
-        most = ALONE if len(names) == 1 else TOGETHER
+    def _choices(self, trips: Sequence[Trip], on_the_way: Sequence[StopPlace]) -> list[Choice]:
+        """Every combination of the automatic places that is worth a calculation."""
         lists = []
         for place in on_the_way:
-            if place.name in names:
-                assert place.kind is not None
-                found = places.on_the_way(place.kind, self._neighbours(place.name, trips), most)
-                if not found:
-                    raise NoPlace(f"we found no way to {place.name}")
-                lists.append([(place.name, one) for one in found])
-        return (dict(choice) for choice in itertools.product(*lists))
+            found = self.candidates(place, _NEAR, trips)
+            if not found:
+                raise NoPlace(f"we found no way to {place.name}")
+            lists.append([(place.name, one) for one in found])
+        choices = [dict(choice) for choice in itertools.product(*lists)]
+        if len(on_the_way) < 2:
+            return choices
+        straight = cache(distance_km)  # The pairs share most of their legs.
+        return sorted(choices, key=lambda choice: self._straight(trips, choice, straight))[:_PAIRS]
+
+    def _straight(
+        self, trips: Sequence[Trip], choice: Choice, distance: Callable[[Point, Point], float]
+    ) -> float:
+        """The kilometres of a week in straight lines, for all people together."""
+        return sum(
+            float(trip.times_per_week)
+            * len(trip.people)
+            * sum(distance(start, end) for start, end in itertools.pairwise(self._stops(trip, choice)))
+            for trip in trips
+        )
+
+    def candidates(self, place: StopPlace, most: int, trips: Sequence[Trip] | None = None) -> list[Place]:
+        """The places on the way with the shortest detours in a straight line."""
+        assert place.kind is not None
+        used = self._travel.trips if trips is None else trips
+        return self._places.on_the_way(place.kind, self._neighbours(place.name, used), most)
 
     def _neighbours(self, name: str, trips: Sequence[Trip]) -> list[tuple[Point, Point | None, float]]:
         """The stops before and after an automatic place in each trip, and how often people go there.
@@ -158,7 +184,7 @@ class Planner:
     def week(self, known: Known) -> Week:
         """The week with the automatic places that give the lowest weekly time."""
         journeys: dict[str, Journey] = {}
-        chosen = dict(self._closest)
+        chosen = dict(self._settled)
         for trips, choices in self._groups:
             options = [([self._journey(trip, choice, known) for trip in trips], choice) for choice in choices]
             best, choice = min(options, key=lambda option: _time(option[0]))
@@ -166,7 +192,7 @@ class Planner:
             chosen |= choice
         return Week([journeys[trip.name] for trip in self._travel.trips], chosen)
 
-    def _journey(self, trip: Trip, choice: _Choice, known: Known) -> Journey:
+    def _journey(self, trip: Trip, choice: Choice, known: Known) -> Journey:
         stops = self._stops(trip, choice)
         return Journey(trip, stops, self._way(trip, stops, known))
 
@@ -198,7 +224,7 @@ class Planner:
             any(leg.ferry for leg in legs),
         )
 
-    def _stops(self, trip: Trip, choice: _Choice) -> list[Point]:
+    def _stops(self, trip: Trip, choice: Choice) -> list[Point]:
         return [choice[stop].point if stop in choice else self._points[stop] for stop in trip.stops]
 
 
@@ -220,3 +246,18 @@ def _together(names: Iterable[str], trips: Sequence[Trip]) -> list[tuple[list[st
 
 def _time(journeys: Iterable[Journey]) -> float:
     return sum(journey.weekly if journey.way else math.inf for journey in journeys)
+
+
+def legs_for(planners: Sequence[Planner], known: Known, router: Router) -> dict[Question, Leg | None]:
+    """Calculate the legs that these need and that are not known."""
+    found: dict[Question, Leg | None] = {}
+    everything = ChainMap(found, dict(known))
+    # An answer can lead to a new question, such as the car when the way by bike is too long.
+    while questions := set().union(*(planner.missing(everything) for planner in planners)):
+        by_way: dict[tuple[Mode, float], list[Question]] = {}
+        for question in questions:
+            by_way.setdefault((question.mode, question.bike_speed), []).append(question)
+        for (mode, speed), same in by_way.items():
+            legs = router.legs([(one.start, one.end) for one in same], mode, speed or ANY_BIKE)
+            found |= zip(same, legs, strict=True)
+    return found

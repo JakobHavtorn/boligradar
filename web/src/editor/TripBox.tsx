@@ -1,6 +1,6 @@
 import type { Travel, TravelMode, Trip } from "../api";
 import { isNameFree } from "../names";
-import { canLeaveOut, HOME, MODE_NAMES, stopsFor } from "../travel";
+import { canLeaveOut, HOME, MODE_NAMES, nameOfStop, stopsFor } from "../travel";
 import { AddMenu } from "./AddMenu";
 import { NumberField } from "./NumberField";
 import { RemoveButton } from "./RemoveButton";
@@ -18,8 +18,6 @@ interface Props {
 
 const MOST_STOPS = 8;
 
-const nameOf = (stop: string) => (stop === HOME ? "The home" : stop);
-
 /** One trip: its stops in order, who goes, how often, and how. */
 export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRemove }: Props) {
   const { stops } = trip;
@@ -28,7 +26,7 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
   const options = (names: string[]) =>
     names.map((name) => (
       <option key={name} value={name}>
-        {nameOf(name)}
+        {name === HOME ? "The home" : name}
       </option>
     ));
   return (
@@ -59,7 +57,7 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
               </select>
               {canLeaveOut(stops, index) && (
                 <RemoveButton
-                  label={`Remove stop ${index + 1}, ${nameOf(stop)}`}
+                  label={`Remove stop ${index + 1}, ${nameOfStop(stop)}`}
                   onRemove={() => {
                     onChange({ ...trip, stops: stops.toSpliced(index, 1) });
                   }}

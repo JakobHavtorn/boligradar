@@ -1225,9 +1225,31 @@ tbody tr.group-row:hover {
   border-inline-start: 1px solid var(--line);
 }
 
+.chosen-place {
+  display: grid;
+  gap: 4px;
+  margin-block: 10px 14px;
+}
+
+.chosen-place p > small {
+  display: block;
+}
+
+.chosen-place ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .home-map {
   display: grid;
   gap: 4px;
+}
+
+.home-map > button {
+  justify-self: start;
 }
 
 .home-map .map-canvas {

@@ -12,6 +12,7 @@ from boligradar.app.assess import Costs
 from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
 from boligradar.app.surroundings_view import SurroundingsView
+from boligradar.app.travel_view import TravelView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
@@ -424,6 +425,7 @@ class HouseView(HomeView):
     address: AddressView
     surroundings: SurroundingsView
     near: list[NearPlaceView]
+    travel: TravelView | None  # None without trips, or when we do not know them yet
     is_calculating: bool  # Some distances follow. So ask again.
     # The value that counts, then values that differ: of other listings for price and living area, and of the
     # registers for every field. Calculated fields are not in it.
@@ -448,6 +450,7 @@ class HouseView(HomeView):
         news: Sequence[Change],
         related: list[RelatedView],
         near: list[NearPlaceView],
+        travel: TravelView | None,
         *,
         is_calculating: bool,
     ) -> HouseView:
@@ -469,6 +472,7 @@ class HouseView(HomeView):
             address=AddressView.of(home),
             surroundings=SurroundingsView.of(home),
             near=near,
+            travel=travel,
             is_calculating=is_calculating,
             stated=_stated(subject, snapshots),
             neighbours=_neighbours(subject),
