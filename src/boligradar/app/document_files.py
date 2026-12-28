@@ -10,12 +10,14 @@ from pathlib import Path
 from typing import Any
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 
 from boligradar.extraction.documents import Page
 from boligradar.extraction.harness import Picture
 
 DOCUMENTS_FOLDER = "documents"
 PDF = "application/pdf"
+_MOST_OF_PAGE = 0.6
 _LONGEST_SIDE = 1_400  # pixels of a picture of a page, so that small letters stay readable
 # The library must not run in two threads at once, not even for two files.
 _LOCK = threading.Lock()
@@ -46,7 +48,11 @@ class DocumentFiles:
     def pages(self, document_id: int) -> list[Page]:
         """The text of each page. Raises NotReadable."""
         with _opened(self.path(document_id)) as document:
-            return [Page(at + 1, _text(document[at])) for at in range(len(document))]
+            found = []
+            for at in range(len(document)):
+                page = document[at]
+                found.append(Page(at + 1, _text(page), _is_scan(page)))
+            return found
 
     def draw(self, document_id: int, page: int) -> Picture:
         """A picture of a page, from 1. Raises NotReadable."""
@@ -81,6 +87,16 @@ def _opened(source: Path | bytes) -> Iterator[Any]:
             raise NotReadable("A page of this PDF file is broken.") from error
         finally:
             document.close()
+
+
+def _is_scan(page: Any) -> bool:
+    """Whether pictures cover most of the page."""
+    width, height = page.get_size()
+    covered = 0.0
+    for one in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE]):
+        left, bottom, right, top = one.get_bounds()
+        covered += max(0.0, right - left) * max(0.0, top - bottom)
+    return bool(covered > _MOST_OF_PAGE * width * height)
 
 
 def _text(page: Any) -> str:

@@ -1,6 +1,8 @@
+import io
 import threading
 
 import pytest
+from PIL import Image
 from tests.app.fake_harness import FakeHarness
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 from tests.app.pdf import pdf
@@ -123,6 +125,14 @@ def test_a_home_with_two_listings_has_each_document_once(setup, run):
     assert len(setup.home.listings) == 2
     setup.add()
     assert len(setup.home.documents) == 1
+
+
+def test_a_picture_of_a_whole_page_is_a_scan(tmp_path):
+    files, scan = DocumentFiles(tmp_path), io.BytesIO()
+    Image.new("RGB", (595, 842), "white").save(scan, "PDF")
+    files.save(1, scan.getvalue())
+    files.save(2, REPORT)
+    assert [page.is_scan for number in (1, 2) for page in files.pages(number)] == [True, False, False]
 
 
 def test_only_pdf_files_are_kept(setup):

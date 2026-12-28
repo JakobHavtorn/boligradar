@@ -47,13 +47,18 @@ def _fold(text: str) -> tuple[str, list[int]]:
 
 def find_quote(quote: str, source: str) -> str | None:
     """The passage of the source that the quote repeats, exactly as it is written there."""
+    return next((source[start:end] for start, end in find_places(quote, source)), None)
+
+
+def find_places(quote: str, source: str) -> list[tuple[int, int]]:
+    """Where in the source the quote stands: the start and the end of each passage."""
     needle = normalise(tidy(quote))
     if not needle:
-        return None
+        return []
     text, places = _fold(source)
     # Whole words only, so "2 biler" does not match inside "12 biler".
-    found = re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", text)
-    return source[places[found.start()] : places[found.end() - 1] + 1] if found else None
+    found = re.finditer(rf"(?<!\w){re.escape(needle)}(?!\w)", text)
+    return [(places[one.start()], places[one.end() - 1] + 1) for one in found]
 
 
 def closest_passages(quote: str, source: str, most: int = 3) -> list[Passage]:

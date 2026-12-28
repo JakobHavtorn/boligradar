@@ -342,6 +342,7 @@ def _document(view: DocumentView) -> Json:
             for one in view.reading.findings
         ],
         "pages_that_are_not_read": [page for some in view.reading.unread for page in some.pages],
+        "pages_with_a_remark_that_we_could_not_prove": view.reading.unproven,
     }
 
 
