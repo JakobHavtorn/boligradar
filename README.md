@@ -6,7 +6,7 @@ Status: milestone 1 is in progress.
 
 ## Start
 
-You need [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
+You need [uv](https://docs.astral.sh/uv/) and Node 24 or newer. Boligradar works on Linux, and on macOS 15 or later with an Apple processor. The route planner is a ready program only for those.
 
 ```bash
 npm --prefix web ci && npm --prefix web run build

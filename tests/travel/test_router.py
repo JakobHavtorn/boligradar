@@ -1,0 +1,55 @@
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from tests.travel.invented_roads import EAST, HARBOUR, ISLAND, NORTH, SEA, WEST
+
+from boligradar.travel.distance import distance_km
+from boligradar.travel.router import Mode, ValhallaRouter
+
+BIKE = 18
+
+
+@pytest.fixture(scope="module")
+def router(network):
+    return ValhallaRouter(network.tiles)
+
+
+def test_a_route_follows_the_roads(router):
+    [leg] = router.legs([(WEST, NORTH)], Mode.BIKE, BIKE)
+    assert leg.km == pytest.approx(3.0, abs=0.05)
+    assert distance_km(WEST, NORTH) < 2.3
+    assert 8 < leg.minutes < 14
+    assert not leg.ferry
+
+
+def test_each_mode_has_its_own_pace(router):
+    walk, bike, car = (
+        router.legs([(WEST, EAST)], mode, BIKE)[0].minutes for mode in (Mode.WALK, Mode.BIKE, Mode.CAR)
+    )
+    assert walk > bike > car
+    assert router.legs([(WEST, EAST)], Mode.BIKE, 12)[0].minutes > bike
+
+
+@pytest.mark.parametrize("mode", Mode)
+def test_a_pair_without_a_route_is_none_and_the_others_keep_theirs(router, mode):
+    legs = router.legs([(WEST, EAST), (WEST, ISLAND), (SEA, EAST), (EAST, NORTH)], mode, BIKE)
+    assert [leg is None for leg in legs] == [False, True, True, False]
+
+
+def test_a_route_with_a_ferry_says_so(router):
+    [leg] = router.legs([(ISLAND, HARBOUR)], Mode.CAR, BIKE)
+    assert leg.ferry
+
+
+def test_nothing_to_ask(router):
+    assert router.legs([], Mode.CAR, BIKE) == []
+
+
+def test_several_threads_can_ask_at_the_same_time(router):
+    """The same planner in two threads stops the whole program, and this test with it."""
+
+    def ask(_):
+        return router.legs([(WEST, NORTH), (NORTH, WEST)] * 5, Mode.BIKE, BIKE)
+
+    with ThreadPoolExecutor(8) as pool:
+        assert len({str(answer) for answer in pool.map(ask, range(40))}) == 1
