@@ -4,29 +4,22 @@
 
 **Blocked by:** nothing
 
-**Status:** ready-for-agent
+**Status:** done
 
 The register gives the link to the document (m3-05) and some numbers of the plan (ticket 07). A person must open the link and add the PDF file, because `robots.txt` of `dokument.plandata.dk` refuses all programs (ticket 09). The rules about roofs, fences, carports and all-year living stand only in the document.
 
-The rules for collecting in the spec hold here too. We do not work around `robots.txt`, a refusal or a bot check.
+## Answer
 
-Ways to look at:
+Get the document from the link in the register, slowly, one plan for one home. Ticket 20 builds it.
 
-- [ ] **Plandata itself:** what `robots.txt` and the terms say today, and whether an official service or download gives the documents. Is a file that the user asks for with a click a robot in their sense?
-- [ ] **Ask the authority:** whether Plan- og Landdistriktsstyrelsen permits a slow program that gets one plan for one home. This ticket has a draft of the question. Only the user sends it
-- [ ] **More data in the register:** which rules other layers and fields of Plandata have, so that the document is needed less often
-- [ ] **The municipality:** whether municipalities publish the same plans on their own sites, with which terms, and whether one method covers many of them
-- [ ] **Fewer steps by hand:** when no permitted way exists, the shortest path for a person, such as a watched folder or dropping the file on the page
+On 28 December 2026 the user reported that the authorities allow a slow program. This permission is the reason for an exception to "Rules for collecting", rule 2, for this one site. The words of the answer are not in this repository yet: ticket 20 asks for them.
 
-For each way:
+## What we found on 28 December 2026
 
-- [ ] What the terms and `robots.txt` say, with the link and the day we read them
-- [ ] How many plans it covers. We try it on at least 10 public plans from different municipalities, only where programs are permitted
-- [ ] How we know that the document is the plan in force for the home, and not a proposal or a cancelled plan
-- [ ] The work to build it, and what breaks when the site changes
+- **No service for documents:** the open map service has only the link, in `doklink`. The [REST API](https://www.plandata.dk/tredjeparter/vejledning-til-rest-api/indberetning-via-rest-api) is for municipalities that report plans, and needs their MitID Erhverv. The [download function](https://www.plandata.dk/teknisk-information/upload-og-download-af-planer/vejledning-til-downloadfunktionen) is for municipalities too, and its guide names only map data.
+- **Licence:** the [guide to the web services](https://www.plandata.dk/webservices) gives CC BY 4.0 for the layers. It does not say whether that covers the documents.
+- **The right document:** `doklink` stands on the same entry as the status and the dates of the plan, and the layer has adopted plans only. So the link tells which plan is in force. No search by name is needed.
+- **Text in the files:** municipalities must now add one PDF file with text that a program can read ([regulation 508 of 2025](https://www.retsinformation.dk/eli/lta/2025/508/pdf), § 3). Older plans can still be pictures only.
+- **More data in the register:** the layer of adopted plans also has fields that we do not read: least and greatest plot size (`minuds`, `maxuds`), whether division is prohibited (`udsbefor`), preservation (`bevarbest`, `abestem2`), signs and facades (`abestem1`) and special conditions (`sforhold`). We have not counted how many plans fill them in. It has no field for roofs, fences, parking or all-year living. Ticket 20 leaves these fields out.
 
-The result:
-
-- [ ] The answers and a recommendation stand in this ticket
-- [ ] A new ticket builds the chosen way, or this ticket says why none is good enough
-- [ ] A plan that the tool gets by itself does not go to a model by itself. Consent and the daily limit hold as before
+Not looked at, because the permission makes them unnecessary: the sites of the municipalities, and fewer steps by hand. We did not open any document, so the first real test is in ticket 20.
