@@ -80,7 +80,7 @@ def closest_passages(quote: str, source: str, most: int = 3) -> list[Passage]:
 
 
 _WORDS = {
-    1: "en|et|én|ét|one",
+    1: "én|ét|one",
     2: "to|two",
     3: "tre|three",
     4: "fire|four",
@@ -95,8 +95,15 @@ _WORDS = {
 }
 
 
-def holds_number(quote: str, number: int) -> bool:
-    """Whether the number stands in the quote, as digits or as a Danish or English word."""
+def holds_number(quote: str, number: int, thing: str = "") -> bool:
+    """Whether the number stands in the quote, as digits or as a Danish or English word.
+
+    "En" and "et" are articles too. So they count as 1 only before the `thing`, which is a pattern, with at
+    most one word between them.
+    """
     words = _WORDS.get(number)
-    pattern = rf"(?<![\d.,])0*{number}(?!\d|[.,]\d)" + (rf"|\b(?:{words})\b" if words else "")
+    # The 2 of "m²" is no number of its own.
+    pattern = rf"(?<![\w.,])0*{number}(?!\d|[.,]\d)" + (rf"|\b(?:{words})\b" if words else "")
+    if number == 1:
+        pattern += rf"|\be[nt] (?!af\b)(?:\w+ )?\w*(?:{thing})"
     return re.search(pattern, normalise(quote)) is not None

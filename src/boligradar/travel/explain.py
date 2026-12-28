@@ -6,6 +6,7 @@ import itertools
 from typing import NamedTuple
 
 from boligradar.model import Point, StopPlace, Travel, TravelMode
+from boligradar.travel.faults import left_out
 from boligradar.travel.nearest import Nearest
 from boligradar.travel.places import Place, Places
 from boligradar.travel.router import ANY_BIKE, Mode, Router
@@ -47,7 +48,10 @@ class Explainer:
         self._known = dict(known)
 
     def explain(self, choice: Choice) -> Explained:
-        """`choice` has what the user chose. Raises `NoPlace`."""
+        """`choice` has what the user chose. Raises `NoPlace`.
+
+        A fault in another mode or in an option leaves out only that part.
+        """
         week = self._week(self._travel, choice)
         return Explained(
             [ExplainedTrip(journey, self._other_way(journey, week.chosen)) for journey in week.journeys],
@@ -72,19 +76,23 @@ class Explainer:
             return None
         mode = TravelMode.CAR if journey.way.mode is Mode.BIKE else TravelMode.BIKE
         trip = journey.trip.model_copy(update={"mode": mode})
-        return self._week(self._travel.model_copy(update={"trips": (trip,)}), chosen).journeys[0].way
+        with left_out("the other mode of a trip"):
+            return self._week(self._travel.model_copy(update={"trips": (trip,)}), chosen).journeys[0].way
+        return None
 
     def _options(self, place: StopPlace, week: Week, choice: Choice) -> list[Option]:
         others = {name: one for name, one in choice.items() if name != place.name}
-        if place.on_the_way:
-            candidates = self._planner(self._travel, others).candidates(place, _LOOKED_AT)
-        else:
-            candidates = self._closest(place)[: _OTHERS + 1]
-        options = [
-            Option(one, self._difference(week, {**others, place.name: one}))
-            for one in candidates
-            if one != week.chosen[place.name]
-        ]
+        candidates: list[Place] = []
+        with left_out("the other places for a trip"):
+            if place.on_the_way:
+                candidates = self._planner(self._travel, others).candidates(place, _LOOKED_AT)
+            else:
+                candidates = self._closest(place)[: _OTHERS + 1]
+        options = []
+        for one in candidates:
+            if one != week.chosen[place.name]:
+                with left_out("another place for a trip"):
+                    options.append(Option(one, self._difference(week, {**others, place.name: one})))
         if place.on_the_way:
             options.sort(key=lambda option: (option.difference is None, option.difference or 0))
         return options[:_OTHERS]
