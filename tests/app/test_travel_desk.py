@@ -50,6 +50,24 @@ def test_without_a_network_nothing_waits():
     assert desk.progress is None
 
 
+def test_a_search_without_trips_needs_no_network(client, save, monkeypatch):
+    monkeypatch.setattr(InventedRoads, "network", lambda self: None)
+    save(1, fields=ListingFields(price=Decimal(3_000_000), **AARHUS))
+    save(2, fields=ListingFields(price=Decimal(5_000_000)))
+    search = {
+        "name": "Test",
+        "must": [{"field": "price", "op": "<=", "value": 4_000_000}],
+        "wishes": [{"field": "price", "ideal": 2_000_000, "worst": 4_000_000}],
+    }
+    client.post("/api/searches", json=search)
+    found = client.post("/api/evaluate?search_id=1", json=search).json()
+    [row] = found["rows"]
+    assert (row["street"], row["score"]["points"], found["calculates"]) == ("Prøvevej 1", 50, None)
+    assert row["reasons"]["shop_distance"] == NO_NETWORK
+    page = client.get(f"/api/searches/1/homes/{row['id']}").json()
+    assert (page["near"], page["travel"], page["is_calculating"]) == ([], None, False)
+
+
 def test_a_fault_is_not_tried_again_and_does_not_spoil_the_others():
     class Faulty(InventedRouter):
         def legs(self, pairs, *how):
