@@ -63,6 +63,21 @@ it("says that serious remarks are not checked, and who gets a report", () => {
   screen.getByText(/can name people/);
 });
 
+it("does not call a report checked when the model read none or only some of it", () => {
+  const unread = [{ reason: "no_text" as const, pages: [1, 2] }];
+  const reading = { at: report.added, model: "", has_pictures: false, findings: [], unread, unproven: [] };
+  show([{ pages: 2, reading }]);
+  expect(screen.getByText(/are not checked/).parentElement?.textContent).toContain("tilstandsrapport");
+  expect(screen.queryByText(/found no remark/)).toBeNull();
+  expect(screen.queryByText(/^Read on/)).toBeNull();
+});
+
+it("says that a report is partly checked while pages are missing", () => {
+  show([{}]);
+  expect(screen.getByText(/are partly checked/).parentElement?.textContent).toContain("tilstandsrapport");
+  expect(screen.getByText(/are not checked/).parentElement?.textContent).not.toContain("tilstandsrapport");
+});
+
 it("shows each remark with its grade, its quote and its page", () => {
   show([{}]);
   const [roof, cellar] = screen.getAllByRole("listitem");

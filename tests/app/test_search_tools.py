@@ -15,6 +15,7 @@ from boligradar.app.question_desk import QuestionDesk
 from boligradar.app.question_topics import Topics
 from boligradar.app.search_tools import HomeLimit, SearchTools
 from boligradar.app.settings import ModelSettings, Settings
+from boligradar.extraction.answering import Evidence, read_answer
 from boligradar.facts import own_fact
 
 SEARCH = {
@@ -89,6 +90,27 @@ def test_a_home_without_a_value_does_not_pass_and_the_answer_says_how_many_have_
 def test_a_strange_question_is_refused(desk, call):
     with pytest.raises(Refused):
         call(tools(desk))
+
+
+def test_no_tool_reaches_a_home_outside_the_search(desk, homes):
+    region = {"name": "Elsewhere", "postcodes": ["8700"]}
+    homes.put("/api/searches/1", json=SEARCH | {"regions": [region]}).raise_for_status()
+    for is_open in (True, False):
+        one = tools(desk, is_open)
+        assert ids(one.find_homes([], also_outside_the_limits_of_the_household=True)) == []
+        for call in (one.home, lambda number, one=one: one.listing_texts([number])):
+            with pytest.raises(Refused):
+                call(1)
+
+
+def test_a_limit_of_the_model_proves_no_number(desk):
+    limit = HomeLimit(field="price", op="<=", value=2_750_000)
+    evidence = Evidence("Which one is cheap?")
+    evidence.add("find_homes", json.dumps(tools(desk).find_homes(["price"], [limit])))
+    texts = "It costs 2,750,000 kr.", "It costs 2,000,000 kr."
+    parts = [{"text": text, "quote": None, "tool": "find_homes", "homes": [1]} for text in texts]
+    checked, _ = read_answer({"parts": parts}, evidence)
+    assert [part.numbers for part in checked] == [("2,750,000",), ()]
 
 
 def test_the_texts_and_all_fields_of_a_home(desk):

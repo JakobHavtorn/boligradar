@@ -51,6 +51,7 @@ class Trial(Frozen):
 
     facts: dict[str, FactValue]
     asked: tuple[str, ...]
+    is_answered: bool = True  # False when nobody could use the answer. Then it states no fact.
     after_retry: tuple[str, ...] = ()  # the facts whose first quote we rejected
     claims: int = 0  # how many claims with a quote the model made, also in later tries
     rejected: int = 0  # how many of those we rejected

@@ -25,10 +25,14 @@ PROMPT_VERSION = "5"
 SCHEMA_VERSION = "3"
 _TEXTS = "listing_texts"
 _DOCUMENTS = "documents"
+# The key under which a tool repeats what the model asked with. The model can invent these numbers, so they
+# prove nothing. A number that the household wrote is in the question already.
+ECHO = "what_you_asked_with"
 
 _RULES = """\
 - Never calculate. Every number in your answer must be a number that a tool returned, that stands in a
   quote, or that the household wrote.
+- Write numbers in digits, never in words.
 - Answer in short parts of one or two sentences. Put the answer to the question in the first part.
 - Each part rests on one thing. Name the tool that returned it in `tool`. When it rests on the text of a
   listing or on a document, also copy the exact words, in their own language, to `quote`. Leave `quote` null
@@ -157,6 +161,8 @@ class Evidence:
             data = json.loads(text)
         except ValueError:
             data = text
+        if isinstance(data, dict):
+            data.pop(ECHO, None)
         if isinstance(data, dict) and isinstance(homes := data.pop("homes", None), list):
             for home in homes:
                 self._add_home(tool, home)

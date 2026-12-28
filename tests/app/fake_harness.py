@@ -13,6 +13,8 @@ class FakeHarness:
         self.questions = []
         self.models = []
         self.signed_in: Account | HarnessError = Account("Provider", "ea@example.com")
+        self.cost: Decimal | None = Decimal("0.002")
+        self.version = 1  # of the data that its tools give
 
     def account(self):
         if isinstance(self.signed_in, Exception):
@@ -27,4 +29,4 @@ class FakeHarness:
             answer = answer(question, report)
         if isinstance(answer, Exception):
             raise answer
-        return Reply(answer, model, 1.0, Decimal("0.002"))
+        return Reply(answer, model, 1.0, self.cost)

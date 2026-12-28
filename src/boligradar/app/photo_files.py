@@ -14,13 +14,13 @@ from PIL import Image, UnidentifiedImageError
 
 from boligradar.app.home_store import now
 from boligradar.model import Photo
-from boligradar.sources.base import SourceBlocked, SourceError
+from boligradar.sources.base import PageMissing, SourceBlocked, SourceError
 
 PHOTOS_FOLDER = "photos"
 MEDIA_TYPE = "image/jpeg"
 _LONGEST_SIDE = 1024
 _LONGEST_SIDE_OF_PLAN = 1536  # The words in a plan are small.
-_REFUSED_FOR = timedelta(days=1)
+_WAIT = timedelta(days=1)  # until we ask again for what a site did not give
 _UNREADABLE = (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError)
 
 
@@ -39,6 +39,11 @@ class StoredPhoto(NamedTuple):
     data: bytes
 
 
+class Got(NamedTuple):
+    photos: list[StoredPhoto]
+    missed: list[Photo]  # those that the site can give later, after a timeout or a refusal
+
+
 class PhotoFiles:
     def __init__(
         self,
@@ -49,7 +54,7 @@ class PhotoFiles:
         self._folder = folder
         self._create_client = create_client
         self._clock = clock
-        self._refused: dict[str, datetime] = {}  # until when we do not ask a site again
+        self._waits: dict[str, datetime] = {}  # until when we do not ask for a site or for one photo
 
     @staticmethod
     def name(url: str) -> str:
@@ -65,34 +70,41 @@ class PhotoFiles:
         """The file with this name, if we have it. The name can come from anywhere."""
         return next((one for one in self._files() if one.name == name), None)
 
-    def is_refused(self, url: str) -> bool:
-        """Whether the site of this photo refused us in the last day."""
-        until = self._refused.get(_site(url))
-        return until is not None and until > self._clock()
+    def must_wait(self, url: str) -> bool:
+        """Whether this photo failed in the last day, or its site refused us."""
+        return any(self._waits.get(key, self._clock()) > self._clock() for key in (url, _site(url)))
 
-    def get(self, photos: Sequence[Photo], check: Callable[[], None]) -> list[StoredPhoto]:
+    def get(self, photos: Sequence[Photo], check: Callable[[], None]) -> Got:
         """The photos that we have or can get, one at a time. `check` can stop it with an error.
 
         Raises PhotosUnavailable when there are none.
         """
         clients: dict[str, PhotoClient] = {}
-        found, problem = [], ""
+        found: list[StoredPhoto] = []
+        missed: list[Photo] = []
+        problem = ""
         for photo in photos:
             check()
             file, site = self._folder / self.name(photo.url), _site(photo.url)
             if not file.exists():
-                if self.is_refused(photo.url):
+                if self.must_wait(site):
                     problem = problem or f"{site} refused us today"
+                    missed.append(photo)
                     continue
                 try:
                     client = clients.get(site) or clients.setdefault(site, self._create_client(site))
                     data = _made_smaller(client.download(photo.url), is_plan=photo.is_floor_plan)
                 except SourceBlocked as error:
-                    self._refused[site] = self._clock() + _REFUSED_FOR
+                    self._waits[site] = self._clock() + _WAIT
+                    problem = str(error)
+                    missed.append(photo)
+                    continue
+                except PageMissing as error:
                     problem = str(error)
                     continue
                 except SourceError as error:
                     problem = str(error)
+                    missed.append(photo)
                     continue
                 except _UNREADABLE:
                     problem = f"a file from {site} is not a picture that we can read"
@@ -104,7 +116,8 @@ class PhotoFiles:
             found.append(StoredPhoto(photo, file.read_bytes()))
         if not found:
             raise PhotosUnavailable(f"We could not get the photos: {problem}.")
-        return found
+        self._waits.update({photo.url: self._clock() + _WAIT for photo in missed})
+        return Got(found, missed)
 
     def keep_only(self, urls: Collection[str]) -> None:
         """Delete the files of all other photos."""

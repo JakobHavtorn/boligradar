@@ -7,16 +7,18 @@ so we delete it after each run.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import secrets
 import tempfile
 import time
 from collections.abc import Iterator, Mapping
-from contextlib import closing, suppress
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator
 
@@ -34,14 +36,13 @@ from boligradar.extraction.harness import (
     ToolUse,
     ignore,
 )
-from boligradar.extraction.program import entry_of, environment, lines_of
+from boligradar.extraction.program import entry_of, environment, lines_of, output_of
 
 _AGENT = "boligradar"
 _MOST_TRIES = 3  # the first, and two more when the answer does not have the right form
 _VARIABLE = re.compile(r"\{env:(\w+)\}")
 _COMMENT = re.compile(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', re.DOTALL)
 _LAST_COMMA = re.compile(r'("(?:\\.|[^"\\])*")|,(?=\s*[}\]])')
-_COLOURS = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 class OpenCode:
@@ -56,19 +57,43 @@ class OpenCode:
         self._provider = provider
         self._own = config_folder
         self._program = program
+        self._left: list[str] = []  # sessions that are still to delete
 
     def account(self) -> Account:
+        """The sign-in that gets the data, or the server when the user describes an own one."""
+        described = [
+            group[self._provider] for group in self._own_providers().values() if self._provider in group
+        ]
+        for one in described:
+            if server := _server_of(one):  # It decides where the data goes, whatever the sign-in is.
+                return Account(self._provider, f"{server}, described in your settings")
+        if label := self._sign_in():
+            return Account(self._provider, label)
+        return Account(self._provider, "described in your settings" if described else "no stored sign-in")
+
+    def _sign_in(self) -> str | None:
+        """The name of the stored sign-in of the provider. Raises HarnessError when we cannot tell which."""
         with tempfile.TemporaryDirectory() as folder:
-            command = [self._program, "auth", "list", "--standalone"]
-            lines = lines_of(command, "", Path(folder), self._environment(Path(folder), {}), timeout=30)
-            text = _COLOURS.sub("", "".join(line or "" for line in lines))
-        for line in text.splitlines():
-            provider, *more = re.split(r"\s{2,}", line.strip())
-            if _plain(provider) == _plain(self._provider) and more:
-                return Account(self._provider, more[0])
-        described = [name for group in self._own_providers().values() for name in group]
-        is_own = self._provider in described
-        return Account(self._provider, "described in your settings" if is_own else "no stored sign-in")
+            command = [self._program, "auth", "list", "--standalone", "--format", "json"]
+            text, _ = output_of(command, Path(folder), self._environment(Path(folder), {}), timeout=30)
+        try:
+            found = [
+                sign_in
+                for one in json.loads(text[text.index("[") :])
+                if _plain(self._provider) in (_plain(one["name"]), _plain(one["id"]))
+                for sign_in in one["connections"]
+            ]
+            active = [one for one in found if one.get("active") is True] or found
+            labels = [str(one["label"]) for one in active]
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise HarnessError(Fault.FAILED, "We cannot read which account opencode uses.") from error
+        if len(labels) > 1:
+            raise HarnessError(
+                Fault.FAILED,
+                f"There are {len(labels)} accounts of {self._provider}, but no active one. "
+                "Remove the others with `opencode auth logout` in a terminal.",
+            )
+        return labels[0] if labels else None
 
     def run(self, question: Question, model: str, timeout: float = 120, report: Report = ignore) -> Reply:
         if model.partition("/")[0] != self._provider:
@@ -128,10 +153,25 @@ class OpenCode:
                 with closing(lines_of(command, prompt, Path(folder), env, timeout)) as lines:
                     return _follow(lines, report)
             finally:
-                with suppress(HarnessError):
-                    delete = [self._program, "session", "delete", session, "--standalone"]
-                    for _ in lines_of(delete, "", Path(folder), env, timeout=30):
-                        pass
+                self._delete([*self._left, session], Path(folder), env)
+
+    def _delete(self, sessions: list[str], folder: Path, env: Mapping[str, str]) -> None:
+        """Delete these sessions, which hold what we sent. What fails twice waits for the next call."""
+        self._left = [
+            one for one in sessions if not any(self._is_deleted(one, folder, env) for _ in range(2))
+        ]
+        for one in self._left:
+            logging.getLogger(__name__).warning(
+                "opencode did not delete the session %s. Run `opencode session delete %s`.", one, one
+            )
+
+    def _is_deleted(self, session: str, folder: Path, env: Mapping[str, str]) -> bool:
+        try:
+            command = [self._program, "session", "delete", session, "--standalone"]
+            said, code = output_of(command, folder, env, timeout=30)
+        except HarnessError:
+            return False
+        return code == 0 or "not found" in said.casefold()  # A run that failed early made no session.
 
     def _environment(self, folder: Path, settings: Json) -> dict[str, str]:
         """Own settings in place of those of the user. The sign-ins are elsewhere, so they stay."""
@@ -227,6 +267,16 @@ def _without_comments(text: str) -> str:
     for pattern in (_COMMENT, _LAST_COMMA):
         text = pattern.sub(lambda found: found[1] or "", text)
     return text
+
+
+def _server_of(described: Json) -> str | None:
+    """The host in the `baseURL` of an own provider, with the port. None when it has no such address."""
+    for part in (described.get("settings"), described.get("options"), described):
+        address = part.get("baseURL") if isinstance(part, dict) else None
+        if isinstance(address, str):
+            address = _VARIABLE.sub(lambda found: os.environ.get(found[1], ""), address)
+            return urlsplit(address).netloc.rpartition("@")[2] or "an address that we cannot read"
+    return None
 
 
 def _plain(name: str) -> str:

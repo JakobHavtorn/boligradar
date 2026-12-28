@@ -462,6 +462,7 @@ class NearPlaceView(BaseModel):
     km: float
     walk: float | None  # minutes. None when the distance is a straight line.
     bike: float | None
+    ferry: bool  # whether the way has one
 
     @classmethod
     def all_of(cls, places: Nearest, by_bike: Mapping[PlaceKind, float]) -> list[NearPlaceView]:
@@ -472,6 +473,7 @@ class NearPlaceView(BaseModel):
                 km=round(place.km, 2),
                 walk=place.minutes,
                 bike=by_bike.get(kind),
+                ferry=place.ferry,
             )
             for kind, place in places.items()
             if place

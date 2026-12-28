@@ -144,7 +144,9 @@ def test_a_field_in_a_changed_part_is_unreadable_only_while_it_is_unknown(client
     HomeStore(database).save_details(listing(1), details, 1, now())
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     assert home["values"]["price"] == 3_000_000
-    assert home["unreadable"] == [
+    reasons = home["reasons"]
+    assert "price" not in reasons
+    assert [key for key, reason in reasons.items() if reason == "could not be read"] == [
         "owner_cost",
         "days_on_market",
         "has_covered_parking",
@@ -184,9 +186,11 @@ def test_the_homes_behind_a_comparison_come_with_the_home(client, save):
     ).json()["id"]
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     assert home["comparisons"] == {
-        "price_vs_similar": {"others": 0, "gap": "no_place"},
-        "price_vs_postcode": {"others": 2, "gap": "too_few"},
+        "price_vs_similar": {"others": 0},
+        "price_vs_postcode": {"others": 2},
     }
+    assert home["reasons"]["price_vs_similar"] == "we do not know where the home is"
+    assert home["reasons"]["price_vs_postcode"] == "too few homes in 8000 to compare (2)"
     assert home["values"]["price_vs_postcode"] is None
     assert [other["id"] for other in home["neighbours"]["price_vs_postcode"]] == [3, 2]
     assert home["neighbours"]["price_vs_postcode"][0]["price_per_m2"] == round(3_700_000 / 120)

@@ -18,7 +18,6 @@ const field = (changes: Partial<Field>): Field => ({
   is_whole: false,
   compared_with: null,
   note: "",
-  register_part: null,
   only_in_text: false,
   accuracy: [],
   is_uncertain: false,

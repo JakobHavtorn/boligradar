@@ -9,6 +9,7 @@ from boligradar.app.label_store import LabelStore, Medium
 from boligradar.app.measure_command import measure_models
 from boligradar.app.measure_desk import MeasureDesk
 from boligradar.extraction.accuracy import Accuracy
+from boligradar.extraction.harness import Fault, HarnessError
 
 TEXT = "Taget er fra 2015. Der er tre soveværelser."
 ROOF = {"roof_year": read_in_text(2015, "Taget er fra 2015")}
@@ -94,12 +95,34 @@ def test_two_models_get_the_same_labels(setup, desk, capsys):
     assert large[Medium.TEXT].together.missed == 2
     assert large[Medium.PHOTOS].facts["kitchen_state"] == Accuracy(right=1)
     shown = capsys.readouterr().out
-    assert "small, 1 text, 2.0 s and $0.0040 each" in shown
+    assert "small, 1 text, 2.0 s each, $0.0040 each" in shown
     assert "Roof replaced" in shown
     assert "We rejected 1 of 2 quotes (50%)." in shown
 
     assert measure_models(desk, ["small", "large"], facts) == 0  # Each model has seen it all.
     assert len(setup.harness.models) == 5
+
+
+def test_an_answer_that_nobody_can_use_misses_each_stated_fact(setup, desk, capsys):
+    label(desk, setup.home, Medium.TEXT, roof_year=2015, bedrooms=3)
+    setup.harness.answers = [{"wrong": "form"}]
+    facts = setup.questions.facts()
+    assert measure_models(desk, ["small"], facts) == 0
+    measured = desk.measure("small")[Medium.TEXT]
+    assert (measured.trials, measured.unanswered, measured.together.missed) == (1, 1, 2)
+    assert "No usable answer for 1 of 1" in capsys.readouterr().out
+
+
+def test_a_label_without_an_answer_and_an_unknown_cost_are_named(setup, desk, capsys):
+    label(desk, setup.home, Medium.TEXT, roof_year=2015)
+    setup.harness.answers = [HarnessError(Fault.LIMIT_REACHED, "The limit is reached.")]
+    facts = setup.questions.facts()
+    assert measure_models(desk, ["small"], facts) == 1
+    assert "small was not tried on 1 of 1 texts" in capsys.readouterr().out
+    setup.harness.cost = None
+    setup.harness.answers = [filled(ROOF)]
+    assert measure_models(desk, ["small"], facts) == 0
+    assert "1.0 s each, the cost is unknown" in capsys.readouterr().out
 
 
 def test_a_trial_changes_nothing_about_the_home(setup, desk):
