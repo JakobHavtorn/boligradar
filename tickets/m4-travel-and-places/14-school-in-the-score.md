@@ -8,7 +8,7 @@
 
 The user wants the score of a home to take the school into account. Grades alone mostly tell who lives in the area, and the price of the home already holds that. So the comparison with the socioeconomic reference counts most.
 
-Proposed, and to be confirmed by the user when the real figures are known:
+The user chose these weights as a start on 28 December 2026. Look at them again when the real figures are known. They stand in one place in the code, so that a change is easy:
 
 | Part | Weight | Better when |
 |---|---|---|
