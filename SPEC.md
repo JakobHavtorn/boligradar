@@ -848,7 +848,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 |---|---|---|---|
 | 1 | **Walking skeleton** | danbolig as index and detail source, searches, monthly cost, score, list, house page | Houses, terraced houses |
 | 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
-| 3 | **Public registers** | Buildings, heating estimate, plans, flood risk, soil, noise, valuations, tax estimate, earlier sales | |
+| 3 | **Public registers** | Buildings, heating estimate, plans, flood risk, soil, noise, valuations, tax estimate, earlier sales that the user copies from OIS | |
 | 4 | **Travel and region comparison** | Prototype of the places and trips editor, then places, trips, routing, weekly time, schools and daycare, regions side by side | |
 | 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, one combined list of garages and carports, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
 | 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + holiday homes, cooperative homes, plots |
