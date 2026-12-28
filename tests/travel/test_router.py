@@ -36,6 +36,16 @@ def test_a_pair_without_a_route_is_none_and_the_others_keep_theirs(router, mode)
     assert [leg is None for leg in legs] == [False, True, True, False]
 
 
+@pytest.mark.parametrize("mode", Mode)
+def test_a_place_far_from_every_road_has_no_route(router, mode):
+    """Valhalla would move it to the nearest road, and not count the way to it."""
+    longitude, latitude = WEST
+    near, far = (longitude, latitude + 0.005), (longitude, latitude + 0.1)  # 0.6 km and 11 km
+    found, *none = router.legs([(near, EAST), (far, EAST), (EAST, far)], mode, BIKE)
+    assert found is not None
+    assert none == [None, None]
+
+
 def test_a_route_with_a_ferry_says_so(router):
     [leg] = router.legs([(ISLAND, HARBOUR)], Mode.CAR, BIKE)
     assert leg.ferry
