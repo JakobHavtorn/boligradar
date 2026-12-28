@@ -19,6 +19,8 @@ from boligradar.model import Point
 _PLANNERS = min(6, os.cpu_count() or 1)
 _CACHE = 200_000_000  # bytes for each planner. The default is 1 GB.
 _FARTHEST = 1_000_000  # metres. For walks and bikes, the default is less than the length of the country.
+# Metres to the nearest road. Valhalla looks 35 km away by default, and leaves that part out of the time.
+_OFF_THE_ROAD = 1_000
 _NO_ROUTE = {  # https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/
     154,  # longer than _FARTHEST
     170,  # the two places are on roads that do not meet
@@ -129,6 +131,6 @@ def read_line(text: str) -> list[Point]:
     return [(round(east / 1e6, 6), round(north / 1e6, 6)) for north, east in points]
 
 
-def _location(point: Point) -> dict[str, float]:
+def _location(point: Point) -> dict[str, float | int]:
     longitude, latitude = point
-    return {"lat": latitude, "lon": longitude}
+    return {"lat": latitude, "lon": longitude, "search_cutoff": _OFF_THE_ROAD}

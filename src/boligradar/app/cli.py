@@ -37,7 +37,7 @@ from boligradar.app.map_store import MapStore
 from boligradar.app.note_store import NoteStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_store import ReadingStore
-from boligradar.app.road_store import RoadStore
+from boligradar.app.road_store import RoadStore, daycares_of
 from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import (
@@ -59,7 +59,6 @@ from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.borders import BorderRegister
 from boligradar.registers.datafordeler import Datafordeler
-from boligradar.registers.daycares import daycare_buildings
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
@@ -174,7 +173,7 @@ def _download_map(file: Path) -> int:
 
 def _download_roads(folder: Path, service: Datafordeler) -> int:
     try:
-        download_network(folder, _show_download, lambda: daycare_buildings(service))
+        download_network(folder, _show_download, daycares_of(service))
     except NetworkError as error:
         print(error, file=sys.stderr)
         return 1
@@ -251,9 +250,7 @@ def main(arguments: list[str] | None = None) -> int:
                 settings,
                 collector,
                 maps,
-                InventedRoads()
-                if options.demo
-                else RoadStore(folder / ROADS_FOLDER, lambda: daycare_buildings(service)),
+                InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER, daycares_of(service)),
                 Services(InventedRegister(), InventedPostcodes(), InventedKey())
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), service),
