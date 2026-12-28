@@ -4,15 +4,14 @@
 
 **Blocked by:** m5-09, m5-18
 
-**Status:** done, apart from the last point. It needs the user's computer and the permission
+**Status:** done, apart from the last point. It needs a computer that can reach the site, and a permission
 
-`robots.txt` of `dokument.plandata.dk` refuses all programs. The user reported on 28 December 2026 that the authorities allow a slow program. Ticket 18 has the reasons.
+`robots.txt` of `dokument.plandata.dk` refuses all programs. So each user needs a permission. Ticket 18 has the reasons.
 
-The permission:
+Slowly, and only with a permission:
 
-- The user keeps the record of the permission outside this repository. It is not copied here
 - [x] One request at a time, with at least 10 seconds between two. Each pause adds a random extra of 0 to 3 seconds, so that the requests have no fixed beat. The extra never makes a pause shorter than 10 seconds, and a test proves it
-- [x] It is not clear that the permission holds for other people who run this public tool. So the source is off by default, and the page says that each user needs a permission
+- [x] The source is off by default, and the page says that each user needs a permission
 
 The exception:
 
