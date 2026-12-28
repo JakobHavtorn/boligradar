@@ -97,6 +97,8 @@ This gets the roads of Denmark, about 500 MB, and builds a network of about 560 
 
 A language model can read what no field and no register says. It is off until you switch it on, under "Model" on the page. That page names the provider, the account and the data that goes there. With another account, the model is off until you allow that one too.
 
+On the page of a home, you can also ask it a question, such as "what if we put in 200,000 kr. more?". It looks up what the page shows, and Boligradar checks each quote and each number of its answer. A switch leaves out your budget, places, wishes, notes and ratings.
+
 It needs [Claude Code](https://code.claude.com), signed in. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 
 ## Compare

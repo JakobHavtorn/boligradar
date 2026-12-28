@@ -46,3 +46,23 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   await box.press("Space");
   await expect(box).not.toBeChecked();
 });
+
+test("a model answers a question about a home with the numbers of the page", async ({ page, request }) => {
+  const search = { name: "Ask", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await request.post("/api/collection", { data: {} });
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/homes/1`);
+  const box = page.getByRole("textbox", { name: "Your question" });
+  await box.fill("What if we put in 200,000 kr. more?");
+  await box.press("Enter");
+  const answer = page.getByRole("region", { name: "Ask about this home" });
+  await expect(answer.getByText(/^The monthly cost that we know is/)).toBeVisible({ timeout: 30_000 });
+  await expect(answer.getByRole("link", { name: "the costs" })).toBeVisible();
+  await expect(answer.getByText(/does not know this number: 12,345/)).toBeVisible();
+  await answer.getByRole("button", { name: "Add to your questions" }).press("Enter");
+  await expect(page.getByRole("checkbox", { name: "Hvor gammelt er vandrøret?" })).toBeVisible();
+});

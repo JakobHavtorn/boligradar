@@ -1,5 +1,6 @@
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
 import { AddressSection } from "./AddressSection";
+import { AskSection } from "./AskSection";
 import { ComparisonSection } from "./ComparisonSection";
 import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
@@ -10,6 +11,7 @@ import { ListingSection } from "./ListingSection";
 import { HomeMap } from "./map/HomeMap";
 import { NearSection } from "./NearSection";
 import { NoteSection } from "./NoteSection";
+import { useNoteBook } from "./noteBook";
 import { NewsTags } from "./NewsTags";
 import { PickButton } from "./PickControls";
 import type { Picks } from "./picks";
@@ -84,34 +86,42 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
         </button>
       </div>
       {error && <p role="alert">Cannot open this home. {error.message}</p>}
-      {home && (
-        <>
-          <Head house={home} fields={fields} />
-          <div className="columns">
-            <div>
-              <CostSection home={home} fields={fields} />
-              <ComparisonSection house={home} fields={fields} onOpen={onOpen} />
-              <ReadingSection house={home} fields={fields} />
-              <ParkingSection house={home} />
-              <NoteSection key={home.id} house={home} />
-              <ListingSection search={search.id} house={home} />
-              <PriceHistory house={home} />
-              <SalesSection key={`sales ${home.id}`} house={home} />
-              <PropertySection house={home} />
-              <NearSection search={search.id} house={home} fields={fields} />
-              <SurroundingsSection house={home} />
-              <AddressSection house={home} />
-              <HomeMap search={search.id} house={home} />
-            </div>
-            <div>
-              <Ratings search={search.id} house={home} />
-              <ScoreDetails house={home} fields={fields} wishes={search.search.wishes} />
-              <FieldTable house={home} fields={fields} />
-            </div>
-          </div>
-        </>
-      )}
+      {home && <Sections search={search} house={home} fields={fields} onOpen={onOpen} />}
     </main>
+  );
+}
+
+type SectionsProps = Pick<Props, "search" | "fields" | "onOpen"> & { house: House };
+
+function Sections({ search, house, fields, onOpen }: SectionsProps) {
+  const notes = useNoteBook(house);
+  return (
+    <>
+      <Head house={house} fields={fields} />
+      <div className="columns">
+        <div>
+          <AskSection key={`ask ${house.id}`} search={search.id} house={house} notes={notes} />
+          <CostSection home={house} fields={fields} />
+          <ComparisonSection house={house} fields={fields} onOpen={onOpen} />
+          <ReadingSection house={house} fields={fields} />
+          <ParkingSection house={house} />
+          <NoteSection key={`notes ${house.id}`} house={house} book={notes} />
+          <ListingSection search={search.id} house={house} />
+          <PriceHistory house={house} />
+          <SalesSection key={`sales ${house.id}`} house={house} />
+          <PropertySection house={house} />
+          <NearSection search={search.id} house={house} fields={fields} />
+          <SurroundingsSection house={house} />
+          <AddressSection house={house} />
+          <HomeMap search={search.id} house={house} />
+        </div>
+        <div>
+          <Ratings search={search.id} house={house} />
+          <ScoreDetails house={house} fields={fields} wishes={search.search.wishes} />
+          <FieldTable house={house} fields={fields} />
+        </div>
+      </div>
+    </>
   );
 }
 

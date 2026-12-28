@@ -10,7 +10,7 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
   const known = `${kr(costs.monthly_known)} a month`;
   return (
     <section>
-      <h2>
+      <h2 id="costs">
         {missing ? `At least ${known}` : known}
         {isWithoutHeating && ", without heating"}
       </h2>

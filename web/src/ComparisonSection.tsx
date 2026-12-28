@@ -16,7 +16,7 @@ export function ComparisonSection({ house, fields, onOpen }: Props) {
   if (compared.length === 0) return null;
   return (
     <section>
-      <h2>The price beside other homes</h2>
+      <h2 id="similar">The price beside other homes</h2>
       {compared.map((field) => (
         <div key={field.key}>
           <p className="beside-others">

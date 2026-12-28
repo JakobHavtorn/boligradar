@@ -1,0 +1,285 @@
+"""What the model can look up about one home. It all comes from the page of the home."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from decimal import Decimal
+from functools import cached_property
+
+from pydantic import BaseModel
+
+from boligradar.app.home_desk import HomeDesk
+from boligradar.app.house_view import AmountView, CostsView, HouseView
+from boligradar.app.reading_desk import texts_of
+from boligradar.app.search_store import SearchStore
+from boligradar.extraction.harness import Json
+from boligradar.model import Home, LoanType
+from boligradar.search.fields import FIELDS
+from boligradar.search.search import Search
+
+_MOST_NEIGHBOURS = 15
+
+
+class Refused(Exception):
+    """The model may not have this. The text tells it why."""
+
+
+class HomeTools:
+    """The home, the search and the privacy are fixed, so no question can reach another home."""
+
+    def __init__(
+        self, desk: HomeDesk, searches: SearchStore, home_id: int, search_id: int, *, is_private_open: bool
+    ) -> None:
+        """Without `is_private_open`, the model gets no budget, places, limits, wishes, notes or ratings."""
+        home, search = desk.homes.get(home_id), searches.get(search_id)
+        if home is None or search is None:
+            raise LookupError("There is no such home or search.")
+        self._desk = desk
+        self._home: Home = home
+        self._is_private_open = is_private_open
+        # A search without anything in it takes the place of the real one. So no value that depends on the
+        # budget, such as the loan, can tell something about it.
+        self._search = search if is_private_open else Search(name="Home")
+        self._search_id = search_id if is_private_open else None
+
+    @cached_property
+    def _view(self) -> HouseView:
+        return self._desk.view(self._home, self._search, self._search_id)
+
+    def all(self) -> dict[str, Callable[..., Json]]:
+        return {
+            "home": self.home,
+            "listing_texts": self.listing_texts,
+            "costs": self.costs,
+            "registers": self.registers,
+            "distances": self.distances,
+            "similar_homes": self.similar_homes,
+            "household": self.household,
+        }
+
+    def home(self) -> Json:
+        """The facts of the home: address, price, areas, rooms, years, warnings, price history, earlier sales.
+
+        `unknown` says why a value is missing. That never means "no".
+        """
+        view = self._view
+        known, unknown = {}, {}
+        for key, field in FIELDS.items():
+            if key in view.not_applicable:
+                continue
+            name = f"{field.label} ({field.unit})" if field.unit else field.label
+            value = view.values[key]
+            if value is None:
+                unknown[name] = view.reasons.get(key, "nobody states it")
+            else:
+                known[name] = value
+        return _tidy(
+            {
+                "address": f"{view.street}, {view.postcode} {view.city}",
+                "type": view.home_type,
+                "status": view.status,
+                "sold_by": view.listing.agent or view.listing.source,
+                "for_sale_since": view.listing.posted,
+                "known": known,
+                "estimated_by_boligradar": _labels(view.estimated),
+                "read_by_a_model_in_the_text": _labels(view.from_model),
+                "unknown": unknown,
+                "does_not_apply": _labels(view.not_applicable),
+                "garages_and_carports": view.covered_parking,
+                "warnings": [f"{flag.label}: {flag.reason}" for flag in view.red_flags],
+                "asking_prices": view.prices,
+                "earlier_sales": view.sales,
+                "since_the_last_sale": view.since_last_sale and _in_percent(view.since_last_sale),
+            }
+        )
+
+    def listing_texts(self) -> Json:
+        """What the estate agents write about the home, usually in Danish. Quote from here."""
+        return {**named_texts(self._home)} or {"note": "No listing of this home has a text."}
+
+    def costs(
+        self,
+        extra_cash: float | None = None,
+        price: float | None = None,
+        interest_rate: float | None = None,
+        term_years: int | None = None,
+        loan_type: LoanType | None = None,
+    ) -> Json:
+        """The monthly cost, the loan and the cost to buy, in kr. Without arguments, as the page shows them.
+
+        Give arguments for "what if": `extra_cash` is what the household puts in more than now (less than 0 is
+        less), `price` is another price than the asking price, `interest_rate` is in percent per year.
+        `change_from_now` then has the differences, so never calculate them.
+        """
+        budget = self._search.budget
+        now = CostsView.of(self._desk.assessor.costs(self._home, self._search))
+        loan = {"interest_rate": interest_rate, "term_years": term_years, "type": loan_type}
+        chosen = {key: value for key, value in loan.items() if value is not None}
+        given = {"extra_cash": extra_cash, "price": price, **chosen}
+        is_changed = any(value is not None for value in given.values())
+        cash = (budget.cash or Decimal(0)) + Decimal(str(extra_cash or 0))
+        if cash < 0 or (price is not None and price <= 0):
+            raise Refused("The cash cannot be below 0, and the price must be above 0.")
+        # Validated like the form of the search, so a strange rate or term is refused.
+        other = type(budget).model_validate(
+            budget.model_dump() | {"cash": cash, "loan": budget.loan.model_dump() | chosen}
+        )
+        view = CostsView.of(
+            self._desk.assessor.costs(
+                self._home,
+                self._search.model_copy(update={"budget": other}),
+                None if price is None else Decimal(str(price)),
+            )
+        )
+        answer: Json = {
+            "cash_that_the_household_puts_in": float(cash),
+            "with_your_changes": {key: value for key, value in given.items() if value is not None},
+            "monthly": _amounts(view.monthly),
+            "monthly_total": view.monthly_total,
+            "monthly_total_of_the_known_parts": view.monthly_known,
+            "monthly_parts_that_nobody_knows": view.monthly_missing,
+            "loan": view.loan,
+            "mortgage": view.mortgage,
+            "bank_loan": view.bank_loan,
+            "costs_to_buy": _amounts(view.purchase),
+            "remarks": [f"{one.label}: {one.text}" for one in view.remarks],
+            "how_maintenance_is_estimated": {one.label: one.reason for one in view.maintenance},
+            "how_heating_is_estimated": {one.label: one.reason for one in view.heating},
+        }
+        if not self._is_private_open:
+            answer["note"] = "The household keeps its budget private. So this counts with no cash of its own."
+        if is_changed:
+            answer["change_from_now"] = {
+                "monthly": _difference(view.monthly_known, now.monthly_known),
+                "loan": _difference(view.loan, now.loan),
+            }
+        return _tidy(answer)
+
+    def registers(self) -> Json:
+        """What public registers say: buildings, land, local plans, water, soil, noise, protection, valuation.
+
+        A part that has not been checked is unknown. That is never "no risk".
+        """
+        view = self._view.surroundings
+        if not view.can_check:
+            return {"note": "Not checked, because the address register has not found this home."}
+        parts: Json = {}
+        for name in type(view).model_fields:
+            if name == "can_check":
+                continue
+            part = getattr(view, name)
+            if part is None:
+                parts[name] = "not checked"
+            elif part.found is None:
+                parts[name] = "the register has nothing about this place"
+            else:
+                parts[name] = part.found
+        return _tidy(parts)
+
+    def distances(self) -> Json:
+        """The way to the nearest shop, school, daycare, station, park and forest, and the trips.
+
+        Minutes are for walking (`walk`) and by bike (`bike`). `km` is the way, not the straight line.
+        """
+        view = self._view
+        places = {
+            f"{FIELDS[one.field].label}": one.model_dump(exclude={"field"}) for one in view.near
+        } or "not calculated"
+        answer: Json = {"nearest": places}
+        if self._is_private_open:
+            answer["trips"] = view.travel.trips if view.travel else "none, or not calculated"
+        return _tidy(answer)
+
+    def similar_homes(self) -> Json:
+        """Homes for sale that the price is compared with, and how far the price is above or below them."""
+        view = self._view
+        answer: Json = {}
+        for key, neighbours in view.neighbours.items():
+            answer[FIELDS[key].label] = {
+                "difference_in_percent": view.values[key],
+                "compared_with": view.comparisons[key].others if key in view.comparisons else 0,
+                "homes_with_the_lowest_price_per_m2_first": [
+                    one.model_dump(exclude={"id"}) for one in neighbours[:_MOST_NEIGHBOURS]
+                ],
+            }
+        return _tidy(answer)
+
+    def household(self) -> Json:
+        """What the household wants: budget, limits, wishes, the score of the home, ratings and notes."""
+        if not self._is_private_open:
+            raise Refused("The household keeps its budget, places, notes and ratings private.")
+        view, search = self._view, self._search
+        return _tidy(
+            {
+                "budget": search.budget,
+                "limits": [one.model_dump(mode="json", exclude={"if_unknown"}) for one in search.must],
+                "wishes": [one.model_dump(mode="json", exclude_none=True) for one in search.wishes],
+                "limits_that_the_home_breaks": view.failures,
+                "score_of_100": view.score,
+                "ratings_from_0_no_to_2_yes": view.ratings,
+                "notes": view.notes,
+                "places": [place.name for place in search.travel.places],
+            }
+        )
+
+
+def named_texts(home: Home) -> dict[str, str]:
+    """The text of each listing, by its source."""
+    texts: dict[str, str] = {}
+    for listing, text in texts_of(home):
+        name = listing.source if listing.source not in texts else f"{listing.source} ({len(texts) + 1})"
+        texts[name] = text
+    return texts
+
+
+def _labels(keys: list[str]) -> list[str]:
+    return [FIELDS[key].label for key in keys]
+
+
+def _amounts(parts: list[AmountView]) -> dict[str, float | str]:
+    return {
+        f"{part.label} (estimate)" if part.is_estimate else part.label: "unknown"
+        if part.amount is None
+        else part.amount
+        for part in parts
+    }
+
+
+def _difference(one: float | None, other: float | None) -> float | None:
+    return None if one is None or other is None else one - other
+
+
+def _in_percent(view: BaseModel) -> Json:
+    """Shares as the page shows them."""
+    shares = ("change", "yearly", "market")
+    found = view.model_dump(mode="json", exclude={"market_credit"})
+    return {
+        f"{key}_in_percent" if key in shares else key: value * 100 if key in shares and value else value
+        for key, value in found.items()
+    }
+
+
+def _tidy(data: object) -> Json:
+    """Plain JSON, with numbers rounded as on the page."""
+    plain = json.loads(json.dumps(data, default=_plain))
+    rounded = _rounded(plain)
+    assert isinstance(rounded, dict)
+    return rounded
+
+
+def _plain(value: object) -> object:
+    return value.model_dump(mode="json") if isinstance(value, BaseModel) else str(value)
+
+
+def _rounded(data: object) -> object:
+    match data:
+        case float():
+            number = round(data) if abs(data) >= 1_000 else round(data, 2)
+            return int(number) if number == int(number) else number
+        case dict():
+            return {key: _rounded(value) for key, value in data.items()}
+        case list():
+            return [_rounded(value) for value in data]
+        case _:
+            return data

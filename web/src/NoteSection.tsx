@@ -1,29 +1,18 @@
 import { useState } from "react";
 
-import { useNotes, type House, type Notes } from "./api";
+import type { House } from "./api";
 import { RemoveButton } from "./editor/RemoveButton";
-import { useDelayed } from "./useDelayed";
+import type { NoteBook } from "./noteBook";
 
-/** What the user writes about a home. It is stored a moment after each change. */
-export function NoteSection({ house }: { house: House }) {
-  const [notes, setNotes] = useState(house.notes);
+/** What the user writes about a home. */
+export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
+  const { notes, change, addQuestion, error } = book;
   const [question, setQuestion] = useState("");
-  const { keep, store, error } = useNotes(house.id);
-  const { later } = useDelayed();
-
-  const change = (changed: Partial<Notes>) => {
-    const all = { ...notes, ...changed };
-    setNotes(all);
-    keep(all);
-    later(house.id, () => {
-      store(all);
-    });
-  };
   const { questions } = notes;
   const suggested = house.reading.questions.filter((text) => !questions.some((one) => one.text === text));
   return (
     <section>
-      <h2>Your notes</h2>
+      <h2 id="notes">Your notes</h2>
       <textarea
         aria-label="Notes"
         placeholder="What did you notice at the viewing?"
@@ -68,7 +57,7 @@ export function NoteSection({ house }: { house: House }) {
               <button
                 aria-label={`Add the question: ${text}`}
                 onClick={() => {
-                  change({ questions: [...questions, { text, is_answered: false }] });
+                  addQuestion(text);
                 }}
               >
                 Add
@@ -82,7 +71,7 @@ export function NoteSection({ house }: { house: House }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (!question.trim()) return;
-          change({ questions: [...questions, { text: question.trim(), is_answered: false }] });
+          addQuestion(question.trim());
           setQuestion("");
         }}
       >

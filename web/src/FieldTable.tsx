@@ -12,7 +12,7 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
   ) as [Field[], Field[]];
   return (
     <section>
-      <h2>All values</h2>
+      <h2 id="fields">All values</h2>
       <table className="lines">
         <tbody>
           {applying.map((field) => (

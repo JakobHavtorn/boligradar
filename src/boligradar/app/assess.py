@@ -37,8 +37,11 @@ class Costs(NamedTuple):
     remarks: list[Remark]
 
 
-def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Costs:
-    price = home.fields.price
+def costs_of(
+    home: Home, budget: Budget, settings: Settings, today: date, price: Decimal | None = None
+) -> Costs:
+    """`price` counts instead of the asking price."""
+    price = home.fields.price if price is None else price
     terms = settings.loan.changed_by(budget.loan)
     financing = None if price is None else finance(price, budget.cash or Decimal(0), terms, settings.purchase)
     maintenance = estimate_maintenance(home, settings.maintenance, today.year)
@@ -164,5 +167,5 @@ class Assessor:
             self._seen = (homes, market)
         return market
 
-    def costs(self, home: Home, search: Search) -> Costs:
-        return costs_of(home, search.budget, self._settings, date.today())
+    def costs(self, home: Home, search: Search, price: Decimal | None = None) -> Costs:
+        return costs_of(home, search.budget, self._settings, date.today(), price)

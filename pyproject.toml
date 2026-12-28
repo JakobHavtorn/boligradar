@@ -11,9 +11,11 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
+    "anyio>=4.16.0",
     "dk-mortgage-calculator",
     "fastapi>=0.115",
     "httpx2>=2.18.2",
+    "mcp>=2.4",
     "osmium>=4",
     "pillow>=13.0.0",
     "platformdirs>=4.3",

@@ -1,3 +1,4 @@
+import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
@@ -271,6 +272,7 @@ export function fakeApi(
     problem: null,
     until: null,
   };
+  const asking = { exchange: null as Exchange | null, asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
   const drawings = {
@@ -334,6 +336,12 @@ export function fakeApi(
     if (path.endsWith("/reading")) {
       const before = details.reading ?? house(row(1)).reading;
       details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
+      return [method === "POST" ? 202 : 204];
+    }
+    if (path.endsWith("/question")) {
+      if (method === "GET") return [200, asking.exchange];
+      if (method === "POST") asking.asked.push(body as unknown as Asked);
+      if (method === "DELETE" && asking.exchange) asking.exchange = { ...asking.exchange, state: "stopped" };
       return [method === "POST" ? 202 : 204];
     }
     if (path.endsWith("/notes")) {
@@ -421,6 +429,7 @@ export function fakeApi(
     coverage,
     apart,
     chosen,
+    asking,
     corrections,
     autoReading,
     routes,

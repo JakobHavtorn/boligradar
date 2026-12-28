@@ -37,15 +37,21 @@ class AlreadyCollecting(Exception):
 class Database:
     """Opens a connection per unit of work, so threads never share one."""
 
-    def __init__(self, file: Path) -> None:
+    def __init__(self, file: Path, *, read_only: bool = False) -> None:
+        """`read_only` needs a file that another program has brought up to date."""
         self._file = file
-        file.parent.mkdir(parents=True, exist_ok=True)
-        self._migrate()
+        self._address = f"{file.absolute().as_uri()}?mode={'ro' if read_only else 'rwc'}"
+        if read_only:
+            if self.version != len(migrations()):
+                raise RuntimeError(f"{file} has version {self.version}")
+        else:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            self._migrate()
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
         """One transaction: committed at the end, rolled back on an error."""
-        connection = sqlite3.connect(self._file, timeout=30)
+        connection = sqlite3.connect(self._address, timeout=30, uri=True)
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA foreign_keys = ON")
@@ -67,8 +73,12 @@ class Database:
         finally:
             lock.close()
 
+    @property
+    def folder(self) -> Path:
+        return self._file.parent
+
     def watch(self) -> ChangeWatch:
-        return ChangeWatch(self._file)
+        return ChangeWatch(self._address)
 
     def _migrate(self) -> None:
         with self.connect() as db:
@@ -90,9 +100,9 @@ class Database:
 class ChangeWatch:
     """Tells whether anyone changed the database since the last question. Use it from one thread at a time."""
 
-    def __init__(self, file: Path) -> None:
+    def __init__(self, address: str) -> None:
         # SQLite counts the changes that other connections make, so this one stays open and never writes.
-        self._connection = sqlite3.connect(file, check_same_thread=False)
+        self._connection = sqlite3.connect(address, check_same_thread=False, uri=True)
         self._seen: int | None = None
 
     def has_changed(self) -> bool:
