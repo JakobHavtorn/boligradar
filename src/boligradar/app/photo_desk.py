@@ -49,18 +49,32 @@ class PhotoDesk:
         for home in homes:
             listing = next((one for one in home.ranked if one.id in photos), None)
             missing = _missing(home, facts)
-            if listing is None or not missing or self.files.is_refused(photos[listing.id][0].url):
+            if listing is None or not missing or self._must_wait(photos[listing.id]):
                 continue
             look = looks.get(listing.id)
             is_done = (
                 look is not None
                 and look.is_from_this_version
+                and not look.found.missed
                 and set(look.offered) == {one.url for one in photos[listing.id]}
                 and missing.keys() <= set(look.found.asked)
             )
             if not is_done:
                 found[home.id] = Unseen(listing, photos[listing.id], missing)
         return found
+
+    def _must_wait(self, photos: list[Photo]) -> bool:
+        return any(self.files.must_wait(photo.url) for photo in photos)
+
+    def _has_seen(self, listing: Listing, photos: list[Photo], facts: Mapping[str, FactType]) -> bool:
+        """Whether the last look had all these photos and facts, so that another one teaches nothing."""
+        last = self.store.last_looks([listing.id]).get(listing.id)
+        return (
+            last is not None
+            and last.is_from_this_version
+            and {photo.url for photo in photos} <= set(last.shown)
+            and facts.keys() <= set(last.found.asked)
+        )
 
     def look(
         self, unseen: Unseen, known: str, ask: Callable[[Question], Reply], check: Callable[[], None]
@@ -78,8 +92,10 @@ class PhotoDesk:
 
         listing, photos, facts = unseen
         sights = {key: fact.in_photos for key, fact in facts.items() if fact.in_photos}
-        stored = self.files.get(choose(photos, sights, self._limit), check)
-        shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]
+        got = self.files.get(choose(photos, sights, self._limit), check)
+        shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in got.photos]
+        if got.missed and self._has_seen(listing, [one.photo for one in shown], facts):
+            return
         seen = look_at_photos(shown, known, facts, ask_and_note)
         found = PhotoFacts(
             facts={
@@ -87,6 +103,7 @@ class PhotoDesk:
                 for key, one in seen.items()
             },
             asked=tuple(facts),
+            missed=tuple(photo.url for photo in got.missed),
         )
         self.store.add(listing.id, photos, [one.photo for one in shown], models[-1], found, self._clock())
 

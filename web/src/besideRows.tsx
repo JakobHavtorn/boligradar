@@ -111,7 +111,7 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
     cells: houses.map((house) => {
       const part = house.costs.monthly.find((one) => one.label === label);
       if (!part) return NOT_APPLICABLE;
-      if (part.amount === null) return unknown(whyNoAmount(part.needs, house, fields));
+      if (part.amount === null) return unknown(whyNoAmount(part.needs, house));
       return part.is_estimate ? estimate(kr(part.amount)) : known(kr(part.amount));
     }),
   }));
@@ -139,7 +139,7 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
 
 function travelSection(houses: House[], fields: Map<string, Field>): RowSection {
   const own = [...fields.values()].filter(isTravelField);
-  const times = own.filter((field) => !isDistance(field)).map((field) => valueRow(field, houses, fields));
+  const times = own.filter((field) => !isDistance(field)).map((field) => valueRow(field, houses));
   const names = houses.flatMap(({ travel }) => travel?.trips.map(({ name }) => name) ?? []);
   const trips = [...new Set(names)].map((name): BesideRow => ({
     label: name,
@@ -151,7 +151,7 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
     }),
   }));
   const distances = own.filter(isDistance).map((field): BesideRow => {
-    const row = valueRow(field, houses, fields);
+    const row = valueRow(field, houses);
     return {
       label: upperFirst(placeOf(field)),
       cells: row.cells.map((cell, at) => {
@@ -174,7 +174,7 @@ function fieldSection(houses: House[], fields: Map<string, Field>): RowSection {
   const all = [...fields.values()].filter((field) => !isTravelField(field));
   const applies = (field: Field) => houses.some((house) => !house.not_applicable.includes(field.key));
   const others = all.filter((field) => !applies(field)).map((field) => field.label);
-  const rows = all.filter(applies).map((field) => valueRow(field, houses, fields));
+  const rows = all.filter(applies).map((field) => valueRow(field, houses));
   return {
     title: "All values",
     rows,
@@ -182,12 +182,12 @@ function fieldSection(houses: House[], fields: Map<string, Field>): RowSection {
   };
 }
 
-const valueRow = (field: Field, houses: House[], fields: Map<string, Field>): BesideRow => ({
+const valueRow = (field: Field, houses: House[]): BesideRow => ({
   label: field.label,
   cells: houses.map((house): Cell => {
     if (house.not_applicable.includes(field.key)) return NOT_APPLICABLE;
     const value = house.values[field.key] ?? null;
-    const content = <FieldValue field={field} home={house} fields={fields} isInWords />;
+    const content = <FieldValue field={field} home={house} isInWords />;
     if (value === null) return { state: "unknown", content };
     const isRounded = field.is_estimate && typeof value === "number";
     return known(formatValue(field, isRounded ? Math.round(value) : value), content);

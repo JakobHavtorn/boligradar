@@ -97,8 +97,8 @@ class QuestionDesk:
         """Whether the data that the answer rests on has changed since."""
         if exchange.state is not State.DONE:
             return False
-        now = self._fingerprint(about, exchange.is_private_open, exchange.looked_up)
-        return now != exchange.fingerprint
+        is_open = exchange.is_private_open
+        return any(self._fingerprint(about, is_open, (one,)) != one.fingerprint for one in exchange.looked_up)
 
     def stop(self, about: About) -> None:
         with self._lock:
@@ -129,6 +129,7 @@ class QuestionDesk:
         ][-_MOST_EARLIER:]
         questions = "\n".join([*(one.question for one in earlier), asked.question])
         evidence = Evidence(questions)
+        looked_up: list[LookUp] = []
         drafted = 0  # parts of the draft that the page has
 
         def report(event: Event) -> None:
@@ -138,9 +139,11 @@ class QuestionDesk:
             match event:
                 case ToolUse(tool, arguments):
                     look_up = LookUp(tool=tool, arguments=arguments)
-                    current = self._current.get(about)
-                    if current and look_up not in current.looked_up:
-                        self._change(about, looked_up=(*current.looked_up, look_up))
+                    if all((one.tool, one.arguments) != (tool, arguments) for one in looked_up):
+                        # Data can change while the model writes, so the end of the answer is too late.
+                        now = self._fingerprint(about, is_open, (look_up,))
+                        looked_up.append(look_up.model_copy(update={"fingerprint": now}))
+                        self._change(about, looked_up=tuple(looked_up))
                 case ToolAnswer(tool, text):
                     evidence.add(tool, text)
                     self._change(about, remarks=tuple(evidence.remarks))
@@ -169,11 +172,10 @@ class QuestionDesk:
                     "state": State.DONE,
                 }
             )
-            rests_on = self._fingerprint(about, is_open, done.looked_up)
             with self._lock:
                 if stop.is_set():
                     raise _Stopped
-                self._exchanges.add(about, done.model_copy(update={"fingerprint": rests_on}))
+                self._exchanges.add(about, done)
                 del self._current[about]
         except _Stopped:
             self._change(about, state=State.STOPPED)

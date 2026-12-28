@@ -39,7 +39,7 @@ class ExchangeView(BaseModel):
     @classmethod
     def of(cls, exchange: Exchange, *, is_old: bool) -> ExchangeView:
         return cls(
-            **exchange.model_dump(exclude={"fingerprint", "looked_up"}),
+            **exchange.model_dump(exclude={"looked_up"}),
             looked_up=list(dict.fromkeys(one.tool for one in exchange.looked_up)),
             is_old=is_old,
         )

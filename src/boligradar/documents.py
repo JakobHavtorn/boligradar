@@ -44,15 +44,24 @@ class DocumentType(NamedTuple):
         return next((one for one in self.grades if one.value == value), None)
 
 
+def _word(pattern: str) -> str:
+    return rf"(?<!\w)(?:{pattern})(?!\w)"
+
+
 def _colour(pattern: str) -> str:
-    return rf"(?<!\w){pattern}(?!\w)"
+    """The colour as a grade. A brick can be red too, so it stands alone or beside a word for a grade."""
+    beside = "karakter|skade|vurdering|farve|kode|mærk|fejl|risiko"
+    return (
+        rf"^{pattern}\W*$|(?<!\w)(?:{beside})\w*\W{{1,3}}(?:er )?{pattern}(?!\w)"
+        rf"|(?<!\w){pattern}\W{{1,3}}(?:\w+ )?(?:{beside})"
+    )
 
 
 def _code(code: str) -> str:
     return rf"(?<!\w)k ?{code}(?!\w)"
 
 
-_LOOK_INTO = _colour("un") + "|undersøges nærmere"
+_LOOK_INTO = _word("un") + "|undersøges nærmere"
 _CONDITION = (
     Grade("Red", "Red: critical", "kritisk skade", _colour("rød[te]?") + "|kritisk", True),
     Grade("Yellow", "Yellow: serious", "alvorlig skade", _colour("gule?") + "|(?<!mindre )alvorlig"),
@@ -65,8 +74,20 @@ _CONDITION = (
     Grade("K0", "K0: only looks", "old scale: kosmetisk skade", _code("[0o]")),
 )
 _ELECTRICAL = (
-    Grade("Fire", "Red: risk of fire", "red: risiko for brand", "brand|" + _colour("rød[te]?"), True),
-    Grade("Shock", "Yellow: risk of a shock", "yellow: risiko for stød", "stød|" + _colour("gule?"), True),
+    Grade(
+        "Fire",
+        "Red: risk of fire",
+        "red: risiko for brand",
+        _word("brand(?:fare|risiko)?") + "|" + _colour("rød[te]?"),
+        True,
+    ),
+    Grade(
+        "Shock",
+        "Yellow: risk of a shock",
+        "yellow: risiko for stød",
+        _word("stød(?:fare|risiko)?") + "|" + _colour("gule?"),
+        True,
+    ),
     Grade("Examine", "Black: look into it", "black with a question mark: undersøges nærmere", _LOOK_INTO),
     Grade(
         "Unlawful",
