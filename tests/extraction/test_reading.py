@@ -3,9 +3,9 @@ import re
 import pytest
 
 from boligradar.extraction.harness import Fault, HarnessError, Reply
-from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text
+from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text, still_said
 from boligradar.facts import FACTS, FactKind, facts_for
-from boligradar.model import HomeType
+from boligradar.model import HomeType, TextFacts
 
 # Invented listing text.
 TEXT = """Villa i god stand med 6 værelser. Taget er fra 2023. Til huset hører en integreret garage med
@@ -72,8 +72,8 @@ def test_a_claim_without_proof_never_becomes_a_fact(key, wrong, reason):
 @pytest.mark.parametrize(
     ("home_type", "key", "value", "quote", "is_proven"),
     [
-        (HomeType.APARTMENT, "lift", False, "Der er elevator", False),
-        (HomeType.APARTMENT, "lift", False, "Der er ingen elevator", True),
+        (HomeType.APARTMENT, "has_lift", False, "Der er elevator", False),
+        (HomeType.APARTMENT, "has_lift", False, "Der er ingen elevator", True),
         (HomeType.HOUSE, "open_kitchen", False, "Lyst køkken", False),
         (HomeType.HOUSE, "open_kitchen", False, "Separat køkken", True),
         (HomeType.HOUSE, "utility_room", False, "Dejligt bryggers", False),
@@ -166,9 +166,26 @@ def test_each_garage_has_its_own_facts():
 
 def test_a_named_garage_proves_more_than_a_claim_that_there_is_none():
     carport = {"kind": claim("open", "en carport"), "cars": None, "placement": None, "ev_charger": None}
-    model = Model({"has_covered_parking": claim(False, "en integreret garage"), "parking": [carport]})
+    model = Model({"has_covered_parking": claim(False, "en integreret garage"), "parking": [carport]}, {})
     fact = read_text(TEXT, "", HOUSE, model).facts["has_covered_parking"]
     assert (fact.value, fact.quote) == (True, "en carport")
+
+
+def test_a_changed_text_keeps_only_what_it_still_says():
+    garage = {
+        "kind": claim("closed", "integreret garage"),
+        "cars": claim(2, "plads til 2 biler"),
+        "placement": claim("integrated", "integreret garage"),
+        "ev_charger": None,
+    }
+    carport = {"kind": claim("open", "en carport"), "cars": None, "placement": None, "ev_charger": None}
+    answer = {"roof_year": claim(2023, "Taget er fra 2023"), "bedrooms": claim(4, "fire gode soveværelser")}
+    read = read_text(TEXT, "", HOUSE, Model(answer | {"parking": [garage, carport]}))
+    found = TextFacts(facts=read.facts, parking=read.parking, unverified=(), questions=())
+    assert still_said(found, TEXT) == found
+    left = still_said(found, "En integreret garage. Der er fire gode soveværelser.")
+    assert set(left.facts) == {"bedrooms", "has_covered_parking"}
+    assert [(one.kind.value, one.cars) for one in left.parking] == [("closed", None)]
 
 
 def test_an_answer_in_another_form_is_a_fault():

@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, Reply
 from boligradar.extraction.quotes import closest_passages, find_quote, holds_number, normalise, tidy
 from boligradar.facts import FactKind, FactType, Option
-from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking
+from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking, TextFacts
 
 # Change it with each change to a prompt, so that results stay comparable.
 PROMPT_VERSION = "1"
@@ -153,6 +153,21 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
         questions=tuple(one.strip() for one in first.questions_for_agent if one.strip())[:_MOST_QUESTIONS],
         attempts=tuple(attempts),
     )
+
+
+def still_said(found: TextFacts, text: str) -> TextFacts:
+    """What a reading of an earlier text proves about the text of now: only the facts whose quote is in it."""
+
+    def is_in(fact: Quoted | None) -> bool:
+        return fact is not None and find_quote(fact.quote, text) is not None
+
+    garages = [
+        one.model_copy(update={part: None for part in _PARKING_RULES if not is_in(getattr(one, part))})
+        for one in found.parking
+        if is_in(one.kind)
+    ]
+    facts = {key: fact for key, fact in found.facts.items() if is_in(fact)}
+    return found.model_copy(update={"facts": facts, "parking": tuple(garages)})
 
 
 def _rule(fact: FactType) -> _Rule:
