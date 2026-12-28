@@ -100,6 +100,39 @@ export interface LoanDefaults {
   tax_deduction: "one_person" | "couple";
 }
 
+export type PlaceKind = "shop" | "school" | "daycare" | "station";
+
+/** A place where the household goes: a fixed one with a point, or the closest of a kind. */
+export interface StopPlace {
+  name: string;
+  address: string;
+  /** Longitude and latitude. */
+  point: [number, number] | null;
+  kind: PlaceKind | null;
+  /** Whether an automatic one is the best for the trips, and not the closest to the home. */
+  on_the_way: boolean;
+}
+
+export type TravelMode = "auto" | "bike" | "car" | "walk";
+
+export interface Trip {
+  name: string;
+  people: string[];
+  /** Names of places, and "home". */
+  stops: string[];
+  times_per_week: number;
+  mode: TravelMode;
+  bike_max_km: number | null;
+}
+
+export interface Travel {
+  places: StopPlace[];
+  trips: Trip[];
+  bike_max_km: number;
+  bike_speed: number;
+  car_overhead_min: number;
+}
+
 export interface Search {
   name: string;
   regions: Region[];
@@ -108,6 +141,7 @@ export interface Search {
   wishes: Wish[];
   group_weights: Partial<Record<Group, number>>;
   budget: Budget;
+  travel: Travel;
   sort: { field: string; descending: boolean };
 }
 

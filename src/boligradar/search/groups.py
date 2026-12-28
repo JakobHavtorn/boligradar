@@ -9,12 +9,30 @@ from statistics import median, quantiles
 from typing import NamedTuple
 
 from boligradar.search.evaluate import Match, is_considered
-from boligradar.search.fields import FIELDS, NOT_APPLICABLE, Answer, Field, Kind, Subject, Value, is_known
+from boligradar.search.fields import (
+    FIELDS,
+    NOT_APPLICABLE,
+    WEEKLY_TRAVEL,
+    Answer,
+    Field,
+    Kind,
+    Subject,
+    Value,
+    is_known,
+)
 from boligradar.search.search import Region, Search
 
 REGION = "region"  # what to group by, beside the keys of the fields
 MOST_BORDERS = 3  # A number has at most 4 groups, because 4 columns fit beside each other.
-MEDIANS = ("price_per_m2", "price", "monthly_cost", "living_area", "plot_size", "days_on_market")
+MEDIANS = (
+    "price_per_m2",
+    "price",
+    "monthly_cost",
+    WEEKLY_TRAVEL,
+    "living_area",
+    "plot_size",
+    "days_on_market",
+)
 LEAST_KNOWN = 3  # A median of fewer homes says more about one home than about the group.
 
 
@@ -91,13 +109,14 @@ def group_homes(
         borders = round_borders([one for one in shown if isinstance(one, Decimal)], field.is_whole)
     made = _by_region(search) if field is None else _by_value(field, borders)
 
+    medians = [fields[name] for name in MEDIANS if name != WEEKLY_TRAVEL or search.travel.trips]
     groups, placed = [], set()
     for number, group in enumerate(made):
         inside = {one.home.id for one in considered if group.holds(one, answers[one.home.id])}
         placed |= inside
         # A yes/no or category group without homes says nothing. A region or a range is the user's own.
         if inside or group.low is not None or group.high is not None or field is None:
-            groups.append(_filled(str(number), Membership.KNOWN, group, inside, matches, fields))
+            groups.append(_filled(str(number), Membership.KNOWN, group, inside, matches, medians))
     rest = answers.keys() - placed
     others = {key for key in rest if answers[key] is NOT_APPLICABLE}
     nothing = _Group(None, None, None, lambda *_: False)
@@ -106,7 +125,7 @@ def group_homes(
         (Membership.NOT_APPLICABLE, others),
     ):
         if inside:
-            groups.append(_filled(membership.value, membership, nothing, inside, matches, fields))
+            groups.append(_filled(membership.value, membership, nothing, inside, matches, medians))
     return Grouping(list(borders), groups)
 
 
@@ -139,11 +158,11 @@ def _filled(
     group: _Group,
     inside: set[int],
     matches: Sequence[Match],
-    fields: Mapping[str, Field],
+    medians: Sequence[Field],
 ) -> HomeGroup:
     own = [match for match in matches if match.subject.home.id in inside]
-    medians = [_median(fields[name], own) for name in MEDIANS]
-    return HomeGroup(key, membership, group.value, group.low, group.high, len(inside), own, medians)
+    values = [_median(field, own) for field in medians]
+    return HomeGroup(key, membership, group.value, group.low, group.high, len(inside), own, values)
 
 
 def _median(field: Field, matches: Sequence[Match]) -> Median:

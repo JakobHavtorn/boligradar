@@ -113,6 +113,7 @@ export const search = (changes: Partial<Search> = {}): Search => ({
     if_unknown: "flag",
     loan: { type: null, term_years: null, interest_rate: null, interest_rate_entered: null, tax_rate: null },
   },
+  travel: { places: [], trips: [], bike_max_km: 6, bike_speed: 18, car_overhead_min: 5 },
   sort: { field: "price", descending: false },
   ...changes,
 });

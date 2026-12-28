@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -36,7 +37,7 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
 )
 def test_a_field_that_does_not_apply_is_neither_known_nor_unknown(home, fields):
     """Sources state the plot and the floors of the whole building for an apartment."""
-    one = subject(**home, plot_size=900, floors=5)
+    one = replace(subject(**home, plot_size=900, floors=5), has_trips=True)
     assert {key for key, field in FIELDS.items() if field.read(one) is NOT_APPLICABLE} == fields
 
 

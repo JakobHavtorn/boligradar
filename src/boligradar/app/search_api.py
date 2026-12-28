@@ -6,7 +6,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
 from boligradar.app.assess import Assessor
@@ -32,15 +32,6 @@ class Show(StrEnum):
     HIDDEN = "hidden"  # the homes that the limits rule out, with the reasons
 
 
-def _checked(search: Search) -> Search:
-    if found := problems(search, FIELDS):
-        raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
-    return search
-
-
-CheckedSearch = Annotated[Search, Depends(_checked)]
-
-
 def search_routes(
     searches: SearchStore,
     homes: HomeStore,
@@ -51,6 +42,10 @@ def search_routes(
     travel: TravelDesk,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
+
+    def check(search: Search) -> None:
+        if found := problems(search, FIELDS, settings.people):
+            raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
 
     def collect_new(search: Search) -> None:
         """Another search can need more home types in the same areas, and one run collects them all."""
@@ -66,14 +61,16 @@ def search_routes(
         return [SearchView(id=key, search=search) for key, search in searches.all().items()]
 
     @routes.post("/searches", status_code=201)
-    def add_search(search: CheckedSearch) -> SearchView:
+    def add_search(search: Search) -> SearchView:
+        check(search)
         search_id = searches.add(search)
         news.mark_seen(search_id, search)
         collect_new(search)
         return SearchView(id=search_id, search=search)
 
     @routes.put("/searches/{search_id}", status_code=204)
-    def replace_search(search_id: int, search: CheckedSearch) -> None:
+    def replace_search(search_id: int, search: Search) -> None:
+        check(search)
         if not searches.replace(search_id, search):
             raise HTTPException(404, "There is no such search.")
         news.follow(search_id, search)
@@ -92,7 +89,7 @@ def search_routes(
 
     @routes.post("/evaluate")
     def evaluate_search(
-        search: CheckedSearch,
+        search: Search,
         rows: Annotated[int, Query(ge=0, le=10_000)] = 100,
         show: Show = Show.MATCHES,
         search_id: int | None = None,
@@ -101,6 +98,7 @@ def search_routes(
 
         The ratings and the news belong to the stored search `search_id`.
         """
+        check(search)
         found = {} if search_id is None else news.of(search_id)
         for_sale, gone = [], []
         for home in homes.all():
@@ -118,7 +116,7 @@ def search_routes(
 
     @routes.post("/groups")
     def group_search(
-        search: CheckedSearch,
+        search: Search,
         by: str,
         borders: Annotated[list[Annotated[Decimal, Field(allow_inf_nan=False)]], Query()] = [],  # noqa: B006
         rows: Annotated[int, Query(ge=0, le=10_000)] = 3,
@@ -130,6 +128,7 @@ def search_routes(
 
         A number has groups between `borders`, and round borders of our own when there are none.
         """
+        check(search)
         if problem := problem_with(by, borders):
             raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
         found = {} if search_id is None else news.of(search_id)

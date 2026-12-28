@@ -7,9 +7,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
+from itertools import pairwise
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
 
 def plain_number(value: Decimal) -> int | float:
@@ -112,6 +113,96 @@ class PlaceKind(StrEnum):
     PARK = "park"
     FOREST = "forest"
     COAST = "coast"
+
+
+# The kinds that a household goes to. The others count for the place of a home only.
+VISITED = (PlaceKind.SHOP, PlaceKind.SCHOOL, PlaceKind.DAYCARE, PlaceKind.STATION)
+MOST_ON_THE_WAY = 2  # places of a household that share trips
+HOME = "home"  # the stop that is the home itself
+
+
+class StopPlace(Frozen):
+    """A place where the household goes: a fixed one, or the closest of a kind."""
+
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+    address: str = ""  # what the user typed, for a fixed one
+    point: Point | None = None  # for a fixed one
+    kind: PlaceKind | None = None  # for an automatic one, which Boligradar chooses for each home
+    # Whether an automatic one is the best for the trips, and not the closest to the home.
+    on_the_way: bool = False
+
+    @model_validator(mode="after")
+    def is_fixed_or_automatic(self) -> Self:
+        if (self.point is None) == (self.kind is None):
+            raise ValueError("a place has a point or a kind, and not both")
+        if self.kind is not None and self.kind not in VISITED:
+            raise ValueError(f"Boligradar cannot choose a {self.kind}")
+        if self.name.casefold() == HOME:
+            raise ValueError("the name home is taken")
+        return self
+
+
+class TravelMode(StrEnum):
+    AUTO = "auto"  # the bike when the trip is short enough, and otherwise the car
+    BIKE = "bike"
+    CAR = "car"
+    WALK = "walk"
+
+
+class Trip(Frozen):
+    """Something that people do each week. The way back is a trip of its own."""
+
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    people: Annotated[tuple[str, ...], Field(min_length=1)]
+    stops: Annotated[tuple[str, ...], Field(min_length=2, max_length=8)]  # names of places, and `HOME`
+    times_per_week: Annotated[Number, Field(gt=0, le=50)]
+    mode: TravelMode = TravelMode.AUTO
+    bike_max_km: Annotated[Number, Field(ge=0)] | None = None  # instead of that of all trips
+
+
+class Travel(Frozen):
+    """The places and trips of a household."""
+
+    places: tuple[StopPlace, ...] = ()
+    trips: tuple[Trip, ...] = ()
+    bike_max_km: Annotated[Number, Field(ge=0)] = Decimal(6)  # for the whole trip
+    bike_speed: Annotated[Number, Field(ge=8, le=45)] = Decimal(18)  # km/h on a flat road
+    car_overhead_min: Annotated[Number, Field(ge=0, le=60)] = Decimal(5)  # to park and walk, for each leg
+
+    @model_validator(mode="after")
+    def names_fit(self) -> Self:
+        for what, names in (
+            ("places", [place.name.casefold() for place in self.places]),
+            ("trips", [trip.name.casefold() for trip in self.trips]),
+        ):
+            if len(set(names)) != len(names):
+                raise ValueError(f"two {what} have the same name")
+        places = {place.name: place for place in self.places}
+        for trip in self.trips:
+            for stop in trip.stops:
+                if stop != HOME and stop not in places:
+                    raise ValueError(f"the trip {trip.name} stops at {stop}, which is not a place")
+            if any(one == two for one, two in pairwise(trip.stops)):
+                raise ValueError(f"the trip {trip.name} stops twice in a row at the same place")
+            if len(set(trip.people)) != len(trip.people):
+                raise ValueError(f"the trip {trip.name} names a person twice")
+        self._check_choices(places)
+        return self
+
+    def _check_choices(self, places: dict[str, StopPlace]) -> None:
+        """Places on the way that share a trip depend on each other. Three make too many combinations."""
+        groups: list[set[str]] = []
+        for trip in self.trips:
+            own = {stop for stop in trip.stops if stop != HOME and places[stop].on_the_way}
+            for group in [one for one in groups if one & own]:
+                groups.remove(group)
+                own |= group
+            if len(own) > MOST_ON_THE_WAY:
+                raise ValueError(
+                    f"{', '.join(sorted(own))} depend on each other. At most {MOST_ON_THE_WAY} places on the "
+                    "way can share trips, so choose the closest to the home for one of them"
+                )
+            groups.append(own)
 
 
 class Position(Frozen):

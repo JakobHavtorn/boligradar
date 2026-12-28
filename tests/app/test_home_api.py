@@ -92,7 +92,13 @@ def test_an_apartment_says_what_does_not_apply_and_what_its_costs_leave_open(cli
     save(1, home_type=HomeType.APARTMENT, fields=fields)
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
-    assert home["not_applicable"] == ["plot_size", "floors", "basement_area"]
+    assert home["not_applicable"] == [
+        "plot_size",
+        "floors",
+        "basement_area",
+        "weekly_travel",
+        "longest_trip",
+    ]
     assert (home["values"]["plot_size"], home["values"]["floor"], home["values"]["has_lift"]) == (
         None,
         0,

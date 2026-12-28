@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
@@ -20,6 +20,7 @@ from boligradar.model import (
     HomeType,
     IfUnknown,
     Number,
+    Travel,
 )
 from boligradar.search.drawing import MOST_CORNERS, Shape, crosses_itself, is_inside
 from boligradar.search.fields import Field, Group, Kind
@@ -150,6 +151,7 @@ class Search(Frozen):
     wishes: tuple[Wish, ...] = ()
     group_weights: Mapping[Group, Weight] = {}  # a group without a weight has the normal weight
     budget: Budget = Budget()
+    travel: Travel = Travel()
     sort: Sort = Sort()
 
     @model_validator(mode="after")
@@ -173,9 +175,17 @@ class Search(Frozen):
         return self.group_weights.get(group, NORMAL_WEIGHT)
 
 
-def problems(search: Search, fields: Mapping[str, Field]) -> list[str]:
-    """What is wrong with a search, such as one from a file: unknown fields, or values that do not fit."""
-    found = []
+def problems(search: Search, fields: Mapping[str, Field], people: Collection[str] = ()) -> list[str]:
+    """What is wrong with a search, such as one from a file: unknown fields, or values that do not fit.
+
+    `people` are the names of the household.
+    """
+    found = [
+        f"{person} in the trip {trip.name} is not one of the people in the settings"
+        for trip in search.travel.trips
+        for person in trip.people
+        if person not in people
+    ]
     for region in search.regions:
         found += [
             f"{code} is not a municipality code"

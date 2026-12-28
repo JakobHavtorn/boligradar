@@ -162,12 +162,12 @@ class HomeView(BaseModel):
                 key
                 for key, field in FIELDS.items()
                 if values[key] is None
-                and field.applies_to(home)
+                and field.applies_to(subject)
                 and not home.unreadable.isdisjoint(field.facts)
             ],
             values=values,
             estimated=[key for key, field in FIELDS.items() if field.is_filled_by_estimate(subject)],
-            not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(home)],
+            not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(subject)],
             comparisons={
                 key: ComparisonView(others=len(found.others), gap=found.gap)
                 for key, field in FIELDS.items()
