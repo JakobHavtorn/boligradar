@@ -109,6 +109,9 @@ MUNICIPALITY_PATHS = {
     "851": "region-nordjylland/aalborg-kommune",
     "860": "region-nordjylland/hjoerring-kommune",
 }
+# In the middle of Copenhagen, a postcode is one street. Each block is one town: København K, København V and
+# Frederiksberg C. So a street without a case of home has the town of its neighbours.
+_ONE_TOWN = (range(1000, 1500), range(1500, 1800), range(1800, 2000))
 _SITEMAP_LINK = re.compile(r"<loc>\s*https://home\.dk(/sitemaps/[^<\s]+)\s*</loc>")
 _TOWN = re.compile(r"/til-salg/[^/<\s]+/((?:region-[^/<\s]+)/(?:[^/<\s]+-kommune)/([^/<\s]+))/")
 _CASE_PLACE = re.compile(r"-(\d{4})-([a-z][a-z-]*)/sag-\d+/?$")
@@ -132,10 +135,8 @@ def parse_towns(text: str) -> dict[str, set[str]]:
     return dict(towns)
 
 
-def towns_by_postcode(case_links: Iterable[str]) -> dict[str, set[str]]:
-    """The town of each postcode, from the links of home's own cases, which hold both."""
-    towns = defaultdict(set)
-    for link in case_links:
-        if match := _CASE_PLACE.search(link):
-            towns[match[1]].add(match[2])
-    return dict(towns)
+def towns_of(postcode: str, case_links: Iterable[str]) -> set[str]:
+    """The town of a postcode, from the links of home's own cases, which hold both."""
+    block = next((one for one in _ONE_TOWN if int(postcode) in one), (int(postcode),))
+    places = (match for link in case_links if (match := _CASE_PLACE.search(link)))
+    return {match[2] for match in places if int(match[1]) in block}

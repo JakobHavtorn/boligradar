@@ -250,6 +250,30 @@ def test_a_postcode_is_read_through_the_pages_of_its_town():
     assert site.asked.count(TOWNS) == 1
 
 
+def test_streets_in_the_middle_of_copenhagen_share_the_page_of_their_town():
+    place = "region-hovedstaden/koebenhavn-kommune/koebenhavn-k"
+    page, category = f"/til-salg/villa/{place}/", "/til-salg/raekkehus/"
+    case = "https://home.dk/salg/huse-villaer/proevevej-1-1050-koebenhavn-k/sag-1230004567/"
+    site = town_site(
+        **{
+            "/sitemaps/case.xml": sitemap(case),
+            TOWNS: sitemap(f"https://home.dk{page}"),
+            page: result_page(result("1", postcode="1061"), result("2", postcode="1499")),
+            category: result_page(),
+        }
+    )
+    index = HomeAgent(site)
+    found = {
+        code: [home.external_id for home in index.search(Area.parse(f"postcode:{code}"), BOTH)]
+        for code in ("1061", "1062", "1499")
+    }
+    assert found == {"1061": ["1"], "1062": [], "1499": ["2"]}
+    # Also a missing page is asked for once.
+    assert (site.asked.count(page), site.asked.count(f"{category}{place}/")) == (1, 1)
+    with pytest.raises(AreaNotCovered):
+        list(index.search(Area.parse("postcode:1500"), BOTH))
+
+
 def test_a_town_without_homes_is_empty():
     assert search(town_site(**{"/til-salg/villa/": result_page()}), POSTCODE) == []
 
