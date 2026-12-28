@@ -1,10 +1,10 @@
-# 12: Open Boligradar like an app
+# 05: Open Boligradar like an app
 
 **What to build:** Boligradar has its own icon and window, and starts by itself when the user signs in to the computer. No terminal is needed after the first setup.
 
-**Blocked by:** m1-11
+**Blocked by:** m8-01, m8-02, m5-20
 
-**Status:** ready-for-agent, after m1-11, `m3-13` and `m5-20`
+**Status:** ready-for-agent
 
 The page becomes a web app that a browser can install (a PWA). It stays the same page on the same local server. Electron and Tauri are left out: they must be packaged with the Python server, and they help only when we give the tool to people who do not use a terminal.
 
@@ -27,6 +27,6 @@ Starting by itself:
 - [ ] After a crash it starts again, but not over and over. There is a log file with a limited size, without keys, budgets or addresses
 - [ ] `off` removes all that `on` made
 
-With `m2-15`, a tool that always runs also keeps its homes fresh.
+With `m8-04`, a tool that always runs also keeps its homes fresh.
 
 - [ ] Somebody has done the first setup on a Mac by the text in `README.md`, in Chrome and in Safari, and restarted the computer. What went wrong stands here

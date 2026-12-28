@@ -877,6 +877,9 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 5 | **Reading and assistant** | Claude Code and opencode, quote check, photos, condition reports and local plans, one combined list of garages and carports, an assistant for one home and for a search, a search in own words, help before a viewing, and about 30 labelled listings with accuracy per field | |
 | 6 | **The remaining home types** | Loan, costs and fair price of each type, and what does not apply to it | + holiday homes, cooperative homes, plots |
 | 7 | **Alerts** | Email alerts, followed homes, small agents | |
+| 8 | **Automation and upkeep** | Backups, one page for all keys, collecting by itself while the tool runs, an app with its own window that starts by itself | |
+
+Milestone 8 does not wait for milestone 7. Its tickets come first, because they protect the user's data and take away work by hand.
 
 Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for use outside the page.
 

@@ -1,10 +1,10 @@
-# 13: Manage all keys in one place
+# 02: Manage all keys in one place
 
 **What to build:** A page "Keys" that shows which keys Boligradar can use, which ones the user has, when each was added and when it ends. The user adds and replaces a key there.
 
-**Blocked by:** m3-01
+**Blocked by:** m8-01, and m6-03, because the open PRs of milestones 3 to 6 change the same code
 
-**Status:** ready-for-agent, after `m1-11` and after the review comments on the open PRs of milestones 4 to 6 are handled
+**Status:** ready-for-agent
 
 Today there is one key, for Datafordeler. The user makes a file for it by hand, and `KeyNotice.tsx` warns when it does not work. More keys are planned, so each one should be a row on the same page, and not a notice and an endpoint of its own.
 

@@ -1,10 +1,10 @@
-# 11: Keep backups of the user's data
+# 01: Keep backups of the user's data
 
 **What to build:** Boligradar keeps copies of its database by itself, and the user can go back to one.
 
 **Blocked by:** nothing
 
-**Status:** ready-for-agent. The user wants this first, before `m3-13` and `m5-20`. When the open PRs of milestones 3 to 6 are not merged yet, build it on `main`, so that it protects the user when their migrations run
+**Status:** ready-for-agent. The user wants this first, before `m8-02` and `m5-20`. When the open PRs of milestones 3 to 6 are not merged yet, build it on `main`, so that it protects the user when their migrations run
 
 Nothing makes a copy today. Homes can be collected again. Searches, ratings, notes, corrections, pasted sales, labels and conversations cannot, and neither can old prices: a listing shows only its present price. `Database._migrate` changes the file at start. Each migration is one transaction, so a failed one leaves the file as it was. But a migration that works and does the wrong thing cannot be undone.
 

@@ -1,8 +1,8 @@
-# 14: Vary the pause between requests
+# 03: Vary the pause between requests
 
 **What to build:** The pause between two requests to a listing source differs a little each time, in place of exactly 3 seconds.
 
-**Blocked by:** nothing
+**Blocked by:** m6-03, because the open PRs of milestones 3 to 6 change the same code
 
 **Status:** ready-for-agent
 
