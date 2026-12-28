@@ -138,7 +138,7 @@ def test_the_directions_do_not_overlap():
     [
         ("on_one_floor", False, "Førstesalen har to værelser", True),
         ("unused_attic", True, "et uudnyttet loft", True),
-        ("unused_attic", True, "en udnyttet loftsetage", False),  # It is in use.
+        ("unused_attic", True, "en udnyttet tagetage", False),  # It is in use.
     ],
 )
 def test_the_words_of_a_quote_must_fit_the_fact(key, value, quote, is_good):

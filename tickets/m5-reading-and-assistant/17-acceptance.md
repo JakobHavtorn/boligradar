@@ -47,7 +47,7 @@ We read the texts of 30 homes from 12 sources, 2,473 characters on average. Nobo
 "After" means after two corrections that this run led to:
 
 - The proof for "Everything on one floor" did not know the word "førstesalen".
-- "Udnyttet loftsetage" (an attic in use) passed as a proof of an unused attic.
+- "Udnyttet tagetage" (an attic in use) passed as a proof of an unused attic.
 
 The two models agree on 107 of 140 facts. They have another value for 5, most of them "Condition", which is a matter of opinion. The other 28 facts have only one of the models.
 
