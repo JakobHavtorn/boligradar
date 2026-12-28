@@ -19,4 +19,4 @@
 
 ## The real collection
 
-28 December 2026, three postcodes, in a temporary folder: 283 listings of holiday homes, 38 of plots and 19 of cooperative homes. The two indexes show 58 of them as the same home. No reader reported a part that it could not read. One page showed another address than the index, so we left out its details. EDC was off.
+28 December 2026, three postcodes, in a temporary folder: 289 listings of holiday homes, 38 of plots and 19 of cooperative homes. 58 of them belong to a home that another index showed first. No reader reported a part that it could not read. One page showed another address than the index, so we left out its details. EDC was off.
