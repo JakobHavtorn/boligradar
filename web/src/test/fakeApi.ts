@@ -369,6 +369,7 @@ export function fakeApi(
     coverage,
     apart,
     mapFile,
+    roads,
     drawings,
     places,
     key,

@@ -24,6 +24,7 @@ class _Hunt:
     start: Point
     waiting: Iterator[tuple[float, Place]]
     best: NearPlace | None = None
+    best_by_ferry: NearPlace | None = None  # It counts only when no place has a way on land.
     tries: int = 0
 
     def next(self) -> Place | None:
@@ -34,6 +35,12 @@ class _Hunt:
         straight, place = next(self.waiting, (0.0, None))
         # No way is shorter than the straight line, and the next places are farther still.
         return None if self.best and straight >= self.best.km else place
+
+    def add(self, place: NearPlace) -> None:
+        if place.ferry:
+            self.best_by_ferry = min(filter(None, (self.best_by_ferry, place)), key=lambda one: one.km)
+        else:
+            self.best = min(filter(None, (self.best, place)), key=lambda one: one.km)
 
 
 def nearest(starts: Sequence[Point], places: Places, router: Router) -> list[Nearest]:
@@ -51,9 +58,9 @@ def nearest(starts: Sequence[Point], places: Places, router: Router) -> list[Nea
     while round_ := [(hunt, place) for hunt in hunts if (place := hunt.next())]:
         legs = router.legs([(hunt.start, place.point) for hunt, place in round_], Mode.WALK, _ANY_BIKE)
         for (hunt, place), leg in zip(round_, legs, strict=True):
-            if leg and (hunt.best is None or leg.km < hunt.best.km):
-                hunt.best = NearPlace(place.name, leg.km, leg.minutes, place.point)
+            if leg:
+                hunt.add(NearPlace(place.name, leg.km, leg.minutes, place.point, leg.ferry))
         hunts = [hunt for hunt, _ in round_]
         for hunt in hunts:
-            answers[hunt.home][hunt.kind] = hunt.best
+            answers[hunt.home][hunt.kind] = hunt.best or hunt.best_by_ferry
     return answers
