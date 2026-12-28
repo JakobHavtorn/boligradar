@@ -11,11 +11,34 @@ from typing import NamedTuple, Protocol
 import httpx2
 
 from boligradar.app.download import Download
+from boligradar.model import Point
+from boligradar.registers.base import Found, NotFound, Unavailable
+from boligradar.registers.datafordeler import Datafordeler
+from boligradar.registers.daycares import daycare_buildings
 from boligradar.travel.answers import Answers
 from boligradar.travel.geofabrik import download_network
 from boligradar.travel.network import GetDaycares, NetworkError, NetworkInfo, find_network
 from boligradar.travel.places import Places, load_places
 from boligradar.travel.router import Router, ValhallaRouter
+
+
+def daycares_of(service: Datafordeler) -> GetDaycares:
+    """What a new network needs to know about daycares."""
+
+    def get() -> list[Point] | None:
+        if not service.has_key:
+            return None
+        match daycare_buildings(service):
+            case Found(points):
+                return points
+            case Unavailable(reason):
+                raise NetworkError(
+                    f"The roads were not downloaded, because we do not get the daycares. {reason}"
+                )
+            case NotFound():
+                return None
+
+    return get
 
 
 class OpenNetwork(NamedTuple):
