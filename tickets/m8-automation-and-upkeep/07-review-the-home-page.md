@@ -4,7 +4,7 @@
 
 **Blocked by:** nothing
 
-**Status:** open
+**Status:** ready-for-agent
 
 Each milestone added a section, so the page has grown to about twenty of them. The household finds that it repeats itself, has much text that explains, and does not read well. Two columns can still be the best form.
 
