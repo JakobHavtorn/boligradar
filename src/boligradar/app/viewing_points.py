@@ -55,8 +55,7 @@ def _points(view: HouseView, search: Search, fields: Mapping[str, Field]) -> Ite
     asked = dict.fromkeys([one.field for one in search.must] + [one.field for one in search.wishes])
     for key in asked:
         if view.values[key] is None and key not in view.not_applicable:
-            reason = view.reasons.get(key, "nobody states it")
-            yield Point("unknown", f"{fields[key].label} is unknown: {reason}")
+            yield Point("unknown", f"{fields[key].label} is unknown: {view.reasons[key]}")
 
 
 def _wanted(field: Field, value: object) -> str:
