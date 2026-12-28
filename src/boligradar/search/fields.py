@@ -106,6 +106,7 @@ class Field:
     # Whether a model can read the value in a text, as the fact with the same key. What a listing or a
     # register states comes before it.
     is_fact: bool = False
+    is_in_text: bool = True  # whether a text can state that fact. Otherwise only a photo shows it.
     is_own: bool = False  # whether it is an answer to a question of the household
 
     def read(self, subject: Subject) -> Answer:
@@ -119,7 +120,7 @@ class Field:
         return not is_stated and is_known(self.read(subject))
 
     def is_from_model(self, subject: Subject) -> bool:
-        """Whether the value of this home comes from a model that read a text."""
+        """Whether the value of this home comes from a model that read a text or looked at photos."""
         fact = subject.home.facts.get(self.key) if self.is_fact else None
         is_stated = self.stated is not None and self.stated(subject.home.fields) is not None
         return fact is not None and fact.source is not None and not is_stated
@@ -321,7 +322,7 @@ def _can_have_plot(subject: Subject) -> bool:
 
 
 def _with_fact(key: str, stated: Stated | None = None) -> Callable[[Subject], Value | None]:
-    """What the user says, or else a listing or a register, or else a model that read the text."""
+    """What the user says, or else a listing or a register, or else a model."""
 
     def value(subject: Subject) -> Value | None:
         fact = subject.home.facts.get(key)
@@ -339,8 +340,15 @@ _NOTE_OF_FACTS = (
     "A model reads this in the text of the listing, and nobody has measured how often it is right. A limit "
     "can hide a home by mistake."
 )
+_NOTE_OF_SIGHTS = (
+    "A model sees this in the photos of the listing. That is less certain than a text, and nobody has "
+    "measured how often it is right. A limit can hide a home by mistake."
+)
 _FACTS_ABOUT_CONDITION = {
     "condition",
+    "kitchen_state",
+    "bathroom_state",
+    "roof_state",
     "roof_year",
     "windows_year",
     "kitchen_year",
@@ -356,8 +364,9 @@ _KIND_OF_FACT = {
 
 
 def _of_fact(fact: FactType, stated: Stated | None = None, fields: tuple[str, ...] = ()) -> Field:
-    """Only a text can state a fact, unless `stated` reads it from the fields too."""
+    """Only a text or a photo can state a fact, unless `stated` reads it from the fields too."""
     key, is_year = fact.key, fact.kind is FactKind.YEAR
+    note = _NOTE_OF_FACTS if fact.in_text else _NOTE_OF_SIGHTS
     return Field(
         key,
         fact.label,
@@ -372,8 +381,9 @@ def _of_fact(fact: FactType, stated: Stated | None = None, fields: tuple[str, ..
         facts=fields,
         applies_to=lambda subject: subject.home.home_type in fact.home_types,
         is_whole=True,
-        note=f"{fact.ask} {_NOTE_OF_FACTS}" if fact.is_own else _NOTE_OF_FACTS,
+        note=f"{fact.ask} {note}" if fact.is_own or not fact.in_text else note,
         is_fact=True,
+        is_in_text=fact.in_text,
         is_own=fact.is_own,
     )
 

@@ -10,9 +10,10 @@ from itertools import pairwise
 
 from pydantic import BaseModel
 
+from boligradar.app.photo_view import PhotosView
 from boligradar.app.reading_desk import Progress, State, texts_of, to_read
 from boligradar.app.reading_store import Reading
-from boligradar.facts import FactType, facts_for
+from boligradar.facts import FactType, text_facts
 from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking
 
 
@@ -70,7 +71,8 @@ class ReadTextView(BaseModel):
 class ReadingView(BaseModel):
     state: State
     problem: str | None
-    has_new_text: bool  # whether something can be read
+    has_new_text: bool  # whether the model has not read a text as it is now
+    photos: PhotosView
     texts: list[ReadTextView]
     corrections: list[CorrectionView]
     questions: list[str]  # that the model suggests for the agent
@@ -82,21 +84,19 @@ class ReadingView(BaseModel):
         readings: Mapping[int, Sequence[Reading]],
         progress: Progress,
         catalogue: Mapping[str, FactType],
+        photos: PhotosView,
     ) -> ReadingView:
         def labels(keys: Set[str]) -> list[str]:
             return [fact.label for key, fact in catalogue.items() if key in keys]
 
+        facts_of_text = text_facts(home.home_type, catalogue)
         texts, questions = [], dict[str, None]()
         for listing, text in texts_of(home):
             own = readings.get(listing.id, ())
             last = own[-1] if own else None
             facts = last.found.facts if last else {}
             asked = set(last.found.own_questions) if last else set()
-            known = {
-                key: fact
-                for key, fact in facts_for(home.home_type, catalogue).items()
-                if not fact.is_own or key in asked
-            }
+            known = {key: fact for key, fact in facts_of_text.items() if not fact.is_own or key in asked}
             unverified = set(last.found.unverified) & set(known) if last else set()
             texts.append(
                 ReadTextView(
@@ -120,7 +120,8 @@ class ReadingView(BaseModel):
         return cls(
             state=progress.state,
             problem=progress.problem,
-            has_new_text=bool(to_read(home, readings, facts_for(home.home_type, catalogue))),
+            has_new_text=bool(to_read(home, readings, facts_of_text)),
+            photos=photos,
             texts=texts,
             corrections=[
                 CorrectionView(key=key, label=catalogue[key].label, value=one.value)

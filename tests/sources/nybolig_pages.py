@@ -28,6 +28,15 @@ TEXT = (
 MAP = '<div class="map-thumb-wrap" data-long="10.2" data-lat="56.15"></div>'
 
 
+MEDIA = "https://nybolig.mindworking.eu/api/mediaData"
+PHOTOS = (
+    f'<img class="slider-image__image lazy" src="{MEDIA}/one?w=2100" data-image-type="Køkken">'
+    f'<img class="slider-image__image" src="{MEDIA}/sofa" data-image-type="Nybolig Visual — Stue '
+    '(visualisering nr. 7)">'
+    f'<img class="floorplan__drawing lazy" src="{MEDIA}/plan?w=2100">'
+)
+
+
 def linked(**changes):
     """The page's JSON-LD. `changes` replaces values of the home."""
     home = {
@@ -53,6 +62,6 @@ def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, li
     facts += '<div class="case-facts__box-inner-wrap"><span>Energiforbedring: </span><a>Lær mere</a></div>'
     money = _rows("financial-detail__line-wrap", economy) + '<div class="financial-detail__line-wrap"></div>'
     script = f'<script type="application/ld+json">{json.dumps(linked() if data is None else data)}</script>'
-    photos = '<img alt="Garage"><p>Carport</p>'
+    photos = PHOTOS + '<img alt="Garage"><p>Carport</p>'
     head = f'<head><link rel="canonical" href="{link}"></head>'
     return f"<html>{head}<body>{facts}{money}{script}{photos}{text}{place}</body></html>"

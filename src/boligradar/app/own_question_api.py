@@ -10,6 +10,7 @@ from pydantic import BaseModel, StringConstraints
 from boligradar.app.auto_reader import AutoReader
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.own_question_store import OwnQuestionStore
+from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.reading_desk import texts_of, to_read
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.search_store import SearchStore
@@ -46,6 +47,7 @@ def own_question_routes(
     searches: SearchStore,
     homes: HomeStore,
     readings: ReadingStore,
+    photos: PhotoDesk,
     auto: AutoReader,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api/own-questions")
@@ -60,8 +62,14 @@ def own_question_routes(
         views = []
         for key, question in own.items():
             answers = [home.facts[key].value for home in followed if key in home.facts]
-            unanswered = [home for home in followed if key not in home.facts and texts_of(home)]
-            waiting = sum(bool(to_read(home, read, {key: question})) for home in unanswered)
+            unknown = [home for home in followed if key not in home.facts]
+            unseen = photos.unseen(unknown, {key: question})
+            unanswered = [
+                home for home in unknown if home.id in unseen or home.is_looked_for(key) or texts_of(home)
+            ]
+            waiting = sum(
+                home.id in unseen or bool(to_read(home, read, {key: question})) for home in unanswered
+            )
             views.append(
                 OwnQuestionView(
                     key=key,

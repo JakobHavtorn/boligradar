@@ -99,17 +99,19 @@ def _names(server: ToolServer) -> list[str]:
 
 
 def _message(question: Question) -> str:
-    pictures = [
-        {
-            "type": "image",
-            "source": {
-                "type": "base64",
-                "media_type": picture.media_type,
-                "data": base64.b64encode(picture.data).decode(),
-            },
-        }
-        for picture in question.pictures
-    ]
+    pictures: list[Json] = []
+    for number, picture in enumerate(question.pictures, start=1):
+        pictures.append({"type": "text", "text": f"Picture {number}:"})
+        pictures.append(
+            {
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": picture.media_type,
+                    "data": base64.b64encode(picture.data).decode(),
+                },
+            }
+        )
     content = [{"type": "text", "text": question.prompt}, *pictures]
     return (
         json.dumps({"type": "user", "message": {"role": "user", "content": content}}, ensure_ascii=False)

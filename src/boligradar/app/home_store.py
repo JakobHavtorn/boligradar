@@ -15,6 +15,7 @@ from pydantic import TypeAdapter
 from boligradar.app.database import Database
 from boligradar.app.event_store import store_changes
 from boligradar.app.history import Change, ChangeKind, Snapshot, changes_between, timeline
+from boligradar.app.photo_store import save_photos
 from boligradar.model import (
     Address,
     AddressLookup,
@@ -28,6 +29,7 @@ from boligradar.model import (
     ListingId,
     ListingReading,
     ListingRef,
+    PhotoReading,
     Problem,
     RegisteredAddress,
     Status,
@@ -56,6 +58,9 @@ _SELECT = """
             WHERE homes.id IN (home_id, other_id)) AS apart,
            (SELECT json_object('at', at, 'found', json(result)) FROM readings
             WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS reading,
+           (SELECT json_object('at', at, 'model', model, 'shown', json_array_length(shown),
+                               'found', json(result)) FROM photo_readings
+            WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS photo_reading,
            (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
             FROM fact_corrections WHERE home_id = homes.id) AS corrections,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
@@ -218,7 +223,7 @@ class HomeStore:
                 known = _find(db, ref.seller_listing)
                 assert known is not None
             earlier = ListingFields.model_validate_json(known["fields"])
-            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text"}}
+            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text", "photos"}}
             in_list = ListingFields.model_validate_json(known["list_fields"])
             fields = details.fields.completed_by(in_list).completed_by(ListingFields(**kept))
             text = known["text"] if "text" in details.unreadable else details.text
@@ -242,6 +247,8 @@ class HomeStore:
                     known["id"],
                 ),
             )
+            if "photos" not in details.unreadable:
+                save_photos(db, known["id"], details.photos)
             _record(db, known["home_id"], at)
 
     def changed_parts(self, refs: Iterable[ListingRef]) -> Counter[str]:
@@ -500,6 +507,10 @@ def _areas(row: sqlite3.Row) -> list[Area]:
     return [Area.parse(area) for area in (row["areas"] or "").split(",") if area]
 
 
+def _photo_reading(text: str | None) -> PhotoReading | None:
+    return PhotoReading.model_validate_json(text) if text else None
+
+
 def _listing(row: sqlite3.Row) -> Listing:
     problems = _PROBLEMS.validate_json(row["problems"])
     return Listing(
@@ -516,6 +527,7 @@ def _listing(row: sqlite3.Row) -> Listing:
         is_read=bool(row["has_details"]),
         unreadable=frozenset(fact for problem in problems for fact in problem.facts),
         reading=ListingReading.model_validate_json(row["reading"]) if row["reading"] else None,
+        photo_reading=_photo_reading(row["photo_reading"]),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
     )

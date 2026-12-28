@@ -10,6 +10,7 @@ from boligradar.app.assess import Assessor
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff
 from boligradar.app.own_question_store import OwnQuestionStore
+from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.reading_desk import ReadingDesk, to_read
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.search_store import SearchStore
@@ -36,6 +37,7 @@ class AutoReader:
         searches: SearchStore,
         assessor: Assessor,
         readings: ReadingStore,
+        photos: PhotoDesk,
         questions: OwnQuestionStore,
         model: ModelDesk,
         desk: ReadingDesk,
@@ -47,6 +49,7 @@ class AutoReader:
         self._searches = searches
         self._assessor = assessor
         self._readings = readings
+        self._photos = photos
         self._questions = questions
         self._model = model
         self._desk = desk
@@ -73,7 +76,7 @@ class AutoReader:
         return self._readings.homes_since(start)
 
     def waiting(self, search_id: int, search: Search) -> list[int]:
-        """The homes of a search that a model has not read, or whose text changed. The best chance is first.
+        """The homes of a search that a model has not read as they are now. The best chance is first.
 
         The best possible score decides, because the plain score is low for a home that we know little about.
         """
@@ -124,10 +127,12 @@ class AutoReader:
         listing_ids = [listing.id for match in matches for listing in match.subject.home.listings]
         readings = self._readings.of_listings(listing_ids)
         facts = self._questions.facts()
+        unseen = self._photos.unseen((match.subject.home for match in matches), facts)
         found = [
             (match.score.best if match.score else 0.0, match.subject.home.id)
             for match in matches
-            if match.subject.home.id not in self._skipped and to_read(match.subject.home, readings, facts)
+            if match.subject.home.id not in self._skipped
+            and (match.subject.home.id in unseen or to_read(match.subject.home, readings, facts))
         ]
         # The sort keeps the order of the search for homes with the same score.
         return iter(sorted(found, key=lambda one: -one[0]))

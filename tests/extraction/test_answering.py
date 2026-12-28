@@ -14,13 +14,13 @@ from boligradar.extraction.answering import (
     read_draft,
 )
 from boligradar.extraction.harness import HarnessError, ToolServer
-from boligradar.facts import facts_for
+from boligradar.facts import text_facts
 from boligradar.model import HomeType
 
 EVIDENCE = Evidence(
     "What if we put in 200,000 kr. more?",
     {"danbolig": "Taget er fra 2015. Haven er stor.", "home": "Der er 12 m til skoven."},
-    facts_for(HomeType.HOUSE),
+    text_facts(HomeType.HOUSE),
     {"costs", "listing_texts"},
     {Decimal(16_450)},
 )

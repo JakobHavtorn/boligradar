@@ -12,14 +12,18 @@ from typing import NamedTuple, Protocol
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
 from boligradar.app.own_question_store import OwnQuestionStore
+from boligradar.app.photo_desk import PhotoDesk
+from boligradar.app.photo_files import PhotosUnavailable
 from boligradar.app.reading_store import Reading, ReadingStore
-from boligradar.extraction.harness import Event, HarnessError, Question, Reply
+from boligradar.extraction.harness import Event, HarnessError, Question, Reply, StillWorking
+from boligradar.extraction.photos import PROMPT_VERSION as PHOTO_PROMPT_VERSION
 from boligradar.extraction.quotes import normalise, tidy
 from boligradar.extraction.reading import PROMPT_VERSION, read_text
-from boligradar.facts import SCHEMA_VERSION, FactType, facts_for
+from boligradar.facts import PHOTO_SCHEMA_VERSION, SCHEMA_VERSION, FactType, text_facts
 from boligradar.model import Home, HomeType, Listing, ParkingKind
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
+_PHOTO_VERSIONS = Versions(PHOTO_PROMPT_VERSION, PHOTO_SCHEMA_VERSION)
 
 
 class State(StrEnum):
@@ -52,6 +56,7 @@ class ReadingDesk:
         readings: ReadingStore,
         questions: OwnQuestionStore,
         model: ModelDesk,
+        photos: PhotoDesk,
         clock: Callable[[], datetime] = now,
     ) -> None:
         self.supply: Supply | None = None
@@ -59,6 +64,7 @@ class ReadingDesk:
         self._readings = readings
         self._questions = questions
         self._model = model
+        self._photos = photos
         self._clock = clock
         self._lock = threading.Lock()
         self._waiting: list[int] = []
@@ -143,12 +149,12 @@ class ReadingDesk:
             return None
 
     def _read(self, home_id: int) -> Exception | None:
-        """Read the texts of one home that need it. Gives the fault, if there is one."""
+        """Read the texts of one home that need it, and then its photos. Gives the fault, if there is one."""
         home = self._homes.get(home_id)
         if home is None:
             return None
         try:
-            facts = facts_for(home.home_type, self._questions.facts())
+            facts = text_facts(home.home_type, self._questions.facts())
             readings = self._readings.of_listings(one.id for one in home.listings)
             for listing, text in to_read(home, readings, facts):
                 models: list[str] = []
@@ -160,9 +166,10 @@ class ReadingDesk:
 
                 found = read_text(text, _known(home), facts, ask)
                 self._readings.add(listing.id, text, models[-1], found, self._clock())
+            self._look_at_photos(home_id)
         except _Stopped:
             return None
-        except (ModelOff, HarnessError) as error:
+        except (ModelOff, HarnessError, PhotosUnavailable) as error:
             return error
         except Exception as error:
             # The thread must go on, or the page would show a reading that never ends.
@@ -170,13 +177,28 @@ class ReadingDesk:
             return error
         return None
 
+    def _look_at_photos(self, home_id: int) -> None:
+        """After the texts, because the photos need to show only what is still missing."""
+        home = self._homes.get(home_id)
+        if home is None:
+            return
+        for unseen in self._photos.unseen([home], self._questions.facts()).values():
+            self._photos.look(
+                unseen,
+                _known(home),
+                lambda question: self._model.ask(
+                    Purpose.PHOTOS, question, _PHOTO_VERSIONS, report=self._look
+                ),
+                lambda: self._look(StillWorking()),
+            )
+
     def _look(self, _: Event) -> None:
         if self._stop.is_set():
             raise _Stopped
 
 
 def _in_words(error: Exception) -> str:
-    if isinstance(error, (ModelOff, HarnessError)):
+    if isinstance(error, (ModelOff, HarnessError, PhotosUnavailable)):
         return str(error)
     return f"The home could not be read because of a fault: {type(error).__name__}"
 

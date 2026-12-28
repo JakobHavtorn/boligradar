@@ -93,3 +93,52 @@ it("marks the quotes in the text", () => {
   show({ texts: [{ ...text, text: "Der er fire soveværelser og en have." }] });
   expect(screen.getByText("fire soveværelser", { selector: "mark" })).toBeTruthy();
 });
+
+const photos: House["reading"]["photos"] = {
+  offered: 31,
+  shown: 12,
+  looked: "2026-01-02T10:00:00+00:00",
+  model: "small",
+  seen: [
+    {
+      key: "has_lift",
+      label: "Lift",
+      value: true,
+      confidence: "low",
+      photo: "/api/photos/a.jpg",
+      caption: "Trappe",
+      counts: true,
+    },
+    {
+      key: "bedrooms",
+      label: "Bedrooms",
+      value: 4,
+      confidence: "medium",
+      photo: null,
+      caption: null,
+      counts: false,
+    },
+  ],
+  not_seen: ["Daylight"],
+  has_new: false,
+};
+
+it("shows each fact from a photo beside its photo, as less certain", () => {
+  show({ photos });
+  const [lift, bedrooms] = screen.getAllByRole("listitem");
+  if (!lift || !bedrooms) throw new Error("a fact is missing");
+  const picture = within(lift).getByRole("img", { name: "What shows lift: Trappe" });
+  expect(picture.getAttribute("src")).toBe("/api/photos/a.jpg");
+  expect(lift.textContent).toContain("The model is not sure");
+  within(lift).getByRole("button", { name: "Correct Lift" });
+  expect(bedrooms.textContent).toContain("The photo is gone");
+  expect(bedrooms.textContent).toContain("Something better states this fact");
+  screen.getByText(/^Less certain than the text/);
+  screen.getByText(/by small, in 12 of 31 photos/);
+  expect(screen.getByText("Not in the photos:").parentElement?.textContent).toContain("daylight");
+});
+
+it("offers to read a home that has only new photos", () => {
+  show({ photos: { ...photos, has_new: true } });
+  screen.getByRole("button", { name: "Read this home again" });
+});

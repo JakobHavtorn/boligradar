@@ -48,8 +48,14 @@ export function FieldValue({ field, home, fields, isInWords = false }: Props) {
     );
   }
   if (home.from_model.includes(field.key)) {
+    const isFromPhoto = home.from_photo.includes(field.key);
     return (
-      <span className="read" title="A model read it in the text">
+      <span
+        className={isFromPhoto ? "read seen" : "read"}
+        title={
+          isFromPhoto ? "A model saw it in a photo, so it is less certain" : "A model read it in the text"
+        }
+      >
         {formatValue(field, value)}
       </span>
     );

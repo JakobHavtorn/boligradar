@@ -79,8 +79,8 @@ def _differing(key: str, stated: list[StatedView]) -> list[str]:
     if all(_agree(key, first, one.value) for one in stated[1:]):
         return []
     return [
-        f"{one.source or 'you'} {'says' if one.is_from_text else 'states'} {_number(key, one.value)}"
-        + (" in the text" if one.is_from_text else "")
+        f"{one.source or 'you'} {'says' if one.model_found_it_in else 'states'} {_number(key, one.value)}"
+        + (f" in the {one.model_found_it_in}" if one.model_found_it_in else "")
         for one in stated
     ]
 

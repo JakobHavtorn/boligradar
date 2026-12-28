@@ -58,6 +58,7 @@ function Switch({ model }: { model: ModelState }) {
           <h3>What goes there</h3>
           <ul>
             <li>When a home is read: the text of its listings, and what is known about the home.</li>
+            <li>For what no text states: some photos of the listing, without the address of the home.</li>
             <li>When you ask a question: the question, and what the model looks up to answer it.</li>
           </ul>
           <p>

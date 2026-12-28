@@ -62,7 +62,7 @@ def test_it_gets_pictures_and_only_our_own_tools(claude):
     assert option(arguments, "--allowedTools") == "mcp__home__cost"
     servers = json.loads(option(arguments, "--mcp-config"))
     assert servers == {"mcpServers": {"home": {"command": "run", "args": ["me"]}}}
-    [_, picture] = json.loads(claude.seen["input"])["message"]["content"]
+    [_, _name, picture] = json.loads(claude.seen["input"])["message"]["content"]
     assert picture["source"] == {"type": "base64", "media_type": "image/png", "data": "eA=="}
 
 

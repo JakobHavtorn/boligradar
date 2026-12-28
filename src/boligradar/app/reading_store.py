@@ -60,7 +60,9 @@ class ReadingStore:
         """How many homes a model has read since then."""
         with self._database.connect() as db:
             row = db.execute(
-                """SELECT count(DISTINCT home_id) FROM readings JOIN listings ON listings.id = listing_id
+                """SELECT count(DISTINCT home_id) FROM listings JOIN (
+                    SELECT listing_id, at FROM readings UNION ALL SELECT listing_id, at FROM photo_readings
+                ) ON listing_id = listings.id
                 WHERE julianday(at) >= julianday(?)""",
                 (moment.isoformat(),),
             ).fetchone()

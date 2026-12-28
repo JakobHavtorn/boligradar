@@ -82,3 +82,12 @@ def test_no_answer_is_unavailable():
 def test_never_leaves_the_site():
     with pytest.raises(ValueError, match="outside"):
         Site().client().get("https://www.boligsiden.dk/home")
+
+
+def test_a_file_comes_as_it_is_and_a_page_in_its_place_is_an_error():
+    photo = httpx2.Response(200, content=b"\xff\xd8", headers={"Content-Type": "image/jpeg"})
+    assert Site(answer=photo).client().download("/a.jpg") == b"\xff\xd8"
+    with pytest.raises(SourceUnavailable, match="not a file"):
+        Site().client().download("/a.jpg")
+    with pytest.raises(SourceBlocked, match="bot check"):
+        Site(answer=httpx2.Response(200, text="Just a moment...")).client().download("/a.jpg")

@@ -40,12 +40,25 @@ class PoliteClient:
         self._sent = 0
 
     def get(self, path: str) -> str:
-        return self._request("GET", path)
+        return self._text(self._request("GET", path))
 
     def post(self, path: str, body: object) -> str:
-        return self._request("POST", path, body)
+        return self._text(self._request("POST", path, body))
 
-    def _request(self, method: str, path: str, body: object = None) -> str:
+    def download(self, path: str) -> bytes:
+        """A file, such as a photo. Raises SourceUnavailable when the answer is a page."""
+        response = self._request("GET", path)
+        if response.headers.get("Content-Type", "").startswith("text/"):
+            self._text(response)  # It can be a bot check.
+            raise SourceUnavailable(f"{response.url} is a page, and not a file")
+        return response.content
+
+    def _text(self, response: httpx2.Response) -> str:
+        if any(mark in response.text for mark in _BOT_CHECK_MARKS):
+            raise self._refuse(f"{response.url} answered with a bot check")
+        return response.text
+
+    def _request(self, method: str, path: str, body: object = None) -> httpx2.Response:
         if self._refused:
             raise self._refused
         url = urljoin(self._site, path)
@@ -58,9 +71,7 @@ class PoliteClient:
             raise PageMissing(f"{url} answered 404")
         if response.status_code != 200:
             raise SourceUnavailable(f"{url} answered {response.status_code}")
-        if any(mark in response.text for mark in _BOT_CHECK_MARKS):
-            raise self._refuse(f"{url} answered with a bot check")
-        return response.text
+        return response
 
     def _rules(self) -> RobotFileParser:
         if self._robots is None:

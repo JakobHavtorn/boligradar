@@ -82,6 +82,23 @@ def read_invented_text(question: Question, _: Report) -> Json:
     return answer
 
 
+def look_at_invented_photos(question: Question, _: Report) -> Json:
+    """What the drawings of the demo stand for. Each fact names the picture with the right caption."""
+    answer: Json = dict.fromkeys(question.schema["properties"])
+    answer["more_floor_plans"] = []
+    for key, value, caption in (
+        ("kitchen_state", "Good", "Køkken"),
+        ("bathroom_state", "Dated", "Badeværelse"),
+        ("garage_placement", "Freestanding", "Garage"),
+        ("has_covered_parking", True, "Garage"),
+        ("bedroom_layout", "Together", "Stueplan"),
+        ("on_one_floor", True, "Stueplan"),
+    ):
+        if key in answer and (line := re.search(rf"^(\d+): .*'{caption}'", question.prompt, re.MULTILINE)):
+            answer[key] = {"value": value, "photo": int(line[1]), "confidence": "medium"}
+    return answer
+
+
 def _sentence_about(question: str, text: str) -> str | None:
     """The first Danish sentence that has a long word of the question. An invented yes."""
     words = re.findall(r"[a-zæøå]{6,}", question.partition("'")[2].partition("'")[0].casefold())
@@ -210,6 +227,7 @@ class InventedModel:
     def __init__(self, answerers: Mapping[str, Answerer] | None = None) -> None:
         self._answerers = {
             "HomeFacts": read_invented_text,
+            "SeenInPhotos": look_at_invented_photos,
             "HomeAnswer": answer_invented_question,
             "HomesAnswer": answer_about_invented_homes,
             "ViewingNotes": prepare_invented_viewing,

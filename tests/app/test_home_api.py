@@ -161,11 +161,11 @@ def test_a_home_with_two_listings_shows_both_when_they_differ(client, run):
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     first, second = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
     assert home["stated"]["price"] == [
-        {"source": "chain", "value": 2_900_000, "since": second, "is_from_text": False},
-        {"source": "fake", "value": 3_000_000, "since": first, "is_from_text": False},
+        {"source": "chain", "value": 2_900_000, "since": second, "model_found_it_in": None},
+        {"source": "fake", "value": 3_000_000, "since": first, "model_found_it_in": None},
     ]
     assert home["stated"]["living_area"] == [
-        {"source": "chain", "value": 120, "since": second, "is_from_text": False}
+        {"source": "chain", "value": 120, "since": second, "model_found_it_in": None}
     ]
     assert [(one["price"], one["source"], one["change"]) for one in home["prices"]] == [
         (3_000_000, "fake", None),

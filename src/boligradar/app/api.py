@@ -30,6 +30,8 @@ from boligradar.app.model_api import model_routes
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.news import NewsDesk
 from boligradar.app.own_question_api import own_question_routes
+from boligradar.app.photo_files import PhotoClient
+from boligradar.app.photo_view import photo_routes
 from boligradar.app.place_api import place_routes
 from boligradar.app.question_api import question_routes
 from boligradar.app.question_desk import QuestionDesk
@@ -46,6 +48,7 @@ from boligradar.app.suggestion_api import suggestion_routes
 from boligradar.app.viewing_api import viewing_routes
 from boligradar.app.viewing_desk import ViewingDesk
 from boligradar.extraction.harness import Harness
+from boligradar.sources.polite import PoliteClient
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -77,11 +80,12 @@ def is_local_request(host: str, origin: str | None) -> bool:
 
 
 class Services(NamedTuple):
-    """The public registers that the page asks while the user waits."""
+    """What the page asks on the internet, without the collector."""
 
     addresses: Addresses
     postcodes: Postcodes
     key: KeyCheck
+    photo_client: Callable[[str], PhotoClient] = PoliteClient  # gets photos from one site
 
 
 def create_api(
@@ -97,23 +101,29 @@ def create_api(
     is_demo: bool = False,
 ) -> FastAPI:
     """`is_demo` gives the tools of the model the invented roads too."""
-    desk = HomeDesk.of(database, settings, roads)
+    desk = HomeDesk.of(database, settings, roads, services.photo_client)
     searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
     news = NewsDesk(database, homes, assessor)
     model = ModelDesk(database, harness, settings.model)
-    reader = ReadingDesk(homes, readings, desk.questions, model)
+    reader = ReadingDesk(homes, readings, desk.questions, model, desk.photos)
     auto = AutoReader(
         homes,
         searches,
         assessor,
         readings,
+        desk.photos,
         desk.questions,
         model,
         reader,
         lambda: collector.is_running,
         settings.model.readings_per_day,
     )
-    collector.on_done = auto.wake
+
+    def after_collecting() -> None:
+        desk.photos.tidy()
+        auto.wake()
+
+    collector.on_done = after_collecting
 
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
@@ -153,8 +163,9 @@ def create_api(
     api.include_router(place_routes(services.addresses))
     api.include_router(model_routes(model, settings.model))
     api.include_router(reading_routes(homes, reader))
+    api.include_router(photo_routes(desk.photos.files))
     api.include_router(auto_reading_routes(searches, auto, reader))
-    api.include_router(own_question_routes(desk.questions, searches, homes, readings, auto))
+    api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
     api.include_router(suggestion_routes(desk.questions, model))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
 

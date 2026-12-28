@@ -26,12 +26,14 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     ParkingKind,
+    Photo,
     Problem,
     Status,
     UnreadableEntry,
 )
 from boligradar.sources.base import PageChanged, SourceError, TermsCheck, WrongPage
 from boligradar.sources.case_numbers import chain_of, seller_listing
+from boligradar.sources.photos import photos, smaller
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.values import (
     UNEXPECTED_FORM,
@@ -81,7 +83,7 @@ class Danbolig:
         "robots.txt allows the search and the listing pages.",
     )
 
-    reader_version = 2
+    reader_version = 3
 
     def __init__(self, client: Client | None = None) -> None:
         self._client: Client = client or PoliteClient(SITE)
@@ -200,10 +202,32 @@ def parse_listing(text: str, url: str) -> ListingDetails:
             problems.append(Problem(part=error.missing, facts=part.facts))
         except UNEXPECTED_FORM:
             problems.append(Problem(part=part.name, facts=part.facts))
+    pictures: tuple[Photo, ...] = ()
+    try:
+        pictures = _photos(tree)
+    except UNEXPECTED_FORM:
+        problems.append(Problem(part="the photos", facts=("photos",)))
     if "product" not in page.linked:
         problems.append(Problem(part='"product"', facts=("text",)))
     description = page.linked.get("product", {}).get("description")
-    return ListingDetails(fields=fields, text=plain_text(description), problems=tuple(problems))
+    return ListingDetails(
+        fields=fields, text=plain_text(description), photos=pictures, problems=tuple(problems)
+    )
+
+
+def _photos(tree: LexborHTMLParser) -> tuple[Photo, ...]:
+    """The photos beside the text and the plans. The attributes of these elements hold JSON."""
+    found = []
+    for selector, name, is_plan in (
+        ("o-property-details", ":images", False),
+        ("o-property-floorplan", ":floorplan2d", True),
+    ):
+        for element in tree.css(selector):
+            for one in json.loads(element.attributes.get(name) or "[]"):
+                is_sized = one["url"].startswith("https://cdn.danbolig.dk/")
+                url = f"{one['url']}&width=1200" if is_sized else smaller(one["url"])
+                found.append(Photo(url=url, caption=one["description"] or None, is_floor_plan=is_plan))
+    return photos(found)
 
 
 class _ListingPage(NamedTuple):

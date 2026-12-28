@@ -15,9 +15,10 @@ from typing import Any, NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from boligradar.model import Address, HomeType, ListingDetails, ListingFields, ListingRef
+from boligradar.model import Address, HomeType, ListingDetails, ListingFields, ListingRef, Photo
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.page_facts import read_facts
+from boligradar.sources.photos import photos, smaller
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
@@ -140,8 +141,10 @@ class NykreditChain:
         if page.case(cls._case_link()) != case or not page.is_at(address):
             raise WrongPage(f"{cls.name}'s page shows another home, or is no longer a listing page")
         read, problems = read_facts(page, _FACTS)
-        body = read.pop("text", None)
-        return ListingDetails(fields=ListingFields(**read), text=body, url=url, problems=problems)
+        body, pictures = read.pop("text", None), read.pop("photos", ())
+        return ListingDetails(
+            fields=ListingFields(**read), text=body, photos=pictures, url=url, problems=problems
+        )
 
 
 class _Page(NamedTuple):
@@ -261,8 +264,22 @@ def _text(page: _Page) -> str | None:
     return "\n\n".join(part for part in parts if part) or None
 
 
-# How to read each listing field, and the text. The pages do not state bathrooms or toilets, and we have
-# not seen a row for a garage or carport. The text and the photos can name one, but that is not a fact.
+def _photos(page: _Page) -> tuple[Photo, ...]:
+    """The photos of the slider at the top. Each one names the room, and a computer-made one says so."""
+    return photos(
+        Photo(
+            url=smaller(image.attributes.get("src") or ""),
+            caption=image.attributes.get("data-image-type"),
+            is_floor_plan=is_plan,
+        )
+        for selector, is_plan in (("img.slider-image__image", False), ("img.floorplan__drawing", True))
+        for image in page.tree.css(selector)
+    )
+
+
+# How to read each listing field, the text and the photos. The pages do not state bathrooms or toilets, and
+# we have not seen a row for a garage or carport. The text and the photos can name one, but that is not a
+# fact.
 _FACTS: dict[str, Callable[[_Page], object]] = {
     "price": lambda page: stated_number(page.cost("Kontantpris")),
     "owner_cost": lambda page: stated_number(page.cost("Ejerudgift pr. md.")),
@@ -278,4 +295,5 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "longitude": lambda page: _coordinate(page, page.form.longitude),
     "posted": _posted,
     "text": _text,
+    "photos": _photos,
 }

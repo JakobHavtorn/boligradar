@@ -421,7 +421,9 @@ describe("a home", () => {
   it("shows where each value comes from, what is unknown, and what the price did", async () => {
     fakeApi([search()], undefined, {
       stated: {
-        price: [{ source: "danbolig", value: 3_250_000, since: "2026-06-02T12:00:00Z", is_from_text: false }],
+        price: [
+          { source: "danbolig", value: 3_250_000, since: "2026-06-02T12:00:00Z", model_found_it_in: null },
+        ],
       },
       prices: [
         { ...point, since: "2026-05-01T12:00:00Z", price: 3_400_000 },
@@ -443,8 +445,8 @@ describe("a home", () => {
       listing,
       stated: {
         price: [
-          { source: "home", value: 3_250_000, since, is_from_text: false },
-          { source: "danbolig", value: 3_400_000, since: "2026-05-01T12:00:00Z", is_from_text: false },
+          { source: "home", value: 3_250_000, since, model_found_it_in: null },
+          { source: "danbolig", value: 3_400_000, since: "2026-05-01T12:00:00Z", model_found_it_in: null },
         ],
       },
       prices: [
@@ -843,8 +845,8 @@ describe("a home", () => {
       },
       stated: {
         living_area: [
-          { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z", is_from_text: false },
-          { source: "Matriklen", value: 140, since: "2026-12-28T12:00:00Z", is_from_text: false },
+          { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z", model_found_it_in: null },
+          { source: "Matriklen", value: 140, since: "2026-12-28T12:00:00Z", model_found_it_in: null },
         ],
       },
     });

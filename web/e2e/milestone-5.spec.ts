@@ -20,10 +20,48 @@ test("a model reads the text of a home", async ({ page, request }) => {
   await expect(page.getByText("The model is on.")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const section = page.getByRole("region", { name: "What the text says" });
+  const section = page.getByRole("region", { name: "What the text and the photos say" });
   await section.getByRole("button", { name: "Read this home" }).press("Enter");
   await expect(section.locator("q").first()).toBeVisible();
   await expect(section).toContainText("Not in the text:");
+});
+
+test("a model looks at the photos for what the text leaves out", async ({ page, request }) => {
+  const search = { name: "Photos", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await request.post("/api/collection", { data: {} });
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  // Some homes of the demo have no photos, and another test can have read the first ones.
+  const withPhotos = async () => {
+    const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
+    const { rows } = (await answer.json()) as { rows: { id: number }[] };
+    for (const { id: home } of rows.toReversed()) {
+      const house = (await (await request.get(`/api/searches/${id}/homes/${home}`)).json()) as {
+        home_type: string;
+        reading: { photos: { has_new: boolean } };
+      };
+      if (house.home_type === "house" && house.reading.photos.has_new) return home;
+    }
+    return 0;
+  };
+  await expect.poll(withPhotos, { timeout: 40_000 }).toBeGreaterThan(0);
+  await page.goto(`/searches/${id}/homes/${await withPhotos()}`);
+
+  const section = page.getByRole("region", { name: "What the text and the photos say" });
+  await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
+  const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
+  await expect(fact).toContainText("Good");
+  // The picture comes from this computer, and it has loaded.
+  const picture = fact.getByRole("img");
+  await expect(picture).toHaveAttribute("src", /^\/api\/photos\//);
+  await expect.poll(() => picture.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(0);
+
+  await fact.getByRole("button", { name: "Correct State of the kitchen" }).press("Enter");
+  await fact.getByRole("button", { name: "Worn" }).press("Enter");
+  await expect(section.getByRole("table").last()).toContainText("Worn");
 });
 
 test("a model reads the homes of a search by itself", async ({ page, request }) => {

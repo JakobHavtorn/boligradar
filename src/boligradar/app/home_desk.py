@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from boligradar.app.assess import Assessor
@@ -13,6 +13,10 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.own_question_store import OwnQuestionStore
+from boligradar.app.photo_desk import PhotoDesk
+from boligradar.app.photo_files import PHOTOS_FOLDER, PhotoClient, PhotoFiles
+from boligradar.app.photo_store import PhotoStore
+from boligradar.app.photo_view import PhotosView
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import Progress, State
 from boligradar.app.reading_store import ReadingStore
@@ -25,6 +29,7 @@ from boligradar.app.travel_desk import TravelDesk
 from boligradar.app.travel_view import TravelView
 from boligradar.model import Home
 from boligradar.search.search import Search
+from boligradar.sources.polite import PoliteClient
 
 _IDLE = Progress(State.IDLE, None)
 
@@ -41,9 +46,17 @@ class HomeDesk:
     travel: TravelDesk
     assessor: Assessor
     questions: OwnQuestionStore
+    photos: PhotoDesk
 
     @classmethod
-    def of(cls, database: Database, settings: Settings, roads: Roads) -> HomeDesk:
+    def of(
+        cls,
+        database: Database,
+        settings: Settings,
+        roads: Roads,
+        photo_client: Callable[[str], PhotoClient] = PoliteClient,
+    ) -> HomeDesk:
+        """`photo_client` gets photos from one site."""
         homes, searches = HomeStore(database), SearchStore(database)
         ratings, choices = RatingStore(database, settings.people), ChoiceStore(database)
         travel, questions = TravelDesk(roads), OwnQuestionStore(database)
@@ -58,6 +71,11 @@ class HomeDesk:
             travel,
             Assessor(settings, ratings, homes, searches, travel, choices, questions),
             questions,
+            PhotoDesk(
+                PhotoStore(database),
+                PhotoFiles(database.folder / PHOTOS_FOLDER, photo_client),
+                settings.model.photos_per_home,
+            ),
         )
 
     def view(
@@ -83,6 +101,7 @@ class HomeDesk:
         near = journeys.near
         [subject] = self.assessor.assess([home], search, search_id)
         read = self.readings.of_listings(one.id for one in home.listings)
+        facts = self.questions.facts()
         return HouseView.build(
             search,
             subject,
@@ -97,6 +116,6 @@ class HomeDesk:
             if isinstance(near, str)
             else NearPlaceView.all_of(near, self.travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
-            ReadingView.of(home, read, progress, self.questions.facts()),
+            ReadingView.of(home, read, progress, facts, PhotosView.of(home, self.photos, facts)),
             is_calculating=journeys.follows,
         )

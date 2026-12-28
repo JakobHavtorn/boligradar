@@ -1734,3 +1734,42 @@ mark {
   display: grid;
   gap: 6px;
 }
+
+/* A model saw it in a photo, so it is less certain than what it read. */
+.seen {
+  border-bottom-style: dashed;
+}
+
+.seen-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seen-facts li {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.seen-facts img {
+  display: block;
+  width: 120px;
+  height: 80px;
+  object-fit: cover;
+}
+
+.seen-facts li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.seen-facts li > div > small {
+  flex-basis: 100%;
+}

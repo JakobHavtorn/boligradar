@@ -2,10 +2,12 @@ import threading
 
 import pytest
 from tests.app.fake_harness import FakeHarness
+from tests.app.fake_photos import photo_desk
 
 from boligradar.app.home_store import HomeStore
 from boligradar.app.model_desk import ModelDesk, ModelOff
 from boligradar.app.own_question_store import OwnQuestionStore
+from boligradar.app.photo_view import PhotosView
 from boligradar.app.reading_desk import ReadingDesk, State
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
@@ -22,7 +24,8 @@ class Reader:
         self.harness = FakeHarness()
         self.model = ModelDesk(database, self.harness, ModelSettings())
         self.questions = OwnQuestionStore(database)
-        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model)
+        self.photos = photo_desk(database)
+        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, self.photos)
         save(1)
         self.write(TEXT)
 
@@ -45,7 +48,9 @@ class Reader:
 
     def view(self):
         readings = self.readings.of_listings(one.id for one in self.home.listings)
-        return ReadingView.of(self.home, readings, self.desk.progress(self.home.id), self.questions.facts())
+        facts = self.questions.facts()
+        photos = PhotosView.of(self.home, self.photos, facts)
+        return ReadingView.of(self.home, readings, self.desk.progress(self.home.id), facts, photos)
 
 
 def fill(answer):
@@ -191,7 +196,7 @@ def test_a_fact_is_a_value_that_a_search_can_use(client, database, save):
     home = client.get(page).json()
     assert (home["values"]["roof_year"], home["failures"]) == (2015, [])
     assert "roof_year" in home["from_model"]
-    assert home["stated"]["roof_year"][0]["is_from_text"]
+    assert home["stated"]["roof_year"][0]["model_found_it_in"] == "text"
     assert home["reasons"]["bedrooms"] == "not in the text"
     assert "balcony" in home["not_applicable"]
 

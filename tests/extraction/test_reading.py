@@ -4,13 +4,13 @@ import pytest
 
 from boligradar.extraction.harness import HarnessError, Reply
 from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text
-from boligradar.facts import FACTS, FactKind, facts_for
+from boligradar.facts import FACTS, FactKind, text_facts
 from boligradar.model import HomeType
 
 # Invented listing text.
 TEXT = """Villa i god stand med 6 værelser. Taget er fra 2023. Til huset hører en integreret garage med
 plads til 2 biler og en carport. Der er fire gode soveværelser og en have mod sydvest."""
-HOUSE = facts_for(HomeType.HOUSE)
+HOUSE = text_facts(HomeType.HOUSE)
 
 
 def claim(value, quote, confidence="high"):
@@ -120,7 +120,7 @@ def test_an_answer_in_another_form_is_a_fault():
 
 
 def test_each_home_type_has_its_own_facts():
-    apartment = facts_for(HomeType.APARTMENT)
+    apartment = text_facts(HomeType.APARTMENT)
     assert {"balcony_direction", "has_lift"} <= set(apartment) - set(HOUSE)
     assert {"unused_attic", "garden_direction"} <= set(HOUSE) - set(apartment)
 

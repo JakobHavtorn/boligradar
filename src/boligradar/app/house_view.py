@@ -311,7 +311,7 @@ class StatedView(BaseModel):
     source: str | None  # None when the user says it
     value: PlainValue
     since: datetime  # when we first read this value
-    is_from_text: bool = False  # whether a model read it in the text of this source
+    model_found_it_in: Literal["text", "photo"] | None = None  # None when the source states it in a field
 
 
 # The fields for which the page also shows the values of other listings. It shows those of a register for all.
@@ -336,7 +336,12 @@ def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedVie
             continue
         views = _in_register(subject, field) if field.register else _in_fields(subject, field, snapshots)
         if field.is_fact and (fact := subject.home.facts.get(key)):
-            own = StatedView(source=fact.source, value=fact.value, since=fact.at, is_from_text=True)
+            own = StatedView(
+                source=fact.source,
+                value=fact.value,
+                since=fact.at,
+                model_found_it_in="photo" if fact.photo else "text",
+            )
             if fact.source is None:
                 views = [own, *(view for view in views if view.value != fact.value)]
             elif not views or views[0].value != fact.value:

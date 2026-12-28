@@ -38,7 +38,7 @@ class Estate(NykreditChain):
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows the listing pages and the sitemaps.",
     )
-    reader_version = 1
+    reader_version = 2
     site_name = "estate"
     form = PageForm(
         home=home_table(rows=".case-info__property__info__main__facts__item", cells="dt, dd"),
