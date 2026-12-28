@@ -44,6 +44,8 @@ from boligradar.app.search_api import search_routes
 from boligradar.app.settings import Settings
 from boligradar.app.suggestion_api import suggestion_routes
 from boligradar.app.tool_server import command_for
+from boligradar.app.viewing_api import viewing_routes
+from boligradar.app.viewing_desk import ViewingDesk
 from boligradar.extraction.harness import Harness, ToolServer
 
 PAGE_FOLDER = Path(__file__).parent / "page"
@@ -149,6 +151,7 @@ def create_api(
     api.include_router(home_routes(database, desk, news, reader, settings.people))
     questions = QuestionDesk(ExchangeStore(database), desk.questions, model, tools_for, fingerprint)
     api.include_router(question_routes(searches, homes, questions))
+    api.include_router(viewing_routes(searches, homes, ViewingDesk(database, desk, model)))
     api.include_router(sale_routes(homes, desk.sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 

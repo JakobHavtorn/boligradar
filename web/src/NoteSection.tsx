@@ -6,12 +6,12 @@ import type { NoteBook } from "./noteBook";
 
 /** What the user writes about a home. */
 export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
-  const { notes, change, addQuestion, error } = book;
+  const { notes, change, addQuestions, error } = book;
   const [question, setQuestion] = useState("");
   const { questions } = notes;
   const suggested = house.reading.questions.filter((text) => !questions.some((one) => one.text === text));
   return (
-    <section>
+    <section aria-labelledby="notes">
       <h2 id="notes">Your notes</h2>
       <textarea
         aria-label="Notes"
@@ -57,7 +57,7 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
               <button
                 aria-label={`Add the question: ${text}`}
                 onClick={() => {
-                  addQuestion(text);
+                  addQuestions([text]);
                 }}
               >
                 Add
@@ -71,7 +71,7 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (!question.trim()) return;
-          addQuestion(question.trim());
+          addQuestions([question.trim()]);
           setQuestion("");
         }}
       >

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useSyncExternalStore } from "react";
+
 import { send, type Value } from "./api";
 
 /** What is wrong with a part of an answer. */
@@ -69,3 +71,26 @@ export const LOOKED_UP: Partial<Record<string, { name: string; section: string }
   similar_homes: { name: "Similar homes", section: "similar" },
   household: { name: "Your search and notes", section: "notes" },
 };
+
+const PRIVACY = "boligradar:ask-without-private";
+const PRIVACY_CHANGED = "boligradar:privacy";
+
+const listen = (onChange: () => void) => {
+  window.addEventListener(PRIVACY_CHANGED, onChange);
+  return () => {
+    window.removeEventListener(PRIVACY_CHANGED, onChange);
+  };
+};
+
+/** Whether the model may see the budget, places, wishes, notes and ratings. All parts of the page share it. */
+export function usePrivacy(): [isOpen: boolean, setIsOpen: (isOpen: boolean) => void] {
+  const isOpen = useSyncExternalStore(listen, () => localStorage.getItem(PRIVACY) === null);
+  return [
+    isOpen,
+    (open) => {
+      if (open) localStorage.removeItem(PRIVACY);
+      else localStorage.setItem(PRIVACY, "1");
+      window.dispatchEvent(new Event(PRIVACY_CHANGED));
+    },
+  ];
+}

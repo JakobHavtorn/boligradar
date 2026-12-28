@@ -122,3 +122,22 @@ test("a description becomes limits and wishes", async ({ page, request }) => {
   await expect(page.getByRole("region", { name: "Nice to have" })).toContainText("Home office");
   await expect(page.getByRole("group", { name: "Wish: Distance to station" })).toBeHidden();
 });
+
+test("a page for a viewing opens, and its questions join the list", async ({ page, request }) => {
+  const created = await request.post("/api/searches", { data: { name: "Viewing" } });
+  const { id } = (await created.json()) as { id: number };
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/homes/1`);
+  const section = page.getByRole("region", { name: "Prepare a viewing" });
+  await section.getByRole("button", { name: "Prepare a viewing" }).press("Enter");
+  await expect(section).toContainText("2 questions");
+  await expect(page.getByRole("region", { name: "Your notes" })).toContainText("Hvornår er taget skiftet?");
+
+  const opened = page.waitForEvent("popup");
+  await section.getByRole("link", { name: "Open the page to print it" }).press("Enter");
+  const sheet = await opened;
+  await expect(sheet.getByRole("heading", { name: "Questions for the agent" })).toBeVisible();
+  await expect(sheet.locator("body")).toContainText("When was the roof replaced?");
+});

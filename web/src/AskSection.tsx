@@ -1,12 +1,10 @@
 import { useState } from "react";
 
 import { useCorrection, type Field, type House, type Value } from "./api";
-import { LOOKED_UP, useConversation, type AnswerPart, type Exchange } from "./ask";
+import { LOOKED_UP, useConversation, usePrivacy, type AnswerPart, type Exchange } from "./ask";
 import { formatDate, formatValue, sourceName } from "./format";
 import { useModel } from "./model";
 import type { NoteBook } from "./noteBook";
-
-const PRIVACY = "boligradar:ask-without-private";
 
 interface Props {
   search: number;
@@ -20,7 +18,7 @@ export function AskSection({ search, house, fields, notes }: Props) {
   const { data: model } = useModel();
   const { exchanges, ask, stop, forget } = useConversation(search, house.id);
   const [text, setText] = useState("");
-  const [isPrivateOpen, setIsPrivateOpen] = useState(() => localStorage.getItem(PRIVACY) === null);
+  const [isPrivateOpen, setIsPrivateOpen] = usePrivacy();
   if (!model) return null;
   const last = exchanges.at(-1);
   const earlier = exchanges.slice(0, -1);
@@ -80,8 +78,6 @@ export function AskSection({ search, house, fields, notes }: Props) {
             type="checkbox"
             checked={isPrivateOpen}
             onChange={() => {
-              if (isPrivateOpen) localStorage.setItem(PRIVACY, "1");
-              else localStorage.removeItem(PRIVACY);
               setIsPrivateOpen(!isPrivateOpen);
             }}
           />{" "}
@@ -154,7 +150,7 @@ function Answer({ exchange, house, fields, notes, onStop }: AnswerProps) {
           ) : (
             <button
               onClick={() => {
-                notes.addQuestion(forAgent);
+                notes.addQuestions([forAgent]);
               }}
             >
               Add to your questions

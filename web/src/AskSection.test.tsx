@@ -49,11 +49,11 @@ function show(answers: Exchange[], isOn = true) {
   const { model, asking, corrections } = fakeApi([search()]);
   model.is_on = isOn;
   asking.exchanges = answers;
-  const addQuestion = vi.fn();
+  const addQuestions = vi.fn();
   const notes: NoteBook = {
     notes: { text: "", questions: [] },
     change: vi.fn(),
-    addQuestion,
+    addQuestions,
     error: null,
   };
   render(
@@ -61,7 +61,7 @@ function show(answers: Exchange[], isOn = true) {
       <AskSection search={1} house={house(row(1))} fields={FIELDS} notes={notes} />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup(), asking, corrections, addQuestion };
+  return { user: userEvent.setup(), asking, corrections, addQuestions };
 }
 
 it("asks by keyboard, with the budget only while the switch is on", async () => {
@@ -113,9 +113,9 @@ it("says what the model looks at, and can stop it", async () => {
 });
 
 it("adds a question that nobody can answer to the list for the agent", async () => {
-  const { user, addQuestion } = show([exchange({ question_for_agent: "Hvor gammelt er taget?" })]);
+  const { user, addQuestions } = show([exchange({ question_for_agent: "Hvor gammelt er taget?" })]);
   await user.click(await screen.findByRole("button", { name: "Add to your questions" }));
-  expect(addQuestion).toHaveBeenCalledWith("Hvor gammelt er taget?");
+  expect(addQuestions).toHaveBeenCalledWith(["Hvor gammelt er taget?"]);
 });
 
 it("asks nothing while the model is off", async () => {
