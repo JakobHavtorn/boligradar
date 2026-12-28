@@ -2,21 +2,39 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from boligradar.app.address_store import Addresses, look_up_addresses
 from boligradar.app.border_store import Borders, look_up_borders
 from boligradar.app.database import Database
+from boligradar.app.settings import Settings
+from boligradar.app.site_store import SiteCheck
+from boligradar.registers.heritage import HeritageRegister
+from boligradar.registers.plans import PlanRegister
+from boligradar.registers.water import WaterRegister
+
+# A new proposal has a hearing of a few weeks, so it must not come late. The other maps change slowly.
+_PLANS_GOOD_FOR = timedelta(days=7)
+_MAPS_GOOD_FOR = timedelta(days=30)
 
 
 class Registers(NamedTuple):
     addresses: Addresses
     borders: Borders
+    sites: Sequence[SiteCheck] = ()  # what to ask about the place of each home
+
+
+def site_checks(settings: Settings) -> list[SiteCheck]:
+    return [
+        SiteCheck("plans", PlanRegister(settings.surroundings.proposals_within), _PLANS_GOOD_FOR),
+        SiteCheck("heritage", HeritageRegister(), _MAPS_GOOD_FOR),
+        SiteCheck("water", WaterRegister(), _MAPS_GOOD_FOR),
+    ]
 
 
 def look_up_all(registers: Registers, database: Database, clock: Callable[[], datetime]) -> str | None:
-    """Look up everything that has no answer yet. Returns why some of it has to wait for the next time."""
+    """Look up every address and border without an answer. Returns why some have to wait for the next time."""
     border_problem = look_up_borders(registers.borders, database, clock)
     return look_up_addresses(registers.addresses, database, clock) or border_problem

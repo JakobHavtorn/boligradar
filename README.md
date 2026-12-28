@@ -44,6 +44,12 @@ A key on a personal account lasts at most 14 days. You can renew it there, and t
 
 The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. The service gets the addresses of the homes, the postcodes and municipalities of your searches, and the shapes that you draw. It gets no budget, limit or score.
 
+## Plans and risks
+
+After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "Addresses".
+
+The page of a home shows its local plans, proposals nearby, its preservation value, and whether rain or the sea can be a problem. A home can also have a warning in the list. "Not checked" never means "no risk".
+
 ## Map
 
 The map of Denmark is one file of about 625 MB on your own computer. Press "Download the map" on the page, or run:

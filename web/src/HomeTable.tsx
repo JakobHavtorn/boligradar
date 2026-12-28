@@ -7,6 +7,7 @@ import { HOME_TYPE_NAMES } from "./format";
 import { NewsTags } from "./NewsTags";
 import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
+import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
 
@@ -91,6 +92,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                   <small>
                     {row.postcode} {row.city}
                   </small>
+                  <RedFlagMarks flags={row.red_flags} />
                   <NewsTags news={row.news} />
                   <UnknownMarks row={row} />
                   <TwiceMark row={row} />

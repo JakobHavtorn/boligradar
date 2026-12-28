@@ -4,7 +4,7 @@
 
 **Blocked by:** m3-03
 
-**Status:** needs-detail
+**Status:** ready-for-agent
 
 ```text
 heated area (BBR, or else the listing)
@@ -17,11 +17,11 @@ x price per kWh for the kind of heating
 - The kind of heating is in BBR: district heating, heat pump, gas, oil, electricity or solid fuel. BBR can be behind when an owner has changed it.
 - [Forsyningstilsynet](https://forsyningstilsynet.dk) publishes the prices of all district heating companies, as files. We have not checked how to match a home with a company. The heat supply areas in Plandata may tell.
 
-**To decide with the user, with numbers from real homes:**
+**Decided by the user on 28 December 2026:**
 
-1. One price for each kind of heating in the settings, or the price of the local district heating company?
-2. What to use for a home without an energy label: an assumption from its build year, or "unknown"?
-3. Does the cost include hot water and the electricity of a heat pump only, or also normal household electricity? Proposal: only heating and hot water.
+1. One price for each kind of heating, in the settings. The price of the local district heating company can come later.
+2. A home without an energy label gets an estimate from its build year, clearly marked as an assumption.
+3. The cost has heating and hot water, with the electricity that a heat pump uses for them. Normal household electricity is not in it.
 
 Then:
 

@@ -8,9 +8,10 @@ import tomllib
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Annotated
 
 import platformdirs
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
@@ -91,6 +92,12 @@ bank_loan_fee = {purchase.bank_loan_fee}
 trading_rate = {purchase.trading_rate}
 lawyer = {purchase.lawyer}
 survey = {purchase.survey}
+
+# What to look for around a home.
+[surroundings]
+# The distance in metres within which a proposed local plan counts as nearby. After a change, the homes get
+# it as they are checked again, which takes up to a week.
+proposals_within = {surroundings.proposals_within}
 """
 
 
@@ -104,6 +111,12 @@ class SourceSettings(BaseModel):
     enabled: bool
 
 
+class SurroundingsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposals_within: Annotated[int, Field(ge=1, le=5_000)] = 500  # metres
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -112,6 +125,7 @@ class Settings(BaseModel):
     maintenance: MaintenanceRates = MaintenanceRates()
     loan: LoanTerms = LoanTerms()
     purchase: PurchaseRates = PurchaseRates()
+    surroundings: SurroundingsSettings = SurroundingsSettings()
 
     def is_enabled(self, source: str) -> bool:
         chosen = self.sources.get(source)
@@ -172,5 +186,6 @@ def _default_text() -> str:
         maintenance=defaults.maintenance,
         loan=defaults.loan,
         purchase=defaults.purchase,
+        surroundings=defaults.surroundings,
         today=date.today(),
     )

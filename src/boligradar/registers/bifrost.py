@@ -11,33 +11,14 @@ from enum import StrEnum
 from typing import Any
 
 import httpx2
-from pyproj import Transformer
 
-from boligradar.registers.base import Unavailable
+from boligradar.registers.base import USER_AGENT, Unavailable
 
 SITE = "https://bifrost.dataforsyningen.dk"
-USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
 UNREADABLE = Unavailable("The address service gave an answer that we cannot read.")
-# What Python raises when a value has another form than we expect.
-UNEXPECTED_FORM = (AttributeError, LookupError, TypeError, ValueError)
 _TRIES = 3
 _LONGEST_PAUSE = 10.0
 _HELP = 'README.md explains how to get one, under "Addresses".'
-# The registers give EPSG:25832, in metres. The map needs longitude and latitude.
-_TO_WGS84 = Transformer.from_crs(25832, 4326, always_xy=True)
-_FROM_WGS84 = Transformer.from_crs(4326, 25832, always_xy=True)
-
-
-def to_degrees(easting: float, northing: float, digits: int = 6) -> tuple[float, float]:
-    """The longitude and latitude in WGS84. Six digits are about 10 cm."""
-    longitude, latitude = _TO_WGS84.transform(easting, northing, errcheck=True)
-    return round(longitude, digits), round(latitude, digits)
-
-
-def to_metres(longitude: float, latitude: float) -> tuple[float, float]:
-    """The easting and northing in the system of the registers."""
-    easting, northing = _FROM_WGS84.transform(longitude, latitude, errcheck=True)
-    return round(easting, 1), round(northing, 1)
 
 
 class KeyState(StrEnum):

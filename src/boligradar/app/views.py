@@ -18,6 +18,7 @@ from boligradar.search.fields import FIELDS, Answer, Field, Group, Kind, NotAppl
 from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
 from boligradar.search.market import Basis, Gap
 from boligradar.search.municipalities import MUNICIPALITIES
+from boligradar.search.red_flags import red_flags
 from boligradar.search.score import Score
 from boligradar.search.search import OPERATORS, Op, Search
 
@@ -119,6 +120,12 @@ class ComparisonView(BaseModel):
     gap: Gap | None  # why there is no value
 
 
+class RedFlagView(BaseModel):
+    key: str
+    label: str
+    reason: str
+
+
 class HomeView(BaseModel):
     id: int
     street: str
@@ -133,6 +140,7 @@ class HomeView(BaseModel):
     values: dict[str, PlainValue]
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
+    red_flags: list[RedFlagView]
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -158,6 +166,7 @@ class HomeView(BaseModel):
                 for key, field in FIELDS.items()
                 if field.compared_with and (found := subject.market.compare(home, field.compared_with))
             },
+            red_flags=[RedFlagView(**flag._asdict()) for flag in red_flags(home)],
         )
 
 

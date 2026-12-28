@@ -6,6 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
+USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
+# What Python raises when a value has another form than we expect.
+UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
+
 
 class Found[T](NamedTuple):
     value: T

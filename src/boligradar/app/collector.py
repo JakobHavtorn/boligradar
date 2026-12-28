@@ -15,6 +15,7 @@ from boligradar.app.home_store import now
 from boligradar.app.look_up import Registers, look_up_all
 from boligradar.app.read_pages import PageReading
 from boligradar.app.run_store import RunStore, Wanted
+from boligradar.app.site_store import Checking, look_up_sites
 from boligradar.app.source_list import Sources
 from boligradar.model import Area, HomeType
 from boligradar.sources.base import AreaNotCovered, PageReader, SourceError
@@ -102,10 +103,12 @@ class Collector:
         # The sources that failed, with the reason. They get no requests until the user asks.
         self._stopped: dict[str, SourceError] = {}
         self.activity: Activity | None = None
+        self.checking: Checking | None = None
+        """How far the questions about the places of the homes are, while they run."""
         self.problem: str | None = None
         """Why the last round could not start or go on, apart from the errors of a source."""
         self.register_problem: str | None = None
-        """Why some addresses or borders have not been looked up."""
+        """Why some addresses, borders or places have not been looked up."""
 
     @property
     def source_names(self) -> list[str]:
@@ -188,8 +191,10 @@ class Collector:
             if self._waiting:
                 problem = self._run_round()
                 self._look_up()
+            self.activity = None
+            self._look_up_sites()
             with self._lock:
-                self.activity, self.problem, self._reading = None, problem, None
+                self.checking, self.problem, self._reading = None, problem, None
                 if problem:
                     self._waiting.clear()
                 if not self._waiting:
@@ -219,6 +224,23 @@ class Collector:
         except Exception as error:
             logging.getLogger(__name__).exception("looking up in the registers stopped")
             self.register_problem = f"Looking up addresses stopped because of a fault: {type(error).__name__}"
+
+    def _look_up_sites(self) -> None:
+        """Ask about the places of the homes. An area that arrives in the meantime comes first."""
+        if self._registers is None:
+            return
+
+        def report(checking: Checking) -> None:
+            self.checking = checking
+
+        try:
+            problem = look_up_sites(
+                self._registers.sites, self._database, self._clock, report, lambda: bool(self._waiting)
+            )
+            self.register_problem = self.register_problem or problem
+        except Exception as error:
+            logging.getLogger(__name__).exception("asking about the places of the homes stopped")
+            self.register_problem = f"Checking the places stopped because of a fault: {type(error).__name__}"
 
     def _next_areas(self) -> Iterator[tuple[Area, frozenset[HomeType]]]:
         """The waiting areas, also those that arrive during the round."""

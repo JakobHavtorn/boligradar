@@ -8,10 +8,13 @@
 
 Today we use Bifrost on Dataforsyningen. Its key lasts at most 14 days on a personal account. A key of an organisation lasts up to 2 years, but [Klimadatastyrelsen](https://docs.dataforsyningen.dk/brugerstyring/organisation) approves only organisations. Datafordeler has the address register itself (DAR).
 
+Bifrost also gives the borders of postcodes and municipalities on the map, and the postcodes that a drawing touches. They need a new source too, before its key can go.
+
 Bifrost searches in free text. DAR probably does not. But we compare every part of the address ourselves and ignore the score of Bifrost, so an exact question can be enough.
 
 **Decide first.** On a copy of a real database, look up all homes in DAR, and compare the answers with those of Bifrost. Replace Bifrost only when DAR finds at least the same homes, with the same address IDs. Otherwise close the ticket and write down why.
 
 - [ ] The comparison is in this ticket, as counts
 - [ ] If DAR replaces Bifrost, the old client, its key file, its notice on the page and its text in the README are gone
+- [ ] The borders and the drawings work without Bifrost, or the ticket says why its key stays
 - [ ] Homes keep their address IDs, so that the drawings and the combined homes do not change

@@ -37,12 +37,20 @@ class AreaView(BaseModel):
     message: str | None
 
 
+class CheckingView(BaseModel):
+    """How far the questions to the registers about the places of the homes are."""
+
+    done: int
+    all: int
+
+
 class CollectionView(BaseModel):
     is_running: bool
     activity: ActivityView | None
+    checking: CheckingView | None
     waiting: int
     problem: str | None
-    register_problem: str | None  # why some addresses or borders have not been looked up
+    register_problem: str | None  # why some addresses, borders or places have not been looked up
     sources: list[str]
     areas: list[AreaView]
 
@@ -61,7 +69,7 @@ def collection_routes(
 
     @routes.get("/collection")
     def get_collection() -> CollectionView:
-        activity, results = collector.activity, runs.results()
+        activity, checking, results = collector.activity, collector.checking, runs.results()
         areas = []
         for area, home_types in searches.wanted().items():
             for source in collector.source_names:
@@ -80,6 +88,7 @@ def collection_routes(
         return CollectionView(
             is_running=collector.is_running,
             activity=ActivityView.of(activity) if activity else None,
+            checking=CheckingView(**checking._asdict()) if checking else None,
             waiting=collector.waiting,
             problem=collector.problem,
             register_problem=collector.register_problem,

@@ -9,6 +9,7 @@ import { TwiceMark, UnknownMarks } from "./HomeTable";
 import { NewsTags } from "./NewsTags";
 import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
+import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { upperFirst, whyUnknown } from "./unknown";
 import { useRowKeys } from "./useRowKeys";
@@ -93,6 +94,7 @@ export function HomeCard(props: CardProps) {
       </span>
       {row.score && <ScoreBar score={row.score} />}
       {showsComparison && <BesideSimilar row={row} fields={fields} />}
+      <RedFlagMarks flags={row.red_flags} />
       <NewsTags news={row.news} />
       <UnknownMarks row={row} />
       <TwiceMark row={row} />

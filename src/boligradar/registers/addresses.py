@@ -7,8 +7,9 @@ from itertools import batched
 from typing import Any
 
 from boligradar.model import Address, RegisteredAddress
-from boligradar.registers.base import Answer, Found, NotFound, Unavailable
-from boligradar.registers.bifrost import UNEXPECTED_FORM, UNREADABLE, Bifrost, to_degrees
+from boligradar.registers.base import UNEXPECTED_FORM, Answer, Found, NotFound, Unavailable
+from boligradar.registers.bifrost import UNREADABLE, Bifrost
+from boligradar.registers.coordinates import to_degrees
 from boligradar.registers.street_address import StreetAddress
 
 _MOST_PER_REQUEST = 1000

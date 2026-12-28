@@ -76,6 +76,8 @@ test("two different searches, from the first region to the news of a later run",
     await expect(
       page.getByRole("row", { name: /^Price\s*(Invented source|Eksempelmægleren), read/ }),
     ).toBeVisible();
+    const places = page.getByRole("region", { name: "Plans and risks" });
+    await expect(places.getByRole("heading", { name: "Water" })).toBeVisible();
     await page.getByRole("textbox", { name: "Notes" }).fill("Look at the roof");
     await page.getByRole("radio", { name: "Yes" }).first().click();
     await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();

@@ -70,7 +70,15 @@ export function CollectionBar({ id, search, municipalities }: Props) {
 }
 
 function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) => string }) {
-  const { activity, waiting } = state;
+  const { activity, checking, waiting } = state;
+  if (checking) {
+    return (
+      <>
+        <progress aria-label="Checking places" max={Math.max(1, checking.all)} value={checking.done} />
+        <span>Checks plans and risks around the homes</span>
+      </>
+    );
+  }
   if (!activity) return <span>Starts to collect</span>;
   const { pages, pages_read: read, found } = activity;
   return (

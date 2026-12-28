@@ -29,6 +29,7 @@ from boligradar.model import (
     Problem,
     RegisteredAddress,
     Status,
+    Surroundings,
 )
 
 _PROBLEMS = TypeAdapter(tuple[Problem, ...])
@@ -51,7 +52,13 @@ _SELECT = """
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
             WHERE homes.id IN (home_id, other_id)) AS apart,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
-           lookup.is_house_number
+           lookup.is_house_number,
+           -- An answer about another address or point of the home does not count either.
+           (SELECT json_group_object(register,
+                json_object('looked_up', about.looked_up, 'found', json(answer)))
+            FROM site_answers AS about WHERE about.home_id = homes.id
+                AND about.street = homes.street AND about.postcode = homes.postcode
+                AND about.latitude = lookup.latitude AND about.longitude = lookup.longitude) AS surroundings
     FROM homes JOIN listings ON listings.home_id = homes.id
     -- An answer about an earlier address of the home does not count.
     LEFT JOIN address_lookups AS lookup ON lookup.home_id = homes.id AND lookup.street = homes.street
@@ -456,6 +463,7 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
         areas=frozenset(area for row in rows for area in _areas(row)),
         listings=tuple(_listing(row) for row in rows),
         address_lookup=_address_lookup(first),
+        surroundings=Surroundings.model_validate_json(first["surroundings"]),
         possible_duplicates=_ids(first["duplicates"]),
         kept_apart=_ids(first["apart"]),
     )

@@ -608,10 +608,10 @@ We build our own integrations in Python, directly against the official services.
 | `property` | Property number (BFE), parcel, plot size | Datafordeler: DAR and MAT | Free API key |
 | `buildings` | Area, build year, use, heating, garages, outbuildings | Datafordeler: BBR | Same key |
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
-| `plans` | Local plans and proposals, zone, noise, flood or erosion risk, groundwater, sewer, heat supply | Plandata.dk, WFS | Open |
+| `plans` | Local plans and proposals | Plandata.dk, WFS | Open |
 | `soil` | Soil contamination on the plot and nearby | Danmarks Miljøportal (DKJord), WFS | Open |
 | `noise` | Noise from roads, railways and airports | MiljøGIS, WFS | Open |
-| `water` | Hollows that fill with rain, high sea levels | MiljøGIS, WFS | Open |
+| `water` | Hollows that fill with rain, and areas that the municipality has marked for flooding or erosion | MiljøGIS and Plandata.dk, WFS | Open |
 | `sales` | Earlier sales of the home | Datafordeler: EJF | Needs MitID Erhverv, OAuth and approval. Without it, the user enters sales by hand |
 | `heritage` | Listed buildings, preservation value | FBB, WFS | Open |
 
@@ -654,6 +654,8 @@ Found while researching, to be confirmed against the official documentation befo
 - One address can have several buildings, and a garage often has no address. Find it through the plot.
 - Skip buildings in BBR that are marked as historical or registered by mistake.
 - Look up plans at the building's coordinates, not the address point by the road, and by exact point rather than a surrounding box, which also catches neighbouring plans.
+- A map layer can hold lines instead of areas, as the high sea levels of MiljøGIS do. A home is never inside a line, so the answer is always "nothing". Check the shapes of a layer first.
+- Nothing on a map can mean "no risk" or "not mapped here". Find out which before you show it.
 - Danish services use the coordinate system EPSG:25832. Convert to WGS84 only for the map.
 - An address search can return a neighbour or the same street in another town. Its score does not show that: in Bifrost, a neighbour can score 0.97. Check street, number, floor, door and postcode, and flag anything that isn't exact.
 

@@ -3,25 +3,34 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
     Address,
     Area,
     AreaKind,
     Border,
     CoveredParking,
+    Frozen,
+    Heritage,
+    Hollow,
     HomeType,
     ListingDetails,
     ListingFields,
     ListingId,
     ListingRef,
+    LocalPlan,
     ParkingKind,
+    Plans,
     Polygon,
     RegisteredAddress,
+    Site,
+    Water,
+    WaterThreat,
 )
 from boligradar.registers.base import Answer, Found, NotFound
 from boligradar.registers.bifrost import KeyState
@@ -142,6 +151,69 @@ class InventedRegister:
                 is_house_number="," not in address.street,
             )
         )
+
+
+class InventedPlaces[T: Frozen]:
+    """Tells something invented about each place, and always the same."""
+
+    name = "Invented register"
+    credit = "Invented data"
+
+    def __init__(self, invent: Callable[[random.Random], T | None]) -> None:
+        self._invent = invent
+
+    def lookup(self, questions: Sequence[Site]) -> list[Answer[T]]:
+        answers = [self._invent(random.Random(f"{one.street}/{one.postcode}")) for one in questions]
+        return [NotFound() if answer is None else Found(answer) for answer in answers]
+
+
+def invented_site_checks() -> list[SiteCheck]:
+    good_for = timedelta(days=7)
+    return [
+        SiteCheck("plans", InventedPlaces(_plans), good_for),
+        SiteCheck("heritage", InventedPlaces(_heritage), good_for),
+        SiteCheck("water", InventedPlaces(_water), good_for),
+    ]
+
+
+def _plans(chance: random.Random) -> Plans:
+    def plan(name: str, *, is_proposal: bool) -> LocalPlan:
+        return LocalPlan(
+            number=str(chance.randrange(100, 999)),
+            name=name,
+            use="Boligområde",
+            since=date(2026, 11, 2) if is_proposal else date(1970 + chance.randrange(50), 5, 1),
+            until=date(2027, 1, 11) if is_proposal else None,
+            url="https://example.com/plan.pdf",
+        )
+
+    has_plan, has_proposal = chance.random() < 0.7, chance.random() < 0.2
+    return Plans(
+        adopted=(plan("Opdigtet boligområde", is_proposal=False),) if has_plan else (),
+        proposed=(),
+        nearby=(plan("Opdigtede rækkehuse", is_proposal=True),) if has_proposal else (),
+        near=500,
+    )
+
+
+def _heritage(chance: random.Random) -> Heritage | None:
+    if chance.random() < 0.3:
+        return None
+    value = chance.randrange(3, 9) if chance.random() < 0.4 else None
+    return Heritage(is_listed=chance.random() < 0.02, preservation_value=value)
+
+
+def _water(chance: random.Random) -> Water:
+    hollow = Hollow(
+        depth=Decimal(chance.randrange(10, 90)) / 100,
+        rain=Decimal(chance.randrange(20, 300)),
+        area=Decimal(chance.randrange(50, 900)),
+    )
+    return Water(
+        hollow=hollow if chance.random() < 0.2 else None,
+        threats=(WaterThreat.FLOOD,) if chance.random() < 0.08 else (),
+        municipality_has_marks=True,
+    )
 
 
 class InventedBorders:

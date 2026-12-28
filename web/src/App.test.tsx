@@ -32,6 +32,14 @@ describe("the list of homes", () => {
     expect(screen.getAllByText("not found").length).toBeGreaterThan(0);
   });
 
+  it.each(["table", "map"])("marks a warning beside the home in the %s", async (view) => {
+    const flag = { key: "flood", label: "Flood risk", reason: "The municipality has marked it." };
+    fakeApi([search()], [row(1, { red_flags: [flag] }), row(2)]);
+    show("/", view);
+    const marks = await screen.findAllByText("Flood risk");
+    expect(marks.map((mark) => mark.title)).toEqual([flag.reason]);
+  });
+
   it("works by keyboard, and comes back to the same home", async () => {
     fakeApi([search()]);
     const user = show();
@@ -551,6 +559,64 @@ describe("a home", () => {
     );
     const unknown = { state: "not_looked_up", looked_up: null, position: null };
     expect(await section(unknown)).toMatch(/Not looked up.*yet.*do not know where the home is/);
+  });
+
+  it("never shows a place that was not checked as one without risk", async () => {
+    const checked = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit" };
+    const water = { hollow: null, threats: [], municipality_has_marks: true };
+    const section = async (surroundings: object) => {
+      fakeApi([search()], undefined, {
+        surroundings: { can_check: true, plans: null, heritage: null, water: null, ...surroundings },
+      });
+      show("/searches/1/homes/1");
+      const heading = await screen.findByRole("heading", { name: "Plans and risks" });
+      const text = heading.parentElement?.textContent;
+      cleanup();
+      return text;
+    };
+    expect(await section({ can_check: false })).toMatch(/Not checked, because the address register/);
+    expect((await section({}))?.match(/Not checked yet\./g)).toHaveLength(3);
+    expect(await section({ water: { ...checked, found: water } })).toMatch(
+      /has not marked this place.*Not in a hollow.*Read 28 Dec 2026\. Test credit/,
+    );
+    const unmarked = { ...water, municipality_has_marks: false };
+    expect(await section({ water: { ...checked, found: unmarked } })).toContain(
+      "has not marked any place for flooding or erosion, so this tells nothing about the home",
+    );
+    expect(await section({ heritage: { ...checked, found: null } })).toContain(
+      "The register has no building with this address",
+    );
+  });
+
+  it("shows the plans, the protection and the warnings with their reasons", async () => {
+    const checked = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit" };
+    const plan = { use: "Boligområde", since: "2004-11-23", until: null, url: "https://plan.example/1.pdf" };
+    fakeApi([search()], undefined, {
+      red_flags: [{ key: "hollow", label: "Rain can collect", reason: "40 mm of rain fills it." }],
+      surroundings: {
+        can_check: true,
+        plans: {
+          ...checked,
+          found: {
+            adopted: [{ ...plan, number: "12", name: "Prøveplan" }],
+            proposed: [],
+            nearby: [{ ...plan, number: "13", name: "Rækkehuse", since: "2026-11-02", until: "2027-01-11" }],
+            near: 500,
+          },
+        },
+        heritage: { ...checked, found: { is_listed: false, preservation_value: 3 } },
+        water: null,
+      },
+    });
+    show("/searches/1/homes/1");
+    const section = within(await screen.findByRole("region", { name: "Plans and risks" }));
+    expect(section.getByRole("link", { name: "12 Prøveplan" }).getAttribute("href")).toBe(plan.url);
+    expect(section.getByText("Boligområde, from 23 Nov 2004")).toBeTruthy();
+    expect(section.getByText("Boligområde, hearing until 11 Jan 2027")).toBeTruthy();
+    expect(section.getByText(/not listed \(fredet\)\. Its preservation value is 3/)).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Warnings" })).getByRole("listitem").textContent).toBe(
+      "Rain can collect. 40 mm of rain fills it.",
+    );
   });
 
   it("says that another agent has the details", async () => {
