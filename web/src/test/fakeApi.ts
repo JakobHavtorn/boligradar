@@ -425,6 +425,7 @@ export function fakeApi(
     autoReading,
     routes,
     mapFile,
+    roads,
     drawings,
     places,
     model,

@@ -663,6 +663,8 @@ export interface NearPlace {
   /** In minutes. `null` when the distance is a straight line. */
   walk: number | null;
   bike: number | null;
+  /** Whether the way has a ferry. The minutes leave out the wait. */
+  ferry: boolean;
 }
 
 /** The homes for which distances are calculated now. While it is there, the page asks again. */
