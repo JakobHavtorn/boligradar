@@ -90,7 +90,10 @@ def test_the_facts_of_a_text_are_stored_with_their_quotes(reader):
 def test_a_changed_text_marks_the_facts_as_old_and_shows_the_change(reader):
     reader.answers(roof(2015, "Taget er fra 2015"), {})
     reader.read()
+    assert reader.home.facts["roof_year"].value == 2015
     reader.write("Haven er stor. Der er et bryggers.")
+    assert "roof_year" not in reader.home.facts
+    assert reader.home.why_no_fact("roof_year") == "the text has changed since the model read it"
     [text] = reader.view().texts
     assert text.is_old
     assert (text.changes[0].removed, text.changes[0].added) == (

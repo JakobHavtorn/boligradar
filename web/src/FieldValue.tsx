@@ -28,16 +28,15 @@ const NotApplicable = ({ isInWords }: { isInWords: boolean }) =>
 interface Props {
   field: Field;
   home: Home;
-  fields: Map<string, Field>;
   /** Whether an unknown value is written out. A table has room for a sign only. */
   isInWords?: boolean;
 }
 
 /** The value of a field. Known, unknown and estimated values, and those that a model read, look different. */
-export function FieldValue({ field, home, fields, isInWords = false }: Props) {
+export function FieldValue({ field, home, isInWords = false }: Props) {
   if (home.not_applicable.includes(field.key)) return <NotApplicable isInWords={isInWords} />;
   const value = home.values[field.key] ?? null;
-  if (value === null) return <Unknown why={whyUnknown(field, home, fields)} isInWords={isInWords} />;
+  if (value === null) return <Unknown why={whyUnknown(field, home)} isInWords={isInWords} />;
   if (field.compared_with && typeof value === "number") {
     if (isInWords) return <>{besideOthers(field, home, value)}</>;
     return (

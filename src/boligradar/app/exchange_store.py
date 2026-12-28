@@ -24,6 +24,7 @@ class LookUp(Frozen):
 
     tool: str
     arguments: Json
+    fingerprint: str = ""  # of what the tool says, from just before its use, to see later what has changed
 
 
 class Exchange(Frozen):
@@ -38,7 +39,6 @@ class Exchange(Frozen):
     parts: tuple[Part, ...] = ()
     question_for_agent: str | None = None
     model: str | None = None
-    fingerprint: str = ""  # of what the tools said, to see later whether it has changed
 
 
 class ExchangeStore:

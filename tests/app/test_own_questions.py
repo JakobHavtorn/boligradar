@@ -3,11 +3,14 @@ from datetime import UTC, datetime
 import pytest
 from tests.app.test_reading_desk import Reader
 
+from boligradar.app.demo import InventedRoads
+from boligradar.app.home_desk import HomeDesk
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.search_store import SearchStore
+from boligradar.app.settings import Settings
 from boligradar.facts import own_fact
 from boligradar.search.fields import FIELDS
-from boligradar.search.search import uses_field
+from boligradar.search.search import Limit, Op, Search, Sort, Wish, uses_field
 from boligradar.search.similar import _WORDS, similar_fields
 
 BIKE = {"name": "Cargo bike", "text": "Is there room for a cargo bike?"}
@@ -80,6 +83,13 @@ def test_a_question_that_came_after_the_reading_waits(reader, client):
     assert "Cargo bike" not in reader.view().texts[0].not_stated
     house = client.get("/api/searches/1/homes/1").json()
     assert house["reasons"][KEY] == "the text is not read yet"
+
+
+def test_a_search_that_is_on_its_way_loses_a_removed_question(database):
+    desk = HomeDesk.of(database, Settings(), InventedRoads())
+    gone = Limit(field="own_gone", op=Op.EQUAL, value=True)
+    asked = Search(name="A", must=(gone,), wishes=(Wish(field="own_gone"),), sort=Sort(field="own_gone"))
+    assert desk.assessor.evaluate([], asked, None).matches == []
 
 
 def test_a_removed_question_leaves_the_searches_and_keeps_its_answers(database, client):
