@@ -4,35 +4,42 @@
 
 **Blocked by:** nothing
 
-**Status:** ready-for-agent
+**Status:** done
 
-Ticket 08 reads a report that a person downloads and adds as a PDF file. The PRD leaves out "condition reports that code downloads". This ticket looks at whether that must stay so.
+Ticket 08 reads a report that a person downloads and adds as a PDF file. The PRD leaves out "condition reports that code downloads".
 
-Known on 28 December 2026: there is no open register to ask. [Boligejer.dk](https://boligejer.dk/tilstandsrapporter-huseftersynsordningen) says that only the owner, signed in, can see the reports of a property. That page was last updated in September 2022. So a buyer gets the report from the estate agent.
+## Answer
 
-The rules for collecting in the spec hold here too. We do not work around `robots.txt`, a sign-in, a refusal or a bot check.
+That stays out: code downloads no reports. The user gets the report from the estate agent, and the tool makes the steps around it short. Ticket 21 describes this, and the user has not chosen it yet.
 
-Ways to look at:
+1. The page of a home opens the page of the agent, or an email to the agent that is already written. The user sends it.
+2. The tool watches one folder that the user chooses. It suggests which home a new report belongs to, and the user confirms.
 
-- [ ] **The pages of the agents:** for each agent that we read, does the page of a home link to the reports, openly or after a form? What do its terms and `robots.txt` say about the files?
-- [ ] **Asking the agent:** when the reports come only on request, can the tool prepare the request, so that the user sends it with one click? The tool sends nothing by itself
-- [ ] **What arrives by email:** can the tool take the reports from a mail folder or a watched folder that the user chooses, and connect each one to its home by address?
-- [ ] **The import button:** can the button from the spec ("Small agents") also send an open document from the browser?
-- [ ] **The official register:** does Sikkerhedsstyrelsen give access to a buyer or a program in any way? Is the rule of 2022 still in force?
+This works for every agent and needs no code per site.
 
-For each way:
+## What we found on 28 December 2026
 
-- [ ] How many homes it covers. We look at the public pages of at least 3 homes of each agent, only where programs are permitted
-- [ ] The steps that are left for the user
-- [ ] How we know that the report belongs to the home, and that it is the newest one
-- [ ] The work to build it, and what breaks when a site changes
+We read 17 public pages, and no agent had 3 homes. We sent no form and opened no report. We saw the text of the pages, so "not seen" does not mean "not there".
 
-Privacy:
+| Agent | Homes | Reports |
+|---|---|---|
+| home, Nybolig, Estate, danbolig, Byens Bolig | 1 or 2 each | A button for the sales material. What it opens: not seen |
+| LokalBolig | 2 | A button for documents. The host of the files refuses programs |
+| Bjørn & Byskov, Gravelstone, &Living | 1 each | A form with name, email and phone. The first two send the material by email |
+| Lilienhoff | 1 | Open links to both reports. The host of the files refuses programs |
+| Nonbo & Eland | 1 | An open link to the sales document only. The host of the files refuses programs |
+| RealMæglerne | 2 | One page had links to both reports, probably meant for people who filled in its form. `robots.txt` of the site excludes PDF files |
+| Lokalt Liebhaveri | 1, sold | Not seen |
+| EDC | 0 | Not looked at, because of its terms |
 
-- [ ] A report names people. It stays on the computer of the user, and never in this repository
-- [ ] A report that arrives by itself does not go to a model by itself. Consent and the daily limit hold as before
+- **The register:** [boligejer.dk](https://boligejer.dk/tilstandsrapporter-huseftersynsordningen) says that only the owner, signed in, can see the reports. We found no access for buyers or programs in [regulation 1587 of 2020](https://www.retsinformation.dk/eli/lta/2020/1587/pdf). We could not confirm that this is the version in force.
+- **The duties of the agent:** the purchase agreement must say whether the buyer got both reports ([regulation 1413 of 2023](https://www.retsinformation.dk/api/pdf/240540), § 21). We found no rule there that gives a buyer the reports earlier.
+- **Which home:** page 1 of the [official example](https://dev.sik.dk/sites/default/files/2020-08/tilstandsrapport_eksempel_oktober_2020.pdf) has the address, the period in which the report is valid, its number and the parcel. It has no case number of the agent. We could not read an example of the electrical report.
+- **Which one is newest:** the one whose period starts last. A renewed report replaces the old one.
+- **A mail folder:** possible, but the tool would need access to a mailbox. Saving the file in the watched folder is simpler and more private.
+- **The import button:** a button in the bookmarks normally cannot run in the PDF viewer of a browser, so it would need a browser extension. Not tested. The watched folder gives nearly the same.
 
-The result:
+## Still unknown
 
-- [ ] The answers and a recommendation stand in this ticket
-- [ ] A new ticket builds the chosen way, and the PRD says what changed in its scope
+- What the buttons open, and whether an email has files or links that expire. The user can find out by asking for the reports of one home at a few agents.
+- Whether real reports have text that code can read, above all the electrical ones. One real report of each kind settles it.
