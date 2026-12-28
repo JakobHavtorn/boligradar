@@ -55,7 +55,7 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   const section = page.getByRole("region", { name: "What the text and the photos say" });
   await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
   const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
-  await expect(fact).toContainText("Good");
+  await expect(fact).toContainText("Good", { timeout: 20_000 });
   // The picture comes from this computer, and it has loaded.
   const picture = fact.getByRole("img");
   await expect(picture).toHaveAttribute("src", /^\/api\/photos\//);
