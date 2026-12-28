@@ -176,6 +176,21 @@ class Search(Frozen):
         return self.group_weights.get(group, NORMAL_WEIGHT)
 
 
+def uses_field(search: Search, key: str) -> bool:
+    limits, wishes = (one.field for one in search.must), (one.field for one in search.wishes)
+    return key in (search.sort.field, *limits, *wishes)
+
+
+def without_field(search: Search, key: str) -> Search:
+    """The search after a field is gone."""
+    changed = {
+        "must": tuple(one for one in search.must if one.field != key),
+        "wishes": tuple(one for one in search.wishes if one.field != key),
+        "sort": Sort() if search.sort.field == key else search.sort,
+    }
+    return search.model_copy(update=changed)
+
+
 def problems(search: Search, fields: Mapping[str, Field], people: Collection[str] = ()) -> list[str]:
     """What is wrong with a search, such as one from a file: unknown fields, or values that do not fit.
 

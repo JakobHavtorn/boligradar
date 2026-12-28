@@ -4,18 +4,19 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Mapping, Sequence, Set
 from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple, Protocol
 
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.reading_store import Reading, ReadingStore
 from boligradar.extraction.harness import Event, HarnessError, Question, Reply
 from boligradar.extraction.quotes import normalise, tidy
 from boligradar.extraction.reading import PROMPT_VERSION, read_text
-from boligradar.facts import SCHEMA_VERSION, facts_for
+from boligradar.facts import SCHEMA_VERSION, FactType, facts_for
 from boligradar.model import Home, HomeType, Listing, ParkingKind
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
@@ -49,12 +50,14 @@ class ReadingDesk:
         self,
         homes: HomeStore,
         readings: ReadingStore,
+        questions: OwnQuestionStore,
         model: ModelDesk,
         clock: Callable[[], datetime] = now,
     ) -> None:
         self.supply: Supply | None = None
         self._homes = homes
         self._readings = readings
+        self._questions = questions
         self._model = model
         self._clock = clock
         self._lock = threading.Lock()
@@ -145,7 +148,9 @@ class ReadingDesk:
         if home is None:
             return None
         try:
-            for listing, text in to_read(home, self._readings.of_listings(one.id for one in home.listings)):
+            facts = facts_for(home.home_type, self._questions.facts())
+            readings = self._readings.of_listings(one.id for one in home.listings)
+            for listing, text in to_read(home, readings, facts):
                 models: list[str] = []
 
                 def ask(question: Question, models: list[str] = models) -> Reply:
@@ -153,7 +158,7 @@ class ReadingDesk:
                     models.append(reply.model)
                     return reply
 
-                found = read_text(text, _known(home), facts_for(home.home_type), ask)
+                found = read_text(text, _known(home), facts, ask)
                 self._readings.add(listing.id, text, models[-1], found, self._clock())
         except _Stopped:
             return None
@@ -188,18 +193,22 @@ def texts_of(home: Home) -> list[tuple[Listing, str]]:
     return found
 
 
-def to_read(home: Home, readings: dict[int, list[Reading]]) -> list[tuple[Listing, str]]:
+def to_read(
+    home: Home, readings: Mapping[int, Sequence[Reading]], facts: Mapping[str, FactType]
+) -> list[tuple[Listing, str]]:
     """The texts that nobody has read as they are now, with the facts that we look for now."""
+    own = {key for key, fact in facts.items() if fact.is_own}
     return [
         (listing, text)
         for listing, text in texts_of(home)
-        if not _is_current(text, readings.get(listing.id, ()))
+        if not _is_current(text, readings.get(listing.id, ()), own)
     ]
 
 
-def _is_current(text: str, readings: Iterable[Reading]) -> bool:
-    last = list(readings)[-1:]
-    return bool(last) and last[0].text == text and last[0].is_from_this_version
+def _is_current(text: str, readings: Sequence[Reading], own: Set[str]) -> bool:
+    if not readings or readings[-1].text != text or not readings[-1].is_from_this_version:
+        return False
+    return own <= set(readings[-1].found.own_questions)
 
 
 _TYPES = {

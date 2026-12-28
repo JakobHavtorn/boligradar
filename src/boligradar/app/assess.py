@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.home_store import HomeStore
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
@@ -21,7 +22,8 @@ from boligradar.costs.monthly import MonthlyCost, monthly_cost
 from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
 from boligradar.costs.remark import Remark
 from boligradar.model import Budget, Home, PlaceKind
-from boligradar.search.fields import FIELDS, LONGEST_TRIP, WEEKLY_TRAVEL, Subject, distance_key
+from boligradar.search.evaluate import Evaluation, evaluate
+from boligradar.search.fields import FIELDS, LONGEST_TRIP, WEEKLY_TRAVEL, Field, Subject, distance_key
 from boligradar.search.market import NOBODY, Market
 from boligradar.search.search import Search
 from boligradar.travel.nearest import Nearest
@@ -68,6 +70,7 @@ def assess(
     own_rating: Decimal | None = None,
     market: Market = NOBODY,
     journeys: Journeys = Journeys(NO_NETWORK, None),  # noqa: B008
+    fields: Mapping[str, Field] = FIELDS,
 ) -> Subject:
     costs = costs_of(home, budget, settings, today)
     return Subject(
@@ -85,16 +88,17 @@ def assess(
         },
         at_least={"monthly_cost": costs.monthly.known},
         market=market,
-        reasons=_no_facts(home) | _no_distances(journeys.near) | _no_times(journeys.week),
+        reasons=_no_facts(home, fields) | _no_distances(journeys.near) | _no_times(journeys.week),
         has_trips=journeys.week is not None,
+        fields=fields,
     )
 
 
-def _no_facts(home: Home) -> dict[str, str]:
+def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:
     """Why each fact is unknown that only a text can state."""
     return {
-        key: home.why_no_fact(key)
-        for key, field in FIELDS.items()
+        key: home.why_no_fact(key, is_own=field.is_own)
+        for key, field in fields.items()
         if field.is_fact and field.stated is None and key not in home.facts
     }
 
@@ -134,7 +138,9 @@ class Assessor:
         searches: SearchStore,
         travel: TravelDesk,
         choices: ChoiceStore,
+        questions: OwnQuestionStore,
     ) -> None:
+        self._questions = questions
         self._travel = travel
         self._choices = choices
         self._settings = settings
@@ -150,10 +156,26 @@ class Assessor:
         market, homes = self.market(), list(homes)
         chosen = self._choices.all(search_id) if search_id is not None and search.travel.trips else {}
         found = self._travel.look(homes, search.travel, search_id, chosen)
+        fields = self._questions.fields()
         return [
-            assess(home, search.budget, self._settings, today, rated.get(home.id), market, found[home.id])
+            assess(
+                home,
+                search.budget,
+                self._settings,
+                today,
+                rated.get(home.id),
+                market,
+                found[home.id],
+                fields,
+            )
             for home in homes
         ]
+
+    def evaluate(
+        self, homes: Iterable[Home], search: Search, search_id: int | None, *, hidden: bool = False
+    ) -> Evaluation:
+        """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead."""
+        return evaluate(search, self.assess(homes, search, search_id), self._questions.fields(), hidden)
 
     def market(self) -> Market:
         """The homes for sale that a collection still checks, because old prices would mislead.

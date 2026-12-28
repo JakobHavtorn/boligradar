@@ -12,7 +12,7 @@ from decimal import Decimal
 from enum import Enum, StrEnum
 from typing import Literal, TypeIs
 
-from boligradar.facts import FACTS, FactKind
+from boligradar.facts import FACTS, FactKind, FactType
 from boligradar.model import (
     FIRST_STEP,
     STEP,
@@ -75,6 +75,8 @@ class Subject:
     reasons: Mapping[str, str] = field(default_factory=dict)
     market: Market = NOBODY  # the homes for sale to compare with, also those that do not fit the search
     has_trips: bool = False  # whether the search has trips to calculate
+    # All fields that a search can use now, also those of the household.
+    fields: Mapping[str, Field] = field(default_factory=lambda: FIELDS)
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,7 @@ class Field:
     # Whether a model can read the value in a text, as the fact with the same key. What a listing or a
     # register states comes before it.
     is_fact: bool = False
+    is_own: bool = False  # whether it is an answer to a question of the household
 
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject) else NOT_APPLICABLE
@@ -352,10 +355,9 @@ _KIND_OF_FACT = {
 }
 
 
-def _of_fact(key: str, stated: Stated | None = None, fields: tuple[str, ...] = ()) -> Field:
-    """A fact of the catalogue. Only a text can state it, unless `stated` reads it from the fields too."""
-    fact = FACTS[key]
-    is_year = fact.kind is FactKind.YEAR
+def _of_fact(fact: FactType, stated: Stated | None = None, fields: tuple[str, ...] = ()) -> Field:
+    """Only a text can state a fact, unless `stated` reads it from the fields too."""
+    key, is_year = fact.key, fact.kind is FactKind.YEAR
     return Field(
         key,
         fact.label,
@@ -370,8 +372,9 @@ def _of_fact(key: str, stated: Stated | None = None, fields: tuple[str, ...] = (
         facts=fields,
         applies_to=lambda subject: subject.home.home_type in fact.home_types,
         is_whole=True,
-        note=_NOTE_OF_FACTS,
+        note=f"{fact.ask} {_NOTE_OF_FACTS}" if fact.is_own else _NOTE_OF_FACTS,
         is_fact=True,
+        is_own=fact.is_own,
     )
 
 
@@ -484,9 +487,9 @@ FIELDS: dict[str, Field] = {
             applies_to=_is_apartment,
             is_whole=True,
         ),
-        _of_fact("has_lift", _stored("has_lift"), ("has_lift",)),
+        _of_fact(FACTS["has_lift"], _stored("has_lift"), ("has_lift",)),
         _of_fact(
-            "has_covered_parking",
+            FACTS["has_covered_parking"],
             lambda fields: bool(fields.covered_parking) or None,
             ("covered_parking",),
         ),
@@ -558,6 +561,11 @@ FIELDS: dict[str, Field] = {
             LONGEST_TRIP, "Longest trip", "min", (0, 90), 5, "The longest trip of the search, one time."
         ),
         *(_distance(kind, label) for kind, label in _KINDS_OF_PLACE.items()),
-        *(_of_fact(key) for key in FACTS if key not in ("has_lift", "has_covered_parking")),
+        *(_of_fact(fact) for key, fact in FACTS.items() if key not in ("has_lift", "has_covered_parking")),
     ]
 }
+
+
+def fields_with(own: Iterable[FactType]) -> Mapping[str, Field]:
+    """All fields, with those of the household last."""
+    return FIELDS | {fact.key: _of_fact(fact) for fact in own}

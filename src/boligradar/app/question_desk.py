@@ -13,6 +13,7 @@ from boligradar.app.exchange_store import Exchange, ExchangeStore, LookUp, State
 from boligradar.app.home_store import now
 from boligradar.app.home_tools import named_texts
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.extraction.answering import (
     PROMPT_VERSION,
     SCHEMA_VERSION,
@@ -54,12 +55,14 @@ class QuestionDesk:
     def __init__(
         self,
         exchanges: ExchangeStore,
+        questions: OwnQuestionStore,
         model: ModelDesk,
         tools_for: ToolsFor,
         fingerprint: Fingerprint,
         clock: Callable[[], datetime] = now,
     ) -> None:
         self._exchanges = exchanges
+        self._questions = questions
         self._model = model
         self._tools_for = tools_for
         self._fingerprint = fingerprint
@@ -121,7 +124,9 @@ class QuestionDesk:
     def _answer(self, key: _Key, home: Home, stop: threading.Event) -> None:
         search_id, home_id = key
         asked = self._current[key]
-        is_open, facts = asked.is_private_open, facts_for(home.home_type)
+        is_open, facts = asked.is_private_open, facts_for(home.home_type, self._questions.facts())
+        if not is_open:  # The questions of the household say what it wishes.
+            facts = {key: fact for key, fact in facts.items() if not fact.is_own}
         earlier = [
             one
             for one in self._exchanges.of_home(search_id, home_id)

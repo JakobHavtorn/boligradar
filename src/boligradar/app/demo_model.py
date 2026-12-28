@@ -15,6 +15,7 @@ from mcp.types import TextContent
 from boligradar.extraction.harness import (
     Account,
     Draft,
+    Event,
     Fault,
     HarnessError,
     Json,
@@ -67,6 +68,9 @@ def read_invented_text(question: Question, _: Report) -> Json:
         for quote, meaning in words.items():
             if quote in text:
                 found[key] = meaning, quote
+    for key in properties:
+        if key.startswith("own_") and (sentence := _sentence_about(json.dumps(properties[key]), text)):
+            found[key] = True, sentence
     answer: Json = dict.fromkeys(properties)
     for key in {"parking", "questions_for_agent"} & set(properties):
         answer[key] = []
@@ -78,15 +82,26 @@ def read_invented_text(question: Question, _: Report) -> Json:
     return answer
 
 
+def _sentence_about(question: str, text: str) -> str | None:
+    """The first Danish sentence that has a long word of the question. An invented yes."""
+    words = re.findall(r"[a-zæøå]{6,}", question.partition("'")[2].partition("'")[0].casefold())
+    danish = [one for one in re.split(r"(?<=[.])\s", text) if one.startswith(("Der er", "Haven", "Altanen"))]
+    return next((one for one in danish for word in words if word in one.casefold()), None)
+
+
 def answer_invented_question(question: Question, report: Report) -> Json:
     """Looks up the costs and the texts with the real tools, and answers from them."""
     assert question.tools
     asked = question.prompt.rpartition("The question:")[2]
     more = re.search(r"[\d.,]*\d", asked)
     arguments = {"extra_cash": int(re.sub(r"[.,]", "", more[0]))} if more else {}
+    # Reported after the tools have ended, because the user can stop the answer with an error from `report`.
+    events: list[Event] = []
     costs, texts = anyio.run(
-        _use_tools, question.tools, [("costs", arguments), ("listing_texts", {})], report
+        _use_tools, question.tools, [("costs", arguments), ("listing_texts", {})], events
     )
+    for event in events:
+        report(event)
     total = f"{costs['monthly_total_of_the_known_parts']:,}"
     text = next(iter(texts.values()))
     quote = re.split(r"(?<=[.!?])\s", text)[0]
@@ -113,15 +128,15 @@ def answer_invented_question(question: Question, report: Report) -> Json:
     return answer
 
 
-async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], report: Report) -> list[Json]:
+async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], events: list[Event]) -> list[Json]:
     program, *arguments = server.command
     answers = []
     async with Client(StdioServerParameters(command=program, args=arguments)) as client:
         for tool, given in calls:
-            report(ToolUse(tool, given))
+            events.append(ToolUse(tool, given))
             [block] = (await client.call_tool(tool, given)).content
             assert isinstance(block, TextContent)
-            report(ToolAnswer(tool, block.text))
+            events.append(ToolAnswer(tool, block.text))
             answers.append(json.loads(block.text))
     return answers
 

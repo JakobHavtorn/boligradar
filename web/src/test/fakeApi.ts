@@ -3,6 +3,7 @@ import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
+import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, ModelState } from "../model";
 import type { RoadState } from "../roads";
 import { vi } from "vitest";
@@ -272,6 +273,7 @@ export function fakeApi(
     problem: null,
     until: null,
   };
+  const own = { questions: [] as OwnQuestion[], similar: [] as string[] };
   const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
@@ -337,6 +339,16 @@ export function fakeApi(
       const before = details.reading ?? house(row(1)).reading;
       details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
       return [method === "POST" ? 202 : 204];
+    }
+    if (path.startsWith("/api/own-questions/similar")) return [200, { labels: own.similar }];
+    if (path.startsWith("/api/own-questions")) {
+      if (method === "GET") return [200, own.questions];
+      if (method === "DELETE") own.questions = own.questions.filter((one) => !path.endsWith(one.key));
+      if (method === "POST") {
+        const added = { ...(body as unknown as OwnQuestion), key: "own_new" };
+        own.questions = [...own.questions, { ...added, yes: 0, no: 0, not_stated: 0, waiting: 0 }];
+      }
+      return [method === "POST" ? 201 : 204];
     }
     if (path.endsWith("/questions/current")) {
       asking.exchanges = asking.exchanges.map((one) => ({ ...one, state: "stopped" }));
@@ -434,6 +446,7 @@ export function fakeApi(
     apart,
     chosen,
     asking,
+    own,
     corrections,
     autoReading,
     routes,

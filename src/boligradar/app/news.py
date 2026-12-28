@@ -7,7 +7,6 @@ from boligradar.app.database import Database
 from boligradar.app.event_store import EventStore
 from boligradar.app.history import Change, sum_up
 from boligradar.app.home_store import HomeStore
-from boligradar.search.evaluate import evaluate
 from boligradar.search.search import Search
 
 News = dict[int, list[Change]]  # the changes that the user has not seen yet, by home
@@ -35,7 +34,7 @@ class NewsDesk:
         if not news:
             return {}
         changed = [home for home in self._homes.all() if home.id in news]
-        fitting = evaluate(visit.search, self._assessor.assess(changed, visit.search, search_id)).matches
+        fitting = self._assessor.evaluate(changed, visit.search, search_id).matches
         return {match.subject.home.id: news[match.subject.home.id] for match in fitting}
 
     def mark_seen(self, search_id: int, search: Search) -> None:

@@ -15,7 +15,7 @@ from boligradar.costs.financing import LoanTerms
 from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
-from boligradar.search.fields import FIELDS, Answer, Field, Group, Kind, NotApplicable, Subject
+from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject
 from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
 from boligradar.search.market import Basis, Gap
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -106,9 +106,9 @@ class CatalogueView(BaseModel):
     people: list[str]  # the household, from the settings
 
     @classmethod
-    def current(cls, loan: LoanTerms, people: Collection[str]) -> CatalogueView:
+    def current(cls, fields: Mapping[str, Field], loan: LoanTerms, people: Collection[str]) -> CatalogueView:
         return cls(
-            fields=[FieldView.of(field) for field in FIELDS.values()],
+            fields=[FieldView.of(field) for field in fields.values()],
             municipalities=MUNICIPALITIES,
             loan=LoanView.of(loan),
             people=list(people),
@@ -155,8 +155,8 @@ class HomeView(BaseModel):
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
-        home = subject.home
-        values = {key: plain(field.read(subject)) for key, field in FIELDS.items()}
+        home, fields = subject.home, subject.fields
+        values = {key: plain(field.read(subject)) for key, field in fields.items()}
         return cls(
             id=home.id,
             **home.address.model_dump(),
@@ -165,18 +165,18 @@ class HomeView(BaseModel):
             is_read=home.is_read,
             unreadable=[
                 key
-                for key, field in FIELDS.items()
+                for key, field in fields.items()
                 if values[key] is None
                 and field.applies_to(subject)
                 and not home.unreadable.isdisjoint(field.facts)
             ],
             values=values,
-            estimated=[key for key, field in FIELDS.items() if field.is_filled_by_estimate(subject)],
-            from_model=[key for key, field in FIELDS.items() if field.is_from_model(subject)],
-            not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(subject)],
+            estimated=[key for key, field in fields.items() if field.is_filled_by_estimate(subject)],
+            from_model=[key for key, field in fields.items() if field.is_from_model(subject)],
+            not_applicable=[key for key, field in fields.items() if not field.applies_to(subject)],
             comparisons={
                 key: ComparisonView(others=len(found.others), gap=found.gap)
-                for key, field in FIELDS.items()
+                for key, field in fields.items()
                 if field.compared_with and (found := subject.market.compare(home, field.compared_with))
             },
             reasons=dict(subject.reasons),
@@ -251,7 +251,8 @@ class RowView(HomeView):
             news=[ChangeView.of(change) for change in news],
             score=ScoreView.of(match.score),
             may_be_twice=bool(match.subject.home.possible_duplicates),
-            unknown=[FIELDS[key].label for key in match.unknown] + ["Place"] * match.is_place_unknown,
+            unknown=[match.subject.fields[key].label for key in match.unknown]
+            + ["Place"] * match.is_place_unknown,
             failures=FailureView.all_of(search, match.subject),
         )
 

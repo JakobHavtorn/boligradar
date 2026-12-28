@@ -77,6 +77,7 @@ class TextReading(NamedTuple):
     unverified: frozenset[str]  # what the model claimed without a proof, also after the last try
     questions: tuple[str, ...]  # for the agent
     attempts: tuple[Attempt, ...]
+    own_questions: tuple[str, ...]  # the keys of those of the household that we asked
 
 
 class _Rule(NamedTuple):
@@ -146,6 +147,7 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
         unverified=frozenset(rejected) - set(found),
         questions=tuple(one.strip() for one in first.questions_for_agent if one.strip())[:_MOST_QUESTIONS],
         attempts=tuple(attempts),
+        own_questions=tuple(key for key, fact in facts.items() if fact.is_own),
     )
 
 
@@ -157,6 +159,11 @@ def _rule(fact: FactType) -> _Rule:
             type_ = Literal[tuple(option.value for option in fact.options)]
         case _:
             type_ = int
+    if fact.is_own:
+        asked = (
+            f"The household asks: {fact.ask!r} True for yes and false for no, only if the text answers it."
+        )
+        return _Rule(type_, asked)
     meanings = "; ".join(f"{one.value}: {one.meaning}" for one in fact.options if one.meaning)
     return _Rule(type_, f"{fact.ask} {meanings}".strip(), fact.words, fact.options)
 
