@@ -696,7 +696,7 @@ Found while researching, to be confirmed against the official documentation befo
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
 | Daycare | Dagtilbudsregisteret (dagtilbudsregister.stil.dk), which has an export web service. Key figures from Dagtilbudsportalen | Free to use. Institution-level staffing figures cover municipal and self-governing daycare, not private. |
-| School districts | None | Each municipality sets its own, and we found no national source. The page shows nearby schools. |
+| School districts | [GeoFA](https://www.opendata.dk/andres-data/skoledistriktsdata), WFS | Each municipality keeps its own there. CC BY 4.0. Verify the answers in ticket `m4-13`. Until then, the page shows nearby schools. |
 
 ## Alerts
 
