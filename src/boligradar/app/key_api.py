@@ -1,44 +1,117 @@
-"""The endpoint that tells the page whether the key for the public registers works."""
+"""The endpoints of the page about keys. A key comes in here, and never goes out."""
 
 from __future__ import annotations
 
-from typing import Protocol
+from collections.abc import Callable
+from datetime import date, datetime
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, SecretStr
 
-from boligradar.app.collector import Collector
+from boligradar.app.keys import Key, KeyDesk, KeyProblem
 from boligradar.registers.datafordeler import KeyState
 
-_ACCOUNT = "https://portal.datafordeler.dk/hjem"
-_GUIDE = (
-    "https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf"
-)
 
-
-class KeyCheck(Protocol):
-    def key_state(self, *, try_now: bool = False) -> KeyState: ...
+class NewKeyView(BaseModel):
+    state: KeyState
+    tail: str | None
 
 
 class KeyView(BaseModel):
+    id: str
+    name: str
+    without: str
+    cost: str
+    account_url: str
+    guide_url: str
+    steps: list[str]
+    wait: str | None
+    asks_made: bool  # whether the day when it was made tells when it ends
     state: KeyState
-    account_url: str = _ACCOUNT  # where the user renews a key
-    guide_url: str = _GUIDE  # how to get a key
+    tail: str | None
+    added: datetime | None
+    made: date | None
+    worked: datetime | None
+    ends: date | None
+    is_ending: bool
+    is_hidden: bool
+    new: NewKeyView | None
+
+    @classmethod
+    def of(cls, key: Key) -> KeyView:
+        kind = key.kind
+        return cls(
+            id=kind.id,
+            name=kind.name,
+            without=kind.without,
+            cost=kind.cost,
+            account_url=kind.account_url,
+            guide_url=kind.guide_url,
+            steps=list(kind.steps),
+            wait=kind.wait,
+            asks_made=kind.lasts_years is not None,
+            state=key.state,
+            tail=key.tail,
+            added=key.added,
+            made=key.made,
+            worked=key.worked,
+            ends=key.ends,
+            is_ending=key.is_ending,
+            is_hidden=key.is_hidden,
+            new=NewKeyView(state=key.new.state, tail=key.new.tail) if key.new else None,
+        )
 
 
-def key_routes(key: KeyCheck, collector: Collector) -> APIRouter:
-    routes = APIRouter(prefix="/api/register-key")
+class AddedKey(BaseModel):
+    key: SecretStr = SecretStr("")  # An error or a log shows only stars.
+    made: date | None = None
+
+
+class Made(BaseModel):
+    made: date
+
+
+def key_routes(desk: KeyDesk) -> APIRouter:
+    routes = APIRouter(prefix="/api/keys")
+
+    def answer(work: Callable[[], Key]) -> KeyView:
+        try:
+            return KeyView.of(work())
+        except KeyError:
+            raise HTTPException(404, "There is no such key.") from None
+        except KeyProblem as problem:
+            raise HTTPException(422, str(problem)) from None
 
     @routes.get("")
-    def get_state() -> KeyView:
-        return KeyView(state=key.key_state())
+    def get_keys() -> list[KeyView]:
+        return [KeyView.of(one) for one in desk.all()]
 
-    @routes.post("/check")
-    def check_again() -> KeyView:
-        """Try the key now, because the user renewed it. When it works, look up what had to wait."""
-        state = key.key_state(try_now=True)
-        if state is KeyState.WORKS:
-            collector.look_up()
-        return KeyView(state=state)
+    @routes.put("/{id}")
+    def add_key(id: str, added: AddedKey) -> KeyView:
+        return answer(lambda: desk.add(id, added.key.get_secret_value(), added.made))
+
+    @routes.delete("/{id}")
+    def remove_key(id: str) -> KeyView:
+        return answer(lambda: desk.remove(id))
+
+    @routes.post("/{id}/test")
+    def test_key(id: str) -> KeyView:
+        return answer(lambda: desk.test(id))
+
+    @routes.put("/{id}/made")
+    def set_made(id: str, body: Made) -> KeyView:
+        return answer(lambda: desk.set_made(id, body.made))
+
+    @routes.post("/{id}/hide")
+    def hide_notice(id: str) -> KeyView:
+        return answer(lambda: desk.hide(id))
+
+    @routes.post("/{id}/new")
+    def use_new_key(id: str) -> KeyView:
+        return answer(lambda: desk.use_new(id))
+
+    @routes.delete("/{id}/new")
+    def drop_new_key(id: str) -> KeyView:
+        return answer(lambda: desk.drop_new(id))
 
     return routes

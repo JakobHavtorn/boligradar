@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.address_store import Addresses
@@ -28,7 +29,8 @@ from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.key_api import KeyCheck, key_routes
+from boligradar.app.key_api import key_routes
+from boligradar.app.keys import DEMO_KEYS, KeyCheck, KeyDesk
 from boligradar.app.label_api import label_routes
 from boligradar.app.label_store import LabelStore
 from boligradar.app.map_api import map_routes
@@ -92,7 +94,7 @@ class Services(NamedTuple):
 
     addresses: Addresses
     postcodes: Postcodes
-    key: KeyCheck
+    keys: Mapping[str, KeyCheck]  # by the id of the key
     photo_client: Callable[[str], PhotoClient] = PoliteClient  # gets photos from one site
 
 
@@ -152,6 +154,13 @@ def create_api(
         lifespan=collect_at_start,
     )
 
+    @api.exception_handler(RequestValidationError)
+    def say_what_is_wrong(_: Request, error: Exception) -> JSONResponse:
+        """Without what was sent, because that can be a key."""
+        assert isinstance(error, RequestValidationError)
+        found = [{"loc": one["loc"], "msg": one["msg"]} for one in error.errors()]
+        return JSONResponse({"detail": found}, status_code=422)
+
     @api.middleware("http")
     async def only_local(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_local_request(request.headers.get("host", ""), request.headers.get("origin")):
@@ -172,7 +181,8 @@ def create_api(
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
     api.include_router(drawing_routes(services.postcodes, homes, collector))
-    api.include_router(key_routes(services.key, collector))
+    key_folder = database.folder / DEMO_KEYS if is_demo else database.folder
+    api.include_router(key_routes(KeyDesk(database, key_folder, services.keys, collector.look_up)))
     api.include_router(map_routes(BorderStore(database), maps))
     api.include_router(road_routes(roads))
     api.include_router(place_routes(services.addresses))

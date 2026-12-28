@@ -2,7 +2,7 @@ import type { Search } from "./api";
 import { areasOf, useCollection, type Area, type Collection } from "./collection";
 import { Coverage } from "./Coverage";
 import { formatMoment, sourceName } from "./format";
-import { useRegisterKey } from "./KeyNotice";
+import { useKeys } from "./keys";
 import { useShortcuts } from "./shortcuts";
 
 interface Props {
@@ -14,8 +14,9 @@ interface Props {
 /** Where the homes come from and how old they are, with the button to collect again. */
 export function CollectionBar({ id, search, municipalities }: Props) {
   const { state, start, error } = useCollection();
-  const { data: key } = useRegisterKey();
+  const { data: keys } = useKeys();
   // The notice about the key says the same, with the way to solve it.
+  const key = keys?.find((one) => one.id === "datafordeler");
   const isKeyFault = key?.state === "refused" || key?.state === "missing";
   // The homes are complete when their places are checked. A new collection interrupts those questions.
   const isCollecting = state?.is_running === true && state.checking === null;

@@ -1485,6 +1485,43 @@ dialog dl > div {
   gap: 16px;
 }
 
+dialog.keys {
+  width: 680px;
+}
+
+dialog.keys section {
+  margin-block: 14px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+dialog.keys dl > div {
+  grid-template-columns: 110px 1fr;
+}
+
+.key-state {
+  margin-inline-start: 6px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.key-state.refused {
+  color: var(--brick);
+}
+
+.new-key {
+  margin-block: 10px;
+  padding: 2px 12px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+}
+
+.add-key {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 10px;
+}
+
 kbd {
   padding: 0 5px;
   border: 1px solid var(--line);

@@ -43,10 +43,12 @@ Boligradar finds each home in the official address register, to know where it is
 
 1. Create a user on [portal.datafordeler.dk](https://portal.datafordeler.dk/hjem). An e-mail address is enough. The [official guide](https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf) shows each step.
 2. Create an IT-system there, and an API key for it. Copy the key at once, because the site shows it only one time.
-3. Save the key as the only text in a file with the name `datafordeler-key`, in the data folder that `serve` prints. Never save it in this repository.
-4. Wait 15 minutes, because a new key does not work before that. Then press "Collect now", or restart.
+3. Press "Keys" at the top of the page, and add the key there. Name the day when you made it.
+4. A new key works after about 15 minutes. Then press "Test".
 
-A key lasts 2 years. You can renew it before it ends. When it no longer works, the page says so, with a link to the site. Press "Check again" afterwards.
+A key lasts 2 years. The page warns 30 days before it ends, and when it no longer works. When you replace a key, the old one stays in use until the new one works. "Test" also tells whether the key or the service is the problem.
+
+Each key lies in a file of its own in the data folder, which only you can read. The page shows only its last characters. A file `datafordeler-key` that you made by hand works as before.
 
 The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. Datafordeler gets the postcodes and municipalities of your searches, the roads where the homes are, and the shapes that you draw. It gets no budget, limit or score.
 

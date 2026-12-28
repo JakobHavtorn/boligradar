@@ -1,7 +1,7 @@
 import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { Backup } from "../backup";
-import type { RegisterKey } from "../KeyNotice";
+import type { Key } from "../keys";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
 import type { Suggestions } from "../editor/DescribeBox";
@@ -317,7 +317,28 @@ export function fakeApi(
     } as CheckedDrawing,
   };
   const places = { refusal: null as string | null };
-  const key = { state: "works" as RegisterKey["state"], renewed: false };
+  const key: Key = {
+    id: "datafordeler",
+    name: "Datafordeler",
+    without: "New homes are not on the map.",
+    cost: "Free",
+    account_url: "https://account.example/",
+    guide_url: "https://guide.example/",
+    steps: ["Create a user."],
+    wait: "A new key works after about 15 minutes.",
+    asks_made: true,
+    state: "works",
+    tail: "1234",
+    added: "2026-01-02T12:00:00Z",
+    made: "2026-01-02",
+    worked: "2026-06-01T12:00:00Z",
+    ends: "2028-01-02",
+    is_ending: false,
+    is_hidden: false,
+    new: null,
+  };
+  // What the service says about the next key that it gets.
+  const keyService = { says: "works" as Key["state"] };
   const backup: Backup = {
     last_made: "2026-06-01T12:00:00Z",
     problem: null,
@@ -423,10 +444,20 @@ export function fakeApi(
       if (method === "DELETE") model.is_on = false;
       return [200, { ...model }];
     }
-    if (path.startsWith("/api/register-key")) {
-      if (method === "POST" && key.renewed) key.state = "works";
-      const { state } = key;
-      return [200, { state, account_url: "https://account.example/", guide_url: "https://guide.example/" }];
+    if (path === "/api/keys") return [200, [{ ...key }]];
+    if (path.startsWith("/api/keys/")) {
+      const sent = body as unknown as { key?: string; made?: string | null };
+      if (path.endsWith("/hide")) key.is_hidden = true;
+      else if (path.endsWith("/made")) Object.assign(key, { made: sent.made, ends: "2027-03-01" });
+      else if (path.endsWith("/new")) {
+        if (method === "POST") Object.assign(key, { tail: key.new?.tail, state: key.new?.state });
+        key.new = null;
+      } else if (path.endsWith("/test")) key.state = keyService.says;
+      else if (method === "DELETE") Object.assign(key, { state: "missing", is_hidden: true });
+      else if (key.state === "missing" || keyService.says === "works") {
+        Object.assign(key, { state: keyService.says, tail: sent.key?.slice(-4), made: sent.made });
+      } else key.new = { state: keyService.says, tail: sent.key?.slice(-4) ?? null };
+      return [200, { ...key }];
     }
     if (path === "/api/places/find") {
       return places.refusal ? [404, { detail: places.refusal }] : [200, { point: [10.2, 56.15] }];
@@ -508,6 +539,7 @@ export function fakeApi(
     places,
     model,
     key,
+    keyService,
     asked: () => asked,
   };
 }

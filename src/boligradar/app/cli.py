@@ -34,6 +34,7 @@ from boligradar.app.exchange_store import About
 from boligradar.app.harness_list import harness_of
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
+from boligradar.app.keys import DATAFORDELER, DEMO_KEYS
 from boligradar.app.label_store import LabelStore
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
@@ -291,9 +292,14 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
                 collector,
                 maps,
                 InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER, daycares_of(service)),
-                Services(InventedRegister(), InventedPostcodes(), InventedKey(), InventedPhotos)
+                Services(
+                    InventedRegister(),
+                    InventedPostcodes(),
+                    {DATAFORDELER: InventedKey(folder / DEMO_KEYS)},
+                    InventedPhotos,
+                )
                 if options.demo
-                else Services(AddressRegister(service), PostcodeRegister(service), service),
+                else Services(AddressRegister(service), PostcodeRegister(service), {DATAFORDELER: service}),
                 InventedModel() if options.demo else harness_of(settings.model),
                 is_demo=options.demo,
                 backups=backups,

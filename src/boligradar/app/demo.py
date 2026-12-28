@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID
 
 import shapely
@@ -16,6 +17,7 @@ from PIL import Image, ImageDraw
 from boligradar.app.download import Download
 from boligradar.app.look_up import WITH_BUILDING, WITH_OWN_PROPERTY, WITH_PRICE_INDEX
 from boligradar.app.road_store import OpenNetwork
+from boligradar.app.settings import REGISTER_KEY_FILE
 from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
     VISITED,
@@ -388,10 +390,19 @@ def _box(postcode: str) -> tuple[float, float, float, float]:
 
 
 class InventedKey:
-    """A key that always works, because nobody asks for it."""
+    """Asks nobody. Each key works, except one with "wrong" in it."""
+
+    def __init__(self, folder: Path | None = None) -> None:
+        """With a folder, it has a key in a file there."""
+        if folder:
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / REGISTER_KEY_FILE).write_text("invented-key-1234", encoding="utf-8")
 
     def key_state(self, *, try_now: bool = False) -> KeyState:
         return KeyState.WORKS
+
+    def try_key(self, key: str) -> KeyState:
+        return KeyState.REFUSED if "wrong" in key else KeyState.WORKS
 
 
 class InventedPostcodes:
