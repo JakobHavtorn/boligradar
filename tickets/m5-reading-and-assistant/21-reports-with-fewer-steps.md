@@ -4,7 +4,7 @@
 
 **Blocked by:** m5-08, m5-19
 
-**Status:** needs-detail. The user has not chosen this way yet, and we need one real report of each kind to know that code can read page 1
+**Status:** ready-for-agent, after the review comments on the open PRs of milestones 4 to 6 are handled. The user chose this way on 28 December 2026
 
 Asking:
 
@@ -20,3 +20,4 @@ Receiving:
 - [ ] The report whose period starts last counts, and the page shows the period
 - [ ] No file goes to a model by itself. The button "Read" stays, with consent and the daily limit as before
 - [ ] Tests use invented reports
+- [ ] Somebody has tried one real report of each kind, and written here whether code can read page 1. When it cannot, the user picks the home by hand. No real report enters this repository

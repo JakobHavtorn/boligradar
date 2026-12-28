@@ -10,7 +10,7 @@ Ticket 08 reads a report that a person downloads and adds as a PDF file. The PRD
 
 ## Answer
 
-That stays out: code downloads no reports. The user gets the report from the estate agent, and the tool makes the steps around it short. Ticket 21 describes this, and the user has not chosen it yet.
+That stays out: code downloads no reports. The user gets the report from the estate agent, and the tool makes the steps around it short. The user chose this, and ticket 21 builds it.
 
 1. The page of a home opens the page of the agent, or an email to the agent that is already written. The user sends it.
 2. The tool watches one folder that the user chooses. It suggests which home a new report belongs to, and the user confirms.
