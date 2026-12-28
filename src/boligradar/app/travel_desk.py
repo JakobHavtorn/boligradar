@@ -36,6 +36,7 @@ class TravelDesk:
         self._lock = threading.Lock()
         self._waiting: dict[Point, None] = {}  # in the order in which someone asked
         self._done = 0  # since the last time that nothing waited
+        self._answered = 0  # since the program started
         self._failed: set[Point] = set()  # with the present network
         self._thread: threading.Thread | None = None
 
@@ -46,6 +47,20 @@ class TravelDesk:
             if not self._waiting:
                 return None
             return Progress(self._done, self._done + len(self._waiting))
+
+    @property
+    def answered(self) -> int:
+        """How many homes have got their answer. Take it before you look, for `progress_since`."""
+        with self._lock:
+            return self._answered
+
+    def progress_since(self, answered: int) -> Progress | None:
+        """None when nothing waits, and nothing got its answer since `answered`.
+
+        A look can say "being calculated" just before the last answer comes. Then somebody must look again.
+        """
+        news = self.answered - answered
+        return self.progress or (Progress(news, news) if news else None)
 
     def nearest(self, homes: Iterable[Home]) -> dict[int, Nearest | str]:
         """The nearest places of each home, or why we have none. What is missing is then calculated."""
@@ -106,6 +121,7 @@ class TravelDesk:
                 for start in batch:
                     del self._waiting[start]
                 self._done += len(batch)
+                self._answered += len(batch)
 
     def _answer(self, network: OpenNetwork, starts: list[Point]) -> None:
         """Calculate for these homes. One that causes a fault does not take the others with it."""

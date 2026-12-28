@@ -73,6 +73,17 @@ def test_a_new_network_calculates_again():
     assert desk.nearest([place]) != {1: WAITS}
 
 
+def test_an_answer_that_comes_after_the_look_asks_for_another_look():
+    """The rows then say "being calculated", although nothing waits any more."""
+    desk = TravelDesk(InventedRoads())
+    before = desk.answered
+    assert desk.nearest([home(1, **AARHUS)]) == {1: WAITS}
+    desk.wait(10)
+    assert desk.progress is None
+    assert desk.progress_since(before) == (1, 1)
+    assert desk.progress_since(desk.answered) is None
+
+
 def test_a_search_can_have_a_limit_on_a_distance(client, database, save):
     save(1, fields=ListingFields(price=Decimal(3_000_000), **AARHUS))
     search = {"name": "Test", "must": [{"field": "shop_distance", "op": "<=", "value": 50}]}

@@ -101,6 +101,7 @@ def search_routes(
 
         The ratings and the news belong to the stored search `search_id`.
         """
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale, gone = [], []
         for home in homes.all():
@@ -113,7 +114,13 @@ def search_routes(
         )
         gone_matches = evaluate(search, assessor.assess(gone, search, search_id)).matches
         return EvaluationView.of(
-            search, evaluation, gone_matches, found, rows, travel.progress, only_news=show is Show.NEWS
+            search,
+            evaluation,
+            gone_matches,
+            found,
+            rows,
+            travel.progress_since(answered),
+            only_news=show is Show.NEWS,
         )
 
     @routes.post("/groups")
@@ -132,6 +139,7 @@ def search_routes(
         """
         if problem := problem_with(by, borders):
             raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
         subjects = assessor.assess(for_sale, search, search_id)
@@ -139,6 +147,6 @@ def search_routes(
         if show is Show.NEWS:
             matches = having_news(matches, found)
         groups = group_homes(search, subjects, matches, by, borders)
-        return GroupingView.of(search, groups, found, rows, only, travel.progress)
+        return GroupingView.of(search, groups, found, rows, only, travel.progress_since(answered))
 
     return routes
