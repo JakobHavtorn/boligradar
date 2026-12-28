@@ -23,7 +23,7 @@ DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
 DATABASE_FILE = "boligradar.sqlite3"
 MAP_FILE = "denmark.pmtiles"
-ADDRESS_KEY_FILE = "dataforsyningen-key"
+REGISTER_KEY_FILE = "datafordeler-key"
 
 TEMPLATE = """\
 # Settings for Boligradar. This file stays on this computer. Restart Boligradar after a change.
@@ -150,9 +150,9 @@ def load_settings(folder: Path) -> Settings:
     return Settings.model_validate(tomllib.loads(file.read_text(encoding="utf-8"), parse_float=Decimal))
 
 
-def read_address_key(folder: Path) -> str | None:
-    """The key for the address register. It has its own file, so that the settings hold no secret."""
-    file = folder / ADDRESS_KEY_FILE
+def read_register_key(folder: Path) -> str | None:
+    """The key for the public registers. It has its own file, so that the settings hold no secret."""
+    file = folder / REGISTER_KEY_FILE
     return (file.read_text(encoding="utf-8").strip() or None) if file.exists() else None
 
 

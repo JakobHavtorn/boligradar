@@ -604,8 +604,8 @@ We build our own integrations in Python, directly against the official services.
 
 | Integration | Gives | Service | Access |
 |---|---|---|---|
-| `addresses` | Address ID, coordinates, municipality | [Bifrost](https://docs.dataforsyningen.dk/bifrost) on Dataforsyningen | Free API key. It lasts at most 14 days on a personal account and 2 years in an organisation. |
-| `property` | Property number (BFE), parcel, plot size | Datafordeler: DAR and MAT | Free API key |
+| `addresses` | Address ID, coordinates, municipality | [Datafordeler](https://datafordeler.dk): DAR and DAGI | Free API key. It lasts 2 years, and an e-mail address is enough. |
+| `property` | Property number (BFE), parcel, plot size | Datafordeler: DAR and MAT | Same key |
 | `buildings` | Area, build year, use, heating, garages, outbuildings | Datafordeler: BBR | Same key |
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
 | `plans` | Local plans and proposals | Plandata.dk, WFS | Open |
@@ -648,8 +648,8 @@ Not built: energy labels (needs an agreement) and the land registry. OIS allows 
 
 Found while researching, to be confirmed against the official documentation before use:
 
-- DAWA, the old address service, answered 401 in December 2026. Use Bifrost instead. Many examples online still use DAWA.
-- Datafordeler's GraphQL can't list its own fields, only accepts an API key made for an "IT-system", and new keys take about 15 minutes to work.
+- DAWA, the old address service, answered 401 in December 2026. Use DAR on Datafordeler instead. Many examples online still use DAWA.
+- Datafordeler's GraphQL can't list its own fields in a question, but `https://graphql.datafordeler.dk/<register>/<version>/schema` gives them all with the key. The key works only in the link, so no log or error text may contain a link. It accepts an API key made for an "IT-system", and new keys take about 15 minutes to work.
 - An apartment has its own property number, but its building belongs to the parent property.
 - One address can have several buildings, and a garage often has no address. Find it through the plot.
 - Skip buildings in BBR that are marked as historical or registered by mistake.
@@ -657,7 +657,7 @@ Found while researching, to be confirmed against the official documentation befo
 - A map layer can hold lines instead of areas, as the high sea levels of MiljøGIS do. A home is never inside a line, so the answer is always "nothing". Check the shapes of a layer first.
 - Nothing on a map can mean "no risk" or "not mapped here". Find out which before you show it.
 - Danish services use the coordinate system EPSG:25832. Convert to WGS84 only for the map.
-- An address search can return a neighbour or the same street in another town. Its score does not show that: in Bifrost, a neighbour can score 0.97. Check street, number, floor, door and postcode, and flag anything that isn't exact.
+- An address search can return a neighbour or the same street in another town. Check street, number, floor, door and postcode, and flag anything that isn't exact.
 
 ## Other data sources
 
@@ -774,7 +774,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
   - **The map is local.** The streets come from a file on this computer, and the page draws the letters itself. So the map works offline and needs no map service. A content security policy keeps the page local.
   - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
-  - The borders of postcodes and municipalities come from Bifrost. They are simplified, so they are for the map only and never decide whether a home is in a region.
+  - The borders of postcodes and municipalities come from Datafordeler. We simplify them, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes, or two to four picked homes side by side. The user picks homes in the list, in the table, on the map or on the page of a home. A bar counts them on every page, also when a limit hides them or they are sold. The address holds what stands side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.

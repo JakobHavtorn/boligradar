@@ -33,15 +33,15 @@ from boligradar.app.settings import (
     MAP_FILE,
     data_folder,
     load_settings,
-    read_address_key,
+    read_register_key,
 )
 from boligradar.app.site_store import look_up_sites
 from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.basemap.download import DownloadError, download_map
 from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
-from boligradar.registers.bifrost import Bifrost
 from boligradar.registers.borders import BorderRegister
+from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
@@ -166,7 +166,7 @@ def main(arguments: list[str] | None = None) -> int:
     if options.command == "map":
         return _download_map(folder / MAP_FILE)
     database = Database(folder / DATABASE_FILE)
-    service = Bifrost(lambda: read_address_key(folder))
+    service = Datafordeler(lambda: read_register_key(folder))
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:

@@ -1,72 +1,50 @@
-import json
-import os
-from pathlib import Path
-
 import httpx2
 import pytest
+from tests.registers.fake_datafordeler import FakeDatafordeler, live_service, needs_live_key
 
 from boligradar.model import Area, AreaKind
 from boligradar.registers.base import NotFound, Unavailable
-from boligradar.registers.bifrost import Bifrost
 from boligradar.registers.borders import BorderRegister
 
-LIVE_KEY_FILE = "BOLIGRADAR_LIVE_ADDRESS_KEY_FILE"
 TOWN = Area(kind=AreaKind.POSTCODE, code="8000")
 MUNICIPALITY = Area(kind=AreaKind.MUNICIPALITY, code="751")
-RING = [[500000, 6206000], [501000, 6206000], [501000, 6207000], [500000, 6206000]]
+SQUARE = "((500000 6206000, 501000 6206000, 501000 6207000, 500000 6207000, 500000 6206000))"
+SPECK = "((502000 6206000, 502001 6206000, 502001 6206001, 502000 6206000))"
 
 
-def match(target, code, kind="Polygon", coordinates=(RING,)):
-    return {
-        "geometry": {"srid": 25832, "geojson": {"type": kind, "coordinates": list(coordinates)}},
-        "meta": {"upstream": {target: {"id": code}}},
+def fake(town=f"MULTIPOLYGON ({SQUARE})", replies=()):
+    municipality = f"MULTIPOLYGON ({SQUARE}, {SQUARE}, {SPECK})"
+    tables = {
+        "DAGI_Postnummerinddeling": [{"postnummer": "8000", "geometri": {"wkt": town}}],
+        "DAGI_Kommuneinddeling": [{"kommunekode": "0751", "geometri": {"wkt": municipality}}],
     }
-
-
-def ask(areas, *replies):
-    """The answers, and the questions that the service got."""
-    asked, waiting = [], list(replies)
-
-    def answer(request):
-        asked.append(json.loads(request.content))
-        return waiting.pop(0)
-
-    register = BorderRegister(Bifrost(lambda: "key", httpx2.MockTransport(answer), lambda seconds: None))
-    return register.lookup(areas), asked
-
-
-def found(*matches):
-    return httpx2.Response(200, json={"matches": list(matches)})
+    return FakeDatafordeler(tables, replies)
 
 
 def test_finds_the_border_of_a_postcode_and_of_a_municipality():
-    islands = match("kommune", "0751", "MultiPolygon", [[RING], [RING]])
-    (town, municipality), asked = ask([TOWN, MUNICIPALITY], found(match("postcode", "8000")), found(islands))
+    town, municipality = BorderRegister(fake().service).lookup([TOWN, MUNICIPALITY])
     [[ring]] = town.value
     assert ring[0] == pytest.approx((9.0, 55.999), abs=0.001)
-    assert len(ring) == 4
+    assert len(ring) == 5
+    # An island that is too small to see is left out.
     assert len(municipality.value) == 2
-    assert [(one["target"], one["input"]) for one in asked] == [("postcode", "8000"), ("kommune", "0751")]
 
 
-@pytest.mark.parametrize("matches", [[], [match("postcode", "8001")]])
-def test_another_area_is_not_the_answer(matches):
-    assert ask([TOWN], found(*matches))[0] == [NotFound()]
+def test_an_area_that_the_register_does_not_have_is_not_found():
+    unknown = Area(kind=AreaKind.POSTCODE, code="0001")
+    assert BorderRegister(fake().service).lookup([unknown]) == [NotFound()]
 
 
-@pytest.mark.parametrize(
-    "reply", [found({}), found(match("postcode", "8000", "Point")), httpx2.Response(401)]
-)
-def test_after_a_fault_the_rest_waits(reply):
-    answers, asked = ask([TOWN, MUNICIPALITY], reply)
+@pytest.mark.parametrize("service", [fake("LINESTRING (0 0, 1 1)"), fake(replies=[httpx2.Response(401)])])
+def test_after_a_fault_the_rest_waits(service):
+    answers = BorderRegister(service.service).lookup([TOWN, MUNICIPALITY])
     assert all(isinstance(answer, Unavailable) for answer in answers)
-    assert len(asked) == 1
+    assert len(service.requests) == 1
 
 
-@pytest.mark.skipif(LIVE_KEY_FILE not in os.environ, reason=f"set {LIVE_KEY_FILE} to call the real service")
+@needs_live_key
 def test_the_real_service_still_has_the_borders():
-    key = Path(os.environ[LIVE_KEY_FILE]).expanduser().read_text().strip()
-    town, municipality, missing = BorderRegister(Bifrost(lambda: key)).lookup(
+    town, municipality, missing = BorderRegister(live_service()).lookup(
         [TOWN, MUNICIPALITY, Area(kind=AreaKind.POSTCODE, code="0001")]
     )
     for border in (town.value, municipality.value):
@@ -76,4 +54,5 @@ def test_the_real_service_still_has_the_borders():
         # The city hall of Aarhus is inside the outer edges.
         assert min(longitudes) < 10.203 < max(longitudes)
         assert min(latitudes) < 56.152 < max(latitudes)
+        assert 20 < len(longitudes) < 5_000
     assert missing == NotFound()
