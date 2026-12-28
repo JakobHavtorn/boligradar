@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import atexit
 import contextlib
+import functools
 import os
 import queue
+import signal
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Iterator, Mapping, Sequence
@@ -57,6 +61,7 @@ def lines_of(
             text=True,
             encoding="utf-8",
             errors="replace",
+            start_new_session=True,  # So that we can end it together with the programs that it starts.
         )
     except OSError as error:
         raise HarnessError(
@@ -81,6 +86,8 @@ def lines_of(
     for thread in threads:
         thread.start()
     end = time.monotonic() + timeout
+    # A session of its own does not end with Boligradar.
+    end_with_us = atexit.register(functools.partial(_end, program))
     try:
         while True:
             try:
@@ -94,8 +101,18 @@ def lines_of(
             if time.monotonic() > end:
                 raise HarnessError(Fault.TIME_UP, f"The model had no answer after {timeout:.0f} seconds.")
     finally:
-        program.kill()
-        program.wait()
+        end_with_us()
+        atexit.unregister(end_with_us)
         for thread in threads:
             thread.join(1)
         taken.close()
+
+
+def _end(program: subprocess.Popen[str]) -> None:
+    """End a program and all that it started. The one that we start can be only a wrapper of the real one."""
+    if sys.platform == "win32":
+        program.kill()
+    else:
+        with contextlib.suppress(ProcessLookupError, PermissionError):  # All of them have ended.
+            os.killpg(program.pid, signal.SIGKILL)
+    program.wait()
