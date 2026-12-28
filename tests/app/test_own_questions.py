@@ -139,3 +139,17 @@ def test_a_question_gets_a_hint_to_what_we_have():
 
 def test_the_key_follows_from_the_question():
     assert own_fact("A", "Is  there room? ").key == own_fact("B", "is there room?").key
+
+
+@pytest.mark.parametrize("path", ["/api/evaluate?", f"/api/groups?by={KEY}&"])
+def test_a_question_can_go_away_while_a_search_with_it_is_on_its_way(reader, client, monkeypatch, path):
+    client.post("/api/own-questions", json=BIKE).raise_for_status()
+    fields, reads = OwnQuestionStore.fields, []
+
+    def gone_after_the_check(store):
+        reads.append(1)
+        return fields(store) if len(reads) == 1 else FIELDS
+
+    monkeypatch.setattr(OwnQuestionStore, "fields", gone_after_the_check)
+    limits = search(must=[{"field": KEY, "op": "=", "value": True, "if_unknown": "exclude"}])
+    assert client.post(f"{path}show=hidden", json=limits).status_code == 200
