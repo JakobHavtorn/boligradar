@@ -191,6 +191,15 @@ def without_field(search: Search, key: str) -> Search:
     return search.model_copy(update=changed)
 
 
+def with_known_fields(search: Search, fields: Mapping[str, Field]) -> Search:
+    """The search without the fields that are gone, such as the answer to a question that is removed."""
+    used = [search.sort.field, *(one.field for one in search.must), *(one.field for one in search.wishes)]
+    for key in used:
+        if key not in (*fields, SCORE, BEST_SCORE):
+            search = without_field(search, key)
+    return search
+
+
 def problems(search: Search, fields: Mapping[str, Field], people: Collection[str] = ()) -> list[str]:
     """What is wrong with a search, such as one from a file: unknown fields, or values that do not fit.
 
