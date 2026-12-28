@@ -96,7 +96,7 @@ class NoiseRegister:
             return fault.reason
 
     def _level(self, point: Point, by_day: list[str], at_night: list[str]) -> NoiseLevel:
-        # The map of the night starts at 50 dB, and that of the day at 55 dB. So a home can be in the first only.
+        # The map of the night starts at 50 dB, and that of the day at 55 dB. So a home can be in one only.
         return NoiseLevel(
             day=self._loudest_of(by_day, point, _AROUND),
             night=self._loudest_of(at_night, point, _AROUND),
