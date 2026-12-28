@@ -146,7 +146,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
         </p>
       </div>
       <p className="asking-price">
-        {price && <FieldValue field={price} home={house} fields={fields} />}
+        {price && <FieldValue field={price} home={house} />}
         {house.status !== "for_sale" && <small> {STATUS_NAMES[house.status] ?? house.status}</small>}
         {price && <OtherValues field={price} house={house} />}
       </p>

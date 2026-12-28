@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
@@ -20,6 +21,7 @@ from boligradar.app.travel_desk import TravelDesk
 from boligradar.app.views import CatalogueView, EvaluationView, GroupingView, SearchView, having_news
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
+from boligradar.search.fields import Field as SearchField
 from boligradar.search.groups import group_homes, problem_with
 from boligradar.search.search import Search, problems
 
@@ -44,9 +46,12 @@ def search_routes(
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
-    def check(search: Search) -> None:
-        if found := problems(search, questions.fields(), settings.people):
+    def check(search: Search) -> Mapping[str, SearchField]:
+        """The fields that the search can use now."""
+        fields = questions.fields()
+        if found := problems(search, fields, settings.people):
             raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
+        return fields
 
     def collect_new(search: Search) -> None:
         """Another search can need more home types in the same areas, and one run collects them all."""
@@ -100,6 +105,7 @@ def search_routes(
         The ratings and the news belong to the stored search `search_id`.
         """
         check(search)
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale, gone = [], []
         for home in homes.all():
@@ -110,7 +116,13 @@ def search_routes(
         evaluation = assessor.evaluate(for_sale, search, search_id, hidden=show is Show.HIDDEN)
         gone_matches = assessor.evaluate(gone, search, search_id).matches
         return EvaluationView.of(
-            search, evaluation, gone_matches, found, rows, travel.progress, only_news=show is Show.NEWS
+            search,
+            evaluation,
+            gone_matches,
+            found,
+            rows,
+            travel.progress_since(answered),
+            only_news=show is Show.NEWS,
         )
 
     @routes.post("/groups")
@@ -127,17 +139,17 @@ def search_routes(
 
         A number has groups between `borders`, and round borders of our own when there are none.
         """
-        check(search)
-        if problem := problem_with(by, borders, questions.fields()):
+        fields = check(search)
+        if problem := problem_with(by, borders, fields):
             raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
         subjects = assessor.assess(for_sale, search, search_id)
-        fields = questions.fields()
         matches = evaluate(search, subjects, fields, show is Show.HIDDEN).matches
         if show is Show.NEWS:
             matches = having_news(matches, found)
         groups = group_homes(search, subjects, matches, by, borders, fields)
-        return GroupingView.of(search, groups, found, rows, only, travel.progress)
+        return GroupingView.of(search, groups, found, rows, only, travel.progress_since(answered))
 
     return routes

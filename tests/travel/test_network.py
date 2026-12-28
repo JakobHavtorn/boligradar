@@ -20,6 +20,19 @@ def test_a_file_that_is_no_map_leaves_the_earlier_network(tmp_path, roads_file):
     assert len(list(tmp_path.iterdir())) == 1
 
 
+def test_a_register_without_an_answer_leaves_the_earlier_network(tmp_path, roads_file):
+    build_network(tmp_path, lambda file: file.write_bytes(roads_file), get_daycares=lambda: [(9.5, 56.0)])
+    downloaded: list[object] = []
+
+    def no_answer():
+        raise NetworkError("The register did not answer.")
+
+    with pytest.raises(NetworkError):
+        build_network(tmp_path, downloaded.append, get_daycares=no_answer)
+    assert downloaded == []
+    assert find_network(tmp_path).info.all_daycares
+
+
 def test_a_newer_network_takes_the_place_of_the_old_one(tmp_path, roads_file):
     build_network(tmp_path, lambda file: file.write_bytes(roads_file))
     before = find_network(tmp_path)

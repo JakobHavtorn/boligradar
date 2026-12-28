@@ -70,7 +70,7 @@ def subject(
             **{part: Checked(looked_up=CHECKED, found=found) for part, found in (registers or {}).items()}
         ),
     )
-    return Subject(home, TODAY, calculated or {}, at_least or {}, market)
+    return Subject(home, TODAY, calculated or {}, at_least or {}, market=market)
 
 
 def garage(area=None):

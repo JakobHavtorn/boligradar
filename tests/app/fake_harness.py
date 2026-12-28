@@ -13,6 +13,7 @@ class FakeHarness:
         self.questions = []
         self.models = []
         self.signed_in: Account | HarnessError = Account("Provider", "ea@example.com")
+        self.version = 1  # of the data that its tools give
 
     def account(self):
         if isinstance(self.signed_in, Exception):

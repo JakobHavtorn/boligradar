@@ -76,23 +76,34 @@ class ModelDesk:
         return self._harness.name
 
     def account(self) -> Account:
-        """The account that would get the data now. Raises HarnessError."""
+        """The account that would get the data. It can be a minute old, so it is for the page only.
+
+        Raises HarnessError.
+        """
         with self._lock:
             if self._account is None or time.monotonic() - self._account[0] > _KNOWN_FOR:
-                self._account = None
-                self._account = time.monotonic(), self._harness.account()
+                return self._look()
             return self._account[1]
 
+    def _look(self) -> Account:
+        self._account = None
+        self._account = time.monotonic(), self._harness.account()
+        return self._account[1]
+
     def is_on(self) -> bool:
-        """Whether the user has allowed the account of now. Raises HarnessError."""
+        """Whether the user has allowed the account that the page shows. Raises HarnessError."""
+        return self._allows(self.account())
+
+    def _allows(self, account: Account) -> bool:
         with self._database.connect() as db:
             row = db.execute("SELECT harness, provider, account FROM model_consent").fetchone()
-        return row is not None and tuple(row) == (self._harness.name, *self.account())
+        return row is not None and tuple(row) == (self._harness.name, *account)
 
     def switch_on(self, account: Account) -> bool:
         """Allow this account, which the user has seen. False when the program uses another one by now."""
-        if account != self.account():
-            return False
+        with self._lock:
+            if account != self._look():
+                return False
         with self._database.connect() as db:
             db.execute(
                 "INSERT OR REPLACE INTO model_consent VALUES (1, ?, ?, ?, ?)",
@@ -113,9 +124,11 @@ class ModelDesk:
         report: Report = ignore,
     ) -> Reply:
         """Raises ModelOff, HarnessError, and what `report` raises."""
-        if not self.is_on():
+        with self._lock:
+            account = self._look()  # The user can have signed in to another one a moment ago.
+        if not self._allows(account):
             raise ModelOff
-        name = self.account().name.casefold()
+        name = account.name.casefold()
 
         def checked(event: Event) -> None:
             if isinstance(event, Draft) and name in event.text.casefold():
