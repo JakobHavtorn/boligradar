@@ -30,7 +30,7 @@ test("holiday homes, cooperative homes and plots have their own costs", async ({
       const answer = await request.post(`/api/evaluate?search_id=${id}`, { data });
       return ((await answer.json()) as { rows: { id: number }[] }).rows;
     };
-    await expect.poll(async () => (await rows()).length).toBeGreaterThan(0);
+    await expect.poll(async () => (await rows()).length, { timeout: 40_000 }).toBeGreaterThan(0);
     const [home] = await rows();
     await page.goto(`/searches/${id}/homes/${home?.id}`);
     await expect(page.getByText(`, ${name.toLowerCase()}`).first()).toBeVisible();

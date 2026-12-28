@@ -385,6 +385,8 @@ class NoiseLevel(Frozen):
 
     day: int | None  # the average over a day (Lden), where the evening and the night count more
     night: int | None  # the average of the night (Lnight)
+    # The loudest step by day within 50 m of the home. A barrier or a cutting can keep it from the house.
+    nearby: int | None
 
 
 class Noise(Frozen):

@@ -9,7 +9,7 @@ from boligradar.app.home_tools import named_texts
 from boligradar.app.house_view import HouseView, StatedView
 from boligradar.app.views import PlainValue
 from boligradar.extraction.briefing import Brief, Point, Side
-from boligradar.model import Building, Home, Surroundings, WaterThreat, plain_number
+from boligradar.model import FIRST_STEP, Building, Home, Surroundings, WaterThreat, plain_number
 from boligradar.search.fields import Field
 from boligradar.search.search import Op, Search, Wish
 
@@ -179,6 +179,11 @@ def _about_the_place(found: Surroundings) -> Iterator[str]:
         ):
             if level.day is not None:
                 yield f"The noise map gives at least {level.day} dB from {name} by day"
+            elif level.nearby is not None:
+                yield (
+                    f"The noise map gives less than {FIRST_STEP} dB from {name} at the home, and at least "
+                    f"{level.nearby} dB within 50 m. Listen at each side of the plot"
+                )
 
 
 def _words(name: str) -> str:

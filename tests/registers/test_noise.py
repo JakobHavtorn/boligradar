@@ -16,7 +16,7 @@ LIVE = "BOLIGRADAR_LIVE_MAP_SERVICES"
 YELLOW, ORANGE, RED, GREEN = (253, 253, 0), (253, 151, 0), (253, 49, 0), (151, 253, 0)
 TOWN, TOWN_AT_NIGHT = "dk_noise2022_vej_1_5m", "dk_noise2022_vej_nat_1_5m"
 RAIL = "dk_noise2022_jernbane_1_5m"
-QUIET = NoiseLevel(day=None, night=None)
+QUIET = NoiseLevel(day=None, night=None, nearby=None)
 
 
 def picture_of(question, areas):
@@ -51,8 +51,16 @@ def test_the_loudest_spot_at_the_wall_counts():
     """The map has no level inside the building, where the point of an address often is."""
     areas = [(-60, -5, YELLOW), (5, 30, ORANGE), (30, 60, RED)]
     [answer], _ = ask(**{TOWN: areas, TOWN_AT_NIGHT: [(5, 60, GREEN)]})
-    assert answer.value.road == NoiseLevel(day=60, night=50)
+    assert answer.value.road == NoiseLevel(day=60, night=50, nearby=65)
     assert (answer.value.rail, answer.value.airport) == (QUIET, QUIET)
+
+
+def test_a_loud_railway_close_to_a_quiet_house_shows():
+    """A cutting or a barrier keeps the noise from the house, and the garden can still have it."""
+    [answer], _ = ask(
+        **{RAIL: [(16, 35, YELLOW), (35, 90, RED)], "dk_noise2022_jernbane_nat_1_5m": [(6, 35, GREEN)]}
+    )
+    assert answer.value.rail == NoiseLevel(day=None, night=50, nearby=65)
 
 
 def test_a_quiet_place_in_a_mapped_town_differs_from_a_place_that_is_not_mapped():

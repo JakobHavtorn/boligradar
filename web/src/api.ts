@@ -409,6 +409,8 @@ export interface SoilCase {
 export interface NoiseLevel {
   day: number | null;
   night: number | null;
+  /** The loudest step by day within 50 m of the home. */
+  nearby: number | null;
 }
 
 /** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */

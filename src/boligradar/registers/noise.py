@@ -42,6 +42,7 @@ _WEST, _NORTH = 120_000, 6_500_000
 # The map has no level inside a building, and the point of an address can be there. So the loudest spot within
 # this distance counts, in metres. It is outside, at the wall.
 _AROUND = 10
+_NEARBY = 50  # The model promises this distance. A garden can be there, or a railway behind a barrier.
 # In a mapped town every road of importance is in the map, so there is one in this range, in metres.
 _TOWN_ROAD_WITHIN = 150
 
@@ -95,12 +96,15 @@ class NoiseRegister:
             return fault.reason
 
     def _level(self, point: Point, by_day: list[str], at_night: list[str]) -> NoiseLevel:
-        day = self._loudest_of(by_day, point)
-        # The level of the day counts the night 10 dB louder. So a loud night cannot have a quiet day.
-        return NoiseLevel(day=day, night=None if day is None else self._loudest_of(at_night, point))
+        # The map of the night starts at 50 dB, and that of the day at 55 dB. So a home can be in the first only.
+        return NoiseLevel(
+            day=self._loudest_of(by_day, point, _AROUND),
+            night=self._loudest_of(at_night, point, _AROUND),
+            nearby=self._loudest_of(by_day, point, _NEARBY),
+        )
 
-    def _loudest_of(self, layers: list[str], point: Point) -> int | None:
-        return max(filter(None, (self._loudest(layer, point, _AROUND) for layer in layers)), default=None)
+    def _loudest_of(self, layers: list[str], point: Point, metres: int) -> int | None:
+        return max(filter(None, (self._loudest(layer, point, metres) for layer in layers)), default=None)
 
     def _loudest(self, layer: str, point: Point, metres: int) -> int | None:
         """The highest step within a distance of the point. None is below the lowest step of the map."""

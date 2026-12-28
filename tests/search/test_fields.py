@@ -91,7 +91,7 @@ def test_facts_that_only_the_building_register_has_are_unknown_until_it_has_answ
     [(65, True, 65), (65, False, 65), (None, True, 50), (None, False, None)],
 )
 def test_road_noise_is_unknown_and_not_low_where_the_map_lacks_roads(day, all_roads_mapped, value):
-    quiet = NoiseLevel(day=None, night=None)
-    road = NoiseLevel(day=day, night=None)
+    quiet = NoiseLevel(day=None, night=None, nearby=None)
+    road = NoiseLevel(day=day, night=None, nearby=day)
     noise = Noise(road=road, all_roads_mapped=all_roads_mapped, rail=quiet, airport=quiet)
     assert FIELDS["road_noise"].read(subject(registers={"noise": noise})) == value
