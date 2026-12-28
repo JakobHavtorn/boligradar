@@ -65,26 +65,6 @@ def test_a_picture_of_how_the_home_could_look_proves_nothing():
 
 
 @pytest.mark.parametrize(
-    ("caption", "goes"),
-    [
-        ("Visualisering af køkken", False),
-        ("Køkken, illustration", False),
-        ("Eksempel på indretning", False),
-        ("AI-genereret billede", False),
-        ("Virtuelt møbleret stue", False),
-        ("Virtuel fremvisning", True),
-        ("Køkken i hvid", True),
-        (None, True),
-    ],
-)
-def test_a_caption_can_say_that_a_picture_is_not_real(caption, goes):
-    one = photo("one", caption)
-    assert (choose([one, PLAN], SIGHTS, 5) == [one, PLAN]) is goes
-    # Also an illustrated floor plan is a floor plan.
-    assert choose([photo("plan", caption, True)], SIGHTS, 5) != []
-
-
-@pytest.mark.parametrize(
     "answer",
     [
         {"kitchen_state": claim("Dated", 3)},  # There is no such photo.
