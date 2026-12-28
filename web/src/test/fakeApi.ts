@@ -265,6 +265,7 @@ export function fakeApi(
   const chosen: [place: string, body: unknown][] = [];
   const autoReading: AutoReading = {
     waiting: 0,
+    skipped: 0,
     is_reading: false,
     read_today: 0,
     limit: 50,
