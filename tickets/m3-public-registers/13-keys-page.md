@@ -4,7 +4,7 @@
 
 **Blocked by:** m3-01
 
-**Status:** ready-for-agent
+**Status:** ready-for-agent, after `m1-11` and after the review comments on the open PRs of milestones 4 to 6 are handled
 
 Today there is one key, for Datafordeler. The user makes a file for it by hand, and `KeyNotice.tsx` warns when it does not work. More keys are planned, so each one should be a row on the same page, and not a notice and an endpoint of its own.
 

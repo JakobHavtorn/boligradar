@@ -53,6 +53,7 @@ flowchart LR
     t6 --> t10["10 Acceptance"]
     t8 --> t10
     t9 --> t10
+    t11["11 Backup"] --> t12["12 Installable app"]
 ```
 
-After 01, three agents can work at once.
+After 01, three agents can work at once. 11 and 12 came after acceptance.
