@@ -1,4 +1,5 @@
-import type { PlaceKind, StopPlace, Travel, TravelMode, Trip, WayMode } from "./api";
+import type { Field, PlaceKind, StopPlace, Travel, TravelMode, Trip, WayMode } from "./api";
+import { formatNumber } from "./format";
 import { isNameFree, withNumber } from "./names";
 
 /** The stop that is the home itself. */
@@ -18,8 +19,22 @@ export const MODE_NAMES: Record<TravelMode, string> = {
   walk: "On foot",
 };
 
+const PLACE_FIELD = /_distance$/;
+
+/** Whether a field stands with the trips, and not with the other values of a home. */
+export const isTravelField = ({ key }: Pick<Field, "key">) =>
+  PLACE_FIELD.test(key) || key === "weekly_travel" || key === "longest_trip";
+
+export const isDistance = ({ key }: Pick<Field, "key">) => PLACE_FIELD.test(key);
+
+/** The kind of place that a distance is about, such as "supermarket". */
+export const placeOf = ({ label }: Pick<Field, "label">) => label.replace("Distance to ", "");
+
 /** What the route planner knows. */
 export const WAY_NAMES: Record<WayMode, string> = { bike: "by bike", car: "by car", walk: "on foot" };
+
+/** A time in whole minutes. Nothing takes no time. */
+export const minutesOf = (value: number) => `${formatNumber(Math.max(1, Math.round(value)))} min`;
 
 export const nameOfStop = (stop: string) => (stop === HOME ? "the home" : stop);
 

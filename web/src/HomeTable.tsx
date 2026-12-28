@@ -16,6 +16,7 @@ const COLUMNS = [
   "monthly_cost",
   "price_per_m2",
   "price_vs_similar",
+  "weekly_travel",
   "living_area",
   "plot_size",
   "rooms",

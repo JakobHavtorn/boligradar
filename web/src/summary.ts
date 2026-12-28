@@ -17,9 +17,11 @@ export function sumUp(search: Search, fields: Map<string, Field>): string[] {
     max_monthly_cost &&
       `at most ${formatNumber(max_monthly_cost)} kr. per month${counts_heating ? "" : " without heating"}`,
   ].filter((part) => typeof part === "string");
+  const trips = search.travel.trips.length;
+  const travel = trips ? [`${trips} ${trips === 1 ? "trip" : "trips"}`] : [];
   const count = search.wishes.length;
   const wishes = count ? [`score from ${count} ${count === 1 ? "wish" : "wishes"}`] : [];
-  return [`${types} in ${regions}`, ...budget, ...limits, ...wishes];
+  return [`${types} in ${regions}`, ...budget, ...travel, ...limits, ...wishes];
 }
 
 function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {

@@ -1,9 +1,10 @@
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
 from tests.homes import subject
 
-from boligradar.model import HomeType
+from boligradar.model import HOME, HomeType, StopPlace, Travel, Trip
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import FIELDS, Field, Group, Kind
 from boligradar.search.groups import REGION, group_homes, problem_with, round_borders
@@ -120,3 +121,28 @@ def test_what_cannot_be_grouped_has_a_reason():
     assert problem_with("energy_label", [Decimal(1)]) == "only a number has borders"
     assert problem_with("price", [Decimal(1)] * 4) == "there are more than 3 borders"
     assert problem_with(REGION, []) is None
+
+
+def test_weekly_travel_has_a_median_only_when_the_search_has_trips():
+    """And a home without a known time does not count in it, as for other fields."""
+
+    def home(number, minutes):
+        calculated = {**subject(number).calculated, "weekly_travel": minutes}
+        return replace(subject(number), calculated=calculated, has_trips=True)
+
+    homes = [home(1, Decimal(100)), home(2, Decimal(200)), home(3, Decimal(400)), home(4, None)]
+    trip = Trip(name="Out", people=("Ea",), stops=(HOME, "work"), times_per_week=Decimal(5))
+    travel = Travel(places=(StopPlace(name="work", point=(10.0, 56.0)),), trips=(trip,))
+    [group] = grouped(homes, REGION, regions=(Region(name="All", postcodes=("8000",)),), travel=travel).groups
+    found = median_of(group, "weekly_travel")
+    assert (found.value, found.known) == (200, 3)
+    [group] = grouped(homes, REGION, regions=(Region(name="All", postcodes=("8000",)),)).groups
+    assert "weekly_travel" not in [median.field for median in group.medians]
+
+
+def test_the_groups_of_a_travel_time_have_round_borders():
+    homes = [
+        replace(subject(number), calculated={"weekly_travel": Decimal(number * 37)}, has_trips=True)
+        for number in range(1, 12)
+    ]
+    assert grouped(homes, "weekly_travel").borders == [100, 200, 300]

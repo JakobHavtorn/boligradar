@@ -92,6 +92,9 @@ export function HomeCard(props: CardProps) {
         <b>{show("price")}</b>
         <small>{show("monthly_cost")}</small>
       </span>
+      {fields.has("weekly_travel") && !row.not_applicable.includes("weekly_travel") && (
+        <small>Travel {show("weekly_travel")}</small>
+      )}
       {row.score && <ScoreBar score={row.score} />}
       {showsComparison && <BesideSimilar row={row} fields={fields} />}
       <RedFlagMarks flags={row.red_flags} />
