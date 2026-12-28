@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { collect } from "./collect";
+
 /** What the model adds. The demo has an invented model, so nothing leaves the computer. */
 test("a model reads the text of a home", async ({ page, request }) => {
   const search = { name: "Reading", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
 
   const homes = async () => {
     const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
@@ -30,7 +32,7 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   const search = { name: "By itself", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
@@ -51,7 +53,7 @@ test("a model answers a question about a home with the numbers of the page", asy
   const search = { name: "Ask", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
