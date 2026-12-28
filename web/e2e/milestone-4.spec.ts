@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { collect } from "./collect";
+
 /** What travel adds: a place by its address, one that Boligradar chooses, a trip, and homes ranked by time. */
 test("a trip ranks the homes by the time that it takes each week", async ({ page, request }) => {
   const search = { name: "Travel", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
 
   await page.goto(`/searches/${id}/edit`);
   const travel = page.getByRole("region", { name: "Places and trips" });
