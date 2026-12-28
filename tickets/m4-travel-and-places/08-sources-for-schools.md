@@ -30,12 +30,14 @@ Read on 28 December 2026. Several official pages could not be read from here, an
 | School districts | [GeoFA](https://www.opendata.dk/andres-data/skoledistriktsdata) | None mentioned | Yes, all 98 municipalities. See ticket 13 |
 
 - **Schools look good.** An independent site shows the grade average, the socioeconomic reference, well-being and absence [for each school](https://danskeskoler.dk/metode/), and names the statistics of the ministry as its source. Results of the national tests may not be published for a school.
-- **Daycare is weak.** Statistics Denmark [advises against](https://www.dst.dk/da/Statistik/dokumentation/statistikdokumentation/boernepasning-foer-skolestart/tilgaengelighed) figures for one daycare from its data, because it checks the data for whole municipalities only. We found no official rating of a daycare.
-- **The service:** one address, `POST https://api.uddannelsesstatistik.dk/Api/v1/statistik`, with the key as a bearer token. Its data sets show only after signing in. Small groups are left out.
+- **Daycare has no figure for the whole country.** The government dropped the duty to report staff for each daycare in March 2024. In April 2025, 3 of the 20 largest municipalities said that they would publish it: Copenhagen, Randers and Gladsaxe ([Børn&Unge](https://bupl.dk/boern-unge/nyheder/langt-de-fleste-kommuner-vil-hemmeligholde-normeringer)). Statistics Denmark [advises against](https://www.dst.dk/da/Statistik/dokumentation/statistikdokumentation/boernepasning-foer-skolestart/tilgaengelighed) figures for one daycare from its data.
+- **Each daycare has an inspection report.** The municipality must publish one [at least every two years](https://baebm.dk/arbejdsomraader/dagtilbud/tilsyn-med-dagtilbud), also for private daycares, on the site of the daycare. We found no collection for the whole country. [Copenhagen](https://kk.dk/borger/pasning-og-skole/kvalitet-og-tilsyn/paedagogisk-tilsyn-i-dagtilbud) inspects each year and judges six areas in words, without a grade. So the page can help the user find the report, and cannot compare daycares by it.
+- **The service:** one address, `POST https://api.uddannelsesstatistik.dk/Api/v1/statistik`, with the key as a bearer token. Its data sets show only after signing in. Small groups are left out. We found no end date for a key. The profile, and the key with it, [goes away after 12 months without use](https://api.uddannelsesstatistik.dk/Privacy). Its [terms](https://api.uddannelsesstatistik.dk/Terms) could not be read from here.
 
 ## What the user does
 
 - [ ] Makes a free profile and key at [the statistics service](https://api.uddannelsesstatistik.dk). The key goes into the data folder, never into this repository
 - [ ] Looks in its online tool for the data sets of "Grundskole" and "Dagtilbud", and whether "Institution" is a choice in them
+- [ ] Reads the terms of the service: may a private program store the figures?
 
-The open points above need the key. Without figures for one daycare, ticket 09 is about schools only.
+The open points above need the key. Ticket 09 can be about schools first. For a daycare, it can link to the site of the daycare for the inspection report.
