@@ -520,7 +520,10 @@ class InventedRoads:
     def __init__(self) -> None:
         self.download = Download("roads", lambda _: None, NetworkError)
         self._network = OpenNetwork(
-            NetworkInfo(date(2026, 1, 2), 0), InventedRouter(), _invented_places(), Answers(None)
+            NetworkInfo(date(2026, 1, 2), 0, all_daycares=True),
+            InventedRouter(),
+            _invented_places(),
+            Answers(None),
         )
 
     def network(self) -> OpenNetwork:

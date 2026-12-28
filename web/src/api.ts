@@ -675,11 +675,17 @@ export interface GroupBy {
 }
 
 /** Sends a request, and turns an error answer into an `Error` with the reason that the API gives. */
+/** In letters. The limit of browsers is 64 KB for all requests together, and a letter can need 3 bytes. */
+const MOST_KEPT_ALIVE = 15_000;
+
 export async function send<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const text = body === undefined ? undefined : JSON.stringify(body);
   const response = await fetch(path, {
     method,
-    ...(body !== undefined && {
-      body: JSON.stringify(body),
+    // So the last change arrives when the user closes the page. The browser refuses it for a long text.
+    keepalive: method !== "GET" && (text?.length ?? 0) < MOST_KEPT_ALIVE,
+    ...(text !== undefined && {
+      body: text,
       headers: { "Content-Type": "application/json" },
     }),
   });

@@ -1,5 +1,6 @@
 import type { Field, House } from "./api";
 import { formatNumber } from "./format";
+import { FEW_DAYCARES, useRoads } from "./roads";
 import { isDistance, minutesOf, placeOf } from "./travel";
 import { TripSection } from "./TripSection";
 import { upperFirst, whyUnknown } from "./unknown";
@@ -13,6 +14,8 @@ interface Props {
 /** The trips from this home, and the nearest place of each kind. */
 export function NearSection({ search, house, fields }: Props) {
   const kinds = [...fields.values()].filter(isDistance);
+  const installed = useRoads().state?.installed;
+  const lacksDaycares = installed && !installed.all_daycares;
   if (kinds.length === 0) return null;
   return (
     <section aria-labelledby="near">
@@ -47,7 +50,7 @@ export function NearSection({ search, house, fields }: Props) {
       <p>
         <small>
           From OpenStreetMap, which volunteers make. So a place can be missing or closed. A school near the
-          home is not always the school of its district.
+          home is not always the school of its district.{lacksDaycares && ` ${FEW_DAYCARES}`}
         </small>
       </p>
     </section>

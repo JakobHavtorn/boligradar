@@ -4,7 +4,7 @@ from tests.travel.invented_roads import EAST, ISLAND, NORTH, SEA, WEST, square, 
 from boligradar.model import PlaceKind
 from boligradar.travel.answers import Answers
 from boligradar.travel.nearest import MOST_TRIES, nearest
-from boligradar.travel.places import Entry, Places, load_places, read_places, save_places
+from boligradar.travel.places import Entry, Places, add_daycares, load_places, read_places, save_places
 from boligradar.travel.router import Leg, ValhallaRouter
 
 
@@ -94,6 +94,20 @@ def test_the_places_come_from_the_map(tmp_path):
         ("shop", "Prøvekøb"),
         ("station", "Prøvested"),
     ]
+
+
+def test_a_building_for_daycare_counts_when_the_map_has_none_near_it():
+    """A hundred metres are about 0.0016 degrees of longitude here."""
+    known = Entry(PlaceKind.DAYCARE, "Prøvehuset", shapely.box(10.0, 56.0, 10.001, 56.001))
+    school = Entry(PlaceKind.SCHOOL, "Prøveskolen", shapely.Point(10.1, 56.0))
+    beside, second_building = (10.002, 56.0), (10.1005, 56.0)
+    found = add_daycares([known, school], [beside, (10.1, 56.0), second_building, (10.2, 56.0)])
+    assert found[:2] == [known, school]
+    assert [(one.kind, one.name, one.outline.x) for one in found[2:]] == [
+        ("daycare", "", 10.1),
+        ("daycare", "", 10.2),
+    ]
+    assert add_daycares([school], []) == [school]
 
 
 def test_it_works_with_the_real_route_planner(network, tmp_path):

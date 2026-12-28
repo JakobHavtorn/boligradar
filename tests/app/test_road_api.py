@@ -8,14 +8,18 @@ from tests.travel.invented_roads import EAST, WEST, write_roads
 from boligradar.app import cli
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import RoadStore
+from boligradar.model import PlaceKind
 from boligradar.travel.network import NetworkError
+from boligradar.travel.places import Place
 from boligradar.travel.router import Mode
+
+DAYCARE = (10.01, 56.01)
 
 
 @pytest.fixture
 def open_client(tmp_path):
     def open_client(transport):
-        roads, api = RoadStore(tmp_path / "roads", transport), FastAPI()
+        roads, api = RoadStore(tmp_path / "roads", lambda: [DAYCARE], transport=transport), FastAPI()
         api.include_router(road_routes(roads))
         return roads, TestClient(api)
 
@@ -32,6 +36,10 @@ def test_the_page_downloads_the_roads(open_client, tmp_path):
     state = client.get("/api/roads").json()
     assert (state["installed"]["day"], state["download"], state["problem"]) == ("2026-01-02", None, None)
     assert "OpenStreetMap" in state["credit"]
+    assert "Bygnings- og Boligregistret" in state["credit"]
+    assert state["installed"]["all_daycares"]
+    [(_, daycare)] = roads.network().places.by_distance(PlaceKind.DAYCARE, WEST)
+    assert daycare == Place(PlaceKind.DAYCARE, "", DAYCARE)
     assert roads.network() is roads.network()
     assert roads.network().router.legs([(WEST, EAST)], Mode.CAR, 18)[0].km == pytest.approx(2, abs=0.05)
 
@@ -52,11 +60,11 @@ def test_a_network_that_cannot_be_read_counts_as_none(open_client, tmp_path):
 
 
 def test_the_roads_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "download_network", lambda folder, report: folder.mkdir())
+    monkeypatch.setattr(cli, "download_network", lambda folder, *_: folder.mkdir())
     assert cli.main(["--data", str(tmp_path), "roads", "download"]) == 0
     assert (tmp_path / "roads").is_dir()
 
-    def fail(folder, report):
+    def fail(*_):
         raise NetworkError("It answered 500.")
 
     monkeypatch.setattr(cli, "download_network", fail)

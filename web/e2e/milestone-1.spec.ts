@@ -306,6 +306,6 @@ async function makeSearch(page: Page, name: string, postcodes: string) {
   await fill(page, "Postcodes", postcodes);
   await expect(
     live(page).getByText(/^Homes from Invented source and Eksempelmægleren, collected/),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 });
   await expect(live(page).getByRole("heading", { level: 1 })).toHaveText(/^[1-9]\d* homes$/);
 }

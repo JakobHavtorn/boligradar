@@ -45,6 +45,7 @@ from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.borders import BorderRegister
 from boligradar.registers.datafordeler import Datafordeler
+from boligradar.registers.daycares import daycare_buildings
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
@@ -151,9 +152,9 @@ def _download_map(file: Path) -> int:
     return 0
 
 
-def _download_roads(folder: Path) -> int:
+def _download_roads(folder: Path, service: Datafordeler) -> int:
     try:
-        download_network(folder, _show_download)
+        download_network(folder, _show_download, lambda: daycare_buildings(service))
     except NetworkError as error:
         print(error, file=sys.stderr)
         return 1
@@ -182,10 +183,10 @@ def main(arguments: list[str] | None = None) -> int:
     settings = load_settings(folder)
     if options.command == "map":
         return _download_map(folder / MAP_FILE)
-    if options.command == "roads":
-        return _download_roads(folder / ROADS_FOLDER)
-    database = Database(folder / DATABASE_FILE)
     service = Datafordeler(lambda: read_register_key(folder))
+    if options.command == "roads":
+        return _download_roads(folder / ROADS_FOLDER, service)
+    database = Database(folder / DATABASE_FILE)
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:
@@ -208,7 +209,9 @@ def main(arguments: list[str] | None = None) -> int:
                 settings,
                 collector,
                 maps,
-                InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER),
+                InventedRoads()
+                if options.demo
+                else RoadStore(folder / ROADS_FOLDER, lambda: daycare_buildings(service)),
                 Services(InventedRegister(), InventedPostcodes(), InventedKey())
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), service),

@@ -13,7 +13,7 @@ import httpx2
 from boligradar.app.download import Download
 from boligradar.travel.answers import Answers
 from boligradar.travel.geofabrik import download_network
-from boligradar.travel.network import NetworkError, NetworkInfo, find_network
+from boligradar.travel.network import GetDaycares, NetworkError, NetworkInfo, find_network
 from boligradar.travel.places import Places, load_places
 from boligradar.travel.router import Router, ValhallaRouter
 
@@ -36,12 +36,20 @@ class Roads(Protocol):
 
 
 class RoadStore:
-    def __init__(self, folder: Path, transport: httpx2.BaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        folder: Path,
+        get_daycares: GetDaycares = lambda: None,
+        *,
+        transport: httpx2.BaseTransport | None = None,
+    ) -> None:
         self._folder = folder
         self._lock = threading.Lock()
         self._opened: tuple[Path, OpenNetwork] | None = None
         self.download = Download(
-            "roads", lambda report: download_network(folder, report, transport), NetworkError
+            "roads",
+            lambda report: download_network(folder, report, get_daycares, transport=transport),
+            NetworkError,
         )
 
     def network(self) -> OpenNetwork | None:
