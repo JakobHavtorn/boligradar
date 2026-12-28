@@ -58,6 +58,12 @@ Some tests call the real address service, for public buildings only. They run on
 BOLIGRADAR_LIVE_ADDRESS_KEY_FILE=<file> uv run pytest tests/registers -k real_service
 ```
 
+The open map services need no key. This test asks about public places:
+
+```bash
+BOLIGRADAR_LIVE_MAP_SERVICES=1 uv run pytest tests/registers -k real_services
+```
+
 Always pass `--demo` to `serve` during development. Without it, a search with a region sends requests to a real source.
 
 To change the database, add the next numbered file in `src/boligradar/app/migrations/`. Never change a migration that is on `main`.

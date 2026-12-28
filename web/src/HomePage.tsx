@@ -16,9 +16,11 @@ import type { ListPlace } from "./place";
 import { OtherValues } from "./OtherValues";
 import { PriceHistory } from "./PriceHistory";
 import { Ratings } from "./Ratings";
+import { RedFlagList } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
+import { SurroundingsSection } from "./SurroundingsSection";
 
 interface Props {
   /** The search that the user looks from. Its budget decides the loan, and its order the next home. */
@@ -87,6 +89,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
               <NoteSection key={home.id} house={home} />
               <ListingSection search={search.id} house={home} />
               <PriceHistory house={home} />
+              <SurroundingsSection house={home} />
               <AddressSection house={home} />
               <HomeMap house={home} />
             </div>
@@ -118,6 +121,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
         {price && <OtherValues field={price} house={house} />}
       </p>
       {house.score && <ScoreBar score={house.score} />}
+      <RedFlagList flags={house.red_flags} />
       <NewsTags news={house.news} />
       <Failures failures={house.failures} fields={fields} />
       <Seller house={house} />

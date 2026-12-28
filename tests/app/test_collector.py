@@ -7,15 +7,18 @@ from tests.app.fake_source import FakeAgent, FakeSource, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders, InventedKey, InventedPostcodes
+from boligradar.app.demo import InventedBorders, InventedKey, InventedPostcodes, InventedRegister
 from boligradar.app.home_store import HomeStore
 from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
 from boligradar.app.run_store import RunStore
+from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
+from boligradar.app.site_store import Checking, SiteCheck
 from boligradar.app.source_list import Sources
 from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status
 from boligradar.registers.base import NotFound, Unavailable
+from boligradar.search.search import Region, Search
 from boligradar.sources.base import SourceBlocked
 
 FIRST, SECOND = Area.parse("postcode:8000"), Area.parse("postcode:8700")
@@ -270,3 +273,47 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
     assert collector.register_problem is None
     assert all(home.address_lookup for home in HomeStore(database).all())
     assert source.areas == [str(FIRST)]
+
+
+def test_places_are_checked_after_the_collection_and_the_page_can_follow_it(database, source, clock):
+    SearchStore(database).add(Search(name="A", regions=[Region(name="A", postcodes=[FIRST.code])]))
+    seen = []
+
+    class Places:
+        name, credit = "places", "invented"
+
+        def lookup(self, questions):
+            seen.append((background.activity, background.checking))
+            return [Unavailable("The map is down.")]
+
+    checks = [SiteCheck("water", Places(), timedelta(days=7))]
+    registers = Registers(InventedRegister(), InventedBorders(), checks)
+    background = Collector(database, Sources({source.name: lambda: source}), clock, registers)
+    background.collect_all({FIRST: DEFAULT_HOME_TYPES})
+    background.wait(5)
+    assert seen
+    assert seen[0] == (None, Checking(0, len(seen)))
+    assert background.checking is None
+    assert background.register_problem == "The map is down."
+
+
+def test_a_new_collection_interrupts_the_questions_about_places(database, source, clock):
+    SearchStore(database).add(Search(name="A", regions=[Region(name="A", postcodes=[FIRST.code])]))
+    rounds = []
+
+    class Places:
+        name, credit = "places", "invented"
+
+        def lookup(self, questions):
+            rounds.append(len(source.areas))
+            if len(rounds) == 1:
+                background.collect_all({FIRST: DEFAULT_HOME_TYPES})
+            return [NotFound()]
+
+    checks = [SiteCheck("water", Places(), timedelta(days=7))]
+    registers = Registers(InventedRegister(), InventedBorders(), checks)
+    background = Collector(database, Sources({source.name: lambda: source}), clock, registers)
+    background.collect_all({FIRST: DEFAULT_HOME_TYPES})
+    background.wait(5)
+    # The second home waited for the second collection.
+    assert rounds == [1, 2]

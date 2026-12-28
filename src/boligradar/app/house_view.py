@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from boligradar.app.assess import Costs
 from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
+from boligradar.app.surroundings_view import SurroundingsView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.monthly import NOT_COUNTED
 from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
@@ -340,6 +341,7 @@ class HouseView(HomeView):
     other_listings: list[OtherListingView]
     related: list[RelatedView]
     address: AddressView
+    surroundings: SurroundingsView
     # The value that counts, then other sources' values of price and living area that differ. Calculated
     # fields are not in it.
     stated: dict[str, list[StatedView]]
@@ -376,6 +378,7 @@ class HouseView(HomeView):
             other_listings=OtherListingView.all_of(home),
             related=related,
             address=AddressView.of(home),
+            surroundings=SurroundingsView.of(home),
             stated=_stated(home, snapshots),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],

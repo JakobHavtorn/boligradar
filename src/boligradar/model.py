@@ -110,6 +110,73 @@ class Position(Frozen):
     source: str | None  # The listing's source. None when the address register gives the position.
 
 
+class Site(Frozen):
+    """A home as the registers about places know it."""
+
+    street: str
+    postcode: str
+    municipality: str  # the official code
+    point: Point  # the point of the address register
+
+
+class LocalPlan(Frozen):
+    """A local plan (lokalplan), adopted or proposed."""
+
+    number: str
+    name: str
+    use: str | None  # what the plan is for, such as "Boligområde"
+    since: date | None  # when it came into force, or when the hearing about the proposal started
+    until: date | None  # the last day of the hearing about a proposal
+    url: str | None  # the document
+
+
+class Plans(Frozen):
+    adopted: tuple[LocalPlan, ...]  # that hold for the home
+    proposed: tuple[LocalPlan, ...]  # that would hold for the home
+    nearby: tuple[LocalPlan, ...]  # other proposals
+    near: int  # within how many metres of the home we looked for those
+
+
+class Heritage(Frozen):
+    is_listed: bool  # fredet
+    preservation_value: int | None  # bevaringsværdi: 1 is the highest, and 9 the lowest
+
+
+class Hollow(Frozen):
+    """A place where rain can collect. The map does not know about drains."""
+
+    depth: Decimal  # metres, at the deepest point
+    rain: Decimal  # the millimetres of rain that fill it
+    area: Decimal  # m²
+
+
+class WaterThreat(StrEnum):
+    FLOOD = "flood"
+    EROSION = "erosion"
+
+
+class Water(Frozen):
+    hollow: Hollow | None  # the one at the home that fills first
+    threats: tuple[WaterThreat, ...]  # what the municipality has marked the place for
+    # Without any marked area in the whole municipality, a missing mark tells nothing about the home.
+    municipality_has_marks: bool
+
+
+class Checked[T](Frozen):
+    """What a register answered about the place of a home."""
+
+    looked_up: datetime
+    found: T | None  # None when the register has nothing about it
+
+
+class Surroundings(Frozen):
+    """What the registers say about the place of a home. None means "not checked", never "no risk"."""
+
+    plans: Checked[Plans] | None = None
+    heritage: Checked[Heritage] | None = None
+    water: Checked[Water] | None = None
+
+
 class ParkingKind(StrEnum):
     GARAGE = "garage"
     CARPORT = "carport"
@@ -264,6 +331,7 @@ class Home(Frozen):
     areas: frozenset[Area]  # the areas whose searches showed this home
     listings: tuple[Listing, ...]
     address_lookup: AddressLookup | None = None  # None until the address register has answered
+    surroundings: Surroundings = Surroundings()
     possible_duplicates: tuple[int, ...] = ()  # other homes for sale that may be this one
     kept_apart: tuple[int, ...] = ()  # homes that the user says are not this one
 
@@ -277,6 +345,22 @@ class Home(Frozen):
             if latitude is not None and longitude is not None:
                 return Position(latitude=latitude, longitude=longitude, source=listing.source)
         return None
+
+    @property
+    def site(self) -> Site | None:
+        """The place to ask the registers about. None until the address register has found the home.
+
+        The point of a listing does not count, because it can be wrong.
+        """
+        found = self.address_lookup.found if self.address_lookup else None
+        if found is None:
+            return None
+        return Site(
+            street=self.address.street,
+            postcode=self.address.postcode,
+            municipality=found.municipality,
+            point=(found.longitude, found.latitude),
+        )
 
     @cached_property
     def ranked(self) -> tuple[Listing, ...]:

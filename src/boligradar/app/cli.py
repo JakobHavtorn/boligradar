@@ -21,10 +21,11 @@ from boligradar.app.demo import (
     InventedPostcodes,
     InventedRegister,
     InventedSource,
+    invented_site_checks,
 )
 from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.home_store import now
-from boligradar.app.look_up import Registers, look_up_all
+from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
@@ -34,6 +35,7 @@ from boligradar.app.settings import (
     load_settings,
     read_address_key,
 )
+from boligradar.app.site_store import look_up_sites
 from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.basemap.download import DownloadError, download_map
 from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
@@ -119,6 +121,8 @@ def _collect(
     if problem := look_up_all(registers, database, now):
         print(problem, file=sys.stderr)
     combine_homes(database, now)
+    if problem := look_up_sites(registers.sites, database, now):
+        print(problem, file=sys.stderr)
     return int(failed)
 
 
@@ -163,8 +167,8 @@ def main(arguments: list[str] | None = None) -> int:
         return _download_map(folder / MAP_FILE)
     database = Database(folder / DATABASE_FILE)
     service = Bifrost(lambda: read_address_key(folder))
-    registers = Registers(AddressRegister(service), BorderRegister(service))
-    invented_registers = Registers(InventedRegister(), InventedBorders())
+    registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings))
+    invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:
         case "serve":
             if not PAGE_FOLDER.exists():

@@ -626,6 +626,28 @@ tbody tr:focus-visible {
   background: var(--mute);
 }
 
+.red-flag {
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  color: var(--brick);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.plans {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.red-flags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--brick);
+}
+
 .news {
   display: grid;
   gap: 4px;

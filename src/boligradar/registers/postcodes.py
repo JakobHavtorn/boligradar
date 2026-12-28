@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from boligradar.model import Polygon
-from boligradar.registers.base import Answer, Found, NotFound, Unavailable
-from boligradar.registers.bifrost import UNEXPECTED_FORM, UNREADABLE, Bifrost, to_metres
+from boligradar.registers.base import UNEXPECTED_FORM, Answer, Found, NotFound, Unavailable
+from boligradar.registers.bifrost import UNREADABLE, Bifrost
+from boligradar.registers.coordinates import to_metres
 
 # The service lists the postcodes inside another area, so we ask for those in each part of the country.
 _PARTS_OF_DENMARK = ("1081", "1082", "1083", "1084", "1085")

@@ -132,6 +132,14 @@ export interface Home {
   not_applicable: string[];
   /** For each field that compares the home with others. */
   comparisons: Record<string, Comparison>;
+  /** Warnings that a good score must not hide. */
+  red_flags: RedFlag[];
+}
+
+export interface RedFlag {
+  key: string;
+  label: string;
+  reason: string;
 }
 
 /** What a percentage above or below other homes is based on. */
@@ -249,6 +257,46 @@ export interface Notes {
   questions: { text: string; is_answered: boolean }[];
 }
 
+export interface LocalPlan {
+  number: string;
+  name: string;
+  /** What the plan is for, in the words of the municipality. */
+  use: string | null;
+  /** When it came into force, or when the hearing about a proposal started. */
+  since: string | null;
+  /** The last day of the hearing about a proposal. */
+  until: string | null;
+  url: string | null;
+}
+
+/** The answer of one register. `found` is `null` when it has nothing about the place. */
+export interface Checked<T> {
+  looked_up: string;
+  found: T | null;
+  /** Must stand wherever the data of the register is shown. */
+  credit: string;
+}
+
+/** What the registers say about the place of a home. `null` is "not checked", and never "no risk". */
+export interface Surroundings {
+  /** Whether we know the place, because the address register found the home. */
+  can_check: boolean;
+  plans: Checked<{
+    adopted: LocalPlan[];
+    proposed: LocalPlan[];
+    nearby: LocalPlan[];
+    /** Within how many metres `nearby` looked. */
+    near: number;
+  }> | null;
+  heritage: Checked<{ is_listed: boolean; preservation_value: number | null }> | null;
+  water: Checked<{
+    hollow: { depth: number; rain: number } | null;
+    threats: ("flood" | "erosion")[];
+    /** Without any mark in the municipality, a missing mark tells nothing about the home. */
+    municipality_has_marks: boolean;
+  }> | null;
+}
+
 export interface House extends Home {
   /** Each garage and carport that the listing states. */
   covered_parking: { kind: "garage" | "carport"; area: number | null }[];
@@ -293,6 +341,7 @@ export interface House extends Home {
     /** `source` is `null` when the register gives the position, and otherwise the listing's source. */
     position: { latitude: number; longitude: number; source: string | null } | null;
   };
+  surroundings: Surroundings;
   /**
    * By field: the value that counts, then the values of other sources that differ. Only price and living area
    * have others, and calculated fields are not in it.

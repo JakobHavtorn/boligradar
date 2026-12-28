@@ -1,0 +1,70 @@
+"""What the page about one home shows of its place: plans, protection and water."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from boligradar.model import Checked, Heritage, Home, Plans, WaterThreat
+from boligradar.registers.heritage import HeritageRegister
+from boligradar.registers.plans import PlanRegister
+from boligradar.registers.water import WaterRegister
+
+
+class HollowView(BaseModel):
+    depth: float  # metres
+    rain: float  # the millimetres of rain that fill it
+
+
+class WaterView(BaseModel):
+    hollow: HollowView | None
+    threats: list[WaterThreat]
+    municipality_has_marks: bool
+
+
+class PartView[T](BaseModel):
+    """The answer of one register. `found` is None when the register has nothing about the place."""
+
+    looked_up: datetime
+    found: T | None
+    credit: str
+
+
+class SurroundingsView(BaseModel):
+    """A part is None when it has not been checked. That never means "no risk"."""
+
+    can_check: bool  # whether we know the place, because the address register found the home
+    plans: PartView[Plans] | None
+    heritage: PartView[Heritage] | None
+    water: PartView[WaterView] | None
+
+    @classmethod
+    def of(cls, home: Home) -> SurroundingsView:
+        about = home.surroundings
+        water = None
+        if about.water:
+            found = about.water.found
+            water = PartView[WaterView](
+                looked_up=about.water.looked_up,
+                found=found
+                and WaterView(
+                    hollow=found.hollow
+                    and HollowView(depth=float(found.hollow.depth), rain=float(found.hollow.rain)),
+                    threats=list(found.threats),
+                    municipality_has_marks=found.municipality_has_marks,
+                ),
+                credit=WaterRegister.credit,
+            )
+        return cls(
+            can_check=home.site is not None,
+            plans=_part(about.plans, PlanRegister.credit),
+            heritage=_part(about.heritage, HeritageRegister.credit),
+            water=water,
+        )
+
+
+def _part[T](answer: Checked[T] | None, credit: str) -> PartView[T] | None:
+    if answer is None:
+        return None
+    return PartView(looked_up=answer.looked_up, found=answer.found, credit=credit)

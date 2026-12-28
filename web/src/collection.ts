@@ -20,9 +20,11 @@ export interface AreaState {
 export interface Collection {
   is_running: boolean;
   activity: { source: string; area: Area; found: number; pages_read: number; pages: number | null } | null;
+  /** How far the questions to the registers about the places of the homes are. */
+  checking: { done: number; all: number } | null;
   waiting: number;
   problem: string | null;
-  /** Why some addresses or borders have not been looked up. */
+  /** Why some addresses, borders or places have not been looked up. */
   register_problem: string | null;
   sources: string[];
   areas: AreaState[];
@@ -78,7 +80,7 @@ export function useCollection() {
 
 /** Changes with each new home, and at the end of a run that was too short to be seen running. */
 const stepOf = (state: Collection | undefined) =>
-  JSON.stringify([state?.activity, state?.areas.map((one) => one.last_complete)]);
+  JSON.stringify([state?.activity, state?.areas.map((one) => one.last_complete), state?.is_running]);
 
 const has = (region: Region, { kind, code }: Area) =>
   (kind === "postcode" ? region.postcodes : region.municipalities).includes(code);

@@ -14,9 +14,15 @@ Checked on 28 December 2026:
 - A user with a private MitID can create an IT-system with an API key, for data that is not protected. That covers the registers of this ticket and of 03 and 08.
 - A new key works after about 15 minutes. According to a web search, it lasts 2 years and can be renewed for 2 more. Confirm this in the portal.
 
-To find out first, with the key:
+Checked with a key on 28 December 2026:
 
-- Does the service take the key in a header? The guides show it in the link, as `apiKey`. If only the link works, no log, error text or test may contain the link.
+- The key works for `DAR/v3`, `BBR/v3`, `MAT/v3`, `VUR/v2` and `DAGI/v2`.
+- **The key works only in the link**, as `apiKey`. In the headers `X-API-Key`, `apiKey` and `Authorization` it is refused. So no log, error text or test may contain the link.
+- For the first minutes, a new key is accepted by some requests and refused by others.
+- The service does not list its own fields. The documentation must tell them.
+
+To find out first:
+
 - How does an address ID lead to a property number (BFE)? For an apartment, the building belongs to the parent property.
 - Which questions can hold many homes at once, and what are the limits?
 

@@ -9,8 +9,9 @@ from collections.abc import Sequence
 from typing import Any
 
 from boligradar.model import Area, AreaKind, Border, Polygon
-from boligradar.registers.base import Answer, Found, NotFound, Unavailable
-from boligradar.registers.bifrost import UNEXPECTED_FORM, UNREADABLE, Bifrost, to_degrees
+from boligradar.registers.base import UNEXPECTED_FORM, Answer, Found, NotFound, Unavailable
+from boligradar.registers.bifrost import UNREADABLE, Bifrost
+from boligradar.registers.coordinates import to_degrees
 
 _DIGITS = 5  # about one metre, which is finer than the simplified borders
 
