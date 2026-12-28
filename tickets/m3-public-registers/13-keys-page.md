@@ -22,7 +22,9 @@ The page:
 - [ ] It opens from the header, beside "Model". Each row has the name, what works only with the key, what it costs, and a link to where one gets it, with the steps
 - [ ] Each row has one state in words: "Not set up", "Works", "Not accepted", "Ends soon" or "Could not be checked". A key that is missing is no fault, because the rest works without it
 - [ ] It shows when the key was added, when it last worked, and when it ends. An unknown date says "not known"
-- [ ] The user can add, check, replace and remove a key. A new key is tried at once. For Datafordeler, the page says that a new key works after about 15 minutes
+- [ ] The user can add, replace and remove a key. A new key is tried at once. For Datafordeler, the page says that a new key works after about 15 minutes
+- [ ] Each key has a small button "Test". It sends one small question to the service, and says beside the button what came back: "Works", "Not accepted" or "The service does not answer now". So the user can tell a bad key from a site that is down
+- [ ] While a test runs, the button cannot be pressed again. The result and its time update the row. When a key works again, what had to wait for it is looked up, as "Check again" does today
 - [ ] When the service does not tell when a key ends, the page asks for the day it was made, with today as the start, and calculates the end
 - [ ] Replacing keeps the old key until the new one works or the user says so
 
