@@ -14,8 +14,8 @@ from boligradar.sources.base import FileRefused, PageMissing, SourceBlocked, Sou
 
 USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
 PAUSE_SECONDS = 3.0
-# The only sites whose robots.txt we do not ask. Such a site is off by default, and each user needs a permission
-# to switch it on. See "Rules for collecting" in SPEC.md.
+# The only sites whose robots.txt we do not ask. Such a site is off by default, and each user needs a
+# permission to switch it on. See "Rules for collecting" in SPEC.md.
 _WITHOUT_ROBOTS = {"https://dokument.plandata.dk"}
 _KEPT_HEADERS = {"content-type", "location"}  # The others can tell how the bytes were packed.
 _REDIRECTS = {301, 302, 303, 307, 308}
