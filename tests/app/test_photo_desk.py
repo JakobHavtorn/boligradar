@@ -157,6 +157,12 @@ def test_the_files_go_a_while_after_the_home(setup, run):
     assert setup.view().seen[0].photo is None
 
 
+def test_a_home_with_visualisations_only_is_not_looked_at(setup):
+    setup.collect(KITCHEN.model_copy(update={"caption": "Visualisering af køkken"}))
+    setup.read({})
+    assert all(not question.pictures for question in setup.harness.questions)
+
+
 def test_no_photo_goes_out_when_the_limit_is_zero(database, setup):
     desk = photo_desk(database, setup.site, limit=0)
     assert desk.unseen([setup.home], setup.questions.facts()) == {}

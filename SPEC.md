@@ -407,6 +407,7 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 - When a field and the model disagree, show both.
 - A fact from photos needs a photo number, and the page shows it as less certain. Measure photo accuracy separately from text accuracy.
 - Send photos only when a wanted fact is still missing after the text, because photos cost more.
+- A picture of how the home could look proves nothing: a visualisation, an illustration, an example, or added furniture. One whose caption says so is not sent. The model names the others, and code leaves out each fact that rests on one.
 - What the photos do not show stays unknown. Only a few facts, such as a closed kitchen, can get a "no" from a photo.
 - The answer about photos has room for numbers and fixed words only. So the model cannot describe a person.
 

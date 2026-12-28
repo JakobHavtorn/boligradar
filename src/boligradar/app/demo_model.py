@@ -86,7 +86,7 @@ def read_invented_text(question: Question, _: Report) -> Json:
 def look_at_invented_photos(question: Question, _: Report) -> Json:
     """What the drawings of the demo stand for. Each fact names the picture with the right caption."""
     answer: Json = dict.fromkeys(question.schema["properties"])
-    answer["more_floor_plans"] = []
+    answer |= {"more_floor_plans": [], "not_real": []}
     for key, value, caption in (
         ("kitchen_state", "Good", "Køkken"),
         ("bathroom_state", "Dated", "Badeværelse"),

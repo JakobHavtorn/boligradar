@@ -10,7 +10,7 @@ from boligradar.app.home_store import now
 from boligradar.app.photo_files import MEDIA_TYPE, PhotoFiles
 from boligradar.app.photo_store import PhotoStore
 from boligradar.extraction.harness import Picture, Question, Reply
-from boligradar.extraction.photos import ShownPhoto, choose, look_at_photos
+from boligradar.extraction.photos import ShownPhoto, choose, is_real, look_at_photos
 from boligradar.facts import FactType, photo_facts
 from boligradar.model import Home, Listing, Photo, PhotoFacts, Seen
 
@@ -50,6 +50,8 @@ class PhotoDesk:
             listing = next((one for one in home.ranked if one.id in photos), None)
             missing = _missing(home, facts)
             if listing is None or not missing or self._must_wait(photos[listing.id]):
+                continue
+            if not any(is_real(photo) for photo in photos[listing.id]):
                 continue
             look = looks.get(listing.id)
             is_done = (
