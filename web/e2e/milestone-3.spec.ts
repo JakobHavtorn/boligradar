@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { collect } from "./collect";
+
 interface Row {
   id: number;
   red_flags: { label: string }[];
@@ -11,19 +13,13 @@ test("a home shows its registers, its warning and an earlier sale", async ({ pag
   const search = { name: "Registers", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const homes = async () => {
     const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
     return ((await answer.json()) as { rows: Row[] }).rows;
   };
   const warned = (rows: Row[]) => rows.find((row) => row.red_flags.length > 0 && row.values.monthly_cost);
   await expect.poll(async () => warned(await homes())?.id, { timeout: 40_000 }).toBeDefined();
-  // The registers answer one after the other, and the last one tells how prices changed.
-  const isRunning = async () => {
-    const answer = await request.get("/api/collection");
-    return ((await answer.json()) as { is_running: boolean }).is_running;
-  };
-  await expect.poll(isRunning, { timeout: 40_000 }).toBe(false);
   const home = warned(await homes());
   if (!home) throw new Error("no home has a warning");
 
