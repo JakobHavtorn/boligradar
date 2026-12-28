@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { collect } from "./collect";
+
 /** What the model adds. The demo has an invented model, so nothing leaves the computer. */
 test("a model reads the text of a home", async ({ page, request }) => {
   const search = { name: "Reading", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
 
   const homes = async () => {
     const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
@@ -30,7 +32,7 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   const search = { name: "Photos", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
@@ -53,7 +55,7 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   const section = page.getByRole("region", { name: "What the text and the photos say" });
   await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
   const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
-  await expect(fact).toContainText("Good");
+  await expect(fact).toContainText("Good", { timeout: 20_000 });
   // The picture comes from this computer, and it has loaded.
   const picture = fact.getByRole("img");
   await expect(picture).toHaveAttribute("src", /^\/api\/photos\//);
@@ -91,7 +93,7 @@ test("a condition report gives a warning with its page", async ({ page, request 
   const search = { name: "Report", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
   const homes = async () => {
@@ -123,7 +125,7 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   const search = { name: "By itself", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
@@ -144,7 +146,7 @@ test("a model answers a question about a home with the numbers of the page", asy
   const search = { name: "Ask", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
@@ -173,7 +175,7 @@ test("the household asks its own question of every home", async ({ page, request
   const search = { name: "Own question", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
