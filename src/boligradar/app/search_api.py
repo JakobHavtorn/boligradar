@@ -104,7 +104,7 @@ def search_routes(
 
         The ratings and the news belong to the stored search `search_id`.
         """
-        check(search)
+        fields = check(search)
         answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale, gone = [], []
@@ -113,8 +113,8 @@ def search_routes(
                 for_sale.append(home)
             elif home.id in found:
                 gone.append(home)
-        evaluation = assessor.evaluate(for_sale, search, search_id, hidden=show is Show.HIDDEN)
-        gone_matches = assessor.evaluate(gone, search, search_id).matches
+        evaluation = assessor.evaluate(for_sale, search, search_id, fields, hidden=show is Show.HIDDEN)
+        gone_matches = assessor.evaluate(gone, search, search_id, fields).matches
         return EvaluationView.of(
             search,
             evaluation,
@@ -145,7 +145,7 @@ def search_routes(
         answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
-        subjects = assessor.assess(for_sale, search, search_id)
+        subjects = assessor.assess(for_sale, search, search_id, fields)
         matches = evaluate(search, subjects, fields, show is Show.HIDDEN).matches
         if show is Show.NEWS:
             matches = having_news(matches, found)
