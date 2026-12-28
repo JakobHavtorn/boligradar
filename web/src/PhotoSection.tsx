@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { House, ListingPhoto } from "./api";
 
@@ -66,17 +66,22 @@ function LargePhoto({
   const step = (by: number) => {
     setAt((shown + by + photos.length) % photos.length);
   };
+  // On the document, because a click on the photo takes the focus away from the buttons.
+  const onKeyDown = useEffectEvent(({ key }: KeyboardEvent) => {
+    if (key === "ArrowLeft") step(-1);
+    if (key === "ArrowRight") step(1);
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      onKeyDown(event);
+    };
+    document.addEventListener("keydown", listener);
+    return () => {
+      document.removeEventListener("keydown", listener);
+    };
+  }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="large-photo"
-      aria-label="Photo"
-      onClose={onClose}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") step(-1);
-        if (event.key === "ArrowRight") step(1);
-      }}
-    >
+    <dialog ref={dialog} className="large-photo" aria-label="Photo" onClose={onClose}>
       {photo && <img src={photo.url} alt={nameOf(photo, shown)} referrerPolicy="no-referrer" />}
       <form method="dialog" className="row">
         <span role="status">
