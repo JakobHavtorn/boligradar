@@ -10,9 +10,10 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_tools import HomeTools, Refused, Tools, named_texts, tidy, wanted
+from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, Status, plain_number
-from boligradar.search.evaluate import Match, Verdict, evaluate, judge
+from boligradar.search.evaluate import Match, Verdict, evaluate, is_considered, judge
 from boligradar.search.fields import NOT_APPLICABLE, Answer, Field, NotApplicable, Subject, Value, fields_with
 from boligradar.search.search import Limit, Op, Search, Sort, problems
 
@@ -66,8 +67,10 @@ class SearchTools(Tools):
 
     @cached_property
     def _subjects(self) -> list[Subject]:
+        """The homes for sale in the regions and of the types of the search."""
         for_sale = [home for home in self._desk.homes.all() if home.status is Status.FOR_SALE]
-        return self._desk.assessor.assess(for_sale, self._search, self._search_id)
+        subjects = self._desk.assessor.assess(for_sale, self._search, self._search_id)
+        return [subject for subject in subjects if is_considered(self._search, subject)]
 
     def _matches(self, sort: Sort, *, hidden: bool = False) -> list[Match]:
         """The homes in the regions that are within the limits of the household, or outside them."""
@@ -105,7 +108,7 @@ class SearchTools(Tools):
                 "homes_in_the_regions": within + len(self._matches(sort, hidden=True)),
                 "within_the_limits_of_the_household": within,
                 "pass_your_limits": len(found),
-                "your_limits": [one.model_dump(mode="json") for one in limits],
+                ECHO: [one.model_dump(mode="json") for one in limits],
                 "how_many_have_a_value": {key: _count(column) for key, column in values.items()},
                 "remarks": [
                     remark for key, column in values.items() if (remark := self._few(key, column, reachable))
@@ -149,7 +152,7 @@ class SearchTools(Tools):
         for subject in self._subjects:
             if subject.home.id == home_id:
                 return subject.home
-        raise Refused(f"No home for sale has the id {home_id}. Use the ids that `find_homes` gives.")
+        raise Refused(f"No home of this search has the id {home_id}. Use the ids that `find_homes` gives.")
 
     def _limit(self, one: HomeLimit) -> Limit:
         value = one.value if isinstance(one.value, bool) else _exact(one.value)
