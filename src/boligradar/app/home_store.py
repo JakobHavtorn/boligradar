@@ -22,6 +22,7 @@ from boligradar.model import (
     Area,
     Correction,
     Home,
+    HomeDocument,
     HomeType,
     Listing,
     ListingDetails,
@@ -38,6 +39,7 @@ from boligradar.model import (
 
 _PROBLEMS = TypeAdapter(tuple[Problem, ...])
 _CORRECTIONS = TypeAdapter(dict[str, Correction])
+_DOCUMENTS = TypeAdapter(tuple[HomeDocument, ...])
 _PLACE = TypeAdapter(tuple[str, str, str, HomeType])
 _NOTHING = ListingFields()
 
@@ -63,6 +65,11 @@ _SELECT = """
             WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS photo_reading,
            (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
             FROM fact_corrections WHERE home_id = homes.id) AS corrections,
+           (SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'added', added,
+                'pages', pages, 'reading',
+                json((SELECT result FROM document_readings WHERE document_id = home_documents.id
+                      ORDER BY id DESC LIMIT 1))))
+            FROM home_documents WHERE home_id = homes.id) AS documents,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
            lookup.is_house_number,
            -- An answer about another address or point of the home does not count either.
@@ -484,6 +491,10 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
             for row in reversed(rows)
             for key, one in _CORRECTIONS.validate_json(row["corrections"]).items()
         },
+        # A home has one row for each listing, and each row has all its documents.
+        documents=tuple(
+            {one.id: one for row in rows for one in _DOCUMENTS.validate_json(row["documents"])}.values()
+        ),
         possible_duplicates=_ids(first["duplicates"]),
         kept_apart=_ids(first["apart"]),
     )

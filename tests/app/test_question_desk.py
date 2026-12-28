@@ -22,7 +22,10 @@ from boligradar.app.tool_server import command_for
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
 
-TOOL_NAMES = ("home", "listing_texts", "costs", "registers", "distances", "similar_homes", "household")
+TOOL_NAMES = (
+    *("home", "listing_texts", "costs", "documents", "registers", "distances", "similar_homes"),
+    "household",
+)
 HOME = About(1, 1)
 EVERY_TOOL: list[tuple[str, dict[str, object]]] = [(name, {}) for name in TOOL_NAMES]
 BUDGET = {"cash": 600_000, "max_loan": 2_000_000}
@@ -87,7 +90,7 @@ def test_the_tools_answer_with_the_numbers_of_the_page(home, database):
 
 def test_private_data_stays_out_when_the_switch_says_so(home, database):
     answers = use(database, *EVERY_TOOL, is_private_open=False)
-    assert [is_error for _, is_error in answers] == [False] * 6 + [True]
+    assert [is_error for _, is_error in answers] == [False] * 7 + [True]
     everything = " ".join(text for text, _ in answers)
     for secret in ("Hemmelig", "600000", "2000000", "2987654", "Prøvesøgning", '"Ea"'):
         assert secret not in everything

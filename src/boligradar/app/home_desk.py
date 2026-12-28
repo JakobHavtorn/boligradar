@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from boligradar.app.assess import Assessor
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.database import Database
+from boligradar.app.document_desk import DocumentProgress
+from boligradar.app.document_view import DocumentView
 from boligradar.app.history import Change
 from boligradar.app.home_store import HomeStore
 from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
@@ -32,6 +34,7 @@ from boligradar.search.search import Search
 from boligradar.sources.polite import PoliteClient
 
 _IDLE = Progress(State.IDLE, None)
+_AT_REST = DocumentProgress()
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,7 @@ class HomeDesk:
         search_id: int | None,
         news: Sequence[Change] = (),
         progress: Progress = _IDLE,
+        document_progress: Callable[[int], DocumentProgress] = lambda _: _AT_REST,
     ) -> HouseView:
         """A home as this search sees it, because the loan depends on the budget.
 
@@ -117,5 +121,6 @@ class HomeDesk:
             else NearPlaceView.all_of(near, self.travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
             ReadingView.of(home, read, progress, facts, PhotosView.of(home, self.photos, facts)),
+            DocumentView.all_of(home, document_progress),
             is_calculating=journeys.follows,
         )

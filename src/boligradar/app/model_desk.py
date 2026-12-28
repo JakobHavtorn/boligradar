@@ -33,6 +33,7 @@ _KNOWN_FOR = 60  # seconds that an answer about the account stays good
 class Purpose(StrEnum):
     READING = "reading"
     PHOTOS = "photos"
+    DOCUMENTS = "documents"
     ASSISTANT = "assistant"
 
 

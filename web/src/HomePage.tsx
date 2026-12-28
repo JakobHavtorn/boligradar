@@ -4,6 +4,7 @@ import { AskSection } from "./AskSection";
 import { ComparisonSection } from "./ComparisonSection";
 import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
+import { DocumentSection } from "./DocumentSection";
 import { FieldTable } from "./FieldTable";
 import { FieldValue } from "./FieldValue";
 import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
@@ -112,6 +113,7 @@ function Sections({ search, house, fields, onOpen }: SectionsProps) {
           <CostSection home={house} fields={fields} />
           <ComparisonSection house={house} fields={fields} onOpen={onOpen} />
           <ReadingSection house={house} fields={fields} />
+          <DocumentSection key={`documents ${house.id}`} house={house} />
           <ParkingSection house={house} />
           <NoteSection key={`notes ${house.id}`} house={house} book={notes} />
           <ListingSection search={search.id} house={house} />

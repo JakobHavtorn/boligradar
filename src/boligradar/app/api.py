@@ -19,6 +19,10 @@ from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.database import Database
+from boligradar.app.document_api import document_routes
+from boligradar.app.document_desk import DocumentDesk
+from boligradar.app.document_files import DOCUMENTS_FOLDER, DocumentFiles
+from boligradar.app.document_store import DocumentStore
 from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
@@ -106,6 +110,9 @@ def create_api(
     news = NewsDesk(database, homes, assessor)
     model = ModelDesk(database, harness, settings.model)
     reader = ReadingDesk(homes, readings, desk.questions, model, desk.photos)
+    documents = DocumentDesk(
+        homes, DocumentStore(database), DocumentFiles(database.folder / DOCUMENTS_FOLDER), model
+    )
     auto = AutoReader(
         homes,
         searches,
@@ -148,7 +155,7 @@ def create_api(
     api.include_router(
         search_routes(searches, homes, settings, assessor, news, collector, desk.travel, desk.questions)
     )
-    api.include_router(home_routes(database, desk, news, reader, settings.people))
+    api.include_router(home_routes(database, desk, news, reader, documents, settings.people))
     topics = Topics(desk, database.folder, is_demo=is_demo)
     questions = QuestionDesk(ExchangeStore(database), model, topics.of, topics.fingerprint)
     api.include_router(question_routes(searches, homes, questions))
@@ -164,6 +171,7 @@ def create_api(
     api.include_router(model_routes(model, settings.model))
     api.include_router(reading_routes(homes, reader))
     api.include_router(photo_routes(desk.photos.files))
+    api.include_router(document_routes(homes, documents))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
     api.include_router(suggestion_routes(desk.questions, model))

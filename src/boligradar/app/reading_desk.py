@@ -164,7 +164,7 @@ class ReadingDesk:
                     models.append(reply.model)
                     return reply
 
-                found = read_text(text, _known(home), facts, ask)
+                found = read_text(text, known_fields(home), facts, ask)
                 self._readings.add(listing.id, text, models[-1], found, self._clock())
             self._look_at_photos(home_id)
         except _Stopped:
@@ -185,7 +185,7 @@ class ReadingDesk:
         for unseen in self._photos.unseen([home], self._questions.facts()).values():
             self._photos.look(
                 unseen,
-                _known(home),
+                known_fields(home),
                 lambda question: self._model.ask(
                     Purpose.PHOTOS, question, _PHOTO_VERSIONS, report=self._look
                 ),
@@ -240,7 +240,7 @@ _TYPES = {
 }
 
 
-def _known(home: Home) -> str:
+def known_fields(home: Home) -> str:
     """The fields that help to understand the text. The address and the price do not."""
     fields = home.fields
     lines = [f"type: {_TYPES[home.home_type]}"]
