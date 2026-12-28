@@ -15,6 +15,8 @@ from pydantic import TypeAdapter
 from boligradar.app.database import Database
 from boligradar.app.event_store import store_changes
 from boligradar.app.history import Change, ChangeKind, Snapshot, changes_between, timeline
+from boligradar.extraction.quotes import tidy
+from boligradar.extraction.reading import still_said
 from boligradar.model import (
     Address,
     AddressLookup,
@@ -56,6 +58,7 @@ _SELECT = """
             WHERE homes.id IN (home_id, other_id)) AS apart,
            (SELECT json_object('at', at, 'found', json(result)) FROM readings
             WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS reading,
+           (SELECT text FROM readings WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS read_text,
            (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
             FROM fact_corrections WHERE home_id = homes.id) AS corrections,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
@@ -500,6 +503,15 @@ def _areas(row: sqlite3.Row) -> list[Area]:
     return [Area.parse(area) for area in (row["areas"] or "").split(",") if area]
 
 
+def _reading(row: sqlite3.Row) -> ListingReading | None:
+    if row["reading"] is None:
+        return None
+    reading, text = ListingReading.model_validate_json(row["reading"]), tidy(row["text"] or "").strip()
+    if text == row["read_text"]:
+        return reading
+    return reading.model_copy(update={"found": still_said(reading.found, text), "is_old": True})
+
+
 def _listing(row: sqlite3.Row) -> Listing:
     problems = _PROBLEMS.validate_json(row["problems"])
     return Listing(
@@ -515,7 +527,7 @@ def _listing(row: sqlite3.Row) -> Listing:
         text=row["text"],
         is_read=bool(row["has_details"]),
         unreadable=frozenset(fact for problem in problems for fact in problem.facts),
-        reading=ListingReading.model_validate_json(row["reading"]) if row["reading"] else None,
+        reading=_reading(row),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
     )

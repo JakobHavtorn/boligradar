@@ -21,7 +21,7 @@ Measured on 28 December 2026, on a copy of the data with 122 real homes, and wit
 
 | Item | Result |
 |---|---|
-| A search without places and trips works as before | Yes. The end-to-end tests of milestones 1 to 3 have no network and no trips |
+| A search without places and trips works as before | Yes. `test_a_search_without_trips_needs_no_network` ranks and opens a home without a network. The end-to-end tests of milestones 1 and 3 have an invented network, but no trips |
 | All homes with a position have times for all trips | Yes: 300 of 300 invented positions near real homes, with 6 trips |
 | Without the network, the page says so and offers the download | Yes, by a web test |
 | A change that needs no new route updates the list within a second | Yes: 0.1 s for 300 homes with 6 trips |

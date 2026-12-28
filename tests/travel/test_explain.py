@@ -33,7 +33,7 @@ def daycare(point):
     return Place(PlaceKind.DAYCARE, str(point), point)
 
 
-def explain(on_the_way=False, choice=None, work=WORK):
+def explain(on_the_way=False, choice=None, work=WORK, roads=None):
     places = Places(
         Entry(PlaceKind.DAYCARE, str(point), shapely.Point(point))
         for point in (BEHIND, ON_THE_WAY, FAR, LOST)
@@ -43,7 +43,7 @@ def explain(on_the_way=False, choice=None, work=WORK):
         trips=(Trip(name="Out", people=("Ea",), stops=(HOME, "daycare", "work"), times_per_week=5),),
     )
     near: Nearest = {PlaceKind.DAYCARE: NearPlace(str(BEHIND), 0.3, 4, BEHIND)}
-    return Explainer(travel, HOUSE, near, places, StraightRoads(), {}).explain(choice or {})
+    return Explainer(travel, HOUSE, near, places, roads or StraightRoads(), {}).explain(choice or {})
 
 
 def km(*points):
@@ -55,6 +55,20 @@ def test_a_trip_shows_the_time_with_the_other_mode():
     assert (short.journey.way.mode, short.other.mode) == (Mode.BIKE, Mode.CAR)
     [far] = explain(work=StopPlace(name="work", point=(10.12, 56.0))).trips
     assert (far.journey.way.mode, far.other.mode) == (Mode.CAR, Mode.BIKE)
+
+
+def test_a_fault_leaves_out_only_the_other_mode_or_the_option():
+    class Faulty(StraightRoads):
+        def legs(self, pairs, mode, bike_speed):
+            pairs = list(pairs)
+            if mode is Mode.CAR or (mode is Mode.BIKE and any(FAR in pair for pair in pairs)):
+                raise RuntimeError("broken")
+            return super().legs(pairs, mode, bike_speed)
+
+    found = explain(roads=Faulty())
+    [trip] = found.trips
+    assert (trip.journey.way.mode, trip.other) == (Mode.BIKE, None)
+    assert [option.place.point for option in found.options["daycare"]] == [ON_THE_WAY]
 
 
 def test_the_next_options_come_with_what_they_change():

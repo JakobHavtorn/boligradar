@@ -104,7 +104,7 @@ def test_a_changed_text_waits_again(setup):
     key = setup.search()
     setup.work()
     setup.write(1, "Hjem 1 har nyt tag.")
-    assert setup.auto.waiting(key, setup.searches.get(key)) == [1]
+    assert setup.auto.unread(key, setup.searches.get(key)) == ([1], [])
     assert setup.work() == [2, 1, 1]
 
 
@@ -135,12 +135,43 @@ def test_it_pauses_at_the_limit_of_the_subscription(setup):
 
 def test_a_home_that_fails_does_not_stop_the_others(setup):
     setup.harness.answers.insert(0, HarnessError(Fault.BAD_REPLY, "Bad."))
-    setup.search()
+    key = setup.search()
     assert setup.work() == [2, 1]
     assert setup.work() == [2, 1]
+    assert setup.auto.unread(key, setup.searches.get(key)) == ([], [2])
     setup.auto.resume()
     setup.desk.wait(10)
     assert setup.read == [2, 1, 2]
+
+
+def test_a_home_that_failed_waits_again_with_a_new_text(setup):
+    setup.harness.answers.insert(0, HarnessError(Fault.BAD_REPLY, "Bad."))
+    setup.search()
+    setup.work()
+    setup.write(2, "Hjem 2 har nyt tag.")
+    assert setup.work() == [2, 1, 2]
+
+
+def test_a_fault_that_nobody_explains_pauses_and_lets_the_others_go_first(setup):
+    setup.harness.answers.insert(0, HarnessError(Fault.FAILED, "It failed."))
+    setup.search()
+    assert setup.work() == [2]
+    assert setup.auto.pause
+    setup.time += timedelta(hours=2)
+    assert setup.work() == [2, 1]
+
+
+def test_a_home_that_the_user_stops_does_not_start_again(setup):
+    def stopped(question, report):
+        setup.desk.stop(2)
+        report(None)
+
+    setup.harness.answers.insert(0, stopped)
+    key = setup.search()
+    assert setup.work() == [2, 1]
+    assert setup.auto.pause is None
+    assert setup.desk.progress(2).problem is None
+    assert setup.auto.unread(key, setup.searches.get(key)) == ([], [2])
 
 
 def test_the_page_sees_how_many_homes_wait(client, save, database):
