@@ -19,12 +19,14 @@ from boligradar.model import (
     Address,
     AddressLookup,
     Area,
+    Correction,
     Home,
     HomeType,
     Listing,
     ListingDetails,
     ListingFields,
     ListingId,
+    ListingReading,
     ListingRef,
     Problem,
     RegisteredAddress,
@@ -33,6 +35,7 @@ from boligradar.model import (
 )
 
 _PROBLEMS = TypeAdapter(tuple[Problem, ...])
+_CORRECTIONS = TypeAdapter(dict[str, Correction])
 _PLACE = TypeAdapter(tuple[str, str, str, HomeType])
 _NOTHING = ListingFields()
 
@@ -51,6 +54,10 @@ _SELECT = """
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
             WHERE homes.id IN (home_id, other_id)) AS apart,
+           (SELECT json_object('at', at, 'found', json(result)) FROM readings
+            WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS reading,
+           (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
+            FROM fact_corrections WHERE home_id = homes.id) AS corrections,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
            lookup.is_house_number,
            -- An answer about another address or point of the home does not count either.
@@ -464,6 +471,12 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
         listings=tuple(_listing(row) for row in rows),
         address_lookup=_address_lookup(first),
         surroundings=Surroundings.model_validate_json(first["surroundings"]),
+        # When two homes turn out to be one, the correction of the first counts.
+        corrections={
+            key: one
+            for row in reversed(rows)
+            for key, one in _CORRECTIONS.validate_json(row["corrections"]).items()
+        },
         possible_duplicates=_ids(first["duplicates"]),
         kept_apart=_ids(first["apart"]),
     )
@@ -502,6 +515,7 @@ def _listing(row: sqlite3.Row) -> Listing:
         text=row["text"],
         is_read=bool(row["has_details"]),
         unreadable=frozenset(fact for problem in problems for fact in problem.facts),
+        reading=ListingReading.model_validate_json(row["reading"]) if row["reading"] else None,
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
     )

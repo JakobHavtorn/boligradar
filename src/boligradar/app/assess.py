@@ -21,7 +21,7 @@ from boligradar.costs.monthly import MonthlyCost, monthly_cost
 from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
 from boligradar.costs.remark import Remark
 from boligradar.model import Budget, Home, PlaceKind
-from boligradar.search.fields import LONGEST_TRIP, WEEKLY_TRAVEL, Subject, distance_key
+from boligradar.search.fields import FIELDS, LONGEST_TRIP, WEEKLY_TRAVEL, Subject, distance_key
 from boligradar.search.market import NOBODY, Market
 from boligradar.search.search import Search
 from boligradar.travel.nearest import Nearest
@@ -82,9 +82,18 @@ def assess(
         },
         at_least={"monthly_cost": costs.monthly.known},
         market=market,
-        reasons=_no_distances(journeys.near) | _no_times(journeys.week),
+        reasons=_no_facts(home) | _no_distances(journeys.near) | _no_times(journeys.week),
         has_trips=journeys.week is not None,
     )
+
+
+def _no_facts(home: Home) -> dict[str, str]:
+    """Why each fact is unknown that only a text can state."""
+    return {
+        key: home.why_no_fact(key)
+        for key, field in FIELDS.items()
+        if field.is_fact and field.stated is None and key not in home.facts
+    }
 
 
 def _distances(near: Nearest | str) -> dict[str, Decimal]:

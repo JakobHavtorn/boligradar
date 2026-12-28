@@ -1627,3 +1627,21 @@ kbd {
   margin: 6px 0;
   padding-left: 18px;
 }
+
+mark {
+  background: var(--soft);
+  color: inherit;
+  text-decoration: underline;
+}
+
+.facts td button {
+  margin-left: 12px;
+  padding: 2px 8px;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.facts td form {
+  justify-content: flex-end;
+  margin-top: 6px;
+}

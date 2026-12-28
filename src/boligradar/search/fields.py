@@ -12,6 +12,7 @@ from decimal import Decimal
 from enum import Enum, StrEnum
 from typing import Literal, TypeIs
 
+from boligradar.facts import FACTS, FactKind
 from boligradar.model import (
     FIRST_STEP,
     STEP,
@@ -100,14 +101,25 @@ class Field:
     note: str = ""  # what the user must know to read the value
     # For a value that only a public register gives: the part of `Surroundings` that has it.
     register: Literal["buildings", "noise"] | None = None
+    # Whether a model can read the value in a text, as the fact with the same key. What a listing or a
+    # register states comes before it.
+    is_fact: bool = False
 
     def read(self, subject: Subject) -> Answer:
         return self.value(subject) if self.applies_to(subject) else NOT_APPLICABLE
 
     def is_filled_by_estimate(self, subject: Subject) -> bool:
         """Whether we have an estimate for a value that listings state, but none does for this home."""
+        if self.is_fact:
+            return False
         is_stated = self.stated is None or self.stated(subject.home.fields) is not None
         return not is_stated and is_known(self.read(subject))
+
+    def is_from_model(self, subject: Subject) -> bool:
+        """Whether the value of this home comes from a model that read a text."""
+        fact = subject.home.facts.get(self.key) if self.is_fact else None
+        is_stated = self.stated is not None and self.stated(subject.home.fields) is not None
+        return fact is not None and fact.source is not None and not is_stated
 
 
 def _stored(name: str) -> Stated:
@@ -305,6 +317,64 @@ def _can_have_plot(subject: Subject) -> bool:
     return _is_house(subject) and not subject.home.fields.is_plot_shared
 
 
+def _with_fact(key: str, stated: Stated | None = None) -> Callable[[Subject], Value | None]:
+    """What the user says, or else a listing or a register, or else a model that read the text."""
+
+    def value(subject: Subject) -> Value | None:
+        fact = subject.home.facts.get(key)
+        known = stated(subject.home.fields) if stated else None
+        if fact is None or (known is not None and fact.source is not None):
+            return known
+        if isinstance(fact.value, (bool, str)):
+            return fact.value
+        return Decimal(fact.value)
+
+    return value
+
+
+_NOTE_OF_FACTS = (
+    "A model reads this in the text of the listing, and nobody has measured how often it is right. A limit "
+    "can hide a home by mistake."
+)
+_FACTS_ABOUT_CONDITION = {
+    "condition",
+    "roof_year",
+    "windows_year",
+    "kitchen_year",
+    "bathroom_year",
+    "without_liability",
+}
+_KIND_OF_FACT = {
+    FactKind.YES_NO: Kind.YES_NO,
+    FactKind.CATEGORY: Kind.CATEGORY,
+    FactKind.COUNT: Kind.NUMBER,
+    FactKind.YEAR: Kind.NUMBER,
+}
+
+
+def _of_fact(key: str, stated: Stated | None = None, fields: tuple[str, ...] = ()) -> Field:
+    """A fact of the catalogue. Only a text can state it, unless `stated` reads it from the fields too."""
+    fact = FACTS[key]
+    is_year = fact.kind is FactKind.YEAR
+    return Field(
+        key,
+        fact.label,
+        _KIND_OF_FACT[fact.kind],
+        Group.CONDITION if key in _FACTS_ABOUT_CONDITION else Group.HOME,
+        _with_fact(key, stated),
+        "year" if is_year else "",
+        Decimal(5 if is_year else 1),
+        (1970, 2026) if is_year else (0, 6),
+        options=tuple(option.value for option in fact.options),
+        stated=stated,
+        facts=fields,
+        applies_to=lambda subject: subject.home.home_type in fact.home_types,
+        is_whole=True,
+        note=_NOTE_OF_FACTS,
+        is_fact=True,
+    )
+
+
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
 
 FIELDS: dict[str, Field] = {
@@ -414,15 +484,11 @@ FIELDS: dict[str, Field] = {
             applies_to=_is_apartment,
             is_whole=True,
         ),
-        Field(
-            "has_lift",
-            "Lift",
-            Kind.YES_NO,
-            Group.HOME,
-            _from_listing(_stored("has_lift")),
-            stated=_stored("has_lift"),
-            facts=("has_lift",),
-            applies_to=_is_apartment,
+        _of_fact("has_lift", _stored("has_lift"), ("has_lift",)),
+        _of_fact(
+            "has_covered_parking",
+            lambda fields: bool(fields.covered_parking) or None,
+            ("covered_parking",),
         ),
         _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
         *(
@@ -492,5 +558,6 @@ FIELDS: dict[str, Field] = {
             LONGEST_TRIP, "Longest trip", "min", (0, 90), 5, "The longest trip of the search, one time."
         ),
         *(_distance(kind, label) for kind, label in _KINDS_OF_PLACE.items()),
+        *(_of_fact(key) for key in FACTS if key not in ("has_lift", "has_covered_parking")),
     ]
 }

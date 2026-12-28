@@ -88,7 +88,7 @@ def test_a_search_can_have_a_limit_on_a_distance(client, database, save):
         time.sleep(0.01)
     row = client.post("/api/evaluate", json=search).json()["rows"][0]
     assert row["values"]["shop_distance"] > 0
-    assert row["reasons"] == {}
+    assert "shop_distance" not in row["reasons"]
     client.post("/api/searches", json=search)
     [stored] = HomeStore(database).all()
     page = client.get(f"/api/searches/1/homes/{stored.id}").json()

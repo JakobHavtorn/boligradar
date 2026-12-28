@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -514,6 +514,30 @@ class ReadParking(Frozen):
     ev_charger: Quoted | None = None
 
 
+class TextFacts(Frozen):
+    """What a model read in one text."""
+
+    facts: dict[str, Quoted]  # by the keys of `FACTS` in `facts.py`
+    parking: tuple[ReadParking, ...]
+    unverified: tuple[str, ...]  # what the model claimed without a proof
+    questions: tuple[str, ...]  # for the agent
+
+
+class ListingReading(Frozen):
+    """The last time that a model read the text of a listing."""
+
+    at: datetime
+    found: TextFacts
+
+
+class Fact(Frozen):
+    """A fact about a home that counts, from a model or from the user."""
+
+    value: FactValue
+    source: str | None  # the source whose text states it. None when the user says it.
+    at: datetime
+
+
 class ListingFields(Frozen):
     """What a source states about a home. None means "not stated", which is different from "no"."""
 
@@ -647,6 +671,13 @@ class ListingDetails(Frozen):
         return frozenset(fact for problem in self.problems for fact in problem.facts)
 
 
+class Correction(Frozen):
+    """What the user says about a fact. It wins over a model."""
+
+    value: FactValue | None  # None when the user only rejects what the model read
+    at: datetime
+
+
 class Listing(Frozen):
     """What one source says about a home."""
 
@@ -663,6 +694,7 @@ class Listing(Frozen):
     # Whether we have read the seller's page since the home's entry in a result list last changed.
     is_read: bool
     unreadable: frozenset[str] = frozenset()  # the facts in changed parts of that page
+    reading: ListingReading | None = None  # what a model read in the text. None until one has.
     first_seen: datetime
     updated: datetime  # when a stored value last changed
 
@@ -692,6 +724,7 @@ class Home(Frozen):
     listings: tuple[Listing, ...]
     address_lookup: AddressLookup | None = None  # None until the address register has answered
     surroundings: Surroundings = Surroundings()
+    corrections: Mapping[str, Correction] = {}  # what the user says about the facts, by their keys
     possible_duplicates: tuple[int, ...] = ()  # other homes for sale that may be this one
     kept_apart: tuple[int, ...] = ()  # homes that the user says are not this one
 
@@ -753,6 +786,42 @@ class Home(Frozen):
             fields = _facts_of(buildings.found, is_own_building=is_own_building)
             facts.append(RegisterFacts(register_name="BBR", looked_up=buildings.looked_up, fields=fields))
         return tuple(facts)
+
+    @cached_property
+    def facts(self) -> dict[str, Fact]:
+        """Each fact from the user, or else from the first text that states it."""
+        found = {
+            key: Fact(value=quoted.value, source=listing.source, at=listing.reading.at)
+            for listing in reversed(self.ranked)
+            if listing.reading
+            for key, quoted in listing.reading.found.facts.items()
+        }
+        for key, correction in self.corrections.items():
+            found.pop(key, None)
+            if correction.value is not None:
+                found[key] = Fact(value=correction.value, source=None, at=correction.at)
+        return found
+
+    def why_no_fact(self, key: str) -> str:
+        """Why we do not know a fact, in words for the user."""
+        if key in self.corrections:
+            return "you rejected what the model read"
+        readings = [listing.reading.found for listing in self.listings if listing.reading]
+        if any(key in found.unverified for found in readings):
+            return "the model gave no real quote"
+        if readings:
+            return "not in the text"
+        has_text = any(listing.text for listing in self.listings)
+        return "the text is not read yet" if has_text else "no text to read"
+
+    @cached_property
+    def read_parking(self) -> tuple[ReadParking, ...]:
+        """The garages and carports of the first text that names any."""
+        correction = self.corrections.get("has_covered_parking")
+        if correction and correction.value is not True:
+            return ()
+        readings = [listing.reading.found for listing in self.ranked if listing.reading]
+        return next((found.parking for found in readings if found.parking), ())
 
     def stated_by(self, read: Callable[[ListingFields], object]) -> Listing | None:
         """The listing whose value counts. `read` takes the value from the fields of a listing."""

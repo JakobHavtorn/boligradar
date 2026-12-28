@@ -12,10 +12,10 @@ from typing import NamedTuple
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
 from boligradar.app.reading_store import Reading, ReadingStore
-from boligradar.extraction.catalogue import SCHEMA_VERSION, facts_for
 from boligradar.extraction.harness import Event, HarnessError, Question, Reply
 from boligradar.extraction.quotes import normalise, tidy
 from boligradar.extraction.reading import PROMPT_VERSION, read_text
+from boligradar.facts import SCHEMA_VERSION, facts_for
 from boligradar.model import Home, HomeType, Listing, ParkingKind
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)

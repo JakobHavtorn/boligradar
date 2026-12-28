@@ -5,6 +5,7 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
+from boligradar.facts import FACTS
 from boligradar.model import Heating, HomeType, ListingFields, Noise, NoiseLevel
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
@@ -38,7 +39,8 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
 def test_a_field_that_does_not_apply_is_neither_known_nor_unknown(home, fields):
     """Sources state the plot and the floors of the whole building for an apartment."""
     one = replace(subject(**home, plot_size=900, floors=5), has_trips=True)
-    assert {key for key, field in FIELDS.items() if field.read(one) is NOT_APPLICABLE} == fields
+    stated = {key: field for key, field in FIELDS.items() if key not in FACTS or field.stated}
+    assert {key for key, field in stated.items() if field.read(one) is NOT_APPLICABLE} == fields
 
 
 def test_a_lift_is_yes_or_no_or_unknown():

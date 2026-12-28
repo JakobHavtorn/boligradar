@@ -49,6 +49,7 @@ class FieldView(BaseModel):
     is_whole: bool
     compared_with: Basis | None  # for a percentage above or below other homes
     note: str
+    only_in_text: bool  # whether only a model that reads a text can give the value
     register_part: str | None  # For a value that only a public register gives: which one, as in `checked`.
 
     @classmethod
@@ -69,6 +70,7 @@ class FieldView(BaseModel):
             is_whole=field.is_whole,
             compared_with=field.compared_with,
             note=field.note,
+            only_in_text=field.is_fact and field.stated is None,
             register_part=field.register,
         )
 
@@ -144,6 +146,7 @@ class HomeView(BaseModel):
     # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
     values: dict[str, PlainValue]
     estimated: list[str]  # the fields that a listing normally states, and that we estimated for this home
+    from_model: list[str]  # the fields whose value a model read in a text
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
     reasons: dict[str, str]  # why a calculated value is unknown, when its field cannot tell
@@ -169,6 +172,7 @@ class HomeView(BaseModel):
             ],
             values=values,
             estimated=[key for key, field in FIELDS.items() if field.is_filled_by_estimate(subject)],
+            from_model=[key for key, field in FIELDS.items() if field.is_from_model(subject)],
             not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(subject)],
             comparisons={
                 key: ComparisonView(others=len(found.others), gap=found.gap)

@@ -39,6 +39,7 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   compared_with: null,
   note: "",
   register_part: null,
+  only_in_text: false,
   ...changes,
 });
 
@@ -60,6 +61,7 @@ export const CATALOGUE: Catalogue = {
       compared_with: "similar",
       note: "The same type.",
       register_part: null,
+      only_in_text: false,
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
     number("living_area", "Living area"),
@@ -139,6 +141,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
     price_vs_similar: -9,
   },
   estimated: [],
+  from_model: [],
   not_applicable: [],
   comparisons: { price_vs_similar: { others: 14, gap: null } },
   reasons: {},
@@ -168,7 +171,7 @@ export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup 
 /** What the page of a home shows, on top of its row. */
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
-  reading: { state: "idle", problem: null, has_new_text: false, texts: [], questions: [] },
+  reading: { state: "idle", problem: null, has_new_text: false, texts: [], corrections: [], questions: [] },
   score_groups: [],
   covered_parking: [],
   listing: {
@@ -259,6 +262,7 @@ export function fakeApi(
   const apart: string[] = [];
   /** The places that the user chose for a home, and the legs on its map. */
   const chosen: [place: string, body: unknown][] = [];
+  const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
   const drawings = {
     problem: null as string | null,
@@ -314,6 +318,10 @@ export function fakeApi(
       return [204];
     }
     if (path.endsWith("/routes")) return [200, routes];
+    if (path.includes("/facts/")) {
+      corrections.push([path.split("/").at(-1) ?? "", body]);
+      return [204];
+    }
     if (path.endsWith("/reading")) {
       const before = details.reading ?? house(row(1)).reading;
       details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
@@ -403,6 +411,7 @@ export function fakeApi(
     coverage,
     apart,
     chosen,
+    corrections,
     routes,
     mapFile,
     drawings,

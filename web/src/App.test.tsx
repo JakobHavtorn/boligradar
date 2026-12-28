@@ -420,7 +420,9 @@ describe("a home", () => {
 
   it("shows where each value comes from, what is unknown, and what the price did", async () => {
     fakeApi([search()], undefined, {
-      stated: { price: [{ source: "danbolig", value: 3_250_000, since: "2026-06-02T12:00:00Z" }] },
+      stated: {
+        price: [{ source: "danbolig", value: 3_250_000, since: "2026-06-02T12:00:00Z", is_from_text: false }],
+      },
       prices: [
         { ...point, since: "2026-05-01T12:00:00Z", price: 3_400_000 },
         { ...point, since: "2026-06-02T12:00:00Z", price: 3_250_000, change: -150_000 },
@@ -441,8 +443,8 @@ describe("a home", () => {
       listing,
       stated: {
         price: [
-          { source: "home", value: 3_250_000, since },
-          { source: "danbolig", value: 3_400_000, since: "2026-05-01T12:00:00Z" },
+          { source: "home", value: 3_250_000, since, is_from_text: false },
+          { source: "danbolig", value: 3_400_000, since: "2026-05-01T12:00:00Z", is_from_text: false },
         ],
       },
       prices: [
@@ -509,17 +511,26 @@ describe("a home", () => {
     expect(window.location.pathname).toBe("/searches/1/homes/2");
   });
 
-  it("shows each garage beside their total area", async () => {
-    const garage = { kind: "garage" } as const;
-    fakeApi([search()], [row(1, { values: { garage_area: 35 } })], {
+  it("joins what the listing and the text say about a garage", async () => {
+    const fact = { label: "", quote: "integreret garage til 2 biler", confidence: "high" } as const;
+    const facts = [
+      { ...fact, key: "kind", value: "closed" },
+      { ...fact, key: "placement", value: "integrated" },
+      { ...fact, key: "cars", value: 2 },
+    ];
+    fakeApi([search()], [row(1)], {
       covered_parking: [
-        { ...garage, area: 20 },
-        { ...garage, area: 15 },
-        { kind: "carport", area: 12 },
+        { kind: "garage", area: 20, is_stated: true, facts },
+        { kind: "carport", area: null, is_stated: false, facts: [] },
       ],
     });
     show("/searches/1/homes/1");
-    expect((await screen.findByRole("row", { name: /^Garage/ })).textContent).toContain("35 m² (20 + 15)");
+    const section = within(await screen.findByRole("region", { name: "Garages and carports" }));
+    expect(section.getByRole("row", { name: /^Garage/ }).textContent).toBe(
+      "Garageintegreret garage til 2 biler20 m²inside the houseroom for 2 cars",
+    );
+    expect(section.getByRole("row", { name: /^Carport/ }).textContent).toContain("Only the text names it");
+    expect(section.getByText(/one can be here twice/)).toBeTruthy();
   });
 
   it("says what does not apply to an apartment, and never as something unknown", async () => {
@@ -812,8 +823,8 @@ describe("a home", () => {
       },
       stated: {
         living_area: [
-          { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z" },
-          { source: "Matriklen", value: 140, since: "2026-12-28T12:00:00Z" },
+          { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z", is_from_text: false },
+          { source: "Matriklen", value: 140, since: "2026-12-28T12:00:00Z", is_from_text: false },
         ],
       },
     });

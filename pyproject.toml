@@ -85,12 +85,13 @@ filterwarnings = ["error"]
 root_package = "boligradar"
 
 [[tool.importlinter.contracts]]
-name = "Modules do not import app or each other, and share types through model only"
+name = "Modules do not import app or each other, and share types through model and facts only"
 type = "layers"
 containers = ["boligradar"]
 layers = [
     "app",
     "sources | search | costs | registers | basemap | extraction | travel",
+    "facts",
     "model",
 ]
 exhaustive = true

@@ -3,9 +3,16 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
-import type { House, ReadText } from "./api";
+import type { Field, House, ReadText } from "./api";
 import { ReadingSection } from "./ReadingSection";
 import { fakeApi, house, row, search } from "./test/fakeApi";
+
+const FIELDS = new Map(
+  [
+    { key: "bedrooms", label: "Bedrooms", kind: "number", unit: "", options: [] },
+    { key: "has_lift", label: "Lift", kind: "yes_no", unit: "", options: [] },
+  ].map((field) => [field.key, field as unknown as Field]),
+);
 
 const text: ReadText = {
   listing_id: 1,
@@ -16,22 +23,7 @@ const text: ReadText = {
   is_old: true,
   facts: [
     { key: "bedrooms", label: "Bedrooms", value: 4, quote: "fire soveværelser", confidence: "high" },
-    { key: "lift", label: "Lift", value: false, quote: "ingen elevator", confidence: "low" },
-  ],
-  parking: [
-    {
-      is_garage: true,
-      facts: [
-        { key: "kind", label: "Seen in", value: "closed", quote: "en garage", confidence: "high" },
-        {
-          key: "placement",
-          label: "Place",
-          value: "integrated",
-          quote: "integreret garage",
-          confidence: "high",
-        },
-      ],
-    },
+    { key: "has_lift", label: "Lift", value: false, quote: "ingen elevator", confidence: "low" },
   ],
   not_stated: ["Home office"],
   unverified: ["Roof replaced"],
@@ -40,13 +32,16 @@ const text: ReadText = {
   ],
 };
 
+let corrected: unknown[] = [];
+
 function show(reading: Partial<House["reading"]>, isOn = true) {
-  const { model } = fakeApi([search()]);
+  const { model, corrections } = fakeApi([search()]);
+  corrected = corrections;
   model.is_on = isOn;
   const home = house(row(1));
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReadingSection house={{ ...home, reading: { ...home.reading, ...reading } }} />
+      <ReadingSection house={{ ...home, reading: { ...home.reading, ...reading } }} fields={FIELDS} />
     </QueryClientProvider>,
   );
   return userEvent.setup();
@@ -57,9 +52,6 @@ it("shows each fact with the words that prove it", () => {
   const facts = within(screen.getByRole("table"));
   expect(facts.getByRole("row", { name: /Bedrooms\s*fire soveværelser\s*4/ })).toBeTruthy();
   expect(facts.getByRole("row", { name: /Lift\s*ingen elevator\s*No\s*The model is not sure/ })).toBeTruthy();
-  expect(
-    facts.getByRole("row", { name: /Garage, place\s*integreret garage\s*inside the house/ }),
-  ).toBeTruthy();
   expect(screen.getByText(/home office\./)).toBeTruthy();
   expect(screen.getByText(/roof replaced\./)).toBeTruthy();
   expect(screen.getByText(/The text has changed since/)).toBeTruthy();
@@ -82,4 +74,22 @@ it("can stop, and says why a reading failed", () => {
   show({ texts: [text], state: "reading", problem: "The limit is reached." });
   expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toBe("The limit is reached.");
+});
+
+it("corrects a fact with the keyboard, and gives the focus back", async () => {
+  const user = show({ texts: [text] });
+  const button = screen.getByRole("button", { name: "Correct Bedrooms" });
+  button.focus();
+  await user.keyboard("{Enter}");
+  await user.keyboard("3{Enter}");
+  expect(corrected).toEqual([["bedrooms", { value: 3 }]]);
+  expect(document.activeElement).toBe(button);
+  await user.click(screen.getByRole("button", { name: "Correct Lift" }));
+  await user.click(screen.getByRole("button", { name: "Not true, and I do not know" }));
+  expect(corrected.at(-1)).toEqual(["has_lift", { value: null }]);
+});
+
+it("marks the quotes in the text", () => {
+  show({ texts: [{ ...text, text: "Der er fire soveværelser og en have." }] });
+  expect(screen.getByText("fire soveværelser", { selector: "mark" })).toBeTruthy();
 });

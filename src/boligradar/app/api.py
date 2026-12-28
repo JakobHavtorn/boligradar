@@ -18,6 +18,7 @@ from boligradar.app.border_store import BorderStore
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
+from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.database import Database
 from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.home_api import home_routes
@@ -31,7 +32,7 @@ from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
 from boligradar.app.place_api import place_routes
 from boligradar.app.rating_store import RatingStore
-from boligradar.app.reading_api import reading_routes
+from boligradar.app.reading_api import fact_routes, reading_routes
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.road_api import road_routes
@@ -150,6 +151,7 @@ def create_api(
     api.include_router(place_routes(services.addresses))
     api.include_router(model_routes(model, settings.model))
     api.include_router(reading_routes(homes, reader))
+    api.include_router(fact_routes(homes, CorrectionStore(database)))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

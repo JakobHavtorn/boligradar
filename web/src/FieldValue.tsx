@@ -33,7 +33,7 @@ interface Props {
   isInWords?: boolean;
 }
 
-/** The value of a field. Known, unknown and estimated values look different. */
+/** The value of a field. Known, unknown and estimated values, and those that a model read, look different. */
 export function FieldValue({ field, home, fields, isInWords = false }: Props) {
   if (home.not_applicable.includes(field.key)) return <NotApplicable isInWords={isInWords} />;
   const value = home.values[field.key] ?? null;
@@ -45,6 +45,13 @@ export function FieldValue({ field, home, fields, isInWords = false }: Props) {
         {distance(value)}
         <small>{countOthers(field, home)}</small>
       </>
+    );
+  }
+  if (home.from_model.includes(field.key)) {
+    return (
+      <span className="read" title="A model read it in the text">
+        {formatValue(field, value)}
+      </span>
     );
   }
   if (!field.is_estimate && !home.estimated.includes(field.key)) return <>{formatValue(field, value)}</>;

@@ -2,9 +2,9 @@ import re
 
 import pytest
 
-from boligradar.extraction.catalogue import FACTS, FactKind, facts_for
 from boligradar.extraction.harness import HarnessError, Reply
 from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text
+from boligradar.facts import FACTS, FactKind, facts_for
 from boligradar.model import HomeType
 
 # Invented listing text.
@@ -104,6 +104,14 @@ def test_each_garage_has_its_own_facts():
         ("closed", 2),
         ("open", None),
     ]
+    assert found.facts["has_covered_parking"].value is True
+
+
+def test_a_named_garage_proves_more_than_a_claim_that_there_is_none():
+    carport = {"kind": claim("open", "en carport"), "cars": None, "placement": None, "ev_charger": None}
+    model = Model({"has_covered_parking": claim(False, "en integreret garage"), "parking": [carport]})
+    fact = read_text(TEXT, "", HOUSE, model).facts["has_covered_parking"]
+    assert (fact.value, fact.quote) == (True, "en carport")
 
 
 def test_an_answer_in_another_form_is_a_fault():
@@ -113,11 +121,8 @@ def test_an_answer_in_another_form_is_a_fault():
 
 def test_each_home_type_has_its_own_facts():
     apartment = facts_for(HomeType.APARTMENT)
-    assert {"balcony_direction", "lift"} <= set(apartment) - set(HOUSE)
-    assert {"unused_attic", "garden_direction", "covered_parking"} <= set(HOUSE) - set(apartment)
-    model = Model({})
-    read_text(TEXT, "", apartment, model)
-    assert "parking" not in model.asked[0].schema["properties"]
+    assert {"balcony_direction", "has_lift"} <= set(apartment) - set(HOUSE)
+    assert {"unused_attic", "garden_direction"} <= set(HOUSE) - set(apartment)
 
 
 def test_the_directions_do_not_overlap():
