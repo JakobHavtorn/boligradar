@@ -14,6 +14,7 @@ from typing import NamedTuple
 from boligradar.app.road_store import OpenNetwork, Roads
 from boligradar.model import Home, PlaceKind, Point, Travel
 from boligradar.travel.explain import Explained, Explainer
+from boligradar.travel.faults import left_out
 from boligradar.travel.nearest import Nearest, nearest
 from boligradar.travel.places import Place
 from boligradar.travel.router import Mode
@@ -137,8 +138,10 @@ class TravelDesk:
         if used is None or start is None:
             return {}
         speed = float(travel.bike_speed)
-        legs = used.network.router.legs([(start, point) for _, point in walked], Mode.BIKE, speed)
-        return {kind: leg.minutes for (kind, _), leg in zip(walked, legs, strict=True) if leg}
+        with left_out("the ways by bike"):
+            legs = used.network.router.legs([(start, point) for _, point in walked], Mode.BIKE, speed)
+            return {kind: leg.minutes for (kind, _), leg in zip(walked, legs, strict=True) if leg}
+        return {}
 
     def explain(self, home: Home, travel: Travel, choice: Choice) -> Explained | None:
         """How the week of one home comes about. None when we do not know it yet."""
@@ -149,10 +152,9 @@ class TravelDesk:
         network = used.network
         known = network.answers.legs
         explainer = Explainer(travel, start, near, network.places, network.router, known)
-        try:
+        with left_out("the trips of a home"), contextlib.suppress(NoPlace):
             return explainer.explain(choice)
-        except NoPlace:
-            return None
+        return None
 
     def lines(self, home: Home, travel: Travel, choice: Choice) -> list[tuple[Mode, list[Point]]]:
         """The routes of the trips of one home, to draw them."""
@@ -166,7 +168,11 @@ class TravelDesk:
             if trip.journey.way
             for pair in pairwise(trip.journey.stops)
         }
-        return [(mode, used.network.router.line(start, end, mode, speed)) for start, end, mode in legs]
+        lines = []
+        for start, end, mode in legs:
+            with left_out("the line of a route"):
+                lines.append((mode, used.network.router.line(start, end, mode, speed)))
+        return lines
 
     def wait(self, timeout: float) -> None:
         """Until nothing waits. For tests."""

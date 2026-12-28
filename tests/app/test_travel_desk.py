@@ -163,6 +163,35 @@ def test_a_change_without_a_new_route_has_its_answer_at_once():
     desk.wait(10)
 
 
+def test_a_fault_of_the_route_planner_leaves_the_rest_of_a_home_alone():
+    class Breaks(InventedRouter):
+        broken = False
+
+        def legs(self, pairs, *how):
+            if self.broken:
+                raise RuntimeError("broken")
+            return super().legs(pairs, *how)
+
+        def line(self, start, *how):
+            if start != (10.2, 56.15):
+                raise RuntimeError("broken")
+            return super().line(start, *how)
+
+    router = Breaks()
+    desk, place = TravelDesk(Roads(router)), home(1, **AARHUS)
+    desk.look([place], travel(), 1)
+    desk.wait(10)
+    [found] = desk.look([place], travel(), 1).values()
+    assert desk.explain(place, travel(), {}) is not None
+    assert len(desk.lines(place, travel(), {})) == 1  # of two
+    router.broken = True
+    # The user looks at another version of the search, so the answers need new routes.
+    faster = travel(bike_speed=Decimal(25))
+    assert desk.explain(place, faster, {}) is None
+    assert desk.lines(place, faster, {}) == []
+    assert desk.by_bike(place, found.near, faster) == {}
+
+
 def test_a_newer_version_of_a_search_takes_the_place_of_the_old_one(monkeypatch):
     desk, homes = TravelDesk(Roads(InventedRouter())), [home(1, **AARHUS)]
     monkeypatch.setattr(desk, "_thread", object())  # So nothing runs yet.
