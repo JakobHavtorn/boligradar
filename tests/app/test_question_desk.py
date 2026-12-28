@@ -21,6 +21,7 @@ from boligradar.app.settings import ModelSettings, Settings
 from boligradar.app.tool_server import command_for
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
+from boligradar.model import HomeType
 
 TOOL_NAMES = (
     *("home", "listing_texts", "costs", "documents", "registers", "distances", "similar_homes"),
@@ -45,6 +46,8 @@ def home(client, save, database):
         db.execute("UPDATE listings SET text = 'Taget er fra 2015.' WHERE home_id = 1")
     notes = {"text": "Hemmelig note", "questions": []}
     client.put("/api/homes/1/notes", json=notes)
+    sale = {"date": "2015-03-02", "price": 2_000_001, "is_normal": True, "note": "Privat bemærkning"}
+    client.put("/api/homes/1/sales", json=[sale])
     client.put("/api/searches/1/homes/1/ratings/Ea", json={"rating": 2})
     return client
 
@@ -84,6 +87,8 @@ def test_the_tools_answer_with_the_numbers_of_the_page(home, database):
     ]
     assert found["listing_texts"] == {"fake": "Taget er fra 2015."}
     assert found["household"]["notes"]["text"] == "Hemmelig note"
+    assert found["home"]["unknown"]["Plot (m²)"] == page["reasons"]["plot_size"]
+    assert found["home"]["earlier_sales"][0]["note"] == "Privat bemærkning"
 
     home.put("/api/searches/1", json=SEARCH | {"budget": BUDGET | {"cash": 800_000}})
     changed = home.get("/api/searches/1/homes/1").json()["costs"]
@@ -96,9 +101,33 @@ def test_private_data_stays_out_when_the_switch_says_so(home, database):
     answers = use(database, *EVERY_TOOL, is_private_open=False)
     assert [is_error for _, is_error in answers] == [False] * 7 + [True]
     everything = " ".join(text for text, _ in answers)
-    for secret in ("Hemmelig", "600000", "2000000", "2987654", "Prøvesøgning", '"Ea"'):
+    for secret in ("Hemmelig", "Privat bemærkning", "600000", "2000000", "2987654", "Prøvesøgning", '"Ea"'):
         assert secret not in everything
     assert json.loads(answers[2][0])["loan"] > 3_000_000  # as if they had no cash
+    assert "2000001" in everything  # The price of an earlier sale is public.
+
+
+@pytest.mark.parametrize(
+    ("home_type", "without"),
+    [
+        (HomeType.HOUSE, set()),
+        (HomeType.PLOT, {"buildings"}),
+        (HomeType.COOPERATIVE_HOME, {"property", "valuation"}),
+    ],
+)
+def test_the_registers_say_what_does_not_apply(home, database, home_type, without):
+    with database.connect() as db:
+        db.execute("UPDATE homes SET home_type = ? WHERE id = 1", (home_type,))
+        db.execute(
+            """REPLACE INTO address_lookups SELECT id, street, postcode, ?, 'register-1', '751', 56.1, 10.2, 1
+            FROM homes WHERE id = 1""",
+            (now().isoformat(),),
+        )
+    tools = HomeTools(HomeDesk.of(database, Settings(), InventedRoads()), 1, 1, is_private_open=True)
+    parts = tools.registers()
+    assert {name for name, said in parts.items() if str(said).startswith("does not apply")} == without
+    assert parts["soil"] == "not checked"
+    assert len(parts) == 8
 
 
 def test_an_own_question_is_private_too(home, database, save):
@@ -142,7 +171,11 @@ def asking(home, database):
     model = ModelDesk(database, harness, ModelSettings())
     model.switch_on(model.account())
     topics = Topics(HomeDesk.of(database, Settings(), InventedRoads()), database.folder)
-    return QuestionDesk(ExchangeStore(database), model, topics.of, lambda *_: harness.name), harness, model
+    return (
+        QuestionDesk(ExchangeStore(database), model, topics.of, lambda *_: str(harness.version)),
+        harness,
+        model,
+    )
 
 
 def latest(desk):
@@ -191,6 +224,29 @@ def test_a_number_from_a_listing_text_needs_a_quote(asking):
     desk.ask(HOME, "How old is the roof?", is_private_open=True)
     desk.wait(5)
     assert [part.numbers for part in latest(desk).parts] == [("2015",), ()]
+
+
+def test_a_number_that_the_model_asked_with_proves_nothing(home, database, asking):
+    desk, harness, _ = asking
+    ((costs, _),) = use(database, ("costs", {"extra_cash": 345_678, "interest_rate": 7.25}))
+
+    def answer(_, report):
+        report(ToolAnswer("costs", costs))
+        loan = json.loads(costs)["loan"]
+        said = (
+            "You save 345,678 kr.",
+            "The interest is 7.25%.",
+            "You pay 945,678 kr.",
+            f"You borrow {loan}",
+        )
+        parts = [{"text": text, "quote": None, "tool": "costs", "fact": None} for text in said]
+        return {"parts": parts, "question_for_agent": None}
+
+    harness.answers = [answer]
+    desk.ask(HOME, "What if we save more?", is_private_open=True)
+    desk.wait(5)
+    numbers = [part.numbers for part in latest(desk).parts]
+    assert numbers == [("345,678",), ("7.25",), ("945,678",), ()]
 
 
 def test_the_user_can_stop_an_answer_and_ask_one_question_at_a_time(asking):
@@ -248,12 +304,26 @@ def test_a_question_goes_with_the_earlier_ones_that_the_switch_allows(asking):
 
 def test_an_answer_says_when_its_data_has_changed(asking):
     desk, harness, _ = asking
-    harness.answers = [ANSWER]
+
+    def answer(_, report):
+        report(ToolUse("costs", {}))
+        return ANSWER
+
+    def slowly(_, report):
+        report(ToolUse("costs", {}))
+        harness.version = 3
+        report(ToolUse("costs", {}))
+        return ANSWER
+
+    harness.answers = [answer, slowly]
     desk.ask(HOME, "Why?", is_private_open=True)
     desk.wait(5)
     assert not desk.is_old(HOME, latest(desk))
-    harness.name = "changed"  # It stands for the data of the home here.
+    harness.version = 2
     assert desk.is_old(HOME, latest(desk))
+    desk.ask(HOME, "And now?", is_private_open=True)
+    desk.wait(5)
+    assert desk.is_old(HOME, latest(desk))  # The data changed while the model wrote.
 
 
 def test_nobody_stores_an_answer_of_a_deleted_conversation(asking):

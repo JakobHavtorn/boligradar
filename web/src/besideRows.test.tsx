@@ -21,7 +21,7 @@ const home = (id: number, changes: Partial<House>, weekly_travel: number | null)
   house(row(id, { values: { weekly_travel, shop_distance: 0.8 } }), changes);
 
 it("puts the trips and the nearest places of the homes beside each other", () => {
-  const near = [{ field: "shop_distance", name: "Prøvekøb", km: 0.8, walk: 10, bike: 3 }];
+  const near = [{ field: "shop_distance", name: "Prøvekøb", km: 0.8, walk: 10, bike: 3, ferry: false }];
   const houses = [
     home(1, { near, travel: { trips: [trip("bike", 21)], chosen: [], spots: [] } }, 105),
     home(2, { near, travel: { trips: [trip("car", 12)], chosen: [], spots: [] } }, 60),
@@ -39,4 +39,14 @@ it("puts the trips and the nearest places of the homes beside each other", () =>
   expect(shops && likeness(shops)).toBe("equal");
   const all = sectionsOf(houses, fields).find(({ title }) => title === "All values");
   expect(all?.rows.map(({ label }) => label)).not.toContain("Distance to supermarket");
+});
+
+it("says beside each other why a cost that is in no listing is unknown", () => {
+  const plot = home(1, {}, null);
+  const part = { label: "The house to build", amount: null, needs: null, is_estimate: false };
+  plot.costs = { ...plot.costs, monthly: [{ ...part, why_unknown: "no house yet" }] };
+  const costs = sectionsOf([plot, home(2, {}, null)], fields).flatMap(({ rows }) => rows);
+  const cells = costs.find(({ label }) => label === "The house to build")?.cells;
+  expect(cells?.[0]).toMatchObject({ state: "unknown", content: { props: { children: "no house yet" } } });
+  expect(cells?.[1]?.state).toBe("not_applicable");
 });

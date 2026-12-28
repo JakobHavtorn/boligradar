@@ -25,10 +25,12 @@ export function DocumentSection({ house }: { house: House }) {
   const { data: model } = useModel();
   const actions = useDocuments(house.id);
   const hasBuilding = house.home_type !== "plot"; // Nobody reports on the condition of a plot.
-  const missing = DOCUMENT_KINDS.filter(
-    ({ kind, warns }) =>
-      warns && hasBuilding && !house.documents.some((one) => one.kind === kind && one.reading),
-  );
+  const states = DOCUMENT_KINDS.filter(({ warns }) => warns && hasBuilding).map((one) => ({
+    ...one,
+    state: stateOf(house.documents.filter(({ kind }) => kind === one.kind)),
+  }));
+  const missing = states.filter(({ state }) => state === "not checked");
+  const partly = states.filter(({ state }) => state === "partly checked");
   const advice = new Set(house.documents.filter(({ reading }) => reading).map((one) => one.advice));
   return (
     <section aria-labelledby="documents">
@@ -40,6 +42,13 @@ export function DocumentSection({ house }: { house: House }) {
             .map(({ name, danish }) => `no model has read the ${name.toLowerCase()} (${danish})`)
             .join(", and ")}
           .
+        </p>
+      )}
+      {partly.length > 0 && (
+        <p>
+          <span className="unknown">Serious remarks are partly checked:</span> the model did not read all of
+          the {partly.map(({ name, danish }) => `${name.toLowerCase()} (${danish})`).join(" and the ")}, or it
+          gave no real quote.
         </p>
       )}
       {house.documents.map((document) => (
@@ -54,6 +63,19 @@ export function DocumentSection({ house }: { house: House }) {
       )}
     </section>
   );
+}
+
+/** How many pages of a document the model has read. */
+const countRead = ({ pages, reading }: HomeDocument) =>
+  reading ? pages - reading.unread.flatMap((one) => one.pages).length : 0;
+
+/** Whether a model has checked these documents of one kind for serious remarks. */
+function stateOf(documents: HomeDocument[]): "checked" | "partly checked" | "not checked" {
+  if (documents.every((one) => countRead(one) === 0)) return "not checked";
+  const isWhole = documents.every(
+    (one) => one.reading && countRead(one) === one.pages && one.reading.unproven.length === 0,
+  );
+  return isWhole ? "checked" : "partly checked";
 }
 
 function AddForm({ actions, provider }: { actions: Actions; provider: string }) {
@@ -124,7 +146,9 @@ function Document({
         </a>
         , {pages === 1 ? "1 page" : `${pages} pages`}
       </p>
-      {reading?.findings.length === 0 && <p>The model found nothing in the pages that it read.</p>}
+      {reading?.findings.length === 0 && countRead(document) > 0 && (
+        <p>The model found nothing in the pages that it read.</p>
+      )}
       {reading && reading.findings.length > 0 && (
         <ul className="findings">
           {reading.findings.map((one, index) => (
@@ -196,7 +220,7 @@ function Document({
         </p>
       )}
       {problem && <p role="alert">{problem}</p>}
-      {reading && (
+      {reading && countRead(document) > 0 && (
         <p>
           <small>
             Read on {formatDate(reading.at)} by {reading.model}.

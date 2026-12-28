@@ -17,7 +17,7 @@ VERSIONS = Versions("1", "2")
 SETTINGS = ModelSettings()
 
 
-def test_nothing_goes_to_a_model_before_the_user_allows_its_account(database, monkeypatch):
+def test_nothing_goes_to_a_model_before_the_user_allows_its_account(database):
     harness = FakeHarness({"a": 1})
     desk = ModelDesk(database, harness, SETTINGS)
     with pytest.raises(ModelOff):
@@ -26,7 +26,6 @@ def test_nothing_goes_to_a_model_before_the_user_allows_its_account(database, mo
     assert desk.ask(Purpose.READING, QUESTION, VERSIONS).answer == {"a": 1}
     assert harness.models == [SETTINGS.reading]
     # Another account needs a new decision.
-    monkeypatch.setattr("boligradar.app.model_desk._KNOWN_FOR", -1)
     harness.signed_in = Account("Provider", "bo@example.com")
     with pytest.raises(ModelOff):
         desk.ask(Purpose.READING, QUESTION, VERSIONS)
@@ -85,3 +84,25 @@ def test_the_page_says_why_there_is_no_model(database):
     api.include_router(model_routes(ModelDesk(database, harness, SETTINGS), SETTINGS))
     state = TestClient(api).get("/api/model").json()
     assert (state["account"], state["fault"], state["problem"]) == (None, "signed_out", "Sign in first.")
+
+
+@pytest.mark.parametrize(
+    ("name", "answer", "is_kept"),
+    [
+        ("ea", "stort areal", True),
+        ("Provider", "It names Provider.", True),
+        ("ea@example.com", "Write to EA@example.com.", False),
+        ("Ea Prøve", "The agent is ea prøve", False),
+        ("prøve", "Prøvevej 1", True),
+    ],
+)
+def test_a_name_counts_only_as_whole_words_that_mean_the_account(database, name, answer, is_kept):
+    harness = FakeHarness({"note": answer})
+    harness.signed_in = Account("Provider", name)
+    desk = ModelDesk(database, harness, SETTINGS)
+    desk.switch_on(harness.account())
+    if is_kept:
+        assert desk.ask(Purpose.READING, QUESTION, VERSIONS).answer == {"note": answer}
+    else:
+        with pytest.raises(HarnessError, match="named your account"):
+            desk.ask(Purpose.READING, QUESTION, VERSIONS)

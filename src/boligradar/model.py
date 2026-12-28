@@ -567,10 +567,11 @@ class TextFacts(Frozen):
 
 
 class ListingReading(Frozen):
-    """The last time that a model read the text of a listing."""
+    """What the last reading by a model proves about the text of now."""
 
     at: datetime
     found: TextFacts
+    is_old: bool = False  # Whether the agent has changed the text since. Then some facts can be gone.
 
 
 class Seen(Frozen):
@@ -586,6 +587,7 @@ class PhotoFacts(Frozen):
 
     facts: dict[str, Seen]  # by the keys of `FACTS` in `facts.py`
     asked: tuple[str, ...]  # the keys of all facts that it looked for
+    missed: tuple[str, ...] = ()  # the addresses of photos that we could not get then, but perhaps later
 
 
 class PhotoReading(Frozen):
@@ -925,10 +927,9 @@ class Home(Frozen):
     def facts(self) -> dict[str, Fact]:
         """Each fact from the user, or else from the first text that states it, or else from a photo."""
         found = {
-            key: Fact(value=seen.value, source=listing.source, at=listing.photo_reading.at, photo=seen.photo)
-            for listing in reversed(self.ranked)
-            if listing.photo_reading
-            for key, seen in listing.photo_reading.found.facts.items()
+            key: Fact(value=seen.value, source=listing.source, at=look.at, photo=seen.photo)
+            for listing, look in self._look
+            for key, seen in look.found.facts.items()
         }
         for listing in reversed(self.ranked):
             if listing.reading:
@@ -944,9 +945,18 @@ class Home(Frozen):
                 found[key] = Fact(value=correction.value, source=None, at=correction.at)
         return found
 
+    @property
+    def photo_look(self) -> PhotoReading | None:
+        """The look at the photos that counts. That of an earlier agent can show the home as it was."""
+        return next((look for _, look in self._look), None)
+
+    @property
+    def _look(self) -> list[tuple[Listing, PhotoReading]]:
+        return [(one, one.photo_reading) for one in self.ranked if one.photo_reading][:1]
+
     def is_looked_for(self, key: str) -> bool:
         """Whether a model has looked for this fact in the photos."""
-        return any(one.photo_reading and key in one.photo_reading.found.asked for one in self.listings)
+        return self.photo_look is not None and key in self.photo_look.found.asked
 
     def is_read_for(self, key: str, *, is_own: bool = False, in_text: bool = True) -> bool:
         """Whether a model has looked for this fact. The household can add a question later.
@@ -963,18 +973,22 @@ class Home(Frozen):
         """
         if key in self.corrections:
             return "you rejected what the model read"
-        is_looked_for = self.is_looked_for(key)
+        look = self.photo_look
+        not_seen = "none of the photos that we could get shows it" if look and look.found.missed else ""
+        not_seen = not_seen or "no photo shows it"
         if not in_text:
-            return "no photo shows it" if is_looked_for else "no model has looked at the photos"
+            return not_seen if self.is_looked_for(key) else "no model has looked at the photos"
         reason = self._why_not_in_text(key, is_own=is_own)
-        return f"{reason}, and no photo shows it" if is_looked_for else reason
+        return f"{reason}, and {not_seen}" if self.is_looked_for(key) else reason
 
     def _why_not_in_text(self, key: str, *, is_own: bool) -> str:
-        readings = [listing.reading.found for listing in self.listings if listing.reading]
+        readings = [listing.reading for listing in self.listings if listing.reading]
         if is_own:
-            readings = [found for found in readings if key in found.own_questions]
-        if any(key in found.unverified for found in readings):
+            readings = [one for one in readings if key in one.found.own_questions]
+        if any(key in one.found.unverified for one in readings):
             return "the model gave no real quote"
+        if any(one.is_old for one in readings):
+            return "the text has changed since the model read it"
         if readings:
             return "not in the text"
         has_text = any(listing.text for listing in self.listings)

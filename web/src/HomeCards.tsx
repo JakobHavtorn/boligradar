@@ -72,7 +72,7 @@ export function HomeCard(props: CardProps) {
   const { row, fields, picks, isChosen = false, showsComparison = false, onPoint, itemProps } = props;
   const show = (key: string) => {
     const field = fields.get(key);
-    return field && <FieldValue field={field} home={row} fields={fields} />;
+    return field && <FieldValue field={field} home={row} />;
   };
   return (
     <li
@@ -112,5 +112,5 @@ function BesideSimilar({ row, fields }: { row: Row; fields: Map<string, Field> }
   if (!field) return null;
   const value = row.values[field.key];
   if (typeof value === "number") return <small>{upperFirst(besideOthers(field, row, value))}</small>;
-  return <small>{upperFirst(whyUnknown(field, row, fields))}</small>;
+  return <small>{upperFirst(whyUnknown(field, row))}</small>;
 }

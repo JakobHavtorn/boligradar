@@ -20,7 +20,7 @@ export function ComparisonSection({ house, fields, onOpen }: Props) {
       {compared.map((field) => (
         <div key={field.key}>
           <p className="beside-others">
-            <FieldValue field={field} home={house} fields={fields} isInWords />
+            <FieldValue field={field} home={house} isInWords />
           </p>
           <small>{field.note}</small>
           <Neighbours house={house} field={field} fields={fields} onOpen={onOpen} />

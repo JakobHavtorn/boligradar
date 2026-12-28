@@ -229,6 +229,37 @@ def test_the_case_number_joins_plots_on_one_road(world):
     assert [sources_of(one) for one in world.homes.all()] == [["a"], ["a", "b"]]
 
 
+def plot(source, number, case, size):
+    fields = ListingFields(price=Decimal(900_000), plot_size=Decimal(size) if size else None)
+    return entry(source, number, "Prøvevej 1", home_type=HomeType.PLOT, case_number=case, fields=fields)
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "is_one"),
+    [
+        (("123lok", 800), ("456lok", 800), False),
+        ((None, 800), ("456lok", 1_400), False),
+        (("123lok", 800), ("123lok", 801), True),  # The agents of one case can round in their own way.
+        ((None, None), ("456lok", 1_400), True),
+    ],
+)
+def test_two_plots_with_one_house_number_are_not_joined_when_they_differ(world, first, second, is_one):
+    world.a.homes = [plot("a", 1, *first)]
+    world.b.homes = [plot("b", 1, *second)]
+    world.round()
+    homes = world.homes.all()
+    assert len(homes) == (1 if is_one else 2)
+    assert is_one or [home.possible_duplicates for home in homes] == [(2,), (1,)]
+
+
+def test_the_parts_of_a_divided_plot_are_not_mixed(world):
+    world.a.homes = [plot("a", 1, "123lok", 800), plot("a", 2, "456lok", 1_400)]
+    world.b.homes = [plot("b", 1, "456lok", 1_400), plot("b", 2, "123lok", 800)]
+    world.round()
+    sizes = [[one.fields.plot_size for one in home.listings] for home in world.homes.all()]
+    assert sizes == [[800, 800], [1_400, 1_400]]
+
+
 def test_a_plot_is_never_the_house_at_the_same_address(world):
     world.a.homes = [entry("a", 1, "Prøvevej 1", case_number="123lok")]
     world.b.homes = [entry("b", 1, "Prøvevej 1", case_number="123lok", **PLOT)]

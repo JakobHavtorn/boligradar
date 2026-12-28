@@ -41,7 +41,7 @@ class PhotosView(BaseModel):
         listing_ids = [one.id for one in home.ranked]
         photos = desk.store.of_listings(listing_ids)
         offered = next((photos[one] for one in listing_ids if one in photos), [])
-        look = next((one.photo_reading for one in home.ranked if one.photo_reading), None)
+        look = home.photo_look
         captions = {one.url: one.caption for some in photos.values() for one in some}
         seen, not_seen = [], []
         for key in look.found.asked if look else ():

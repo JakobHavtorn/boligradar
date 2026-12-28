@@ -47,6 +47,7 @@ class Stored(NamedTuple):
     # Whether the address tells this dwelling from all others. For an apartment, a house number is not enough.
     names_dwelling: bool
     is_plot: bool
+    plot_sizes: frozenset[Decimal]
 
     def was_sold_before(self, other: Stored) -> bool:
         return self.sold is not None and self.sold + _RESALE_AFTER < other.first_seen
@@ -67,8 +68,17 @@ def compare(one: Stored, other: Stored) -> Verdict:
         is_same_address = one.written == other.written
     if is_same_address and one.names_dwelling and other.names_dwelling:
         # An index shows a home once. Two entries can be two dwellings with one house number.
-        return Verdict.MAYBE if one.offered_by & other.offered_by else Verdict.SAME
+        is_unsure = one.offered_by & other.offered_by or _look_like_two_plots(one, other)
+        return Verdict.MAYBE if is_unsure else Verdict.SAME
     return Verdict.MAYBE if is_offered and _may_be_same(one, other) else Verdict.DIFFERENT
+
+
+def _look_like_two_plots(one: Stored, other: Stored) -> bool:
+    """Whether what we know of two plots differs. The parts of a divided plot often keep one house number."""
+    if not (one.is_plot and other.is_plot):
+        return False
+    known = (one.cases, other.cases), (one.plot_sizes, other.plot_sizes)
+    return any(mine and theirs and mine.isdisjoint(theirs) for mine, theirs in known)
 
 
 def _may_be_same_address(one: Stored, other: Stored) -> bool:
@@ -173,7 +183,7 @@ def _by_postcode(db: sqlite3.Connection) -> dict[str, list[Stored]]:
 
 def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
     address = StreetAddress.parse(row["street"], row["postcode"])
-    areas = [ListingFields.model_validate_json(one["fields"]).living_area for one in listings]
+    fields = [ListingFields.model_validate_json(one["fields"]) for one in listings]
     sold = [datetime.fromisoformat(one["updated"]) for one in listings if one["status"] == Status.SOLD]
     home_type = HomeType(row["home_type"])
     is_in_building = home_type.is_shared
@@ -190,7 +200,7 @@ def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
         offered_by=frozenset(
             one["source"] for one in listings if one["in_index"] and one["status"] == Status.FOR_SALE
         ),
-        living_areas=frozenset(area for area in areas if area is not None),
+        living_areas=frozenset(one.living_area for one in fields if one.living_area is not None),
         first_seen=min(datetime.fromisoformat(one["first_seen"]) for one in listings),
         sold=max(sold, default=None),
         # With a floor and no door, the register decides whether the address names one dwelling.
@@ -199,6 +209,7 @@ def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
         if is_plot
         else not is_in_building or register_id is not None or has_both,
         is_plot=is_plot,
+        plot_sizes=frozenset(one.plot_size for one in fields if one.plot_size is not None),
     )
 
 

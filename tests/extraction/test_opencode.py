@@ -42,6 +42,9 @@ elif sys.argv[1] == "run":
     turn = calls.count("run")
     for line in plan["turns"][turn - 1]:
         print(json.dumps(line), flush=True)
+elif plan["refuses_delete"]:
+    print("The database is locked")
+    sys.exit(1)
 """
 
 
@@ -53,8 +56,9 @@ class FakeOpenCode:
         os.chmod(self.program, stat.S_IRWXU)
         self.says()
 
-    def says(self, *turns, accounts=""):
-        (self._folder / "plan.json").write_text(json.dumps({"turns": turns, "accounts": accounts}))
+    def says(self, *turns, accounts="[]", refuses_delete=False):
+        plan = {"turns": turns, "accounts": accounts, "refuses_delete": refuses_delete}
+        (self._folder / "plan.json").write_text(json.dumps(plan))
 
     @property
     def seen(self):
@@ -185,9 +189,45 @@ def test_a_model_of_another_provider_gets_nothing(fake, tmp_path):
     assert not (tmp_path / "seen.jsonl").exists()
 
 
+def accounts(**providers):
+    """What opencode says about the sign-ins of each provider."""
+    return json.dumps(
+        [{"id": "int_1", "name": name, "connections": some} for name, some in providers.items()]
+    )
+
+
+def test_with_two_accounts_it_names_the_active_one_or_refuses(fake):
+    home, work = {"label": "ea@example.com"}, {"label": "ea@work.example"}
+    one = OpenCode("openai", program=fake.program)
+    fake.says(accounts=accounts(OpenAI=[home, work]))
+    with pytest.raises(HarnessError, match="2 accounts of openai"):
+        one.account()
+    fake.says(accounts=accounts(OpenAI=[home, work | {"active": True}]))
+    assert one.account().name == "ea@work.example"
+    fake.says(accounts="no list")
+    with pytest.raises(HarnessError, match="cannot read which account"):
+        one.account()
+
+
+def test_a_session_that_stays_is_tried_again_and_named(fake, caplog):
+    one = OpenCode("home", program=fake.program)
+    fake.says(text('{"rooms": 4}'), text('{"rooms": 4}'), refuses_delete=True)
+    assert one.run(QUESTION, "home/small").answer == {"rooms": 4}
+    run, first, second = fake.seen
+    session = run["arguments"][run["arguments"].index("--session") + 1]
+    assert first["arguments"] == second["arguments"] == ["session", "delete", session, "--standalone"]
+    assert session in caplog.text
+    assert "Fire" not in caplog.text
+    fake.says(text('{"rooms": 4}'), text('{"rooms": 4}'))
+    one.run(QUESTION, "home/small")
+    assert session in fake.seen[4]["arguments"]
+    assert len(fake.seen) == 6
+
+
 def test_it_names_the_account_of_the_provider(fake):
-    accounts = "OpenAI  ea@example.com        \x1b[2mstored\x1b[0m\nGitHub Copilot  ea            stored"
-    fake.says(accounts=accounts)
+    fake.says(
+        accounts=accounts(OpenAI=[{"label": "ea@example.com"}], **{"GitHub Copilot": [{"label": "ea"}]})
+    )
     assert OpenCode("openai", program=fake.program).account() == Account("openai", "ea@example.com")
     assert OpenCode("github-copilot", program=fake.program).account() == Account("github-copilot", "ea")
     assert OpenCode("home", program=fake.program).account() == Account("home", "no stored sign-in")
@@ -210,7 +250,13 @@ def test_own_providers_travel_and_nothing_else_does(fake, tmp_path, monkeypatch)
     assert "WORK_KEY" not in fake.seen[0]["env"]
     assert "mcp" not in settings
     assert settings["permissions"][0]["effect"] == "deny"
-    assert OpenCode("home", own, fake.program).account() == Account("home", "described in your settings")
+    assert OpenCode("home", own, fake.program).account() == Account(
+        "home", "127.0.0.1:1234, described in your settings"
+    )
+    described["home"]["settings"]["baseURL"] = "https://{env:HOST}/v1"
+    file.write_text(json.dumps({"providers": described}))
+    monkeypatch.setenv("HOST", "gateway.example")
+    assert OpenCode("home", own, fake.program).account().name.startswith("gateway.example,")
     file.write_text("// no JSON")
     with pytest.raises(HarnessError, match="cannot read the providers"):
         OpenCode("home", own, fake.program).run(QUESTION, "home/small")

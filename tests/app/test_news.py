@@ -1,8 +1,11 @@
+import threading
+import time
 from decimal import Decimal
 
 import pytest
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
+from boligradar.app.demo import InventedRouter
 from boligradar.model import Area, ListingDetails, ListingFields
 from boligradar.sources.base import WrongPage
 
@@ -115,6 +118,30 @@ def test_a_changed_search_marks_nothing_and_loses_nothing(run, add, news, source
     for body in (wide, narrow | {"must": [CHEAP[0] | {"value": 1_000_000}]}, wide):
         client.put(f"/api/searches/{search_id}", json=body)
     assert news(search_id, wide) == {4: [("new", None)]}
+
+
+def test_a_changed_search_loses_no_news_that_waits_for_a_distance(run, add, source, client, monkeypatch):
+    """A distance that is still being calculated is unknown, and then the home does not fit."""
+    can_go_on, legs = threading.Event(), InventedRouter.legs
+
+    def slow(self, *question):
+        can_go_on.wait(10)
+        return legs(self, *question)
+
+    monkeypatch.setattr(InventedRouter, "legs", slow)
+    run()
+    near = {"field": "shop_distance", "op": "<=", "value": 50, "if_unknown": "exclude"}
+    search_id, body = add(must=[near])
+    place = ListingFields(price=Decimal(3_000_000), latitude=56.15, longitude=10.2)
+    source.homes.append(listing(4, fields=place))
+    run()
+    other = body | {"must": []}
+    client.put(f"/api/searches/{search_id}", json=other)
+    can_go_on.set()
+    question = f"/api/evaluate?search_id={search_id}&show=news"
+    while client.post(question, json=other).json()["calculates"]:
+        time.sleep(0.01)
+    assert client.post(question, json=other).json()["order"] == [4]
 
 
 def test_a_search_without_news_follows_its_changes(run, add, news, source, client):

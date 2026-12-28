@@ -27,14 +27,14 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
       </div>
       <table className="lines">
         <tbody>
-          {costs.monthly.map(({ label, amount, needs, why_unknown, is_estimate }) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
+          {costs.monthly.map((part) => (
+            <tr key={part.label}>
+              <th scope="row">{part.label}</th>
               <td>
-                {amount === null ? (
-                  <span className="unknown">{why_unknown || whyNoAmount(needs, home, fields)}</span>
+                {part.amount === null ? (
+                  <span className="unknown">{whyNoAmount(part, home)}</span>
                 ) : (
-                  <span className={is_estimate ? "estimate" : undefined}>{kr(amount)}</span>
+                  <span className={part.is_estimate ? "estimate" : undefined}>{kr(part.amount)}</span>
                 )}
               </td>
             </tr>
