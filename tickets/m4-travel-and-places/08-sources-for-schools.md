@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-Checked in the night to 28 December 2026: all systems of STIL answered "Systemet er pt. lukket". From its published documents we know this:
+Checked twice in the night to 28 December 2026, last at 05:50: all systems of STIL answered "Systemet er pt. lukket". From its published documents we know this:
 
 - [Dagtilbudsregisteret](https://dagtilbudsregister.stil.dk) is free for everyone, and has an export web service.
 - The institution register has schools with coordinates.
