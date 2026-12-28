@@ -538,10 +538,11 @@ class TextFacts(Frozen):
 
 
 class ListingReading(Frozen):
-    """The last time that a model read the text of a listing."""
+    """What the last reading by a model proves about the text of now."""
 
     at: datetime
     found: TextFacts
+    is_old: bool = False  # Whether the agent has changed the text since. Then some facts can be gone.
 
 
 class Seen(Frozen):
@@ -885,11 +886,13 @@ class Home(Frozen):
         return f"{reason}, and no photo shows it" if is_looked_for else reason
 
     def _why_not_in_text(self, key: str, *, is_own: bool) -> str:
-        readings = [listing.reading.found for listing in self.listings if listing.reading]
+        readings = [listing.reading for listing in self.listings if listing.reading]
         if is_own:
-            readings = [found for found in readings if key in found.own_questions]
-        if any(key in found.unverified for found in readings):
+            readings = [one for one in readings if key in one.found.own_questions]
+        if any(key in one.found.unverified for one in readings):
             return "the model gave no real quote"
+        if any(one.is_old for one in readings):
+            return "the text has changed since the model read it"
         if readings:
             return "not in the text"
         has_text = any(listing.text for listing in self.listings)

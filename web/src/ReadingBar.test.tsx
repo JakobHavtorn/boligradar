@@ -35,6 +35,13 @@ it("says why it stops", async () => {
   expect(screen.getByRole("alert").textContent).toContain("The limit of the subscription");
 });
 
+it("does not say that all are read when one failed", async () => {
+  show({ skipped: 1 });
+  expect((await screen.findByRole("status")).textContent).toContain("No home waits");
+  expect(screen.getByText(/1 home is not read, because it failed or you\s+stopped it/)).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Try now" })).toHaveLength(1);
+});
+
 it("is not there while the model is off", async () => {
   show({}, true, false);
   await new Promise((resolve) => setTimeout(resolve, 50));

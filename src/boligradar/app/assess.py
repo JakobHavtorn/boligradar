@@ -25,7 +25,7 @@ from boligradar.model import Budget, Home, PlaceKind
 from boligradar.search.evaluate import Evaluation, evaluate
 from boligradar.search.fields import FIELDS, LONGEST_TRIP, WEEKLY_TRAVEL, Field, Subject, distance_key
 from boligradar.search.market import NOBODY, Market
-from boligradar.search.search import Search
+from boligradar.search.search import Search, with_known_fields
 from boligradar.travel.nearest import Nearest
 from boligradar.travel.trips import Week
 
@@ -175,7 +175,10 @@ class Assessor:
         self, homes: Iterable[Home], search: Search, search_id: int | None, *, hidden: bool = False
     ) -> Evaluation:
         """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead."""
-        return evaluate(search, self.assess(homes, search, search_id), self._questions.fields(), hidden)
+        # The household can remove a question while a search with it is on its way.
+        fields = self._questions.fields()
+        search = with_known_fields(search, fields)
+        return evaluate(search, self.assess(homes, search, search_id), fields, hidden)
 
     def market(self) -> Market:
         """The homes for sale that a collection still checks, because old prices would mislead.
