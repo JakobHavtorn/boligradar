@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { send, type StopPlace } from "../api";
 import { PlaceMap } from "../map/PlaceMap";
@@ -20,15 +20,14 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
   const [street, setStreet] = useState("");
   const [postcode, setPostcode] = useState("");
   const [isOnMap, setIsOnMap] = useState(false);
+  // The user can change the rest of the search while the register answers.
+  const latest = useRef(onFind);
+  useEffect(() => {
+    latest.current = onFind;
+  });
   const find = useMutation({
-    mutationFn: () =>
-      send<{ point: [number, number] }>("/api/places/find", "POST", {
-        street: street.trim(),
-        postcode: postcode.trim(),
-      }),
-    onSuccess: ({ point }) => {
-      onFind({ address: `${street.trim()}, ${postcode.trim()}`, point });
-    },
+    mutationFn: (address: { street: string; postcode: string }) =>
+      send<{ point: [number, number] }>("/api/places/find", "POST", address),
   });
   const canFind = isReady && street.trim() !== "" && /^\d{4}$/.test(postcode.trim()) && !find.isPending;
   return (
@@ -36,7 +35,16 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
       className="place-finder"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canFind) find.mutate();
+        if (!canFind) return;
+        // Here, and not in the mutation, `onSuccess` does not run after the user cancels.
+        find.mutate(
+          { street: street.trim(), postcode: postcode.trim() },
+          {
+            onSuccess: ({ point }, asked) => {
+              latest.current({ address: `${asked.street}, ${asked.postcode}`, point });
+            },
+          },
+        );
       }}
     >
       <div className="row">
@@ -46,6 +54,7 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
           aria-label="Street and number"
           placeholder="Street and number"
           value={street}
+          readOnly={find.isPending}
           onChange={(event) => {
             setStreet(event.target.value);
           }}
@@ -57,6 +66,7 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
           aria-label="Postcode"
           placeholder="8000"
           value={postcode}
+          readOnly={find.isPending}
           onChange={(event) => {
             setPostcode(event.target.value);
           }}
