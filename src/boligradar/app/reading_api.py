@@ -42,6 +42,7 @@ class AutoReadingView(BaseModel):
     """How far the readings without a press are, for one search."""
 
     waiting: int  # homes that fit the search, and that nobody has read as they are now
+    skipped: int  # Those whose reading failed, or that the user stopped. They do not count as waiting.
     is_reading: bool
     read_today: int  # for all searches together, also those that the user asked for
     limit: int  # homes each day
@@ -59,9 +60,10 @@ def auto_reading_routes(searches: SearchStore, auto: AutoReader, desk: ReadingDe
             raise HTTPException(404, "There is no such search.")
         if search.reads_texts:
             auto.wake()  # A new day has a new limit, and a pause ends.
-        pause = auto.pause
+        pause, unread = auto.pause, auto.unread(search_id, search)
         return AutoReadingView(
-            waiting=len(auto.waiting(search_id, search)),
+            waiting=len(unread.waiting),
+            skipped=len(unread.skipped),
             is_reading=desk.is_reading,
             read_today=auto.read_today(),
             limit=auto.limit,

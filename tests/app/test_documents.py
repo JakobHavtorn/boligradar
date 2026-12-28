@@ -1,6 +1,8 @@
+import io
 import threading
 
 import pytest
+from PIL import Image
 from tests.app.fake_harness import FakeHarness
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 from tests.app.pdf import pdf
@@ -125,6 +127,14 @@ def test_a_home_with_two_listings_has_each_document_once(setup, run):
     assert len(setup.home.documents) == 1
 
 
+def test_a_picture_of_a_whole_page_is_a_scan(tmp_path):
+    files, scan = DocumentFiles(tmp_path), io.BytesIO()
+    Image.new("RGB", (595, 842), "white").save(scan, "PDF")
+    files.save(1, scan.getvalue())
+    files.save(2, REPORT)
+    assert [page.is_scan for number in (1, 2) for page in files.pages(number)] == [True, False, False]
+
+
 def test_only_pdf_files_are_kept(setup):
     with pytest.raises(NotReadable, match="no PDF file"):
         setup.add(b"<html>")
@@ -168,6 +178,15 @@ def test_a_plan_is_asked_for_what_the_register_leaves_out(setup):
     assert {"Floors", "Height", "Living all year", "Fences and hedges"} <= set(topics)
     assert "part II of plan 123" in known
     assert "part II" not in _asked(home, DocumentKind.ENERGY)[1]
+
+
+@pytest.mark.parametrize("doubt", ["is_part_unknown", "differs_by_use"])
+def test_a_plan_is_asked_for_a_number_that_can_be_of_another_part_or_use(setup, doubt):
+    home = setup.home.model_copy(
+        update={"surroundings": plans(share=30, floors=2, height=8.5, **{doubt: True})}
+    )
+    topics = {one.label for one in _asked(home, DocumentKind.PLAN)[0].topics}
+    assert {"Share of the plot", "Floors", "Height"} <= topics
 
 
 def test_an_amount_in_a_document_changes_no_cost(setup, client):

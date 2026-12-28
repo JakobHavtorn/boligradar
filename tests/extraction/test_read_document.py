@@ -107,6 +107,72 @@ def test_a_grade_needs_words_on_the_page_that_name_only_it(type_, text, grade, q
     assert one.grade == (grade if is_kept else None)
 
 
+LEGEND = "K1: Mindre alvorlig skade\nK2: Alvorlig skade\nK3: Kritisk skade\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "quote", "grade", "grade_quote"),
+    [
+        (LEGEND + "Malingen er slidt i stuen.", "Malingen er slidt", "K3", "K3: Kritisk skade"),
+        (ROOF + " Malingen er slidt.", "Malingen er slidt", "K3", "K3"),
+        ("Ingen kritiske skader. Malingen er slidt i stuen.", "Malingen er slidt", "Red", "kritiske skader"),
+        ("Kritiske skader: ingen. Malingen er slidt i stuen.", "Malingen er slidt", "Red", "Kritiske skader"),
+        ("De røde mursten er løse ved døren mod haven.", "mursten er løse", "Red", "røde"),
+        ("Der er sort skimmel i hjørnet af det lille badeværelse.", "skimmel i hjørnet", "Black", "sort"),
+        ("K3" + " og så videre" * 40 + " Malingen er slidt.", "Malingen er slidt", "K3", "K3"),
+    ],
+)
+def test_a_grade_of_something_else_is_no_grade_of_the_remark(text, quote, grade, grade_quote):
+    first = [remark("Der er huller i undertaget", 1, "K3", "K3")] if text.startswith(ROOF) else []
+    *_, one = Asked([*first, remark(quote, 1, grade, grade_quote)]).read(text).findings
+    assert (one.quote, one.grade) == (quote, None)
+
+
+@pytest.mark.parametrize(
+    ("text", "grade", "grade_quote"),
+    [
+        ("Rød\nTaget er utæt og skal skiftes, siger rapporten.", "Red", "Rød"),
+        ("Karakter: gul. Taget er utæt og skal skiftes snart.", "Yellow", "gul"),
+        ("K3: Kritisk skade. Taget er utæt og skal skiftes.", "K3", "K3"),
+        ("K1 Et gulv er slidt.\nK2 En dør binder.\nK3 Taget er utæt.", "K3", "K3"),
+    ],
+)
+def test_a_grade_beside_its_remark_counts(text, grade, grade_quote):
+    [one] = Asked([remark("Taget er utæt", 1, grade, grade_quote)]).read(text).findings
+    assert one.grade == grade
+
+
+def test_no_risk_of_fire_is_no_grade():
+    text = "Der er ikke risiko for brand. Stikkontakten i stuen sidder løst."
+    [one] = (
+        Asked([remark("Stikkontakten i stuen", 1, "Fire", "risiko for brand")])
+        .read(text, type_=ELECTRICAL)
+        .findings
+    )
+    assert one.grade is None
+
+
+def test_a_picture_keeps_what_the_text_proved():
+    asked = Asked(
+        [remark("Der er huller i undertaget", 1, "K3", "K3"), remark("Væggen er fugtig")],
+        [seen("Væggen er fugtig", 1, "K2"), seen("Der er huller", 1), seen("pudsen skaller af", 1, "K1")],
+    )
+    found = asked.read(f"{ROOF} {CELLAR}", draws=True).findings
+    assert [(one.quote, one.grade, one.is_grade_seen) for one in found] == [
+        ("Der er huller i undertaget", "K3", False),
+        ("Væggen er fugtig", "K2", True),
+        ("pudsen skaller af", "K1", True),
+    ]
+
+
+def test_a_scan_with_a_printed_header_is_a_page_without_text():
+    header = Page(1, "Tilstandsrapport, lb.nr. H-00-00000-0000, side 3 af 20", is_scan=True)
+    assert read_document(CONDITION, [header], "", Asked()).unread == {1: Unread.NO_TEXT}
+    asked = Asked([seen("Taget er utæt", 1, "Red")])
+    found = read_document(CONDITION, [header], "", asked, asked.draw)
+    assert (found.findings[0].quote, found.findings[0].is_seen, found.unread) == ("Taget er utæt", True, {})
+
+
 def test_a_grade_that_is_a_drawn_sign_comes_from_a_picture():
     asked = Asked(
         [remark("Væggen er fugtig"), remark("Der er huller", 2, "K3", "K3")],

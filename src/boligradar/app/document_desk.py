@@ -16,7 +16,7 @@ from boligradar.app.reading_desk import known_fields
 from boligradar.documents import DOCUMENT_TYPES, DocumentType
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
 from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
-from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument
+from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, PlanRules
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 _TIMEOUT = 300
@@ -176,11 +176,16 @@ def _asked(home: Home, kind: DocumentKind) -> tuple[DocumentType, str]:
         for plan in adopted
         if plan.rules and plan.rules.part
     ]
-    # The page shows these numbers from the register, which has them for the part with the home.
+    # The page shows these numbers from the register. They can be those of another part or use.
     known_numbers = {
         topic
         for topic, name in (("Share of the plot", "share"), ("Floors", "floors"), ("Height", "height"))
-        if all(plan.rules and getattr(plan.rules, name) is not None for plan in adopted)
+        if all(plan.rules and _is_settled(plan.rules, name) for plan in adopted)
     }
     topics = tuple(one for one in type_.topics if one.label not in known_numbers)
     return type_._replace(topics=topics), "\n".join(lines)
+
+
+def _is_settled(rules: PlanRules, name: str) -> bool:
+    """Whether the register has this number, and has it for the part and the use of the home."""
+    return getattr(rules, name) is not None and not (rules.is_part_unknown or rules.differs_by_use)

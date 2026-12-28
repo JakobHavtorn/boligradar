@@ -16,8 +16,8 @@ from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.settings import ModelSettings
 from boligradar.facts import own_fact
-from boligradar.model import Correction, Photo
-from boligradar.sources.base import PageMissing, SourceBlocked
+from boligradar.model import Correction, Home, Photo, PhotoFacts
+from boligradar.sources.base import PageMissing, SourceBlocked, SourceUnavailable
 
 KITCHEN = Photo(url="https://photos.example/kitchen", caption="Køkken")
 GARAGE = Photo(url="https://photos.example/garage", caption="Garage")
@@ -171,6 +171,37 @@ def test_a_photo_that_we_cannot_get_costs_only_itself(setup):
     assert (view.shown, view.seen[0].caption) == (1, "Stueplan")
 
 
+def test_a_photo_that_fails_for_a_moment_comes_later(setup):
+    setup.site.answers = {KITCHEN.url: SourceUnavailable("timed out")}
+    setup.read({}, {})
+    reason = "not in the text, and none of the photos that we could get shows it"
+    assert setup.home.why_no_fact("kitchen_state") == reason
+    assert not setup.view().has_new  # We leave the site alone for a day.
+
+    setup.time += timedelta(days=2)
+    assert setup.view().has_new
+    setup.read()  # It fails again, so nobody asks the model about the same photos.
+    assert len(setup.harness.questions) == 2
+
+    setup.time += timedelta(days=2)
+    setup.site.answers = {}
+    view = setup.read({"kitchen_state": seen("New", 1)})
+    assert (view.shown, view.has_new, setup.home.facts["kitchen_state"].value) == (3, False, "New")
+
+
+def test_only_the_look_that_the_page_shows_counts(setup):
+    setup.read({}, {"kitchen_state": seen("New", 1)})
+    [older] = [one for one in setup.home.listings if one.photo_reading]
+    look = older.photo_reading.model_copy(update={"found": PhotoFacts(facts={}, asked=("kitchen_state",))})
+    newer = older.model_copy(
+        update={"id": 99, "updated": older.updated + timedelta(days=1), "photo_reading": look}
+    )
+    known = {name: getattr(setup.home, name) for name in Home.model_fields}  # A copy keeps what it remembers.
+    home = Home(**known | {"listings": (older, newer)})
+    assert "kitchen_state" not in home.facts
+    assert home.photo_look == look
+
+
 def test_a_refusal_stops_the_site_for_a_day(setup):
     setup.site.answers = {KITCHEN.url: SourceBlocked("403")}
     setup.read({})
@@ -204,7 +235,7 @@ def test_no_photo_goes_out_when_the_limit_is_zero(database, setup):
 
 def test_the_page_gets_only_files_that_we_made(client, database):
     files = PhotoFiles(database.folder / "photos", PhotoSite())
-    [_] = files.get([KITCHEN], lambda: None)
+    assert len(files.get([KITCHEN], lambda: None).photos) == 1
     (database.folder / "secret.jpg").write_bytes(b"x")
     answer = client.get(f"/api/photos/{files.name(KITCHEN.url)}")
     assert (answer.status_code, answer.headers["content-type"]) == (200, "image/jpeg")

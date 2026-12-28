@@ -17,7 +17,7 @@ VERSIONS = Versions("1", "2")
 SETTINGS = ModelSettings()
 
 
-def test_nothing_goes_to_a_model_before_the_user_allows_its_account(database, monkeypatch):
+def test_nothing_goes_to_a_model_before_the_user_allows_its_account(database):
     harness = FakeHarness({"a": 1})
     desk = ModelDesk(database, harness, SETTINGS)
     with pytest.raises(ModelOff):
@@ -26,7 +26,6 @@ def test_nothing_goes_to_a_model_before_the_user_allows_its_account(database, mo
     assert desk.ask(Purpose.READING, QUESTION, VERSIONS).answer == {"a": 1}
     assert harness.models == [SETTINGS.reading]
     # Another account needs a new decision.
-    monkeypatch.setattr("boligradar.app.model_desk._KNOWN_FOR", -1)
     harness.signed_in = Account("Provider", "bo@example.com")
     with pytest.raises(ModelOff):
         desk.ask(Purpose.READING, QUESTION, VERSIONS)
