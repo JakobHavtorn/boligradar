@@ -32,6 +32,7 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 
 - Code collects, filters, calculates and ranks. The model reads text and photos.
 - The model never supplies price, area, build year, distance, travel time or cost. Those come from data or code.
+- An amount from a document shows only as a quote with its page. It never becomes part of a cost, unless the user confirms it.
 - "Not stated" is a valid answer. The tool never treats it as "no".
 - Every extracted fact carries evidence that code can check.
 - All searches share listings and facts. Criteria, places, trips, budget, weights and ratings belong to one search.
@@ -82,7 +83,6 @@ group_weights: {}            # home, costs, location, condition
 red_flags: {}                # per flag: warn (default) or hide
 budget: {}                   # see "Costs and budget"
 travel: {}                   # see "Places and travel time"
-extract_top: 20              # unread homes, by best score
 alerts: []                   # see "Alerts"
 ```
 
@@ -436,10 +436,13 @@ class Harness(Protocol):
     name: str
     def run(
         self,
+        system: str,
         prompt: str,
         images: list[Path],
-        schema: dict | None = None,          # extraction
-        tools: McpServer | None = None,      # the assistant only
+        schema: dict,
+        tools: ToolServer | None = None,     # the assistant only
+        timeout: float = 120,
+        report: Callable[[Event], None] = ignore,  # progress. It stops the run when it raises
     ) -> HarnessReply: ...
 ```
 
@@ -448,7 +451,7 @@ class Harness(Protocol):
 - Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
 - Store harness, model, prompt version and schema version with each result.
 - Claude Code: `claude -p --output-format json --json-schema '...'`, with the prompt on standard input. Read `structured_output`, and check `is_error`. It accepts the nested schema that Pydantic generates. Images go in as base64 with `--input-format stream-json`. `--tools ""` takes away its own tools, and `--restricted` with `--strict-mcp-config` leaves only ours.
-- opencode: verify how it returns structured output. If it cannot enforce a schema, validate the reply and retry.
+- opencode: it has no option for a schema, so validate the reply and retry. It needs a rule that denies all tools, its own configuration folder and a title.
 
 ## Listing sources
 

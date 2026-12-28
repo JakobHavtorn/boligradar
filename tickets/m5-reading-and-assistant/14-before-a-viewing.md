@@ -1,8 +1,8 @@
-# 08: Prepare a viewing
+# 14: Prepare a viewing
 
 **What to build:** One press gives the household a page for a viewing: what speaks for and against the home in this search, where the sources disagree, and what to ask.
 
-**Blocked by:** m5-06
+**Blocked by:** m5-10
 
 **Status:** ready-for-agent
 
@@ -12,4 +12,5 @@
 - [ ] Questions for the agent, in Danish and in English, the most important first. They join the list of questions that the page has now, without doubles
 - [ ] The page can be printed, and can be used on a phone as a file
 - [ ] The page says when it was made. It says so when the data has changed since
+- [ ] The privacy switch of ticket 10 applies
 - [ ] Boligradar sends nothing to an agent

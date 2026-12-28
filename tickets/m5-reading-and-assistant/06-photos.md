@@ -1,8 +1,8 @@
-# 04: Read the photos
+# 06: Read the photos
 
 **What to build:** The model reads the photos when the text leaves a wanted fact open.
 
-**Blocked by:** m5-03
+**Blocked by:** m5-04
 
 **Status:** ready-for-agent
 
