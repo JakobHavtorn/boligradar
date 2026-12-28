@@ -34,8 +34,24 @@ class IfUnknown(StrEnum):
 class HomeType(StrEnum):
     HOUSE = "house"
     TERRACED_HOUSE = "terraced_house"
-    # An ownership apartment (ejerlejlighed), also one in a villa. A cooperative home is another type.
-    APARTMENT = "apartment"
+    APARTMENT = "apartment"  # an ownership apartment (ejerlejlighed), also one in a villa
+    HOLIDAY_HOME = "holiday_home"  # a house that people may not live in all year (fritidsbolig)
+    COOPERATIVE_HOME = "cooperative_home"  # a share in an association that owns the homes (andelsbolig)
+    PLOT = "plot"  # land for sale without a building
+
+    @property
+    def has_building(self) -> bool:
+        return self is not HomeType.PLOT
+
+    @property
+    def is_shared(self) -> bool:
+        """Whether an association has the building and the land, and the owner looks after the inside only."""
+        return self in (HomeType.APARTMENT, HomeType.COOPERATIVE_HOME)
+
+    @property
+    def has_own_property(self) -> bool:
+        """Whether the buyer gets a property with a number and a valuation, and not a share in one."""
+        return self is not HomeType.COOPERATIVE_HOME
 
 
 # The types of a search that names none. A new type never joins a search by itself.
@@ -401,6 +417,19 @@ class PriceIndex(Frozen):
 
     houses: dict[str, Number]  # terraced houses too
     apartments: dict[str, Number]
+    holiday_homes: dict[str, Number] = {}
+
+    def of(self, home_type: HomeType) -> dict[str, Number]:
+        """Empty for a type whose prices nobody follows."""
+        match home_type:
+            case HomeType.HOUSE | HomeType.TERRACED_HOUSE:
+                return self.houses
+            case HomeType.APARTMENT:
+                return self.apartments
+            case HomeType.HOLIDAY_HOME:
+                return self.holiday_homes
+            case HomeType.COOPERATIVE_HOME | HomeType.PLOT:
+                return {}
 
 
 class Sale(Frozen):
@@ -581,7 +610,11 @@ class ListingFields(Frozen):
     """What a source states about a home. None means "not stated", which is different from "no"."""
 
     price: Decimal | None = None
-    owner_cost: Decimal | None = None  # Ejerudgift per month: property taxes, insurance and fixed fees.
+    # For a cooperative home (teknisk pris): the price and its part of the association's debt.
+    technical_price: Decimal | None = None
+    # Ejerudgift per month: property taxes, insurance and fixed fees. For a cooperative home it is the fee to
+    # the association (boligydelse), which also pays for its debt.
+    owner_cost: Decimal | None = None
     # The fee to the association per month (fællesudgifter), when the source states it on its own. The owner
     # cost includes it by law, so it is never added to that.
     association_fee: Decimal | None = None
@@ -589,6 +622,7 @@ class ListingFields(Frozen):
     plot_size: Decimal | None = None  # For an apartment, sources give the plot of the whole building.
     # True when a source shows that the stated plot belongs to an association, and is not the home's own.
     is_plot_shared: bool | None = None
+    is_for_all_year: bool | None = None  # For a plot: whether its house may be lived in all year.
     rooms: int | None = None
     bathrooms: int | None = None
     toilets: int | None = None
@@ -882,9 +916,8 @@ class Home(Frozen):
             fields = ListingFields(plot_size=plot_size)
             facts.append(RegisterFacts(register_name="Matriklen", looked_up=land.looked_up, fields=fields))
         buildings = self.surroundings.buildings
-        if buildings and buildings.found:
-            is_own_building = self.home_type is not HomeType.APARTMENT
-            fields = _facts_of(buildings.found, is_own_building=is_own_building)
+        if buildings and buildings.found and self.home_type.has_building:
+            fields = _facts_of(buildings.found, is_own_building=not self.home_type.is_shared)
             facts.append(RegisterFacts(register_name="BBR", looked_up=buildings.looked_up, fields=fields))
         return tuple(facts)
 

@@ -46,6 +46,7 @@ class Stored(NamedTuple):
     sold: datetime | None  # when a source said so
     # Whether the address tells this dwelling from all others. For an apartment, a house number is not enough.
     names_dwelling: bool
+    is_plot: bool
 
     def was_sold_before(self, other: Stored) -> bool:
         return self.sold is not None and self.sold + _RESALE_AFTER < other.first_seen
@@ -55,23 +56,30 @@ def compare(one: Stored, other: Stored) -> Verdict:
     """Whether two homes with the same postcode are the same home."""
     if one.was_sold_before(other) or other.was_sold_before(one):
         return Verdict.DIFFERENT
-    may_be_same_address = one.address and other.address and one.address.may_be(other.address)
-    if may_be_same_address and one.cases & other.cases and not one.offered_by & other.offered_by:
+    is_offered = one.offered_by and other.offered_by
+    if one.is_plot != other.is_plot:  # A house can also be for sale as the plot under it.
+        return Verdict.MAYBE if is_offered and _may_be_same(one, other) else Verdict.DIFFERENT
+    if _may_be_same_address(one, other) and one.cases & other.cases and not one.offered_by & other.offered_by:
         return Verdict.SAME  # One index can leave out the floor or the door that the other one gives.
     if one.register_id and other.register_id:
         is_same_address = one.register_id == other.register_id
     else:
         is_same_address = one.written == other.written
-    is_offered = one.offered_by and other.offered_by
     if is_same_address and one.names_dwelling and other.names_dwelling:
         # An index shows a home once. Two entries can be two dwellings with one house number.
         return Verdict.MAYBE if one.offered_by & other.offered_by else Verdict.SAME
     return Verdict.MAYBE if is_offered and _may_be_same(one, other) else Verdict.DIFFERENT
 
 
+def _may_be_same_address(one: Stored, other: Stored) -> bool:
+    if one.address is None or other.address is None:  # A plot often has a street and no number.
+        return one.written == other.written
+    return one.address.may_be(other.address)
+
+
 def _may_be_same(one: Stored, other: Stored) -> bool:
     """Whether one address says no more than the other, such as no floor, and the living areas can agree."""
-    if one.address is None or other.address is None or not one.address.may_be(other.address):
+    if not _may_be_same_address(one, other):
         return False
     areas = one.living_areas, other.living_areas
     return not all(areas) or not areas[0].isdisjoint(areas[1])
@@ -167,7 +175,9 @@ def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
     address = StreetAddress.parse(row["street"], row["postcode"])
     areas = [ListingFields.model_validate_json(one["fields"]).living_area for one in listings]
     sold = [datetime.fromisoformat(one["updated"]) for one in listings if one["status"] == Status.SOLD]
-    is_in_building = row["home_type"] == HomeType.APARTMENT
+    home_type = HomeType(row["home_type"])
+    is_in_building = home_type.is_shared
+    is_plot = not home_type.has_building
     # All apartments of a house number share its ID.
     register_id = None if is_in_building and row["is_house_number"] else row["register_id"]
     has_both = bool(address and address.floor and address.door)
@@ -184,7 +194,11 @@ def _stored(row: sqlite3.Row, listings: list[sqlite3.Row]) -> Stored:
         first_seen=min(datetime.fromisoformat(one["first_seen"]) for one in listings),
         sold=max(sold, default=None),
         # With a floor and no door, the register decides whether the address names one dwelling.
-        names_dwelling=not is_in_building or register_id is not None or has_both,
+        # Many plots can lie on one road, and only a house number tells them apart.
+        names_dwelling=address is not None and "," not in address.street
+        if is_plot
+        else not is_in_building or register_id is not None or has_both,
+        is_plot=is_plot,
     )
 
 

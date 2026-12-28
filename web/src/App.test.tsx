@@ -566,10 +566,57 @@ describe("a home", () => {
     expect(screen.getByRole("definition").textContent).toContain("Not counted here.");
   });
 
+  it("shows a plot without anything of a house, and says why its total is unknown", async () => {
+    const plot = row(1, {
+      home_type: "plot",
+      values: { price: 500_000, plot_size: 800 },
+      not_applicable: ["living_area", "maintenance", "heating_cost"],
+    });
+    const part = { needs: null, why_unknown: "", is_estimate: false };
+    const house_to_build = {
+      ...part,
+      label: "The house to build",
+      amount: null,
+      why_unknown: "no house yet",
+    };
+    const costs = {
+      ...house(plot).costs,
+      monthly: [{ ...part, label: "Loan after tax", amount: 2_000 }, house_to_build],
+      monthly_known: 2_000,
+      monthly_missing: ["The house to build"],
+      loan: 400_000,
+      mortgage: 200_000,
+      mortgage_share: 0.4,
+    };
+    const surroundings = { ...house(plot).surroundings, can_check: true, has_building: false };
+    fakeApi([search({ home_types: ["plot"] })], [plot], { costs, surroundings });
+    show("/searches/1/homes/1");
+    expect(await screen.findByRole("heading", { name: "At least 2.000 kr. a month" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "The house to build no house yet" })).toBeTruthy();
+    expect(screen.queryByText(/an estimate per year/)).toBeNull();
+    expect(
+      screen.getByRole("row", { name: /^Mortgage, at most 40% of the price/, hidden: true }),
+    ).toBeTruthy();
+    const section = within(screen.getByRole("region", { name: "Building and land" }));
+    expect(section.queryByRole("heading", { name: "Buildings" })).toBeNull();
+    expect(section.getByRole("heading", { name: "Property" })).toBeTruthy();
+  });
+
+  it("shows no land and no valuation for a cooperative home, because the association has them", async () => {
+    const surroundings = { ...house(row(1)).surroundings, can_check: true, has_own_property: false };
+    fakeApi([search()], [row(1, { home_type: "cooperative_home" })], { surroundings });
+    show("/searches/1/homes/1");
+    const section = within(await screen.findByRole("region", { name: "Building and land" }));
+    expect(section.getAllByRole("heading", { level: 3 }).map((one) => one.textContent)).toEqual([
+      "Buildings",
+    ]);
+    expect(section.getByText(/^The association owns the land/)).toBeTruthy();
+  });
+
   it("shows the homes that its price is compared with, and opens one of them", async () => {
     const neighbour = { id: 2, street: "Prøvevej 2", postcode: "8000", city: "Aarhus C", home_type: "house" };
     const neighbours = {
-      price_vs_similar: [{ ...neighbour, living_area: 120, price_per_m2: 25_000 } as const],
+      price_vs_similar: [{ ...neighbour, area: 120, price_per_m2: 25_000 } as const],
     };
     fakeApi([search()], undefined, { neighbours: neighbours as unknown as House["neighbours"] });
     const user = show("/searches/1/homes/1");
@@ -605,7 +652,7 @@ describe("a home", () => {
       /^AddressNot found in the address register.*the position that home states/,
     );
     expect(await section({ is_whole_building: true })).toContain(
-      "We know the building, but not which apartment",
+      "We know the building, but not which home in it",
     );
     const unknown = { state: "not_looked_up", looked_up: null, position: null };
     expect(await section(unknown)).toMatch(/Not looked up.*yet.*do not know where the home is/);
@@ -618,6 +665,8 @@ describe("a home", () => {
       fakeApi([search()], undefined, {
         surroundings: {
           can_check: true,
+          has_building: true,
+          has_own_property: true,
           property: null,
           buildings: null,
           plans: null,
@@ -767,6 +816,8 @@ describe("a home", () => {
       red_flags: [{ key: "hollow", label: "Rain can collect", reason: "40 mm of rain fills it." }],
       surroundings: {
         can_check: true,
+        has_building: true,
+        has_own_property: true,
         property: null,
         buildings: null,
         plans: {
@@ -834,6 +885,8 @@ describe("a home", () => {
     fakeApi([search()], undefined, {
       surroundings: {
         can_check: true,
+        has_building: true,
+        has_own_property: true,
         property,
         buildings,
         plans: null,

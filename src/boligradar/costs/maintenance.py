@@ -68,13 +68,15 @@ def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:
         HomeType.HOUSE: (rates.house_per_m2, "a house"),
         HomeType.TERRACED_HOUSE: (rates.terraced_house_per_m2, "a terraced house"),
         HomeType.APARTMENT: (rates.apartment_per_m2, "the inside of an apartment"),
+        HomeType.HOLIDAY_HOME: (rates.house_per_m2, "a house"),
+        HomeType.COOPERATIVE_HOME: (rates.apartment_per_m2, "the inside of a cooperative home"),
     }[home.home_type]
     return Line("Upkeep", rate * area, f"{danish(rate)} kr. per m² for {kind} of {danish(area)} m²")
 
 
 def age(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing | None:
-    """The owner of an apartment does not pay for the age of the building alone, so it adds nothing there."""
-    if home.home_type is HomeType.APARTMENT:
+    """One owner of a shared building does not pay for its age alone, so it adds nothing there."""
+    if home.home_type.is_shared:
         return None
     area, built = home.fields.living_area, home.fields.build_year
     if area is None:
@@ -95,6 +97,9 @@ COMPONENTS: tuple[Component, ...] = (base_rate, age)
 def estimate_maintenance(
     home: Home, rates: MaintenanceRates, year: int, components: Sequence[Component] = COMPONENTS
 ) -> Maintenance:
+    """Nothing for a plot, because there is nothing to maintain."""
+    if not home.home_type.has_building:
+        return Maintenance([], [], None)
     results = [result for component in components if (result := component(home, rates, year)) is not None]
     lines = [result for result in results if isinstance(result, Line)]
     gaps = [result.field for result in results if isinstance(result, Missing)]

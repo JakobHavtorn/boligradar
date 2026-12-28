@@ -232,6 +232,7 @@ def _text(page: _Case) -> str | None:
 # How to read each listing field, the text and the photos. The page states no year of rebuilding.
 _FACTS: dict[str, Callable[[_Case], object]] = {
     "price": lambda page: json_number(page.get("cashPrice")),
+    "technical_price": lambda page: json_number(page.get("technicalPrice")),
     "owner_cost": lambda page: json_number(page.get("monthlyOwnerCosts")),
     "living_area": lambda page: json_number(page.get("floorArea")),
     "plot_size": _plot_size,

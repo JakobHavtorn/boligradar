@@ -31,7 +31,9 @@ export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>)
   if (reason) return reason;
   const notCompared = whyNotCompared(field, home);
   if (notCompared) return notCompared;
-  const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);
+  const missing = field.needs.filter(
+    (key) => (home.values[key] ?? null) === null && !home.not_applicable.includes(key),
+  );
   if (missing.length === 0 && field.is_estimate) return "we cannot estimate it";
   return missing.length === 0
     ? readState(home, field.key, field)

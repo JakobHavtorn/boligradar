@@ -16,12 +16,13 @@ from boligradar.app.settings import Settings
 from boligradar.app.travel_desk import NO_NETWORK, Journeys, TravelDesk
 from boligradar.costs.association import association_remarks
 from boligradar.costs.financing import Financing, finance
-from boligradar.costs.heating import HeatingCost, estimate_heating
+from boligradar.costs.heating import NO_HEATING_ESTIMATE, HeatingCost, estimate_heating
+from boligradar.costs.home_type import home_type_remarks
 from boligradar.costs.maintenance import Maintenance, estimate_maintenance
-from boligradar.costs.monthly import MonthlyCost, monthly_cost
+from boligradar.costs.monthly import NO_HOUSE, MonthlyCost, monthly_cost
 from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
 from boligradar.costs.remark import Remark
-from boligradar.model import Budget, Home, PlaceKind
+from boligradar.model import Budget, Home, HomeType, PlaceKind
 from boligradar.search.evaluate import Evaluation, evaluate
 from boligradar.search.fields import FIELDS, LONGEST_TRIP, WEEKLY_TRAVEL, Field, Subject, distance_key
 from boligradar.search.market import NOBODY, Market
@@ -45,12 +46,15 @@ def costs_of(
     """`price` counts instead of the asking price."""
     price = home.fields.price if price is None else price
     terms = settings.loan.changed_by(budget.loan)
-    financing = None if price is None else finance(price, budget.cash or Decimal(0), terms, settings.purchase)
+    financing = None
+    if price is not None:
+        financing = finance(home.home_type, price, budget.cash or Decimal(0), terms, settings.purchase)
     maintenance = estimate_maintenance(home, settings.maintenance, today.year)
     payment = financing.payment if financing else None
     heating = estimate_heating(home, settings.heating)
     stated, owner_cost = home.fields.owner_cost, estimate_owner_cost(home, settings.owner_cost)
     monthly = monthly_cost(
+        home.home_type,
         payment,
         owner_cost.monthly if stated is None else stated,
         maintenance.monthly,
@@ -58,7 +62,11 @@ def costs_of(
         counts_heating=budget.counts_heating,
         is_owner_cost_stated=stated is not None,
     )
-    remarks = [*owner_cost_remarks(home, owner_cost), *association_remarks(home)]
+    remarks = [
+        *home_type_remarks(home),
+        *owner_cost_remarks(home, owner_cost),
+        *association_remarks(home),
+    ]
     return Costs(financing, maintenance, heating, monthly, owner_cost, remarks)
 
 
@@ -88,10 +96,27 @@ def assess(
         },
         at_least={"monthly_cost": costs.monthly.known},
         market=market,
-        reasons=_no_facts(home, fields) | _no_distances(journeys.near) | _no_times(journeys.week),
+        reasons=_not_for_this_type(home, budget.counts_heating)
+        | _no_facts(home, fields)
+        | _no_distances(journeys.near)
+        | _no_times(journeys.week),
         has_trips=journeys.week is not None,
         fields=fields,
     )
+
+
+_USE_UNKNOWN = "we do not know whether the plot is for a home all year"
+
+
+def _not_for_this_type(home: Home, counts_heating: bool) -> dict[str, str]:
+    """Why each value is unknown that the type of the home makes unknown."""
+    if not home.home_type.has_building:
+        no_comparison = dict.fromkeys(("price_vs_similar", "price_vs_postcode"), _USE_UNKNOWN)
+        return {"monthly_cost": NO_HOUSE} | (no_comparison if home.fields.is_for_all_year is None else {})
+    if home.home_type is not HomeType.HOLIDAY_HOME:
+        return {}
+    heating = {"heating_cost": NO_HEATING_ESTIMATE}
+    return heating | {"monthly_cost": f"heating: {NO_HEATING_ESTIMATE}"} if counts_heating else heating
 
 
 def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:

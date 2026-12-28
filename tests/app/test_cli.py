@@ -21,8 +21,14 @@ def stored_homes(folder):
 def test_demo_fills_the_database(tmp_path, capsys):
     assert cli.main(["--data", str(tmp_path), "demo", "--count", "5"]) == 0
     homes = stored_homes(tmp_path)
-    # Five houses, and an apartment for each four of them.
-    assert Counter(home.home_type is HomeType.APARTMENT for home in homes) == {False: 5, True: 1}
+    # Five houses, an apartment for each four of them, and one of the other types for each two.
+    houses = {HomeType.HOUSE, HomeType.TERRACED_HOUSE}
+    assert Counter("house" if home.home_type in houses else home.home_type for home in homes) == {
+        "house": 5,
+        HomeType.APARTMENT: 1,
+        HomeType.HOLIDAY_HOME: 1,
+        HomeType.COOPERATIVE_HOME: 1,
+    }
     assert any(home.fields.owner_cost for home in homes)
 
 

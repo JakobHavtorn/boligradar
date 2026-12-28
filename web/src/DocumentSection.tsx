@@ -24,8 +24,10 @@ type Actions = ReturnType<typeof useDocuments>;
 export function DocumentSection({ house }: { house: House }) {
   const { data: model } = useModel();
   const actions = useDocuments(house.id);
+  const hasBuilding = house.home_type !== "plot"; // Nobody reports on the condition of a plot.
   const missing = DOCUMENT_KINDS.filter(
-    ({ kind, warns }) => warns && !house.documents.some((one) => one.kind === kind && one.reading),
+    ({ kind, warns }) =>
+      warns && hasBuilding && !house.documents.some((one) => one.kind === kind && one.reading),
   );
   const advice = new Set(house.documents.filter(({ reading }) => reading).map((one) => one.advice));
   return (

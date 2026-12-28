@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from boligradar.costs.maintenance import Line, danish
 from boligradar.costs.remark import Remark
-from boligradar.model import Frozen, Home, HomeType, Valuation
+from boligradar.model import Frozen, Home, Valuation
 
 # The rates of the property tax act (ejendomsskatteloven) for 2026 and 2027, from Skatteministeriet, page of
 # 27 August 2026. The two shares are §§ 13, 14 and 17, and the rates and the limit are § 22:
@@ -43,15 +43,18 @@ class OwnerCost(NamedTuple):
 
 
 def estimate_owner_cost(home: Home, costs: FixedCosts) -> OwnerCost:
-    """Nothing for an apartment, because we do not know the fee of its association.
+    """Nothing for a home in a shared building, because we do not know the fee of its association.
 
     Nothing either for a house on the land of another, because we do not know the rent of the land.
     """
     answer = home.surroundings.valuation
     valuation = answer.found if answer else None
     is_known = valuation and valuation.has_own_land and not valuation.is_from_old_system
-    if valuation is None or not is_known or home.home_type is HomeType.APARTMENT:
+    if valuation is None or not is_known or home.home_type.is_shared:
         return OwnerCost([], None)
+    if not home.home_type.has_building:
+        land_tax = _land_tax(valuation)
+        return OwnerCost([land_tax], land_tax.yearly)
     lines = [
         _value_tax(valuation),
         _land_tax(valuation),

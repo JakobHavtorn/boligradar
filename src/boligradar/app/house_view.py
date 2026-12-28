@@ -25,6 +25,7 @@ from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Field, Group, Subject, distance_key
+from boligradar.search.market import compared_area
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import Search
@@ -75,6 +76,7 @@ class AmountView(BaseModel):
     label: str
     amount: float | None
     needs: str | None = None  # the field without which the amount is unknown
+    why_unknown: str = ""  # when no field explains it
     is_estimate: bool = False
 
 
@@ -115,6 +117,7 @@ class CostsView(BaseModel):
     loan: float | None
     purchase: list[AmountView]
     mortgage: float | None
+    mortgage_share: float | None  # the most that a mortgage may cover, as a part of the price
     bank_loan: float | None
 
     @classmethod
@@ -125,7 +128,8 @@ class CostsView(BaseModel):
                 AmountView(
                     label=part.label,
                     amount=None if part.amount is None else float(part.amount),
-                    needs=part.needs,
+                    needs=part.needs or None,
+                    why_unknown=part.why_unknown,
                     is_estimate=part.is_estimate,
                 )
                 for part in monthly.parts
@@ -148,6 +152,7 @@ class CostsView(BaseModel):
                 for cost in (financing.costs if financing else [])
             ],
             mortgage=float(financing.mortgage) if financing else None,
+            mortgage_share=float(financing.mortgage_share) if financing else None,
             bank_loan=float(financing.bank_loan) if financing else None,
         )
 
@@ -269,9 +274,7 @@ class AddressView(BaseModel):
             state="found" if found else "not_found" if lookup else "not_looked_up",
             looked_up=lookup.looked_up if lookup else None,
             municipality=MUNICIPALITIES.get(found.municipality, found.municipality) if found else None,
-            is_whole_building=home.home_type is HomeType.APARTMENT
-            and found is not None
-            and found.is_house_number,
+            is_whole_building=home.home_type.is_shared and found is not None and found.is_house_number,
             register_name=AddressRegister.name,
             credit=AddressRegister.credit,
             position=home.position,
@@ -391,20 +394,21 @@ class NeighbourView(BaseModel):
     postcode: str
     city: str
     home_type: HomeType
-    living_area: PlainValue
+    area: PlainValue  # the living area, or the size of a plot
     price_per_m2: PlainValue
 
 
 def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
     """The homes behind each comparison, by field. The lowest price per m² comes first."""
-    price_per_m2 = FIELDS["price_per_m2"]
+    has_building = subject.home.home_type.has_building
+    price_per_m2 = FIELDS["price_per_m2" if has_building else "plot_price_per_m2"]
     return {
         key: [
             NeighbourView(
                 id=other.id,
                 **other.address.model_dump(),
                 home_type=other.home_type,
-                living_area=plain(other.fields.living_area),
+                area=plain(compared_area(other)),
                 price_per_m2=plain(price_per_m2.read(Subject(other, subject.today))),
             )
             for other in subject.market.compare(subject.home, field.compared_with).others

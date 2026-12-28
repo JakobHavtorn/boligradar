@@ -54,11 +54,18 @@ _HOME_TYPES = {
     "Rækkehus": HomeType.TERRACED_HOUSE,
     "Lejlighed": HomeType.APARTMENT,
     "Villalejlighed": HomeType.APARTMENT,
+    "Fritidsbolig": HomeType.HOLIDAY_HOME,
+    "Andelsbolig": HomeType.COOPERATIVE_HOME,
+    "Helårsgrund": HomeType.PLOT,
+    "Fritidsgrund": HomeType.PLOT,
 }
 _COOPERATIVE = "Andelsbolig"
+_ALL_YEAR_PLOT, _HOLIDAY_PLOT = "Helårsgrund", "Fritidsgrund"
 _PARKING = {"Garage": ParkingKind.GARAGE, "Carport": ParkingKind.CARPORT}
-_ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Ejerudgift)\s*:?\s*<")
+_ECONOMY_LABEL = re.compile(r">\s*(Kontantpris|Købspris|Ejerudgift|Ydelse)\s*:?\s*<")
 _AMOUNT = re.compile(r"\d\s*(kr|DKK)\b|\b(kr\.?|DKK)\s*\d", re.IGNORECASE)
+# The page of a cooperative home has other names for the price and for the monthly fee ("Ydelse").
+_PRICE_ROWS = {"Kontantpris", "Købspris", "Teknisk Pris"}
 # Homes can appear or disappear while we read the pages, so a few may be missing from the total.
 _TOLERATED_LOSS = 0.05
 
@@ -147,11 +154,12 @@ def _external_id(home: dict[str, Any], page: str) -> str:
 
 
 def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
-    # A combined type, such as "Villa / Fritidsbolig", counts as its first part. But a cooperative home is
-    # never one of our types, because its price and its costs mean something else.
+    # A combined type, such as "Villa / Fritidsbolig", counts as its first part. But a home that is also a
+    # cooperative home is one, because its price and its costs mean something else.
     kinds = [kind.strip() for kind in _need(home, "type", page).split("/")]
-    home_type = _HOME_TYPES.get(kinds[0])
-    if home_type is None or _COOPERATIVE in kinds:
+    kind = _COOPERATIVE if _COOPERATIVE in kinds else kinds[0]
+    home_type = _HOME_TYPES.get(kind)
+    if home_type is None:
         return None
     facts = {fact["name"]: html.unescape(fact["value"]) for fact in _need(home, "factsDesktop", page)}
     if "MonthlyPayment" in facts and "Price" not in facts:
@@ -183,7 +191,8 @@ def _listing_ref(home: dict[str, Any], page: str) -> ListingRef | None:
             plot_size=danish_number(facts.get("GroundAreaM2")),
             rooms=_whole(facts.get("Rooms")),
             energy_label=energy_label(facts.get("EnergyLabel")),
-            floor=floor_in(street) if home_type is HomeType.APARTMENT else None,
+            floor=floor_in(street) if home_type.is_shared else None,
+            is_for_all_year={_ALL_YEAR_PLOT: True, _HOLIDAY_PLOT: False}.get(kind),
         ),
     )
 
@@ -280,7 +289,9 @@ def _has_lift(tree: LexborHTMLParser) -> bool | None:
 def _read_economy(page: _ListingPage) -> ListingFields:
     economy = _economy(page.tree, page.text, _LISTING_PAGE)
     return ListingFields(
-        price=danish_number(economy.get("Kontantpris")), owner_cost=danish_number(economy.get("Ejerudgift"))
+        price=danish_number(economy.get("Kontantpris") or economy.get("Købspris")),
+        technical_price=danish_number(economy.get("Teknisk Pris")),
+        owner_cost=danish_number(economy.get("Ejerudgift") or economy.get("Ydelse")),
     )
 
 
@@ -323,7 +334,7 @@ _PARTS = (
             "covered_parking",
         ),
     ),
-    _Part('the table "Økonomi"', _read_economy, ("price", "owner_cost")),
+    _Part('the table "Økonomi"', _read_economy, ("price", "technical_price", "owner_cost")),
     _Part('"Residence"', _read_place, ("latitude", "longitude")),
     _Part('"RealEstateListing"', _read_posted, ("posted",)),
 )
@@ -354,7 +365,7 @@ def _economy(tree: LexborHTMLParser, text: str, page: str) -> dict[str, str]:
         if _ECONOMY_LABEL.search(text) or _shows_amounts(tree):
             raise
         return {}
-    if "Ejerudgift" not in economy and economy.keys() - {"Kontantpris"}:
+    if not economy.keys() & {"Ejerudgift", "Ydelse"} and economy.keys() - _PRICE_ROWS:
         # A row that we do not know can be the owner cost under a new name.
         raise PageChanged(page, 'the row "Ejerudgift"')
     return economy

@@ -94,7 +94,10 @@ def test_an_apartment_says_what_does_not_apply_and_what_its_costs_leave_open(cli
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     facts = {field["key"] for field in client.get("/api/catalogue").json()["fields"] if field["only_in_text"]}
     assert [key for key in home["not_applicable"] if key not in facts] == [
+        "technical_price",
+        "plot_price_per_m2",
         "plot_size",
+        "is_for_all_year",
         "floors",
         "basement_area",
         "weekly_travel",

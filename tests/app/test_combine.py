@@ -205,6 +205,47 @@ def test_one_case_number_in_two_indexes_is_one_home(world):
     }
 
 
+PLOT = {"home_type": HomeType.PLOT, "area": None}
+
+
+def test_a_plot_is_known_by_its_house_number_only(world):
+    streets = ["Prøvevej 1", "Prøvevej", "Prøvevej, Grund 4"]
+    world.a.homes = [entry("a", number, street, **PLOT) for number, street in enumerate(streets)]
+    world.b.homes = [entry("b", number, street, **PLOT) for number, street in enumerate(streets)]
+    world.round()
+    both, *others = world.homes.all()
+    assert sources_of(both) == ["a", "b"]
+    assert [sources_of(one) for one in others] == [["a"], ["a"], ["b"], ["b"]]
+    assert all(one.possible_duplicates for one in others)
+
+
+def test_the_case_number_joins_plots_on_one_road(world):
+    world.a.homes = [
+        entry("a", 1, "Prøvevej", case_number="123lok", **PLOT),
+        entry("a", 2, "Prøvevej", case_number="456lok", **PLOT),
+    ]
+    world.b.homes = [entry("b", 1, "Prøvevej", case_number="456lok", **PLOT)]
+    world.round()
+    assert [sources_of(one) for one in world.homes.all()] == [["a"], ["a", "b"]]
+
+
+def test_a_plot_is_never_the_house_at_the_same_address(world):
+    world.a.homes = [entry("a", 1, "Prøvevej 1", case_number="123lok")]
+    world.b.homes = [entry("b", 1, "Prøvevej 1", case_number="123lok", **PLOT)]
+    world.round()
+    assert [home.possible_duplicates for home in world.homes.all()] == [(2,), (1,)]
+
+
+def test_a_cooperative_home_without_a_floor_is_one_dwelling_when_the_register_says_so(world):
+    share = {"home_type": HomeType.COOPERATIVE_HOME}
+    world.a.homes = [entry("a", 1, "Prøvevej 1, st.", **share)]
+    world.b.homes = [entry("b", 1, "Prøvevej 1, st.", **share)]
+    world.round()
+    assert len(world.homes.all()) == 2
+    world.register(**{"Prøvevej_1,_st.": "dwelling"})
+    assert len(world.homes.all()) == 1
+
+
 def test_only_the_types_that_a_run_asked_for_can_be_new_or_gone(world):
     world.a.homes = [entry("a", 1), apartment("a", 2, "Prøvevej 2, st.")]
     world.round(world.a, home_types=[HomeType.HOUSE])

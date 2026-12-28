@@ -20,7 +20,7 @@ class Nybolig(NykreditChain):
     site_name = "nybolig"
     form = PageForm(
         home=home_table(rows=".case-facts__box-inner-wrap", cells="span"),
-        economy=economy_table(cells="span"),
+        economy=economy_table(cells="span, strong"),
         energy_label=lambda value: energy_label(value.text(strip=True)),
         place=".map-thumb-wrap",
         latitude="data-lat",

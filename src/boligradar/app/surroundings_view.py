@@ -51,6 +51,9 @@ class SurroundingsView(BaseModel):
     """A part is None when it has not been checked. That never means "no risk"."""
 
     can_check: bool  # whether we know the place, because the address register found the home
+    # Whether the register can say something about this home alone. The page leaves out the other parts.
+    has_building: bool
+    has_own_property: bool
     property: PartView[Property] | None
     buildings: PartView[Buildings] | None
     plans: PartView[Plans] | None
@@ -79,6 +82,8 @@ class SurroundingsView(BaseModel):
             )
         return cls(
             can_check=home.site is not None,
+            has_building=home.home_type.has_building,
+            has_own_property=home.home_type.has_own_property,
             property=_part(about.property, CadastreRegister.credit),
             buildings=_part(about.buildings, BuildingRegister.credit),
             plans=_part(about.plans, PlanRegister.credit),

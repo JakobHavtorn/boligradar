@@ -34,6 +34,42 @@ def test_a_home_is_compared_with_the_median_of_the_others():
     assert compare(home(1, 23_000), *others).percent == Decimal(15)
 
 
+def share(number, technical_price):
+    return subject(
+        number,
+        home_type=HomeType.COOPERATIVE_HOME,
+        price=500_000,
+        technical_price=technical_price,
+        living_area=100,
+    )
+
+
+def test_a_cooperative_home_is_compared_by_its_technical_price():
+    others = [share(number, 2_000_000) for number in range(2, 7)]
+    found = compare(share(1, 3_000_000), *others, basis=Basis.POSTCODE)
+    assert (found.percent, found.median) == (50, 20_000)
+    assert compare(share(1, None), *others, basis=Basis.POSTCODE).gap is Gap.NO_PRICE
+
+
+def plot(number, per_m2, is_for_all_year):
+    return subject(
+        number,
+        home_type=HomeType.PLOT,
+        price=per_m2 * 800,
+        plot_size=800,
+        is_for_all_year=is_for_all_year,
+    )
+
+
+def test_a_plot_is_compared_by_its_size_with_plots_for_the_same_use():
+    others = [plot(number, 1_000, True) for number in range(2, 7)]
+    others += [plot(number, 100, False) for number in range(7, 20)]
+    others += [plot(number, 100, None) for number in range(20, 30)]
+    found = compare(plot(1, 1_500, True), *others, basis=Basis.POSTCODE)
+    assert (found.percent, ids(found)) == (50, [2, 3, 4, 5, 6])
+    assert compare(plot(1, 1_500, None), *others, basis=Basis.POSTCODE).gap is Gap.NO_PRICE
+
+
 def test_similar_homes_have_the_same_type_about_the_same_area_and_are_near():
     others = [
         home(2, area=75),

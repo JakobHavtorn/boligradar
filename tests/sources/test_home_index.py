@@ -119,6 +119,26 @@ def test_the_village_is_left_out_of_the_address_and_the_floor_is_not(written, st
     assert home.address.street == street
 
 
+@pytest.mark.parametrize(
+    ("kind", "home_type", "is_for_all_year"),
+    [
+        ("AllotmentHut", HomeType.HOLIDAY_HOME, None),
+        ("HousingCooperative", HomeType.COOPERATIVE_HOME, None),
+        ("AllYearRoundPlot", HomeType.PLOT, True),
+        ("AllotmentPlot", HomeType.PLOT, False),
+    ],
+)
+def test_each_name_of_a_type(kind, home_type, is_for_all_year):
+    is_plot = home_type is HomeType.PLOT
+    [home] = parse_results(result_page(result(type=kind, isPlot=is_plot))).homes
+    assert (home.home_type, home.fields.is_for_all_year) == (home_type, is_for_all_year)
+
+
+def test_the_address_of_a_plot_keeps_the_words_that_tell_it_from_others():
+    [home] = parse_results(result_page(result(street="Prøvevej, Grund 4", type="AllYearRoundPlot"))).homes
+    assert home.address.street == "Prøvevej, Grund 4"
+
+
 def test_a_price_of_zero_is_unknown():
     [home] = parse_results(result_page(result(offer__price=money(0), stats__plotArea=0))).homes
     assert (home.fields.price, home.fields.plot_size) == (None, None)
@@ -127,7 +147,6 @@ def test_a_price_of_zero_is_unknown():
 @pytest.mark.parametrize(
     "parts",
     [
-        {"type": "HousingCooperative"},
         {"type": "Vacation"},
         {"isRentalCase": True},
         {"isPlot": True},

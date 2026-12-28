@@ -27,6 +27,11 @@ def test_the_taxes_are_of_80_percent_of_the_valuation():
     assert estimate.monthly == Decimal(41_240) / 12
 
 
+def test_a_plot_costs_its_land_tax_only():
+    estimate = estimate_owner_cost(home(home_type=HomeType.PLOT), COSTS)
+    assert [line.yearly for line in estimate.lines] == [11_840]
+
+
 def test_a_value_above_the_limit_has_the_higher_rate_for_the_part_above():
     """80% of 15 million is 12 million, which is 2,993,000 above the limit of 9,007,000 kr."""
     [value_tax, *_] = estimate_owner_cost(home(15_000_000), COSTS).lines
@@ -35,7 +40,12 @@ def test_a_value_above_the_limit_has_the_higher_rate_for_the_part_above():
 
 @pytest.mark.parametrize(
     "changes",
-    [{"home_type": HomeType.APARTMENT}, {"is_from_old_system": True}, {"has_own_land": False}],
+    [
+        {"home_type": HomeType.APARTMENT},
+        {"home_type": HomeType.COOPERATIVE_HOME},
+        {"is_from_old_system": True},
+        {"has_own_land": False},
+    ],
 )
 def test_no_estimate_when_a_part_of_the_cost_is_unknown(changes):
     assert estimate_owner_cost(home(**changes), COSTS).monthly is None

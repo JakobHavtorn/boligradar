@@ -48,5 +48,5 @@ Measured on 28 December 2026, with about 30 requests in all:
 | Do the indexes mark the types? | Yes, both. danbolig also has combined types, such as "Villa / Fritidsbolig" |
 | Do the pages state the fee of a cooperative home? | Yes, in the same field as the owner cost of a house |
 | Do they state the technical price? | Yes: danbolig, home, Nybolig, EDC and LokalBolig. danbolig, Nybolig and EDC have other labels for the price and the fee than on the page of a house |
-| What do the other agents sell of these types? | Not seen yet. Ticket 01 finds out |
+| What do the other agents sell of these types? | Gravelstone sells cooperative homes, and Lilienhoff, &Living and Nonbo & Eland sell holiday homes. We have not seen the types at Estate, Byens Bolig and RealMæglerne |
 | Do indexes write a missing value as 0? | home does, for the area and the rooms of a plot, and for the technical price of other types |

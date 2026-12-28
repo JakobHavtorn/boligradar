@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any, NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser
@@ -24,6 +25,7 @@ from boligradar.sources.values import (
     energy_label,
     floor_in,
     is_same_address,
+    json_number,
     plain_text,
     stated_number,
     stated_whole,
@@ -106,6 +108,9 @@ _OPTIONAL_ROWS = frozenset(
         "laundryRoom",
         "parentPurchaseSuitable",
         "petsAllowed",
+        "cooperativeTechnicalPrice",
+        "sharePayment",
+        "priceWithLandTaxText",
     }
 )
 _KNOWN_ROWS = _OPTIONAL_ROWS | {
@@ -193,6 +198,11 @@ def _case_number(view: Any) -> str | None:
     return view.get("caseNumber") if isinstance(view, dict) else None
 
 
+def _price(page: _Page) -> Decimal | None:
+    """The page of a plot or a cooperative home has no row "price"."""
+    return stated_number(page.row("price")) or json_number(page.value("price.value"))
+
+
 def _rooms(page: _Page) -> int | None:
     """All rooms, from "6/4": 6 rooms, and 4 of them are bedrooms or the like."""
     return stated_whole((page.row("rooms") or "").partition("/")[0])
@@ -226,7 +236,8 @@ def _text(page: _Page) -> str | None:
 # How to read each listing field, the text and the photos. The page has no row for bathrooms or toilets, and
 # we have not seen one for a garage or carport. The text and the photos can name one, but that is not a fact.
 _FACTS: dict[str, Callable[[_Page], object]] = {
-    "price": lambda page: stated_number(page.row("price")),
+    "price": _price,
+    "technical_price": lambda page: stated_number(page.row("cooperativeTechnicalPrice")),
     "owner_cost": lambda page: stated_number(page.row("ownerExpensesTotalMonthly")),
     "living_area": lambda page: stated_number(page.row("livingArea")),
     "plot_size": lambda page: stated_number(page.row("areaLand")),

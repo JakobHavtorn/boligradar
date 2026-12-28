@@ -68,7 +68,7 @@ def test_only_types_that_we_know_are_kept_but_all_are_counted():
     page = parse_search(
         results(
             entry(1),
-            entry(2, type="Sommerhus"),
+            entry(2, type="Landbrug"),
             entry(3, type="Rækkehus"),
             entry(4, type="Villa / Fritidsbolig"),
         )
@@ -93,8 +93,27 @@ def test_an_apartment_has_the_floor_of_its_address(kind, street, floor):
 
 @pytest.mark.parametrize("kind", ["Andelsbolig", "Andelsbolig / Lejlighed", "Lejlighed / Andelsbolig"])
 def test_a_cooperative_home_is_never_an_apartment(kind):
-    page = parse_search(results(entry(1, type=kind)))
-    assert (page.homes, page.shown) == ([], 1)
+    [home] = parse_search(results(entry(1, type=kind))).homes
+    assert home.home_type is HomeType.COOPERATIVE_HOME
+
+
+@pytest.mark.parametrize(
+    ("kind", "home_type", "is_for_all_year"),
+    [
+        ("Fritidsbolig", HomeType.HOLIDAY_HOME, None),
+        ("Helårsgrund", HomeType.PLOT, True),
+        ("Fritidsgrund", HomeType.PLOT, False),
+    ],
+)
+def test_holiday_homes_and_plots_are_types_of_their_own(kind, home_type, is_for_all_year):
+    [home] = parse_search(results(entry(1, type=kind))).homes
+    assert (home.home_type, home.fields.is_for_all_year) == (home_type, is_for_all_year)
+
+
+def test_the_page_of_a_cooperative_home_has_other_names_for_its_costs():
+    rows = {"Købspris": "895.000 kr.", "Teknisk Pris": "1.295.000 kr.", "Ydelse": "4.100 kr. mdr."}
+    fields = read(listing_page(economy=rows)).fields
+    assert (fields.price, fields.technical_price, fields.owner_cost) == (895_000, 1_295_000, 4_100)
 
 
 def test_a_home_for_rent_is_left_out():
@@ -173,7 +192,7 @@ def test_an_economy_under_other_names_is_a_changed_part(economy):
     page = listing_page(economy=None).replace("<table>", f"<section>{economy}<table>", 1)
     page = page.replace("</html>", "</section></html>")
     details = read(page)
-    assert details.unreadable == {"price", "owner_cost"}
+    assert details.unreadable == {"price", "technical_price", "owner_cost"}
     assert details.fields.build_year == 1937
 
 
@@ -207,8 +226,8 @@ def test_a_part_that_the_page_leaves_out_is_not_a_problem():
 
 def test_each_fact_of_a_part_is_a_listing_field():
     details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
-    # The page never states the fee to an association or who owns the plot, so nothing changed there.
-    never = {"association_fee", "is_plot_shared"}
+    # The page never states the fee to an association, who owns the plot or what it is for.
+    never = {"association_fee", "is_plot_shared", "is_for_all_year"}
     assert details.unreadable == {*ListingFields.model_fields, "text"} - never
 
 

@@ -53,6 +53,7 @@ def case(**parts):
         },
         "monthlyOwnerCosts": 2841,
         "cashPrice": 2_195_000,
+        "technicalPrice": None,
         "pictures": [
             _picture("one", 1, "Køkken"),
             _picture("one-upright", 1, "Køkken"),

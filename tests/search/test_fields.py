@@ -25,14 +25,24 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
     assert FIELDS["carport_area"].read(home) == carports
 
 
+# The fields of a cooperative home or a plot only.
+_OTHER_TYPES = {"technical_price", "plot_price_per_m2", "is_for_all_year"}
+
+
 @pytest.mark.parametrize(
     ("home", "fields"),
     [
-        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors", "basement_area"}),
-        ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"}),
+        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors", "basement_area"} | _OTHER_TYPES),
+        ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"} | _OTHER_TYPES),
+        ({"home_type": HomeType.HOLIDAY_HOME}, {"floor", "has_lift", "association_fee"} | _OTHER_TYPES),
+        (
+            {"home_type": HomeType.COOPERATIVE_HOME},
+            {"plot_size", "floors", "basement_area", "association_fee"}
+            | (_OTHER_TYPES - {"technical_price"}),
+        ),
         (
             {"home_type": HomeType.TERRACED_HOUSE, "is_plot_shared": True},
-            {"plot_size", "floor", "has_lift", "association_fee"},
+            {"plot_size", "floor", "has_lift", "association_fee"} | _OTHER_TYPES,
         ),
     ],
 )
@@ -41,6 +51,17 @@ def test_a_field_that_does_not_apply_is_neither_known_nor_unknown(home, fields):
     one = replace(subject(**home, plot_size=900, floors=5), has_trips=True)
     stated = {key: field for key, field in FIELDS.items() if key not in FACTS or field.stated}
     assert {key for key, field in stated.items() if field.read(one) is NOT_APPLICABLE} == fields
+
+
+def test_a_plot_has_no_fact_of_a_building():
+    plot = subject(home_type=HomeType.PLOT, plot_size=900, living_area=100, build_year=1950, rooms=4)
+    known = {key for key, field in FIELDS.items() if field.stated and field.read(plot) is not NOT_APPLICABLE}
+    assert known == {
+        "price",
+        "owner_cost",
+        "plot_size",
+        "is_for_all_year",
+    }
 
 
 def test_a_lift_is_yes_or_no_or_unknown():

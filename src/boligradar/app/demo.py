@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import random
+import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
@@ -13,6 +14,7 @@ import shapely
 from PIL import Image, ImageDraw
 
 from boligradar.app.download import Download
+from boligradar.app.look_up import WITH_BUILDING, WITH_OWN_PROPERTY, WITH_PRICE_INDEX
 from boligradar.app.road_store import OpenNetwork
 from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
@@ -79,6 +81,7 @@ _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
 _ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
 _APARTMENTS = 200_000  # the numbers of the apartments start here
+_OTHER_TYPES = 300_000  # the numbers of the holiday homes, the cooperative homes and the plots start here
 _SQUARE = "Opdigtet Plads"  # where the apartments are
 _FLOORS = ["st.", "1.", "2.", "3.", "4."]
 _DOORS = ["tv.", "mf.", "th."]
@@ -93,7 +96,8 @@ class InventedSource:
     reader_version = 1
 
     def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
-        numbers = [*range(1, count + 1), *_apartment_numbers(count)]
+        others = range(_OTHER_TYPES, _OTHER_TYPES + count // 2)
+        numbers = [*range(1, count + 1), *_apartment_numbers(count), *others]
         self._homes = dict(_invent(number, seed, today or date.today()) for number in numbers)
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
@@ -166,7 +170,8 @@ class InventedRegister:
     @staticmethod
     def _find(address: Address) -> Answer[RegisteredAddress]:
         chance = random.Random(f"{address.street}/{address.postcode}")
-        if address.postcode not in _CENTRES or chance.random() < 0.08:
+        is_on_road_only = not re.search(r"\d", address.street.partition(",")[0])
+        if address.postcode not in _CENTRES or is_on_road_only or chance.random() < 0.08:
             return NotFound()
         register_id = str(UUID(int=chance.getrandbits(128)))
         building = address.street.partition(",")[0]
@@ -201,15 +206,15 @@ class InventedPlaces[T: Frozen]:
 def invented_site_checks() -> list[SiteCheck]:
     good_for = timedelta(days=7)
     return [
-        SiteCheck("property", InventedPlaces(_property), good_for),
-        SiteCheck("buildings", InventedPlaces(_buildings), good_for),
+        SiteCheck("property", InventedPlaces(_property), good_for, WITH_OWN_PROPERTY),
+        SiteCheck("buildings", InventedPlaces(_buildings), good_for, WITH_BUILDING),
         SiteCheck("plans", InventedPlaces(_plans), good_for),
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
         SiteCheck("soil", InventedPlaces(_soil), good_for),
         SiteCheck("noise", InventedPlaces(_noise), good_for),
-        SiteCheck("valuation", InventedPlaces(_valuation), good_for),
-        SiteCheck("price_index", InventedPlaces(_price_index), good_for),
+        SiteCheck("valuation", InventedPlaces(_valuation), good_for, WITH_OWN_PROPERTY),
+        SiteCheck("price_index", InventedPlaces(_price_index), good_for, WITH_PRICE_INDEX),
     ]
 
 
@@ -343,7 +348,7 @@ def _price_index(_: random.Random) -> PriceIndex:
     """Prices that rise by one each quarter."""
     quarters = [f"{year}K{quarter}" for year in range(1992, 2027) for quarter in range(1, 5)][:-2]
     index = {quarter: Decimal(20 + number) for number, quarter in enumerate(quarters)}
-    return PriceIndex(houses=index, apartments=index)
+    return PriceIndex(houses=index, apartments=index, holiday_homes=index)
 
 
 def _water(chance: random.Random) -> Water:
@@ -464,6 +469,57 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
     return ref, details
 
 
+def _invent_other_type(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
+    """The three types take turns, and so do the towns. Every second plot has no house number."""
+    chance = random.Random(f"{seed}/{number}")
+    place, kind = divmod(number - _OTHER_TYPES, 3)
+    postcode = list(_TOWNS)[place % len(_TOWNS)]
+    street = f"{_STREETS[place % len(_STREETS)]} {500 + 3 * place + kind}"
+    area = Decimal(chance.randrange(50, 120))
+    price = _price(chance, postcode, int(area))
+    match home_type := (HomeType.HOLIDAY_HOME, HomeType.COOPERATIVE_HOME, HomeType.PLOT)[kind]:
+        case HomeType.HOLIDAY_HOME:
+            what = f"a holiday home of {area} m²"
+            fields = ListingFields(living_area=area, plot_size=Decimal(chance.randrange(600, 2_000)), rooms=3)
+        case HomeType.COOPERATIVE_HOME:
+            what = f"a cooperative home of {area} m²"
+            debt = area * chance.randrange(4_000, 12_000)
+            technical = None if place % 6 == 5 else price // 2 + debt
+            price, street = price // 2, f"{street}, {_FLOORS[place % 5]} {_DOORS[place % 3]}"
+            fields = ListingFields(
+                living_area=area, rooms=3, floor=place % 5, technical_price=technical, energy_label="C"
+            )
+        case _:
+            size = Decimal(chance.randrange(600, 1_600))
+            what, price = f"a plot of {size} m²", size * chance.randrange(300, 1_500)
+            fields = ListingFields(plot_size=size, is_for_all_year=place % 3 != 2)
+            if place % 2:
+                street = f"{street.rpartition(' ')[0]}, Grund {place}"
+    ref = ListingRef(
+        source=InventedSource.name,
+        external_id=str(number),
+        url=f"https://example.com/homes/{number}",
+        seller_listing=ListingId(source=InventedSource.name, external_id=str(number)),
+        agent=InventedSource.name,
+        address=Address(street=street, postcode=postcode, city=_TOWNS[postcode]),
+        home_type=home_type,
+        fields=fields.model_copy(update={"price": price}),
+    )
+    latitude, longitude = _CENTRES[postcode]
+    fee = (2_500, 5_500) if home_type is HomeType.COOPERATIVE_HOME else (500, 2_500)
+    details = ListingDetails(
+        text=f"{street} is {what}, and invented.",
+        fields=ListingFields(
+            owner_cost=Decimal(chance.randrange(*fee)),
+            build_year=1950 + place if home_type.has_building else None,
+            latitude=latitude + chance.uniform(-0.04, 0.04),
+            longitude=longitude + chance.uniform(-0.06, 0.06),
+            posted=today - timedelta(days=chance.randrange(1, 400)),
+        ),
+    )
+    return ref, details
+
+
 def _invented_facts(number: int, *, is_apartment: bool = False) -> str:
     """Danish sentences for the invented model to read. Each home states other things."""
     sentences = [
@@ -479,6 +535,8 @@ def _invented_facts(number: int, *, is_apartment: bool = False) -> str:
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
+    if number >= _OTHER_TYPES:
+        return _invent_other_type(number, seed, today)
     if number >= _APARTMENTS:
         return _invent_apartment(number, seed, today)
     chance = random.Random(f"{seed}/{number}")

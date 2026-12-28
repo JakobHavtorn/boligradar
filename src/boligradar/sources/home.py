@@ -64,13 +64,21 @@ _CATEGORIES = {
     HomeType.HOUSE: ("villa",),
     HomeType.TERRACED_HOUSE: ("raekkehus",),
     HomeType.APARTMENT: ("lejlighed", "villalejlighed"),
+    HomeType.HOLIDAY_HOME: ("fritidsbolig",),
+    HomeType.COOPERATIVE_HOME: ("andelsbolig",),
+    HomeType.PLOT: ("helaarsgrund", "fritidsgrund"),
 }
-# The names in the data of a result page. A cooperative home is "HousingCooperative", and not one of ours.
+_ALL_YEAR_PLOT, _HOLIDAY_PLOT = "AllYearRoundPlot", "AllotmentPlot"
+# The names in the data of a result page.
 _HOME_TYPES = {
     "Villa": HomeType.HOUSE,
     "TerracedHouse": HomeType.TERRACED_HOUSE,
     "Condo": HomeType.APARTMENT,
     "VillaApartment": HomeType.APARTMENT,
+    "AllotmentHut": HomeType.HOLIDAY_HOME,
+    "HousingCooperative": HomeType.COOPERATIVE_HOME,
+    _ALL_YEAR_PLOT: HomeType.PLOT,
+    _HOLIDAY_PLOT: HomeType.PLOT,
 }
 _CASE_LINK = re.compile(rf"{re.escape(SITE)}/salg/.*/sag-(?P<case>\d+)/?")
 # A date before this one is an empty value of the site's own system, which writes the year 1.
@@ -246,8 +254,8 @@ def _entry(item: Node) -> ListingRef | UnreadableEntry | None:
 
 def _listing_ref(item: Node) -> ListingRef | None:
     home_type = _HOME_TYPES.get(item.get("type"))
-    is_other = any(item.get(name) for name in ("isRentalCase", "isBusinessCase", "isPlot", "isComingSoon"))
-    if home_type is None or is_other:
+    is_other = any(item.get(name) for name in ("isRentalCase", "isBusinessCase", "isComingSoon"))
+    if home_type is None or is_other or (item.get("isPlot") and home_type.has_building):
         return None
     case = _entry_id(item)
     if case is None:
@@ -256,7 +264,7 @@ def _listing_ref(item: Node) -> ListingRef | None:
     url = item.get("url") if not is_own else f"{SITE}/{item.get('url').lstrip('/')}"
     if not url.startswith("https://"):
         raise ValueError("not a link")
-    address = _entry_address(item)
+    address = _entry_address(item, is_plot=home_type is HomeType.PLOT)
     return ListingRef(
         source=HomeAgent.name,
         external_id=case,
@@ -272,14 +280,17 @@ def _listing_ref(item: Node) -> ListingRef | None:
             plot_size=json_number(item.get("stats.plotArea")),
             latitude=_coordinate(item.get("address.latitude")),
             longitude=_coordinate(item.get("address.longitude")),
-            floor=floor_in(address.street) if home_type is HomeType.APARTMENT else None,
+            floor=floor_in(address.street) if home_type.is_shared else None,
+            is_for_all_year={_ALL_YEAR_PLOT: True, _HOLIDAY_PLOT: False}.get(item.get("type")),
         ),
     )
 
 
-def _entry_address(item: Node) -> Address:
+def _entry_address(item: Node, *, is_plot: bool) -> Address:
     postcode, city = item.get("address.postalCode"), item.get("address.city")
-    street = street_in(item.get("address.full"), postcode, city)
+    full = item.get("address.full")
+    # Only the words after the road can tell two plots apart, such as "Prøvevej, Grund 4".
+    street = full.rpartition(f", {postcode}")[0] or None if is_plot else street_in(full, postcode, city)
     if street is None or not re.fullmatch(r"\d{4}", postcode):
         raise PageChanged(_RESULT_PAGE, "the address")
     return Address(street=street, postcode=postcode, city=city)
@@ -402,6 +413,7 @@ def _photos(page: Node) -> tuple[Photo, ...]:
 _FACTS: dict[str, Callable[[Node], object]] = {
     "photos": _photos,
     "price": lambda page: json_number(page.get("offer.cashPrice.amount")),
+    "technical_price": lambda page: json_number(page.get("offer.technicalPrice.amount")),
     "owner_cost": lambda page: json_number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
     "living_area": lambda page: json_number(page.get("stats.floorArea")),
     "plot_size": lambda page: json_number(page.get("stats.plotArea")),
