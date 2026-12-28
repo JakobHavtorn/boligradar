@@ -127,7 +127,7 @@ class MeasureDesk:
             claims = len(read.attempts)
             rejected = sum(one.rejected is not None for one in read.attempts)
         else:
-            stored = self._photos.files.get(material.photos, lambda: None)
+            stored = self._photos.files.get(material.photos, lambda: None).photos
             if len(stored) < len(material.photos):
                 raise PhotosUnavailable("Some of the labelled photos are gone.")
             shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]

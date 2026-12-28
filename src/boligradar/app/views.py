@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from boligradar.app.history import Change, ChangeKind
 from boligradar.app.label_store import Medium
 from boligradar.app.travel_desk import Progress
+from boligradar.app.unknown import reasons_of
 from boligradar.costs.financing import LoanTerms
 from boligradar.extraction.accuracy import Accuracy
 from boligradar.model import HomeType, LoanType, Point, Status, plain_number
@@ -19,7 +20,7 @@ from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
 from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject
 from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
-from boligradar.search.market import Basis, Gap
+from boligradar.search.market import Basis
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.red_flags import red_flags
 from boligradar.search.score import Score
@@ -57,7 +58,6 @@ class FieldView(BaseModel):
     compared_with: Basis | None  # for a percentage above or below other homes
     note: str
     only_in_text: bool  # whether only a model that reads a text can give the value
-    register_part: str | None  # For a value that only a public register gives: which one, as in `checked`.
     accuracy: list[str]  # For a value from a model: how often it is right, or that nobody has measured it.
     is_uncertain: bool  # whether a limit can easily hide a home by mistake
 
@@ -81,7 +81,6 @@ class FieldView(BaseModel):
             compared_with=field.compared_with,
             note=field.note,
             only_in_text=field.is_fact and field.stated is None,
-            register_part=field.register,
             accuracy=[measured[one][field.key].in_words(_STATES[one]) for one in media],
             is_uncertain=not all(measured[one][field.key].is_good for one in media),
         )
@@ -142,7 +141,6 @@ class ComparisonView(BaseModel):
     """What a percentage beside other homes is based on."""
 
     others: int
-    gap: Gap | None  # why there is no value
 
 
 class RedFlagView(BaseModel):
@@ -160,7 +158,6 @@ class HomeView(BaseModel):
     status: Status
     # Whether we have read the listing's own page. Until then, an unknown value can still be on it.
     is_read: bool
-    unreadable: list[str]  # the unknown fields that stand in a part of that page that looks changed
     # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
     values: dict[str, PlainValue]
     estimated: list[str]  # the fields that a listing normally states, and that we estimated for this home
@@ -168,9 +165,8 @@ class HomeView(BaseModel):
     from_photo: list[str]  # those of them that it saw in a photo
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
-    reasons: dict[str, str]  # why a calculated value is unknown, when its field cannot tell
+    reasons: dict[str, str]  # why each unknown value is unknown
     red_flags: list[RedFlagView]
-    checked: list[str]  # the parts of `Surroundings` for which a register has answered
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -182,28 +178,18 @@ class HomeView(BaseModel):
             home_type=home.home_type,
             status=home.status,
             is_read=home.is_read,
-            unreadable=[
-                key
-                for key, field in fields.items()
-                if values[key] is None
-                and field.applies_to(subject)
-                and not home.unreadable.isdisjoint(field.facts)
-            ],
             values=values,
             estimated=[key for key, field in fields.items() if field.is_filled_by_estimate(subject)],
             from_model=(from_model := [key for key, field in fields.items() if field.is_from_model(subject)]),
             from_photo=[key for key in from_model if home.facts[key].photo],
             not_applicable=[key for key, field in fields.items() if not field.applies_to(subject)],
             comparisons={
-                key: ComparisonView(others=len(found.others), gap=found.gap)
+                key: ComparisonView(others=len(found.others))
                 for key, field in fields.items()
                 if field.compared_with and (found := subject.market.compare(home, field.compared_with))
             },
-            reasons=dict(subject.reasons),
+            reasons=reasons_of(subject, fields),
             red_flags=[RedFlagView(**flag._asdict()) for flag in red_flags(home)],
-            checked=[
-                part for part in type(home.surroundings).model_fields if getattr(home.surroundings, part)
-            ],
         )
 
 

@@ -47,13 +47,18 @@ def _fold(text: str) -> tuple[str, list[int]]:
 
 def find_quote(quote: str, source: str) -> str | None:
     """The passage of the source that the quote repeats, exactly as it is written there."""
+    return next((source[start:end] for start, end in find_places(quote, source)), None)
+
+
+def find_places(quote: str, source: str) -> list[tuple[int, int]]:
+    """Where in the source the quote stands: the start and the end of each passage."""
     needle = normalise(tidy(quote))
     if not needle:
-        return None
+        return []
     text, places = _fold(source)
     # Whole words only, so "2 biler" does not match inside "12 biler".
-    found = re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", text)
-    return source[places[found.start()] : places[found.end() - 1] + 1] if found else None
+    found = re.finditer(rf"(?<!\w){re.escape(needle)}(?!\w)", text)
+    return [(places[one.start()], places[one.end() - 1] + 1) for one in found]
 
 
 def closest_passages(quote: str, source: str, most: int = 3) -> list[Passage]:
@@ -80,7 +85,7 @@ def closest_passages(quote: str, source: str, most: int = 3) -> list[Passage]:
 
 
 _WORDS = {
-    1: "en|et|én|ét|one",
+    1: "én|ét|one",
     2: "to|two",
     3: "tre|three",
     4: "fire|four",
@@ -95,8 +100,15 @@ _WORDS = {
 }
 
 
-def holds_number(quote: str, number: int) -> bool:
-    """Whether the number stands in the quote, as digits or as a Danish or English word."""
+def holds_number(quote: str, number: int, thing: str = "") -> bool:
+    """Whether the number stands in the quote, as digits or as a Danish or English word.
+
+    "En" and "et" are articles too. So they count as 1 only before the `thing`, which is a pattern, with at
+    most one word between them.
+    """
     words = _WORDS.get(number)
-    pattern = rf"(?<![\d.,])0*{number}(?!\d|[.,]\d)" + (rf"|\b(?:{words})\b" if words else "")
+    # The 2 of "m²" is no number of its own.
+    pattern = rf"(?<![\w.,])0*{number}(?!\d|[.,]\d)" + (rf"|\b(?:{words})\b" if words else "")
+    if number == 1:
+        pattern += rf"|\be[nt] (?!af\b)(?:\w+ )?\w*(?:{thing})"
     return re.search(pattern, normalise(quote)) is not None

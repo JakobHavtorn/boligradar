@@ -103,7 +103,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                 {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
                 {columns.map((field) => (
                   <td key={field.key} className="number">
-                    <FieldValue field={field} home={row} fields={fields} />
+                    <FieldValue field={field} home={row} />
                   </td>
                 ))}
               </tr>
