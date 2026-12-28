@@ -98,6 +98,12 @@ survey = {purchase.survey}
 # The distance in metres within which a proposed local plan counts as nearby. After a change, the homes get
 # it as they are checked again, which takes up to a week.
 proposals_within = {surroundings.proposals_within}
+
+# Boligradar keeps copies of your data in the folder "backups", beside this file. See README.md.
+[backup]
+# A second folder for the same copies, such as one that iCloud keeps, or one on another disk. It must exist.
+# The copies have your searches, budgets, notes and documents in them. Empty means no second folder.
+second_folder = ""
 """
 
 
@@ -117,6 +123,16 @@ class SurroundingsSettings(BaseModel):
     proposals_within: Annotated[int, Field(ge=1, le=5_000)] = 500  # metres
 
 
+class BackupSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    second_folder: str = ""
+
+    @property
+    def second(self) -> Path | None:
+        return Path(self.second_folder).expanduser() if self.second_folder.strip() else None
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -126,6 +142,7 @@ class Settings(BaseModel):
     loan: LoanTerms = LoanTerms()
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
+    backup: BackupSettings = BackupSettings()
 
     def is_enabled(self, source: str) -> bool:
         chosen = self.sources.get(source)

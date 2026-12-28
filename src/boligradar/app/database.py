@@ -5,8 +5,11 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
+
+from boligradar.app.backup import COLLECTING_LOCK, Reason, back_up
 
 
 class DatabaseTooNew(Exception):
@@ -57,7 +60,7 @@ class Database:
     @contextmanager
     def collecting(self) -> Iterator[None]:
         """Holds the right to collect. The system gives it back when the program stops, however it stops."""
-        lock = sqlite3.connect(self._file.with_name("collecting.lock"), timeout=0, isolation_level=None)
+        lock = sqlite3.connect(self._file.with_name(COLLECTING_LOCK), timeout=0, isolation_level=None)
         try:
             try:
                 lock.execute("BEGIN EXCLUSIVE")
@@ -77,6 +80,8 @@ class Database:
         steps = migrations()
         if current > len(steps):
             raise DatabaseTooNew(f"{self._file} has version {current}, but this program knows {len(steps)}")
+        if 0 < current < len(steps):
+            back_up(self._file, Reason.MIGRATION, datetime.now(UTC))  # When this fails, nothing is migrated.
         for version, sql in steps[current:]:
             with self.connect() as db:
                 db.executescript(f"BEGIN; {sql}; PRAGMA user_version = {version}; COMMIT;")

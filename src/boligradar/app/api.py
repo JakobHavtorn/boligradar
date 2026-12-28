@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.assess import Assessor
+from boligradar.app.backup_keeper import BackupKeeper, backup_routes
 from boligradar.app.border_store import BorderStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
@@ -67,6 +68,7 @@ def create_api(
     postcodes: Postcodes,
     key: KeyCheck,
     page_folder: Path = PAGE_FOLDER,
+    backups: BackupKeeper | None = None,
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
     ratings = RatingStore(database, settings.people)
@@ -101,6 +103,8 @@ def create_api(
     api.include_router(drawing_routes(postcodes, homes, collector))
     api.include_router(key_routes(key, collector))
     api.include_router(map_routes(BorderStore(database), maps))
+    if backups:
+        api.include_router(backup_routes(backups))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

@@ -10,9 +10,12 @@ from pathlib import Path
 import uvicorn
 
 from boligradar.app.api import PAGE_FOLDER, create_api
+from boligradar.app.backup import RUNNING_LOCK, BackupError, held
+from boligradar.app.backup_command import list_backups, make_backup, restore
+from boligradar.app.backup_keeper import BackupKeeper
 from boligradar.app.collector import Activity, Collector, collect_round
 from boligradar.app.combine import combine_homes
-from boligradar.app.database import AlreadyCollecting, Database
+from boligradar.app.database import AlreadyCollecting, Database, DatabaseTooNew
 from boligradar.app.demo import (
     DEMO_AREAS,
     InventedAgent,
@@ -75,6 +78,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     background = commands.add_parser("map", help="the background map on this computer")
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
+    commands.add_parser("backup", help="make a backup of your data now")
+    back = commands.add_parser("restore", help="go back to a backup")
+    back.add_argument("number", type=int, nargs="?", help="of the backup in the list. Without it, you choose")
+    back.add_argument(
+        "--from", type=Path, dest="place", help="another folder with backups, such as the second"
+    )
     demo = commands.add_parser("demo", help="fill the database with invented homes, for development")
     demo.add_argument("--count", type=int, default=60)
     return parser
@@ -161,10 +170,26 @@ def _invented(count: int) -> Sources:
 def main(arguments: list[str] | None = None) -> int:
     parser = _parser()
     options = parser.parse_args(arguments)
+    try:
+        return _run(parser, options)
+    except (BackupError, DatabaseTooNew) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     folder = data_folder(options.data)
     settings = load_settings(folder)
-    if options.command == "map":
-        return _download_map(folder / MAP_FILE)
+    # These three come before `Database`, because it migrates the file.
+    match options.command:
+        case "map":
+            return _download_map(folder / MAP_FILE)
+        case "backup":
+            return make_backup(folder / DATABASE_FILE, settings.backup.second)
+        case "restore" if options.number is None and not sys.stdin.isatty():
+            return list_backups(folder / DATABASE_FILE, options.place)
+        case "restore":
+            return restore(folder / DATABASE_FILE, options.place, options.number)
     database = Database(folder / DATABASE_FILE)
     service = Bifrost(lambda: read_address_key(folder))
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings))
@@ -184,6 +209,7 @@ def main(arguments: list[str] | None = None) -> int:
                 registers=invented_registers if options.demo else registers,
             )
             maps = MapStore(folder / MAP_FILE, invented_map_provider() if options.demo else None)
+            backups = BackupKeeper(folder / DATABASE_FILE, None if options.demo else settings.backup.second)
             api = create_api(
                 database,
                 settings,
@@ -191,8 +217,14 @@ def main(arguments: list[str] | None = None) -> int:
                 maps,
                 InventedPostcodes() if options.demo else PostcodeRegister(service),
                 InventedKey() if options.demo else service,
+                backups=backups,
             )
-            uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
+            with held(
+                folder / RUNNING_LOCK, "A backup is being put back. Wait until it is done.", shared=True
+            ):
+                if not options.demo:
+                    backups.start()
+                uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
             return _collect(_invented(options.count), DEMO_AREAS, HomeType, database, invented_registers)
         case "collect":
