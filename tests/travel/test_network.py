@@ -22,7 +22,7 @@ def test_a_file_that_is_no_map_leaves_the_earlier_network(tmp_path, roads_file):
 
 def test_a_register_without_an_answer_leaves_the_earlier_network(tmp_path, roads_file):
     build_network(tmp_path, lambda file: file.write_bytes(roads_file), get_daycares=lambda: [(9.5, 56.0)])
-    downloaded = []
+    downloaded: list[object] = []
 
     def no_answer():
         raise NetworkError("The register did not answer.")

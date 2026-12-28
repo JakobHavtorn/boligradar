@@ -12,7 +12,7 @@ import httpx2
 
 from boligradar.app.download import Download
 from boligradar.model import Point
-from boligradar.registers.base import Found, NotFound, Unavailable
+from boligradar.registers.base import Found, Unavailable
 from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.daycares import daycare_buildings
 from boligradar.travel.answers import Answers
@@ -28,15 +28,12 @@ def daycares_of(service: Datafordeler) -> GetDaycares:
     def get() -> list[Point] | None:
         if not service.has_key:
             return None
-        match daycare_buildings(service):
-            case Found(points):
-                return points
-            case Unavailable(reason):
-                raise NetworkError(
-                    f"The roads were not downloaded, because we do not get the daycares. {reason}"
-                )
-            case NotFound():
-                return None
+        answer = daycare_buildings(service)
+        if isinstance(answer, Unavailable):
+            raise NetworkError(
+                f"The roads were not downloaded, because we do not get the daycares. {answer.reason}"
+            )
+        return answer.value if isinstance(answer, Found) else None
 
     return get
 
