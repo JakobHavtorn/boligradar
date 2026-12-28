@@ -104,9 +104,10 @@ flowchart LR
     t4 --> t16["16 Measure"]
     t6 & t9 & t13 & t14 & t15 & t16 --> t17["17 Acceptance"]
     t18["18 Get local plans"]
+    t19["19 Get condition reports"]
 ```
 
-18 is an investigation. It can start at any time, and acceptance does not wait for it.
+18 and 19 are investigations. They can start at any time, and acceptance does not wait for them.
 
 ## What the user must do
 
