@@ -1,4 +1,4 @@
-"""What the page about one home shows of its place: plans, protection and water."""
+"""What the page about one home shows of the public registers."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from boligradar.model import Checked, Heritage, Home, Plans, WaterThreat
+from boligradar.model import Checked, Heritage, Home, Plans, Property, WaterThreat
+from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
 from boligradar.registers.water import WaterRegister
@@ -35,6 +36,7 @@ class SurroundingsView(BaseModel):
     """A part is None when it has not been checked. That never means "no risk"."""
 
     can_check: bool  # whether we know the place, because the address register found the home
+    property: PartView[Property] | None
     plans: PartView[Plans] | None
     heritage: PartView[Heritage] | None
     water: PartView[WaterView] | None
@@ -58,6 +60,7 @@ class SurroundingsView(BaseModel):
             )
         return cls(
             can_check=home.site is not None,
+            property=_part(about.property, CadastreRegister.credit),
             plans=_part(about.plans, PlanRegister.credit),
             heritage=_part(about.heritage, HeritageRegister.credit),
             water=water,

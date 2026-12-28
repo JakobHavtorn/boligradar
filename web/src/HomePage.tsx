@@ -20,6 +20,7 @@ import { RedFlagList } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
+import { PropertySection } from "./PropertySection";
 import { SurroundingsSection } from "./SurroundingsSection";
 
 interface Props {
@@ -89,6 +90,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
               <NoteSection key={home.id} house={home} />
               <ListingSection search={search.id} house={home} />
               <PriceHistory house={home} />
+              <PropertySection house={home} />
               <SurroundingsSection house={home} />
               <AddressSection house={home} />
               <HomeMap house={home} />

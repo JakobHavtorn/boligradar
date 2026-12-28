@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
-
-import type { Checked, House, LocalPlan, Surroundings } from "./api";
+import type { House, LocalPlan, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
+import { RegisterPart } from "./RegisterPart";
 
 /** What the registers say about the place of a home: its plans, its protection, and water. */
 export function SurroundingsSection({ house: { surroundings } }: { house: House }) {
@@ -17,43 +16,16 @@ export function SurroundingsSection({ house: { surroundings } }: { house: House 
   return (
     <section aria-labelledby="surroundings">
       <h2 id="surroundings">Plans and risks</h2>
-      <Part title="Water" answer={water}>
+      <RegisterPart title="Water" answer={water}>
         {water?.found && <Water water={water.found} />}
-      </Part>
-      <Part title="Local plans" answer={plans}>
+      </RegisterPart>
+      <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
-      </Part>
-      <Part title="Protection" answer={heritage}>
+      </RegisterPart>
+      <RegisterPart title="Protection" answer={heritage}>
         <p>{describeHeritage(heritage?.found ?? null)}</p>
-      </Part>
+      </RegisterPart>
     </section>
-  );
-}
-
-/** One register, with its date and credit. Without an answer it says so, and nothing else. */
-function Part({
-  title,
-  answer,
-  children,
-}: {
-  title: string;
-  answer: Checked<unknown> | null;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <h3>{title}</h3>
-      {answer ? (
-        <>
-          {children}
-          <small>
-            Read {formatDate(answer.looked_up)}. {answer.credit}
-          </small>
-        </>
-      ) : (
-        <p>Not checked yet.</p>
-      )}
-    </>
   );
 }
 

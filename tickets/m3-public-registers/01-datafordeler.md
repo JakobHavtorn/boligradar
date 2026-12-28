@@ -4,7 +4,7 @@
 
 **Blocked by:** none. The real test needs a key, which the user creates
 
-**Status:** in-progress. The client and the key are done, together with 02
+**Status:** done, in two PRs. The first has the client and the key, together with 02. The second has the property
 
 [Datafordeler](https://datafordeler.dk) is where the state gives out its basic registers. We use GraphQL.
 
@@ -23,10 +23,17 @@ Checked with a key on 28 December 2026:
 - A question can hold 100 values and one kind of object. A list comes in pages.
 - A key lasts 2 years and can be renewed before it ends. An account with only an e-mail address is enough, as the [official guide](https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf) says.
 
-To find out first:
+How an address leads to a property number (BFE):
 
-- How does an address ID lead to a property number (BFE)? For an apartment, the building belongs to the parent property.
-- Which questions can hold many homes at once, and what are the limits?
+```text
+house number -> parcel -> property with land -> its number, and all its parcels
+dwelling     -> unit in BBR -> condominium -> its number
+                            -> building on the land of another -> its number
+```
+
+While a surveyor changes the land, a parcel and a property have a preliminary entry beside the valid one. Only the valid one counts.
+
+**The result, on a copy of a real database.** All 107 homes for sale that a search wants were found. Of those with a stated plot, 93 of 97 have the same plot in the register. The register fills 4 plots that no listing states.
 
 The key:
 
@@ -37,11 +44,11 @@ The key:
 The client:
 
 - [x] It handles the key, paging, and retries with growing pauses, and gives `Found`, `NotFound` or `Unavailable`
-- [ ] Answers are stored with their date. An answer is good for 30 days
-- [ ] Only homes that a search asks for or that the household follows are looked up
+- [x] Answers are stored with their date. An answer is good for 30 days
+- [x] Only homes that a search asks for or that the household follows are looked up
 - [x] Tests use saved answers about public buildings, such as a town hall. A separate test calls the real service, and runs only when a key is present
 
 The property:
 
-- [ ] Each home has its property number and its parcel, when the register has them
-- [ ] The page shows the registered plot size beside the one of the listing when they differ
+- [x] Each home has its property number and its parcel, when the register has them
+- [x] The page shows the registered plot size beside the one of the listing when they differ

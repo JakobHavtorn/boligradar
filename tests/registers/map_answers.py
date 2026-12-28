@@ -6,7 +6,14 @@ from boligradar.model import Site
 from boligradar.registers.map_service import MapService
 
 # An invented address, at the town hall of Aarhus.
-SITE = Site(street="Prøvevej 4, 1. th.", postcode="8000", municipality="751", point=(10.2030, 56.1525))
+SITE = Site(
+    street="Prøvevej 4, 1. th.",
+    postcode="8000",
+    municipality="751",
+    point=(10.2030, 56.1525),
+    register_id="dwelling",
+    is_house_number=False,
+)
 
 
 class MapAnswers:

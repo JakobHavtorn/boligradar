@@ -24,9 +24,11 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     LocalPlan,
+    Parcel,
     ParkingKind,
     Plans,
     Polygon,
+    Property,
     RegisteredAddress,
     Site,
     Water,
@@ -170,10 +172,22 @@ class InventedPlaces[T: Frozen]:
 def invented_site_checks() -> list[SiteCheck]:
     good_for = timedelta(days=7)
     return [
+        SiteCheck("property", InventedPlaces(_property), good_for),
         SiteCheck("plans", InventedPlaces(_plans), good_for),
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
     ]
+
+
+def _property(chance: random.Random) -> Property:
+    number = chance.randrange(1_000_000, 9_999_999)
+    parcel = Parcel(
+        number=f"{chance.randrange(1, 90)}{chance.choice('abcd')}",
+        district="Opdigtet By, Prøve",
+        area=Decimal(chance.randrange(250, 1400)),
+    )
+    has_own_land = chance.random() < 0.9
+    return Property(number=number, land_number=number, has_own_land=has_own_land, parcels=(parcel,))
 
 
 def _plans(chance: random.Random) -> Plans:

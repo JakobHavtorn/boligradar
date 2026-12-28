@@ -11,6 +11,8 @@ from boligradar.app.border_store import Borders, look_up_borders
 from boligradar.app.database import Database
 from boligradar.app.settings import Settings
 from boligradar.app.site_store import SiteCheck
+from boligradar.registers.cadastre import CadastreRegister
+from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
 from boligradar.registers.water import WaterRegister
@@ -18,6 +20,7 @@ from boligradar.registers.water import WaterRegister
 # A new proposal has a hearing of a few weeks, so it must not come late. The other maps change slowly.
 _PLANS_GOOD_FOR = timedelta(days=7)
 _MAPS_GOOD_FOR = timedelta(days=30)
+_FACTS_GOOD_FOR = timedelta(days=30)
 
 
 class Registers(NamedTuple):
@@ -26,8 +29,9 @@ class Registers(NamedTuple):
     sites: Sequence[SiteCheck] = ()  # what to ask about the place of each home
 
 
-def site_checks(settings: Settings) -> list[SiteCheck]:
+def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
     return [
+        SiteCheck("property", CadastreRegister(service), _FACTS_GOOD_FOR),
         SiteCheck("plans", PlanRegister(settings.surroundings.proposals_within), _PLANS_GOOD_FOR),
         SiteCheck("heritage", HeritageRegister(), _MAPS_GOOD_FOR),
         SiteCheck("water", WaterRegister(), _MAPS_GOOD_FOR),

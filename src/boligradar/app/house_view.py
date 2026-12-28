@@ -271,12 +271,15 @@ class StatedView(BaseModel):
     since: datetime  # when we first read this value
 
 
-# The fields for which the page also shows the values of other sources.
+# The fields for which the page also shows the values of other listings. It shows those of a register for all.
 _COMPARED = ("price", "living_area")
 
 
 def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:
-    """What the sources state, by field. The value that counts comes first, then others that differ."""
+    """What the listings and the registers state, by field.
+
+    The value that counts comes first, then others that differ.
+    """
     found = {}
     for key, field in FIELDS.items():
         read = field.stated
@@ -290,6 +293,12 @@ def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str
             since = stated_since(snapshots.get(listing.id, ()), read)
             if since and (is_shown or differs):
                 views.append(StatedView(source=listing.source, value=plain(stated), since=since))
+        for facts in home.registered:
+            registered = read(facts.fields)
+            if registered is not None and (not views or registered != value):
+                views.append(
+                    StatedView(source=facts.register_name, value=plain(registered), since=facts.looked_up)
+                )
         found[key] = views
     return found
 
@@ -342,8 +351,8 @@ class HouseView(HomeView):
     related: list[RelatedView]
     address: AddressView
     surroundings: SurroundingsView
-    # The value that counts, then other sources' values of price and living area that differ. Calculated
-    # fields are not in it.
+    # The value that counts, then values that differ: of other listings for price and living area, and of the
+    # registers for every field. Calculated fields are not in it.
     stated: dict[str, list[StatedView]]
     neighbours: dict[str, list[NeighbourView]]  # the homes behind each of `comparisons`
     prices: list[PriceView]

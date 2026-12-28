@@ -577,7 +577,14 @@ describe("a home", () => {
     const water = { hollow: null, threats: [], municipality_has_marks: true };
     const section = async (surroundings: object) => {
       fakeApi([search()], undefined, {
-        surroundings: { can_check: true, plans: null, heritage: null, water: null, ...surroundings },
+        surroundings: {
+          can_check: true,
+          property: null,
+          plans: null,
+          heritage: null,
+          water: null,
+          ...surroundings,
+        },
       });
       show("/searches/1/homes/1");
       const heading = await screen.findByRole("heading", { name: "Plans and risks" });
@@ -606,6 +613,7 @@ describe("a home", () => {
       red_flags: [{ key: "hollow", label: "Rain can collect", reason: "40 mm of rain fills it." }],
       surroundings: {
         can_check: true,
+        property: null,
         plans: {
           ...checked,
           found: {
@@ -628,6 +636,26 @@ describe("a home", () => {
     expect(within(screen.getByRole("list", { name: "Warnings" })).getByRole("listitem").textContent).toBe(
       "Rain can collect. 40 mm of rain fills it.",
     );
+  });
+
+  it("shows the land, and what a register says beside the listing", async () => {
+    const parcels = [{ number: "12a", district: "Prøveby", area: "640" }];
+    const found = { number: 7, land_number: 7, has_own_land: true, parcels };
+    const property = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit", found };
+    fakeApi([search()], undefined, {
+      surroundings: { can_check: true, property, plans: null, heritage: null, water: null },
+      stated: {
+        living_area: [
+          { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z" },
+          { source: "Matriklen", value: 140, since: "2026-12-28T12:00:00Z" },
+        ],
+      },
+    });
+    show("/searches/1/homes/1");
+    const section = within(await screen.findByRole("region", { name: "Building and land" }));
+    expect(section.getByText("Property number (BFE) 7.")).toBeTruthy();
+    expect(section.getByText("Land (matrikel): 12a Prøveby, 640 m².")).toBeTruthy();
+    expect(screen.getByText(/^Matriklen says 140 m², read 28 Dec 2026/)).toBeTruthy();
   });
 
   it("says that another agent has the details", async () => {

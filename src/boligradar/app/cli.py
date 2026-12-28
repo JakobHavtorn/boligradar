@@ -167,7 +167,7 @@ def main(arguments: list[str] | None = None) -> int:
         return _download_map(folder / MAP_FILE)
     database = Database(folder / DATABASE_FILE)
     service = Datafordeler(lambda: read_register_key(folder))
-    registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings))
+    registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:
         case "serve":
