@@ -86,11 +86,14 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
     await page.getByRole("heading", { level: 1 }).click();
     // The keys need the order of the homes, which loads after the home itself.
-    await expect(page.getByText(/^Number 2 of/)).toBeVisible();
+    // The registers can answer meanwhile, and then the home has another number than it had in the list.
+    const number = page.getByText(/^Number \d+ of/);
+    await expect(number).toBeVisible({ timeout: 15_000 });
+    const before = Number(/\d+/.exec(await number.innerText())?.[0]);
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByText(/^Number 3 of/)).toBeVisible();
+    await expect(number).toHaveText(new RegExp(`^Number ${before + 1} of`));
     await page.keyboard.press("Escape");
-    await expect(page.locator("tbody tr").nth(2)).toBeFocused();
+    await expect(page.locator("tbody tr").nth(before)).toBeFocused();
   });
 
   await test.step("a later run brings news until the user has seen it", async () => {

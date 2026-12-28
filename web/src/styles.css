@@ -1610,3 +1610,20 @@ kbd {
 .model form {
   margin-top: 14px;
 }
+
+/* A model read this. It looks different from a known value, as an estimate does. */
+.read {
+  border-bottom: 1px dotted var(--mute);
+}
+
+.facts q {
+  display: block;
+  color: var(--mute);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.text-changes {
+  margin: 6px 0;
+  padding-left: 18px;
+}

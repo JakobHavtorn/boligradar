@@ -18,6 +18,7 @@ import { OtherValues } from "./OtherValues";
 import { PriceHistory } from "./PriceHistory";
 import { Ratings } from "./Ratings";
 import { RedFlagList } from "./RedFlags";
+import { ReadingSection } from "./ReadingSection";
 import { SalesSection } from "./SalesSection";
 import { ScoreBar } from "./ScoreBar";
 import { ScoreDetails } from "./ScoreDetails";
@@ -89,6 +90,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
             <div>
               <CostSection home={home} fields={fields} />
               <ComparisonSection house={home} fields={fields} onOpen={onOpen} />
+              <ReadingSection house={home} />
               <NoteSection key={home.id} house={home} />
               <ListingSection search={search.id} house={home} />
               <PriceHistory house={home} />

@@ -365,7 +365,7 @@ When a search has several regions, trips use the same fixed places for all of th
 
 ## Facts extracted by the model
 
-`facts.py` holds the schema and the quote check, and `test_facts.py` the tests. Each fact has a value, evidence, a source and a confidence level.
+`extraction/catalogue.py` lists the facts, and `extraction/reading.py` asks for them and checks the answers. Each fact has a value, evidence, a source and a confidence level. The quote must also name what the fact is about: "4 værelser" does not prove 4 bedrooms.
 
 The schema describes homes in general, not what one search asks for. Facts that apply to some home types only, such as lift and floor for apartments, form groups for that type.
 
@@ -390,11 +390,10 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 ### Garage and carport
 
 - `covered_parking` is a list, because a home can have several garages and carports. A search counts the total area of each kind.
-- The listing's fields fill `CoveredParking` in `model.py` (kind and area). The model fills `CoveredParking` in `facts.py` (enclosure, cars, placement, EV charger). **Milestone 5 combines them:** one list, where each garage has its area from the fields and the rest from the model. It must decide how to match the two when a home has several.
+- The listing's fields fill `CoveredParking` in `model.py` (kind and area). The model fills `ReadParking` in `model.py` (closed or open, cars, placement, EV charger). **Milestone 5 combines them:** one list, where each garage has its area from the fields and the rest from the model. It must decide how to match the two when a home has several.
 - `enclosure`: closed (garage) or open (carport).
 - `placement`: integrated (inside the house), attached (shares a wall) or freestanding.
 - `has_covered_parking` is false only if a source says there is none. If no source mentions it, the value is null.
-- Change to make: the schema accepts `has_covered_parking` = false together with a non-empty `covered_parking` list. Reject that.
 
 ### Checking and retrying
 

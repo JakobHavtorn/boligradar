@@ -494,7 +494,45 @@ export interface RouteLine {
   points: [number, number][];
 }
 
+/** What a model read in a text, with the passage that proves it. */
+export interface Fact {
+  key: string;
+  label: string;
+  value: Value;
+  quote: string;
+  confidence: "high" | "medium" | "low";
+}
+
+/** One text about the home, as it is now, with what the model read in it. */
+export interface ReadText {
+  listing_id: number;
+  source: string;
+  text: string;
+  /** `null` when nobody has read it. */
+  read: string | null;
+  model: string | null;
+  /** Whether the text has changed since. */
+  is_old: boolean;
+  facts: Fact[];
+  parking: { is_garage: boolean; facts: Fact[] }[];
+  not_stated: string[];
+  /** What the model claimed without a proof. */
+  unverified: string[];
+  /** What the agent changed in the text, by sentence, with the newest first. */
+  changes: { since: string; removed: string[]; added: string[] }[];
+}
+
+export interface Reading {
+  state: "idle" | "waiting" | "reading";
+  problem: string | null;
+  has_new_text: boolean;
+  texts: ReadText[];
+  /** That the model suggests for the agent. */
+  questions: string[];
+}
+
 export interface House extends Home {
+  reading: Reading;
   /** Each garage and carport that the listing states. */
   covered_parking: { kind: "garage" | "carport"; area: number | null }[];
   news: Change[];
@@ -717,7 +755,8 @@ export const houseQuery = (search: number, home: number) =>
   queryOptions({
     queryKey: ["house", search, home],
     queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
-    refetchInterval: ({ state }) => (state.data?.is_calculating ? CALCULATES_EVERY : false),
+    refetchInterval: ({ state: { data } }) =>
+      data?.is_calculating || (data && data.reading.state !== "idle") ? CALCULATES_EVERY : false,
   });
 
 /** Uses another place for this home. Null lets Boligradar choose again. */
@@ -818,6 +857,16 @@ export function useNotes(home: number) {
     );
   };
   return { keep, store: store.mutate, error: store.error };
+}
+
+/** Starts to read a home with the model, or stops it. */
+export function useReading(home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (action: "start" | "stop") =>
+      send(`/api/homes/${home}/reading`, action === "start" ? "POST" : "DELETE"),
+    onSettled: () => client.invalidateQueries({ queryKey: ["house"] }),
+  });
 }
 
 /** Stores all earlier sales of a home. The page then reads the home again, because they change what it compares. */

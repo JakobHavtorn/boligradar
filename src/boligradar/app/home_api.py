@@ -17,6 +17,9 @@ from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
+from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.reading_store import ReadingStore
+from boligradar.app.reading_view import ReadingView
 from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.travel_desk import TravelDesk
@@ -49,6 +52,8 @@ def home_routes(
     news: NewsDesk,
     travel: TravelDesk,
     choices: ChoiceStore,
+    readings: ReadingStore,
+    reader: ReadingDesk,
     people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
@@ -69,6 +74,7 @@ def home_routes(
         explained = travel.explain(home, search.travel, choice)
         near = journeys.near
         [subject] = assessor.assess([home], search, search_id)
+        read = readings.of_listings(one.id for one in home.listings)
         return HouseView.build(
             search,
             subject,
@@ -83,6 +89,7 @@ def home_routes(
             if isinstance(near, str)
             else NearPlaceView.all_of(near, travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
+            ReadingView.of(home, read, reader.progress(home.id)),
             is_calculating=journeys.follows,
         )
 

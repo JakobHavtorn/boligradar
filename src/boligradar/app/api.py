@@ -31,6 +31,9 @@ from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
 from boligradar.app.place_api import place_routes
 from boligradar.app.rating_store import RatingStore
+from boligradar.app.reading_api import reading_routes
+from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.reading_store import ReadingStore
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
 from boligradar.app.run_store import RunStore
@@ -95,6 +98,9 @@ def create_api(
     choices = ChoiceStore(database)
     assessor = Assessor(settings, ratings, homes, searches, travel, choices)
     news = NewsDesk(database, homes, assessor)
+    model = ModelDesk(database, harness, settings.model)
+    readings = ReadingStore(database)
+    reader = ReadingDesk(homes, readings, model)
 
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
@@ -129,6 +135,8 @@ def create_api(
             news,
             travel,
             choices,
+            readings,
+            reader,
             settings.people,
         )
     )
@@ -140,8 +148,8 @@ def create_api(
     api.include_router(map_routes(BorderStore(database), maps))
     api.include_router(road_routes(roads))
     api.include_router(place_routes(services.addresses))
-    model = ModelDesk(database, harness, settings.model)
     api.include_router(model_routes(model, settings.model))
+    api.include_router(reading_routes(homes, reader))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:
