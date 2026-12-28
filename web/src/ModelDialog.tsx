@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { useModel, useModelSwitch, type ModelState } from "./model";
 
-const PROGRAMS: Record<string, string> = { "claude-code": "Claude Code" };
+const PROGRAMS: Record<string, string> = { "claude-code": "Claude Code", opencode: "opencode" };
 
 /** Says which account gets which data, and switches the model on and off. */
 export function ModelDialog({ onClose }: { onClose: () => void }) {

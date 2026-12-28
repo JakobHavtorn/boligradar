@@ -15,6 +15,7 @@ dependencies = [
     "dk-mortgage-calculator",
     "fastapi>=0.115",
     "httpx2>=2.18.2",
+    "jsonschema>=4.26",
     "mcp>=2.4",
     "osmium>=4",
     "pillow>=13.0.0",
@@ -66,8 +67,8 @@ module = "boligregner.*"
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-# The route planner and the libraries for shapes and PDF files have no type hints.
-module = ["valhalla.*", "shapely.*", "pypdfium2.*"]
+# The route planner and the libraries for shapes, PDF files and JSON schemas have no type hints.
+module = ["valhalla.*", "shapely.*", "pypdfium2.*", "jsonschema.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

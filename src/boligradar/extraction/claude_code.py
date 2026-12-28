@@ -29,7 +29,7 @@ from boligradar.extraction.harness import (
     ToolUse,
     ignore,
 )
-from boligradar.extraction.program import environment, lines_of
+from boligradar.extraction.program import entry_of, environment, lines_of
 
 _PROVIDERS = {"firstParty": "Anthropic", "bedrock": "Amazon Bedrock", "vertex": "Google Vertex AI"}
 _ANSWER = "StructuredOutput"  # the tool with which the model gives an answer that fits a schema
@@ -127,7 +127,7 @@ def _follow(lines: Iterator[str | None], report: Report) -> Json:
     draft, is_answer, until, said = "", False, None, ""
     calls: dict[str, str] = {}  # the tool of each call
     for line in lines:
-        entry = _parse(line)
+        entry = entry_of(line)
         if entry is None:
             said = (said + (line or ""))[-2_000:]
             report(StillWorking())
@@ -159,16 +159,6 @@ def _follow(lines: Iterator[str | None], report: Report) -> Json:
                 return entry
         report(StillWorking())
     raise _fault(said, until)
-
-
-def _parse(line: str | None) -> Json | None:
-    if not line or not line.startswith("{"):
-        return None
-    try:
-        entry = json.loads(line)
-    except ValueError:
-        return None
-    return entry if isinstance(entry, dict) else None
 
 
 def _tools_used(entry: Json) -> Iterator[tuple[str, str, dict[str, Any]]]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import queue
 import subprocess
@@ -11,7 +12,7 @@ import time
 from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 
-from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.extraction.harness import Fault, HarnessError, Json
 
 # What a program needs to run and to find its own sign-in. All else stays out: a key or an address in the
 # shell that starts Boligradar must never decide which account gets the data.
@@ -99,3 +100,14 @@ def lines_of(
         for thread in threads:
             thread.join(1)
         taken.close()
+
+
+def entry_of(line: str | None) -> Json | None:
+    """The JSON object in a line, if the line is one."""
+    if not line or not line.startswith("{"):
+        return None
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return None
+    return entry if isinstance(entry, dict) else None

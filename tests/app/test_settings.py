@@ -2,10 +2,14 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
+from boligradar.app.harness_list import harness_of
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     REGISTER_KEY_FILE,
     SETTINGS_FILE,
+    ModelSettings,
     data_folder,
     load_settings,
     read_register_key,
@@ -13,6 +17,7 @@ from boligradar.app.settings import (
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
+from boligradar.extraction.opencode import OpenCode
 from boligradar.sources.all_sources import INDEXES, READERS
 
 
@@ -81,3 +86,20 @@ def test_the_address_key_has_its_own_file(tmp_path):
     (tmp_path / REGISTER_KEY_FILE).write_text(" key \n")
     assert read_register_key(tmp_path) == "key"
     assert "key" not in (tmp_path / SETTINGS_FILE).read_text()
+
+
+@pytest.mark.parametrize(
+    ("reading", "assistant", "is_good"),
+    [
+        ("openai/small", "openai/large", True),
+        ("openai/small", "other/large", False),  # The user allows one account.
+        ("claude-haiku-5-5", "claude-opus-5-5", False),
+    ],
+)
+def test_opencode_needs_models_of_one_provider(reading, assistant, is_good):
+    named = {"harness": "opencode", "reading": reading, "assistant": assistant}
+    if is_good:
+        assert isinstance(harness_of(ModelSettings.model_validate(named)), OpenCode)
+    else:
+        with pytest.raises(ValueError, match="must name one provider"):
+            ModelSettings.model_validate(named)
