@@ -42,6 +42,7 @@ from boligradar.app.run_store import RunStore
 from boligradar.app.sale_api import sale_routes
 from boligradar.app.search_api import search_routes
 from boligradar.app.settings import Settings
+from boligradar.app.suggestion_api import suggestion_routes
 from boligradar.app.tool_server import command_for
 from boligradar.extraction.harness import Harness, ToolServer
 
@@ -160,6 +161,7 @@ def create_api(
     api.include_router(reading_routes(homes, reader))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, auto))
+    api.include_router(suggestion_routes(desk.questions, model))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
 
     @api.get("/api/{_:path}")

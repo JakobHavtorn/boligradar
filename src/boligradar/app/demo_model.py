@@ -141,6 +141,26 @@ async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], events: 
     return answers
 
 
+def suggest_for_invented_text(question: Question, _: Report) -> Json:
+    """Knows a few English words of a description."""
+    text = question.prompt.rpartition("The description:")[2]
+    answer: Json = {"limits": [], "wishes": [], "not_expressible": [], "left_to_the_user": []}
+    if area := re.search(r"at least (\d+) m²", text):
+        answer["limits"].append({"words": area[0], "field": "living_area", "op": ">=", "value": int(area[1])})
+    wish = {"weight": 3, "op": "=", "value": None, "ideal": None, "worst": None, "good": None}
+    if office := re.search(r"room for an office", text):
+        answer["wishes"].append(wish | {"words": office[0], "field": "home_office", "value": True})
+    if station := re.search(r"close to a station", text):
+        near = {"words": station[0], "field": "station_distance", "ideal": 0.5, "worst": 3}
+        answer["wishes"].append(wish | near)
+    if "charming" in text:
+        asked = {"name": "Old details", "question": "Does the home have old details, such as stucco?"}
+        answer["not_expressible"].append({"words": "charming"} | asked)
+    if region := re.search(r"near [A-Z]\w+", text):
+        answer["left_to_the_user"].append({"words": region[0], "about": "region"})
+    return answer
+
+
 type Answerer = Callable[[Question, Report], Json]
 
 
@@ -153,6 +173,7 @@ class InventedModel:
         self._answerers = {
             "HomeFacts": read_invented_text,
             "HomeAnswer": answer_invented_question,
+            "SearchSuggestions": suggest_for_invented_text,
         } | dict(answerers or {})
 
     def account(self) -> Account:

@@ -1682,3 +1682,25 @@ mark {
 [aria-labelledby="ask"] > .link {
   justify-self: start;
 }
+
+.describe {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.describe form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: start;
+}
+
+.describe textarea {
+  flex: 1 1 320px;
+}
+
+.suggestions {
+  display: grid;
+  gap: 6px;
+}

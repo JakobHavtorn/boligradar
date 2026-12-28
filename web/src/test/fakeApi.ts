@@ -3,6 +3,7 @@ import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
+import type { Suggestions } from "../editor/DescribeBox";
 import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, ModelState } from "../model";
 import type { RoadState } from "../roads";
@@ -274,6 +275,10 @@ export function fakeApi(
     until: null,
   };
   const own = { questions: [] as OwnQuestion[], similar: [] as string[] };
+  const described = {
+    answer: { suggestions: [], not_expressible: [], left_to_user: [], refused: 0 } as Suggestions,
+    asked: [] as object[],
+  };
   const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
@@ -339,6 +344,10 @@ export function fakeApi(
       const before = details.reading ?? house(row(1)).reading;
       details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
       return [method === "POST" ? 202 : 204];
+    }
+    if (path === "/api/suggestions") {
+      described.asked.push(body);
+      return [200, described.answer];
     }
     if (path.startsWith("/api/own-questions/similar")) return [200, { labels: own.similar }];
     if (path.startsWith("/api/own-questions")) {
@@ -447,6 +456,7 @@ export function fakeApi(
     chosen,
     asking,
     own,
+    described,
     corrections,
     autoReading,
     routes,

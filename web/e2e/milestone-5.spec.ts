@@ -101,3 +101,24 @@ test("the household asks its own question of every home", async ({ page, request
   await section.getByRole("button", { name: "Remove it" }).press("Enter");
   await expect(page.getByRole("region", { name: "Must have" })).not.toContainText("Dog room");
 });
+
+test("a description becomes limits and wishes", async ({ page, request }) => {
+  const created = await request.post("/api/searches", { data: { name: "Described" } });
+  const { id } = (await created.json()) as { id: number };
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/edit`);
+  const box = page.getByRole("region", { name: "Describe the home" });
+  await box
+    .getByRole("textbox")
+    .fill("A charming home near Aarhus of at least 120 m², with room for an office, close to a station");
+  await box.getByRole("button", { name: "Suggest limits and wishes" }).press("Enter");
+  await box.getByRole("checkbox", { name: /Living area at least 120 m²/ }).press("Space");
+  await box.getByRole("checkbox", { name: /Home office: yes/ }).press("Space");
+  await expect(box).toContainText("“near Aarhus”: use Regions");
+  await box.getByRole("button", { name: "Add 2 to the search" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Must have" })).toContainText("Living area");
+  await expect(page.getByRole("region", { name: "Nice to have" })).toContainText("Home office");
+  await expect(page.getByRole("group", { name: "Wish: Distance to station" })).toBeHidden();
+});
