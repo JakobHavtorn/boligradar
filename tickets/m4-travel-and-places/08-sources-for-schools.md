@@ -36,7 +36,7 @@ Read on 28 December 2026. Several official pages could not be read from here, an
 
 ## What the user does
 
-- [ ] Makes a free profile and key at [the statistics service](https://api.uddannelsesstatistik.dk). The key goes into the data folder, never into this repository
+- [ ] Makes a free profile and key at [the statistics service](https://api.uddannelsesstatistik.dk). The key goes into the data folder, never into this repository. Ticket `m3-13` makes a page for it
 - [ ] Looks in its online tool for the data sets of "Grundskole" and "Dagtilbud", and whether "Institution" is a choice in them
 - [ ] Reads the terms of the service: may a private program store the figures?
 
