@@ -32,6 +32,7 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 
 - Code collects, filters, calculates and ranks. The model reads text and photos.
 - The model never supplies price, area, build year, distance, travel time or cost. Those come from data or code.
+- An amount from a document shows only as a quote with its page. It never becomes part of a cost, unless the user confirms it.
 - "Not stated" is a valid answer. The tool never treats it as "no".
 - Every extracted fact carries evidence that code can check.
 - All searches share listings and facts. Criteria, places, trips, budget, weights and ratings belong to one search.
@@ -82,7 +83,6 @@ group_weights: {}            # home, costs, location, condition
 red_flags: {}                # per flag: warn (default) or hide
 budget: {}                   # see "Costs and budget"
 travel: {}                   # see "Places and travel time"
-extract_top: 20              # unread homes, by best score
 alerts: []                   # see "Alerts"
 ```
 
@@ -175,7 +175,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
-- Whether we can get condition reports is an open question.
+- The user adds the condition report as a file.
 
 ### Grouping and comparing
 
@@ -419,12 +419,13 @@ An assistant on the house page answers questions about one home. It uses the sam
 - **Tools:** a small local MCP server with read-only tools, such as get a home, calculate the cost with other inputs, and find similar homes. Both harnesses can use it. The assistant gets no shell, file access or web access.
 - **Numbers:** it never calculates. A question such as "what if we put in 200,000 kr. more?" calls the cost module, so the answer matches the page.
 - **Evidence:** a statement about the listing carries a quote or a photo number. Code checks the quotes in the same way as for facts.
+- **Many homes:** the same box on the page of a search answers questions about all its homes.
 - **Unknown:** when the listing does not say, the assistant says so and offers to add the question to the list for the estate agent.
 - **Saving:** the user can save an answer as a fact, if it passes the same check and answers a field in the schema.
 - **Privacy:** the page says that questions go to the model provider. A switch leaves out budget and places.
 - **Untrusted text:** a listing can contain instructions. The assistant treats them as text, and its tools can only read.
 
-Conversations are stored per home and search, on the local computer. Questions across many homes can come later with the same tools.
+Conversations are stored per home and search, on the local computer.
 
 ### Running the model
 
@@ -435,10 +436,13 @@ class Harness(Protocol):
     name: str
     def run(
         self,
+        system: str,
         prompt: str,
         images: list[Path],
-        schema: dict | None = None,          # extraction
-        tools: McpServer | None = None,      # the assistant only
+        schema: dict,
+        tools: ToolServer | None = None,     # the assistant only
+        timeout: float = 120,
+        report: Callable[[Event], None] = ignore,  # progress. It stops the run when it raises
     ) -> HarnessReply: ...
 ```
 
@@ -446,8 +450,8 @@ class Harness(Protocol):
 - The schema check, quote check and retries are the same for every harness.
 - Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
 - Store harness, model, prompt version and schema version with each result.
-- Claude Code: `claude -p "..." --output-format json --json-schema '...'`. Read `structured_output`, and check `is_error`. Verify that it accepts the nested schema that Pydantic generates, and how to pass images.
-- opencode: verify how it returns structured output. If it cannot enforce a schema, validate the reply and retry.
+- Claude Code: `claude -p --output-format json --json-schema '...'`, with the prompt on standard input. Read `structured_output`, and check `is_error`. It accepts the nested schema that Pydantic generates. Images go in as base64 with `--input-format stream-json`. `--tools ""` takes away its own tools, and `--restricted` with `--strict-mcp-config` leaves only ours.
+- opencode: it has no option for a schema, so validate the reply and retry. It needs a rule that denies all tools, its own configuration folder and a title.
 
 ## Listing sources
 
@@ -850,7 +854,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
 | 3 | **Public registers** | Buildings, heating estimate, plans, flood risk, soil, noise, valuations, tax estimate, earlier sales | |
 | 4 | **Travel and region comparison** | Routes on this computer, distances to shops, stations and nature, places and trips with their editor, weekly time, schools and daycare, regions side by side | |
-| 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, one combined list of garages and carports, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
+| 5 | **Reading and assistant** | Claude Code and opencode, quote check, photos, condition reports and local plans, one combined list of garages and carports, an assistant for one home and for a search, a search in own words, help before a viewing, and about 30 labelled listings with accuracy per field | |
 | 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + holiday homes, cooperative homes, plots |
 
 Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for use outside the page.
@@ -875,6 +879,5 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 |---|---|
 | Do we get access to Rejseplanen, for public transport? Only the user can ask. | Milestone 4, ticket 10 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
-| Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
 | How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |
 | Can we get sold prices for nearby homes? The ownership register has them, and needs MitID Erhverv. | Milestone 3, ticket 10 |
