@@ -63,6 +63,8 @@ flowchart LR
     t10 --> t11
     t12 --> t11
     t13 --> t11
+    t14["14 Vary the pause"]
+    t15["15 Collect after 6 hours"]
 ```
 
-02 and 04 can run at the same time. After them, 03, 05 and 06 can.
+02 and 04 can run at the same time. After them, 03, 05 and 06 can. 14 and 15 came after acceptance, and can start at any time.
