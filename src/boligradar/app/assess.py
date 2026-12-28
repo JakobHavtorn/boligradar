@@ -174,14 +174,20 @@ class Assessor:
         self._searches = searches
         self._seen: tuple[list[Home], Market] = ([], NOBODY)  # the homes, and the market that they make
 
-    def assess(self, homes: Iterable[Home], search: Search, search_id: int | None) -> list[Subject]:
-        """The ratings belong to the stored search `search_id`."""
+    def assess(
+        self,
+        homes: Iterable[Home],
+        search: Search,
+        search_id: int | None,
+        fields: Mapping[str, Field] | None = None,
+    ) -> list[Subject]:
+        """The ratings belong to the stored search `search_id`. Without `fields`, it takes those of now."""
         today = date.today()
         rated = {} if search_id is None else self._ratings.averages(search_id)
         market, homes = self.market(), list(homes)
         chosen = self._choices.all(search_id) if search_id is not None and search.travel.trips else {}
         found = self._travel.look(homes, search.travel, search_id, chosen)
-        fields = self._questions.fields()
+        fields = self._questions.fields() if fields is None else fields
         return [
             assess(
                 home,
@@ -197,13 +203,23 @@ class Assessor:
         ]
 
     def evaluate(
-        self, homes: Iterable[Home], search: Search, search_id: int | None, *, hidden: bool = False
+        self,
+        homes: Iterable[Home],
+        search: Search,
+        search_id: int | None,
+        fields: Mapping[str, Field] | None = None,
+        *,
+        hidden: bool = False,
     ) -> Evaluation:
-        """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead."""
-        # The household can remove a question while a search with it is on its way.
-        fields = self._questions.fields()
-        search = with_known_fields(search, fields)
-        return evaluate(search, self.assess(homes, search, search_id), fields, hidden)
+        """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead.
+
+        The household can remove a question while a search with it is on its way. So who shows the search
+        itself gives the `fields` that it was checked with. Without them, a field that is gone does not count.
+        """
+        if fields is None:
+            fields = self._questions.fields()
+            search = with_known_fields(search, fields)
+        return evaluate(search, self.assess(homes, search, search_id, fields), fields, hidden)
 
     def market(self) -> Market:
         """The homes for sale that a collection still checks, because old prices would mislead.
