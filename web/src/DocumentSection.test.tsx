@@ -14,6 +14,7 @@ const report: HomeDocument = {
   name: "rapport.pdf",
   added: "2026-01-02T10:00:00+00:00",
   pages: 12,
+  url: null,
   has_grades: true,
   advice: "technical",
   is_reading: false,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -36,11 +37,19 @@ class DocumentFiles:
     def path(self, document_id: int) -> Path:
         return self._folder / f"{document_id}.pdf"
 
-    def save(self, document_id: int, data: bytes) -> None:
+    def save(self, document_id: int, data: bytes | Path) -> None:
+        """A file that is here already takes no more space, because no file ever changes."""
         self._folder.mkdir(parents=True, exist_ok=True)
         # The file names people, so only this user can read it.
         self._folder.chmod(0o700)
-        self.path(document_id).write_bytes(data)
+        path = self.path(document_id)
+        if isinstance(data, bytes):
+            path.write_bytes(data)
+            return
+        try:
+            path.hardlink_to(data)
+        except OSError:  # Not every disk can have two names for one file.
+            shutil.copyfile(data, path)
 
     def delete(self, document_id: int) -> None:
         self.path(document_id).unlink(missing_ok=True)
@@ -66,10 +75,16 @@ class DocumentFiles:
             return Picture(out.getvalue(), "image/jpeg")
 
 
-def count_pages(data: bytes) -> int:
+def count_pages(data: bytes | Path) -> int:
     """Raises NotReadable."""
     with _opened(data) as document:
         return len(document)
+
+
+def has_text(data: bytes) -> bool:
+    """Whether any page has text. The pages of an old document can be only pictures. Raises NotReadable."""
+    with _opened(data) as document:
+        return any(_text(document[at]).strip() for at in range(len(document)))
 
 
 @contextmanager

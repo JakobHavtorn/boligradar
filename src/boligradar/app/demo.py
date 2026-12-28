@@ -14,6 +14,7 @@ from uuid import UUID
 import shapely
 from PIL import Image, ImageDraw
 
+from boligradar.app.demo_pdf import pdf
 from boligradar.app.download import Download
 from boligradar.app.look_up import WITH_BUILDING, WITH_OWN_PROPERTY, WITH_PRICE_INDEX
 from boligradar.app.road_store import OpenNetwork
@@ -65,6 +66,7 @@ from boligradar.model import (
 from boligradar.registers.base import Answer, Found, NotFound
 from boligradar.registers.datafordeler import KeyState
 from boligradar.sources.base import TermsCheck
+from boligradar.sources.local_plans import SITE as PLAN_SITE
 from boligradar.travel.answers import Answers
 from boligradar.travel.distance import distance_km
 from boligradar.travel.network import NetworkError, NetworkInfo
@@ -283,7 +285,7 @@ def _plans(chance: random.Random) -> Plans:
             use="Boligområde",
             since=date(2026, 11, 2) if is_proposal else date(1970 + chance.randrange(50), 5, 1),
             until=date(2027, 1, 11) if is_proposal else None,
-            url="https://example.com/plan.pdf",
+            url=f"{PLAN_SITE}/{chance.randrange(10_000)}.pdf",
             rules=None if is_proposal else rules,
         )
 
@@ -387,6 +389,17 @@ def _box(postcode: str) -> tuple[float, float, float, float]:
     """The west, south, east and north of an invented town."""
     latitude, longitude = _CENTRES[postcode]
     return longitude - 0.08, latitude - 0.05, longitude + 0.08, latitude + 0.05
+
+
+class InventedPlans:
+    """Writes the document of any plan, and asks nobody."""
+
+    def __init__(self, sleep: Callable[[float], None]) -> None:
+        self._sleep = sleep
+
+    def fetch(self, url: str) -> bytes:
+        self._sleep(1)
+        return pdf("Lokalplan\n§ 7.2 Tage skal belægges med røde tegl.")
 
 
 class InventedKey:

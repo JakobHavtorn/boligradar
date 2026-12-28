@@ -17,6 +17,7 @@ from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.heating import HeatingRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.costs.owner_cost import FixedCosts
+from boligradar.sources import local_plans
 from boligradar.sources.all_sources import INDEXES, READERS
 from boligradar.sources.base import Source
 from boligradar.sources.edc import Edc
@@ -36,6 +37,12 @@ people = ["Person 1", "Person 2"]
 
 # Each source of homes has a switch. The terms that we looked for, and what we found, stand beside it.
 {sources}
+
+# The documents of the local plans at the homes that fit your searches. Boligradar gets one at a time, with at
+# least 10 seconds between two. The site refuses programs in its robots.txt. So switch this on only when the
+# authority behind Plandata.dk allows it for you.
+[sources."{local_plans.NAME}"]
+enabled = false
 
 # What it costs to keep a home in repair, in kr. per m² of living area per year. This is an estimate.
 # There is no official rate. The defaults are our own. They are set so that a home of 90 m² from about 1970
@@ -200,7 +207,7 @@ second_folder = ""
 
 
 # Their terms restrict automated use, so each user decides first.
-_OFF_UNTIL_CHOSEN = {Edc.name}
+_OFF_UNTIL_CHOSEN = {Edc.name, local_plans.NAME}
 
 
 class SourceSettings(BaseModel):
@@ -317,6 +324,7 @@ def _default_text() -> str:
     defaults = Settings()
     return TEMPLATE.format(
         sources=_switches(),
+        local_plans=local_plans,
         maintenance=defaults.maintenance,
         heating=defaults.heating,
         owner_cost=defaults.owner_cost,

@@ -145,6 +145,7 @@ function Document({
           {name}
         </a>
         , {pages === 1 ? "1 page" : `${pages} pages`}
+        {document.url && `, fetched from Plandata.dk on ${formatDate(document.added)}`}
       </p>
       {reading?.findings.length === 0 && countRead(document) > 0 && (
         <p>The model found nothing in the pages that it read.</p>

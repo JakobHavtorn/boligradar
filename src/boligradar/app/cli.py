@@ -22,6 +22,7 @@ from boligradar.app.demo import (
     InventedBorders,
     InventedKey,
     InventedPhotos,
+    InventedPlans,
     InventedPostcodes,
     InventedRegister,
     InventedRoads,
@@ -297,6 +298,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
                     InventedPostcodes(),
                     {DATAFORDELER: InventedKey(folder / DEMO_KEYS)},
                     InventedPhotos,
+                    InventedPlans,
                 )
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), {DATAFORDELER: service}),

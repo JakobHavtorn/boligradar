@@ -124,6 +124,19 @@ uv run boligradar orders --model claude-haiku-5-5
 
 It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.ai), signed in. `settings.toml` names the program and the models. opencode can also use a model that runs on your own computer. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 
+## Local plans
+
+A local plan has rules about roofs, fences, carports and all-year living that stand only in its document. You can add the file to a home by hand, under "Documents". Boligradar can also fetch it for you.
+
+This is off, because the site with the documents, `dokument.plandata.dk`, refuses programs in its `robots.txt`. Switch it on only when the authority behind Plandata.dk allows it for you. Set this in `settings.toml`, and restart. A new file already has the section, with `enabled = false`: change it there. An older file does not have it: add it.
+
+```toml
+[sources."dokument.plandata.dk"]
+enabled = true
+```
+
+Boligradar then gets the plans of the homes that fit the limits of your searches. It gets one at a time, with 10 to 13 seconds between two, and each plan only once. The line about the collection shows how many are left, and has a button to stop. No model gets a plan until you press "Let the model read it".
+
 ## Backups
 
 Boligradar keeps copies of your searches, ratings, notes, documents, settings and old prices. It makes one each day that you use it and something has changed, and one before a new version changes the database. They lie in the folder `backups` in your data folder. It keeps the last 14 days with a copy, and the last 5 copies from before a change. The top of the page says when the last one was made.
@@ -144,7 +157,7 @@ A copy on the same disk does not help when the disk breaks. So name a second fol
 second_folder = "~/Library/Mobile Documents/com~apple~CloudDocs"
 ```
 
-On a new computer, `uv run boligradar restore --from <that folder>` brings your data back. Keys, the map and the roads are in no backup, so add them again.
+On a new computer, `uv run boligradar restore --from <that folder>` brings your data back. Keys, the map and the roads are in no backup, so add them again. The folder `local-plans` is in no backup either. The documents of your homes are in the backup, and Boligradar gets the others again when it needs them.
 
 ## Compare
 

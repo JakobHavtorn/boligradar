@@ -73,6 +73,10 @@ class PageMissing(SourceUnavailable):
     """The source has no such page: 404."""
 
 
+class FileRefused(SourceUnavailable):
+    """The answer is no file that we take: it is too large, a page, or on another site."""
+
+
 class AreaNotCovered(SourceError):
     """We cannot ask the source for this area. It can still have homes there, and other areas still work."""
 

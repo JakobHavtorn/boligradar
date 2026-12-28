@@ -3,6 +3,7 @@ import { areasOf, useCollection, type Area, type Collection } from "./collection
 import { Coverage } from "./Coverage";
 import { formatMoment, sourceName } from "./format";
 import { useKeys } from "./keys";
+import { PlanProgress } from "./LocalPlans";
 import { useShortcuts } from "./shortcuts";
 
 interface Props {
@@ -56,6 +57,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
           Checks plans and risks around the homes: {state.checking.done} of {state.checking.all}
         </p>
       )}
+      <PlanProgress />
       <Coverage search={id} />
       {messages.map(({ source, area, message, failed }) => (
         <p role={failed ? "alert" : "status"} key={`${source} ${area.kind} ${area.code}`}>

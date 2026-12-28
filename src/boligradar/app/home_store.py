@@ -69,7 +69,7 @@ _SELECT = """
            (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
             FROM fact_corrections WHERE home_id = homes.id) AS corrections,
            (SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'added', added,
-                'pages', pages, 'reading',
+                'pages', pages, 'url', url, 'reading',
                 json((SELECT result FROM document_readings WHERE document_id = home_documents.id
                       ORDER BY id DESC LIMIT 1))))
             FROM home_documents WHERE home_id = homes.id) AS documents,
@@ -496,7 +496,10 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
         },
         # A home has one row for each listing, and each row has all its documents.
         documents=tuple(
-            {one.id: one for row in rows for one in _DOCUMENTS.validate_json(row["documents"])}.values()
+            sorted(
+                {one.id: one for row in rows for one in _DOCUMENTS.validate_json(row["documents"])}.values(),
+                key=lambda one: one.url is not None,
+            )
         ),
         possible_duplicates=_ids(first["duplicates"]),
         kept_apart=_ids(first["apart"]),

@@ -1,5 +1,6 @@
 import type { House, LocalPlan, NoiseLevel, PlanRules, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
+import { PlanDocuments } from "./LocalPlans";
 import { RegisterPart } from "./RegisterPart";
 
 /** What the registers say about the place of a home: its plans, its protection, water, soil and noise. */
@@ -28,12 +29,7 @@ export function SurroundingsSection({ house }: { house: House }) {
       <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
         {plans?.found?.adopted.some(({ url }) => url) && (
-          <p>
-            <small>
-              A model can find the rules in a plan. Open the plan, save it, and add the file under Documents.
-              Boligradar does not get it for you, because the server of the plans refuses programs.
-            </small>
-          </p>
+          <PlanDocuments plans={plans.found.adopted} documents={house.documents} />
         )}
         {plans?.found?.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
       </RegisterPart>

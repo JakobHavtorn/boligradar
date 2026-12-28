@@ -43,6 +43,8 @@ from boligradar.app.own_question_api import own_question_routes
 from boligradar.app.photo_files import PhotoClient
 from boligradar.app.photo_view import photo_routes
 from boligradar.app.place_api import place_routes
+from boligradar.app.plan_api import local_plan_routes
+from boligradar.app.plan_fetcher import PlanClient, PlanFetcher
 from boligradar.app.question_api import question_routes
 from boligradar.app.question_desk import QuestionDesk
 from boligradar.app.question_topics import Topics
@@ -58,6 +60,8 @@ from boligradar.app.suggestion_api import suggestion_routes
 from boligradar.app.viewing_api import viewing_routes
 from boligradar.app.viewing_desk import ViewingDesk
 from boligradar.extraction.harness import Harness
+from boligradar.sources import local_plans
+from boligradar.sources.local_plans import LocalPlanClient
 from boligradar.sources.polite import PoliteClient
 
 PAGE_FOLDER = Path(__file__).parent / "page"
@@ -96,6 +100,8 @@ class Services(NamedTuple):
     postcodes: Postcodes
     keys: Mapping[str, KeyCheck]  # by the id of the key
     photo_client: Callable[[str], PhotoClient] = PoliteClient  # gets photos from one site
+    # Gets the documents of local plans. It calls what it is given to wait.
+    plan_client: Callable[[Callable[[float], None]], PlanClient] = LocalPlanClient
 
 
 def create_api(
@@ -134,9 +140,21 @@ def create_api(
         settings.model.readings_per_day,
     )
 
+    plans = PlanFetcher(
+        database,
+        homes,
+        searches,
+        assessor,
+        documents,
+        services.plan_client,
+        lambda: collector.is_running,
+        is_on=settings.is_enabled(local_plans.NAME),
+    )
+
     def after_collecting() -> None:
         desk.photos.tidy()
         auto.wake()
+        plans.wake()
 
     collector.on_done = after_collecting
 
@@ -144,6 +162,7 @@ def create_api(
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
         collector.collect_due(searches.wanted())
         auto.wake()
+        plans.start()
         yield
 
     api = FastAPI(
@@ -191,6 +210,7 @@ def create_api(
     api.include_router(photo_routes(desk.photos.files))
     api.include_router(label_routes(homes, measuring, desk.photos.files))
     api.include_router(document_routes(homes, documents))
+    api.include_router(local_plan_routes(plans))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
     api.include_router(suggestion_routes(desk.questions, model))

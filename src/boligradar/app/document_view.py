@@ -48,6 +48,7 @@ class DocumentView(BaseModel):
     name: str
     added: datetime
     pages: int
+    url: str | None  # where the tool fetched it. None when the user added it
     has_grades: bool
     advice: str  # the kind of advice that the findings are not
     is_reading: bool
@@ -69,6 +70,7 @@ class DocumentView(BaseModel):
             name=document.name,
             added=document.added,
             pages=document.pages,
+            url=document.url,
             has_grades=bool(type_.grades),
             advice=type_.advice,
             is_reading=progress.is_reading,
