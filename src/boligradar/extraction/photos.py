@@ -18,12 +18,6 @@ from boligradar.model import Confidence, FactValue, Photo
 # Change it with each change to a prompt or to the choice of the photos, so that results stay comparable.
 PROMPT_VERSION = "2"
 _MOST_PLANS = 3
-# Captions of pictures that show how the home could look.
-_NOT_REAL = re.compile(
-    r"visualis|illustration|render|computer ?gener|\bAI\b|\beksempe?l|\bexample|inspiration|manipuler"
-    r"|virtuel\w* (?:indret|møbl|stag)|virtual(?:ly)? stag|\b3D\b",
-    re.IGNORECASE,
-)
 
 _SYSTEM = """\
 You look at photos of a home for sale in Denmark, and find facts in them for a buyer.
@@ -57,21 +51,11 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def is_real(photo: Photo) -> bool:
-    """False when the page itself says that the picture is not a photo of the home as it is.
-
-    A floor plan is always a drawing, so it counts.
-    """
-    return photo.is_floor_plan or not _NOT_REAL.search(photo.caption or "")
-
-
 def choose(photos: Sequence[Photo], facts: Mapping[str, Sight], limit: int) -> list[Photo]:
     """At most `limit` photos: floor plans, then those whose caption fits a fact, then a spread of the rest.
 
-    The facts take turns, so that ten photos of one kitchen do not push out the bathroom. Visualisations are
-    left out.
+    The facts take turns, so that ten photos of one kitchen do not push out the bathroom.
     """
-    photos = [one for one in photos if is_real(one)]
     plans = [one for one in photos if one.is_floor_plan][:_MOST_PLANS]
     others = [one for one in photos if not one.is_floor_plan]
     if all(fact.needs_floor_plan for fact in facts.values()) and plans:
