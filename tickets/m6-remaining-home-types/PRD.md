@@ -26,6 +26,7 @@ Alerts were a part of this milestone. They are milestone 7 now, because they nee
 - Farms (landejendom), allotment gardens (kolonihave), homes for rent, and projects that are not built
 - The cost of building a house on a plot
 - The accounts of an association. The user can add them as a document (milestone 5)
+- Two indexes that disagree on whether a home is a holiday home. The type of the first listing counts, as it does for houses and terraced houses now
 - Income from letting a holiday home
 - Alerts
 
@@ -46,5 +47,6 @@ Measured on 28 December 2026, with about 30 requests in all:
 | How many are for sale at home? | 4,017 holiday homes, 2,688 plots for all year, 461 plots for holiday homes and 380 cooperative homes |
 | Do the indexes mark the types? | Yes, both. danbolig also has combined types, such as "Villa / Fritidsbolig" |
 | Do the pages state the fee of a cooperative home? | Yes, in the same field as the owner cost of a house |
-| Do they state the technical price? | Yes: home, Nybolig, EDC and LokalBolig have a field of their own for it. danbolig's page was no longer for sale, so ticket 01 checks it |
+| Do they state the technical price? | Yes: danbolig, home, Nybolig, EDC and LokalBolig. danbolig, Nybolig and EDC have other labels for the price and the fee than on the page of a house |
+| What do the other agents sell of these types? | Not seen yet. Ticket 01 finds out |
 | Do indexes write a missing value as 0? | home does, for the area and the rooms of a plot, and for the technical price of other types |

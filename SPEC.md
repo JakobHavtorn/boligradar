@@ -192,7 +192,7 @@ Two fields say how far the price per m² of a home is above or below the median 
 | Field | The other homes |
 |---|---|
 | Price beside similar homes | The same type, a living area within 25%, and within 2 km |
-| Price beside the postcode | All in the postcode: apartments with apartments, and houses and terraced houses with each other |
+| Price beside the postcode | All of the same type in the postcode. Houses and terraced houses count as one type |
 
 - With fewer than 5 other homes, the value is unknown, and the page says how many there are.
 - The other homes are all homes for sale that a search asks for now, by type and area. They do not need to fit the search on the page. A stored home that no search asks for any more is never checked again, so it is left out. A home that may be the same one is left out too.
@@ -220,7 +220,7 @@ loan = price + purchase costs - cash
 
 A price limit is a hard limit under `must`, not part of the budget, so it exists in one place only.
 
-Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The settings file holds the rates and names their sources. The loan costs depend on the loan, so the tool solves for the loan. A mortgage covers at most 80% of the price, and a bank loan covers the rest. The house page names the limit that rules out a home, and by how much.
+Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The settings file holds the rates and names their sources. The loan costs depend on the loan, so the tool solves for the loan. A mortgage covers a part of the price that depends on the type, 80% for most homes, and a bank loan covers the rest. The house page names the limit that rules out a home, and by how much.
 
 ### Monthly cost
 
@@ -280,17 +280,18 @@ base rate per m² for the home type
 | | Holiday home | Cooperative home | Plot |
 |---|---|---|---|
 | Loan | Mortgage up to 75%, then a bank loan | Bank loan only | Mortgage up to 40%, then a bank loan |
-| Tax on the deed | As a house | None. The buyer gets no deed. Verify | As a house |
+| Tax on the deed | As a house | None, because the buyer gets no deed. We found no source that says so in words, so the page asks the user to check it | As a house |
 | Tax on the loan | As a house | [As a house: 1,825 kr. and 1.25%](https://skat.dk/erhverv/afgifter-paa-varer-og-ydelser-punktafgifter/nyhedsbrev-afgifter/tinglysningsafgift-ny-afgiftssats-pr-1-januar-2026) | As a house |
-| Fixed cost per month | Owner cost | The fee to the association (boligydelse). It holds the interest and the land tax of the association | Owner cost |
+| Fixed cost per month | Owner cost | The fee to the association (boligydelse). It also pays the loans, the land tax and the outside upkeep of the association, and sometimes TV and internet | Owner cost |
 | Property value tax | As a house | None | None, as there is no building |
 | Maintenance estimate | As a house | The inside only, as an apartment | Does not apply |
-| Heating estimate | Unknown. It depends on how much the household uses the home | As an apartment | Does not apply |
-| Fair price per m² | Price by living area | Technical price by living area | Price by the size of the plot |
+| Heating estimate | Unknown, because it depends on how much the household uses the home | As an apartment | Does not apply |
+| Fair price per m² | Price by living area | Technical price by living area | Price by the size of the plot, beside plots for the same use |
 
-- **Technical price (teknisk pris):** the price of the share plus the part of the association's debt that belongs to it. The pages of home, Nybolig, EDC and LokalBolig state it. The loan covers the price only, because the fee pays for the debt.
-- **A plot is not a home yet.** The page says that the price and the monthly cost hold no building, no soil test and no connection to water, sewer and power.
-- **All year:** a holiday home may be used freely from March to October, and only for weekends and short stays in winter ([Ældre Sagen](https://www.aeldresagen.dk/viden-og-raadgivning/vaerd-at-vide/b/bolig/ejerboliger/sommerhus)). Pensioners who have owned it for one year may live there all year. The page says so on each holiday home. A plot is for a holiday home or for a home all year, and each site marks which.
+- **Technical price (teknisk pris):** the price of the share, plus its part of the association's debt, minus its part of the current assets ([BEK 1413](https://www.retsinformation.dk/api/pdf/240540), § 34). So the difference from the price is the net debt. The pages of home, Nybolig, EDC and LokalBolig state it. The loan covers the price only, because the fee pays for the debt.
+- **A plot is not a home yet.** Its monthly cost has an unknown part, the house to build. So the total is "at least", and never looks cheaper than a finished home. The page also says that the price holds no soil test and no connection to water, sewer and power.
+- **A cooperative home has a highest legal price**, and the buyer can be liable for a part of the debt of the association. The page lists both as questions for the agent.
+- **All year:** a holiday home may be used freely from March to October, and only for weekends and short stays in winter ([Ældre Sagen](https://www.aeldresagen.dk/viden-og-raadgivning/vaerd-at-vide/b/bolig/ejerboliger/sommerhus)). Pensioners who have owned it for one year can normally live there all year. The page says so on each holiday home. A plot is for a holiday home or for a home all year, and each site marks which.
 
 ## Places and travel time
 
@@ -515,7 +516,7 @@ What we saw:
   | Site | Apartment | Cooperative home | Holiday home | Plot: all year, holiday | Floor and door | Lift |
   |---|---|---|---|---|---|---|
   | danbolig | `Lejlighed`, `Villalejlighed` | `Andelsbolig` | `Fritidsbolig` | `Helårsgrund`, `Fritidsgrund` | In the address, and a row "Etage" | Named under "Faciliteter" |
-  | home | `Condo`, `VillaApartment` | `HousingCooperative` | `AllotmentHut` | `AllYearRoundPlot`, `AllotmentPlot` | In `address.full` only: `address.floor` is empty for the ground floor | `hasElevator` |
+  | home | `Condo`, `VillaApartment` | `HousingCooperative`, in links `andelsbolig` | `AllotmentHut`, in links `fritidsbolig` | `AllYearRoundPlot`, `AllotmentPlot`, in links `helaarsgrund`, `fritidsgrund` | In `address.full` only: `address.floor` is empty for the ground floor | `hasElevator` |
   | Nybolig, Estate | `cases-condo.xml`, `cases-villaapartment.xml` | `cases-housingcooperative.xml` | `cases-vacationhousing.xml` | `cases-allyearroundplot.xml`, `cases-vacationplot.xml` | In the `name` of the data, and a row "Etage" | Not stated |
   | EDC | `ejerlejlighed`, `villalejlighed` | `andelsbolig` | `sommerhus` | `helaarsgrund`, `fritidsgrund` | In the address | "Elevator": yes or no |
   | LokalBolig | `Ejerlejlighed` | `Andelsbolig` | `Fritidshus` | `Helårsgrund`, `Fritidsgrund` | `floor` and `doorLocation` | A row "Elevator" when there is one |
@@ -568,8 +569,9 @@ The same home appears in many sources, so a home has many listings.
 
 1. An index can name the seller's own listing, as danbolig does with its case numbers. Then the two are one home, without comparing addresses. The page must still show the right address, but one of the two can leave out the floor or the door.
    - The indexes write the case number of a selling agent in the same way. So two entries with one case number are one home, when their addresses can be the same. One index can leave out the floor that the other one gives.
-2. Match on address ID when we have it. Plots without an address match on parcel number.
+2. Match on address ID when we have it. A plot without a house number matches on the case number only. Its street alone can name many plots, so an equal street is uncertain.
 3. Until then, match on the normalised address: street, number, floor, door and postcode.
+   - **A plot and a building never match**, also at one address. Some houses are for sale as a home and as a plot. Then the page flags them as a possible duplicate.
 4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys. A match is uncertain when one address only says less, such as no floor, and the living areas can agree. It is also uncertain when one index shows two homes for sale at one address.
    - **An apartment needs floor and door.** Without them its address is uncertain, also when both sources write the same. With a floor and no door, the address register decides whether that is one dwelling. A register ID that belongs to the house number never matches two apartments.
    - **The building is enough for the map.** When the register does not have the dwelling, the tool asks for the house number. The page then says that it knows the building only.
