@@ -179,14 +179,16 @@ survey = {purchase.survey}
 proposals_within = {surroundings.proposals_within}
 
 # The language model that reads listings and answers questions. It is off until you switch it on, on the page
-# under "Model". That page also shows which account gets the data.
+# under "Model". That page also shows which account gets the data. You can choose another account and other
+# models there. That choice counts in place of the program, the folder and the models below.
 [model]
 # The program that runs the model, which must be on this computer: "claude-code" or "opencode".
 harness = "{model.harness}"
 # The folder with the sign-in of that program. Empty is its usual one. Set it when you have several accounts,
-# such as one of your own and one of your employer.
+# such as one of your own and one of your employer. For Claude Code, it is what CLAUDE_CONFIG_DIR names. The
+# page finds folders such as "~/.claude-personal" by itself.
 # For opencode, it is a folder with an "opencode.json" that describes providers of your own, such as a model
-# on this computer. The sign-ins of `opencode auth login` work without it.
+# on this computer. Empty is "~/.config/opencode". The sign-ins of `opencode auth login` work without it.
 config_folder = "{model.config_folder}"
 # The model that reads homes, and the one that answers your questions. For opencode, name the provider
 # too, such as "openai/gpt-5". Both must have the same provider, because you allow one account.

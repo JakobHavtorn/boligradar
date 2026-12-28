@@ -3,7 +3,7 @@ import threading
 
 import pytest
 from PIL import Image
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
 from boligradar.app.demo_pdf import pdf
@@ -13,7 +13,6 @@ from boligradar.app.document_store import DocumentStore
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.home_tools import document_texts
 from boligradar.app.model_desk import ModelDesk
-from boligradar.app.settings import ModelSettings
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings
 from boligradar.search.red_flags import red_flags
@@ -37,7 +36,7 @@ class Setup:
     def __init__(self, database, harness):
         self.homes, self.harness = HomeStore(database), harness
         self.folder = database.folder / "documents"
-        model = ModelDesk(database, harness, ModelSettings())
+        model = ModelDesk(database, FakeSignIns(harness))
         model.switch_on(model.account())
         self.desk = DocumentDesk(self.homes, DocumentStore(database), DocumentFiles(self.folder), model)
 

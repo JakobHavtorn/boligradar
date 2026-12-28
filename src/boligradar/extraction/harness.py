@@ -106,6 +106,10 @@ class Harness(Protocol):
         """Ask the program which account it uses. Raises HarnessError."""
         ...
 
+    def models(self) -> tuple[str, ...]:
+        """The models that the user can choose. Raises HarnessError."""
+        ...
+
     def run(self, question: Question, model: str, timeout: float = 120, report: Report = ignore) -> Reply:
         """Raises HarnessError, and what `report` raises. Both stop the program."""
         ...

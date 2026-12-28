@@ -4,7 +4,7 @@ import threading
 import anyio
 import pytest
 from mcp import Client, StdioServerParameters
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 
 from boligradar.app.cli import main
 from boligradar.app.database import Database
@@ -17,7 +17,7 @@ from boligradar.app.model_desk import ModelDesk, ModelOff
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.question_desk import Busy, QuestionDesk
 from boligradar.app.question_topics import Topics
-from boligradar.app.settings import ModelSettings, Settings
+from boligradar.app.settings import Settings
 from boligradar.app.tool_server import command_for
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
@@ -168,7 +168,7 @@ ANSWER = {
 @pytest.fixture
 def asking(home, database):
     harness = FakeHarness()
-    model = ModelDesk(database, harness, ModelSettings())
+    model = ModelDesk(database, FakeSignIns(harness))
     model.switch_on(model.account())
     topics = Topics(HomeDesk.of(database, Settings(), InventedRoads()), database.folder)
     return (
@@ -207,7 +207,7 @@ def test_an_answer_shows_each_part_after_its_check(asking):
     done = latest(desk)
     assert (done.state, done.parts[0].doubts) == (State.DONE, ())
     assert done.question_for_agent == "Hvor gammelt er taget?"
-    assert harness.models == ["claude-opus-5-5"]
+    assert harness.asked == ["claude-opus-5-5"]
     assert desk.conversation(About(2, 1)) == []
 
 

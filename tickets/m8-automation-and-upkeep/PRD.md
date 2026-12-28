@@ -16,6 +16,7 @@ Tickets that extend one feature stay with their milestone, such as school distri
 - One page for all keys, with warnings before a key ends
 - A pause between requests that varies
 - Collecting by itself when the homes are more than 6 hours old
+- A choice of the account that runs the model
 - An icon and a window of its own, and a start when the user signs in
 
 ## Out of scope
@@ -41,6 +42,7 @@ flowchart LR
     t3["03 Vary the pause"]
     t4["04 Collect after 6 hours"]
     t2 --> t5["05 Installable app"]
+    t2 --> t6["06 Choose the account"]
 ```
 
 Order that the user chose: 01, 02, then `m5-20`, then 05. 03 and 04 are small and can come between them. Only 01 can start before the PRs of milestones 3 to 6 are merged.

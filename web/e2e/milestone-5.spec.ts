@@ -18,8 +18,9 @@ test("a model reads the text of a home", async ({ page, request }) => {
 
   await page.goto(`/searches/${id}/homes/${home?.id}`);
   await page.getByRole("button", { name: "Model", exact: true }).click();
+  await page.getByRole("radio", { name: /a second one/ }).press("Space");
   await page.getByRole("button", { name: /^Allow this account/ }).click();
-  await expect(page.getByText("The model is on.")).toBeVisible();
+  await expect(page.getByText("The model is on, with a second one.")).toBeVisible();
   await page.keyboard.press("Escape");
 
   const section = page.getByRole("region", { name: "What the text and the photos say" });

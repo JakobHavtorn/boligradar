@@ -12,6 +12,7 @@ import anyio
 from mcp import Client, StdioServerParameters
 from mcp.types import TextContent
 
+from boligradar.app.sign_ins import SignIn
 from boligradar.extraction.harness import (
     Account,
     Draft,
@@ -242,7 +243,12 @@ class InventedModel:
 
     name = "invented"
 
-    def __init__(self, answerers: Mapping[str, Answerer] | None = None) -> None:
+    def __init__(
+        self,
+        answerers: Mapping[str, Answerer] | None = None,
+        account: str = "invented model, on this computer",
+    ) -> None:
+        self._account = Account("Nobody", account)
         self._answerers = {
             "HomeFacts": read_invented_text,
             "SeenInPhotos": look_at_invented_photos,
@@ -254,7 +260,10 @@ class InventedModel:
         } | dict(answerers or {})
 
     def account(self) -> Account:
-        return Account("Nobody", "invented model, on this computer")
+        return self._account
+
+    def models(self) -> tuple[str, ...]:
+        return ("invented-small", "invented-large")
 
     def run(self, question: Question, model: str, timeout: float = 120, report: Report = ignore) -> Reply:
         report(StillWorking())
@@ -262,3 +271,22 @@ class InventedModel:
         if answerer is None:
             raise HarnessError(Fault.BAD_REPLY, "The invented model does not know this kind of question.")
         return Reply(answerer(question, report), "invented", 0.0, Decimal(0))
+
+
+class InventedSignIns:
+    """Two invented accounts, so that the demo can show the choice."""
+
+    def __init__(self) -> None:
+        models = {"invented": InventedModel(), "invented:second": InventedModel(account="a second one")}
+        self._all = {
+            name: SignIn(name, model, "invented-small", "invented-large") for name, model in models.items()
+        }
+
+    def usual(self) -> SignIn:
+        return self._all["invented"]
+
+    def of(self, sign_in: str) -> SignIn:
+        return self._all[sign_in]
+
+    def all(self) -> list[SignIn]:
+        return list(self._all.values())

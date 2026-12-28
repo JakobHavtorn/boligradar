@@ -7,6 +7,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -14,13 +15,12 @@ from typing import NamedTuple
 
 from boligradar.app.database import Database
 from boligradar.app.home_store import now
-from boligradar.app.settings import ModelSettings
+from boligradar.app.sign_ins import SignIn, SignIns
 from boligradar.extraction.harness import (
     Account,
     Draft,
     Event,
     Fault,
-    Harness,
     HarnessError,
     Question,
     Reply,
@@ -53,6 +53,25 @@ class ModelOff(Exception):
         super().__init__("The model is off. Switch it on under Model.")
 
 
+class NoSuchChoice(Exception):
+    """The page names a sign-in or a model that is not on this computer."""
+
+
+class Choice(NamedTuple):
+    sign_in: str  # its id
+    reading: str
+    assistant: str
+
+
+class Offer(NamedTuple):
+    """An account that the user can allow."""
+
+    choice: Choice  # with the models that are set now. Empty when the user has to choose them
+    harness: str
+    account: Account
+    models: tuple[str, ...]
+
+
 class Total(NamedTuple):
     calls: int
     cost: Decimal
@@ -62,61 +81,102 @@ class ModelDesk:
     def __init__(
         self,
         database: Database,
-        harness: Harness,
-        settings: ModelSettings,
+        sign_ins: SignIns,
         clock: Callable[[], datetime] = now,
     ) -> None:
         self._database = database
-        self._harness = harness
-        self._settings = settings
+        self._sign_ins = sign_ins
         self._clock = clock
         self._lock = threading.Lock()
-        self._account: tuple[float, Account] | None = None  # when we asked, and the answer
+        # The sign-in that we asked about, when, and the answer.
+        self._account: tuple[str, float, Account] | None = None
 
-    @property
-    def harness_name(self) -> str:
-        return self._harness.name
+    def chosen(self) -> SignIn:
+        """What the user chose on the page, or else in the settings."""
+        with self._database.connect() as db:
+            row = db.execute("SELECT sign_in, reading, assistant FROM model_choice").fetchone()
+        if row is None:
+            return self._sign_ins.usual()
+        found = self._sign_ins.of(row["sign_in"])
+        return found._replace(reading=row["reading"], assistant=row["assistant"])
 
     @property
     def reading_model(self) -> str:
-        """The model that reads homes, from the settings."""
-        return self._settings.reading
+        """The model that reads homes."""
+        return self.chosen().reading
+
+    def offers(self) -> list[Offer]:
+        """The accounts on this computer. One that does not work is left out."""
+        chosen = self.chosen()
+        found = [chosen if one.id == chosen.id else one for one in self._sign_ins.all()]
+        if chosen.id not in [one.id for one in found]:
+            found.insert(0, chosen)
+        with ThreadPoolExecutor(max_workers=4) as pool:  # Each program needs a second to answer.
+            return [one for one in pool.map(_offer, found) if one]
 
     def account(self) -> Account:
         """The account that would get the data. It can be a minute old, so it is for the page only.
 
         Raises HarnessError.
         """
-        with self._lock:
-            if self._account is None or time.monotonic() - self._account[0] > _KNOWN_FOR:
-                return self._look()
-            return self._account[1]
+        return self._account_of(self.chosen())
 
-    def _look(self) -> Account:
+    def _account_of(self, sign_in: SignIn) -> Account:
+        with self._lock:
+            known = self._account
+            if known is None or known[0] != sign_in.id or time.monotonic() - known[1] > _KNOWN_FOR:
+                return self._look(sign_in)
+            return known[2]
+
+    def _look(self, sign_in: SignIn) -> Account:
         self._account = None
-        self._account = time.monotonic(), self._harness.account()
-        return self._account[1]
+        account = sign_in.harness.account()
+        self._account = sign_in.id, time.monotonic(), account
+        return account
 
     def is_on(self) -> bool:
         """Whether the user has allowed the account that the page shows. Raises HarnessError."""
-        return self._allows(self.account())
+        chosen = self.chosen()
+        return self._allows(chosen, self._account_of(chosen))
 
-    def _allows(self, account: Account) -> bool:
+    def _allows(self, sign_in: SignIn, account: Account) -> bool:
         with self._database.connect() as db:
             row = db.execute("SELECT harness, provider, account FROM model_consent").fetchone()
-        return row is not None and tuple(row) == (self._harness.name, *account)
+        return row is not None and tuple(row) == (sign_in.harness.name, *account)
 
-    def switch_on(self, account: Account) -> bool:
-        """Allow this account, which the user has seen. False when the program uses another one by now."""
+    def switch_on(self, account: Account, choice: Choice | None = None) -> bool:
+        """Allow this account, which the user has seen, and use it from now on.
+
+        Without a `choice`, it is the account of the present one. False when the program uses another
+        account by now. Raises HarnessError and NoSuchChoice.
+        """
+        sign_in = self._find(choice) if choice else self.chosen()
         with self._lock:
-            if account != self._look():
+            if account != self._look(sign_in):
                 return False
+        usual = self._sign_ins.usual()
         with self._database.connect() as db:
+            db.execute("DELETE FROM model_choice")
+            if sign_in != usual:  # Else a later change of the settings would do nothing.
+                db.execute("INSERT INTO model_choice VALUES (1, ?, ?, ?)", _choice_of(sign_in))
             db.execute(
                 "INSERT OR REPLACE INTO model_consent VALUES (1, ?, ?, ?, ?)",
-                (self._harness.name, *account, self._clock().isoformat()),
+                (sign_in.harness.name, *account, self._clock().isoformat()),
             )
         return True
+
+    def _find(self, choice: Choice) -> SignIn:
+        """Only what is on this computer, because the id names a folder where a program runs."""
+        present = self.chosen()
+        if choice == _choice_of(present):
+            return present
+        found = next((one for one in self._sign_ins.all() if one.id == choice.sign_in), None)
+        if found is None:
+            raise NoSuchChoice("This account is no longer on this computer.")
+        known = {found.reading, found.assistant, *found.harness.models()} - {""}
+        if not {choice.reading, choice.assistant} <= known:
+            raise NoSuchChoice("This account does not have that model.")
+        return found._replace(reading=choice.reading, assistant=choice.assistant)
 
     def switch_off(self) -> None:
         with self._database.connect() as db:
@@ -131,13 +191,14 @@ class ModelDesk:
         report: Report = ignore,
         model: str | None = None,
     ) -> Reply:
-        """Without a `model`, the settings name it.
+        """Without a `model`, it is the one that the user chose.
 
         Raises ModelOff, HarnessError, and what `report` raises.
         """
+        chosen = self.chosen()
         with self._lock:
-            account = self._look()  # The user can have signed in to another one a moment ago.
-        if not self._allows(account):
+            account = self._look(chosen)  # The user can have signed in to another one a moment ago.
+        if not self._allows(chosen, account):
             raise ModelOff
 
         def checked(event: Event) -> None:
@@ -145,12 +206,11 @@ class ModelDesk:
                 raise _names_account()
             report(event)
 
-        usual = self._settings.assistant if purpose is Purpose.ASSISTANT else self.reading_model
-        model = model or usual
+        model = model or (chosen.assistant if purpose is Purpose.ASSISTANT else chosen.reading)
         started, cost = time.monotonic(), None
         fault: str | None = "stopped"
         try:
-            reply = self._harness.run(question, model, timeout, checked)
+            reply = chosen.harness.run(question, model, timeout, checked)
             cost = reply.cost
             if _is_named(account, json.dumps(reply.answer, ensure_ascii=False)):
                 raise _names_account()
@@ -160,7 +220,8 @@ class ModelDesk:
             fault = error.fault
             raise
         finally:
-            self._store(purpose, model, versions, time.monotonic() - started, cost, fault)
+            seconds = time.monotonic() - started
+            self._store(purpose, chosen.harness.name, model, versions, seconds, cost, fault)
 
     def today(self) -> Total:
         """What the calls of today cost at list price, in dollars."""
@@ -173,6 +234,7 @@ class ModelDesk:
     def _store(
         self,
         purpose: Purpose,
+        harness: str,
         model: str,
         versions: Versions,
         seconds: float,
@@ -187,7 +249,7 @@ class ModelDesk:
                 (
                     self._clock().isoformat(),
                     purpose,
-                    self._harness.name,
+                    harness,
                     model,
                     *versions,
                     round(seconds, 2),
@@ -195,6 +257,19 @@ class ModelDesk:
                     fault,
                 ),
             )
+
+
+def _choice_of(sign_in: SignIn) -> Choice:
+    return Choice(sign_in.id, sign_in.reading, sign_in.assistant)
+
+
+def _offer(sign_in: SignIn) -> Offer | None:
+    try:
+        account, models = sign_in.harness.account(), sign_in.harness.models()
+    except HarnessError:
+        return None
+    own = [one for one in (sign_in.reading, sign_in.assistant) if one]
+    return Offer(_choice_of(sign_in), sign_in.harness.name, account, tuple(dict.fromkeys([*own, *models])))
 
 
 def _is_named(account: Account, text: str) -> bool:

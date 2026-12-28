@@ -37,6 +37,8 @@ with open(os.path.join(folder, "seen.jsonl"), "a") as file:
     file.write(json.dumps(seen) + "\\n")
 if sys.argv[1] == "auth":
     print(plan["accounts"])
+elif sys.argv[1] == "models":
+    print("home/small\\nother/large\\nhome/large")
 elif sys.argv[1] == "run":
     calls = [json.loads(line)["arguments"][0] for line in open(os.path.join(folder, "seen.jsonl"))]
     turn = calls.count("run")
@@ -260,3 +262,19 @@ def test_own_providers_travel_and_nothing_else_does(fake, tmp_path, monkeypatch)
     file.write_text("// no JSON")
     with pytest.raises(HarnessError, match="cannot read the providers"):
         OpenCode("home", own, fake.program).run(QUESTION, "home/small")
+
+
+def test_it_lists_the_providers_that_the_user_chose_and_their_models(fake, tmp_path):
+    accounts = [
+        {"id": "paid", "name": "Paid", "connections": [{"label": "ea@example.com"}]},
+        {"id": "unused", "name": "Unused", "connections": []},
+    ]
+    fake.says(accounts=json.dumps(accounts))
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "opencode.json").write_text('{"provider": {"home": {}}}')
+    assert OpenCode("", own, fake.program).providers() == ["home", "paid"]
+    assert OpenCode("home", own, fake.program).models() == ("home/small", "home/large")
+    fake.says(accounts="no JSON")
+    with pytest.raises(HarnessError, match="cannot read which account"):
+        OpenCode("", own, fake.program).providers()

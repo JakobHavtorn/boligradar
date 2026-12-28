@@ -1,10 +1,9 @@
 import json
 
 import pytest
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 
 from boligradar.app.model_desk import ModelDesk
-from boligradar.app.settings import ModelSettings
 from boligradar.app.suggestions import suggest
 from boligradar.extraction.harness import HarnessError
 from boligradar.search.fields import FIELDS
@@ -29,7 +28,7 @@ STATION = wish("tæt på en station", "station_distance", ideal=0.5, worst=2)
 @pytest.fixture
 def asking(database):
     harness = FakeHarness()
-    model = ModelDesk(database, harness, ModelSettings())
+    model = ModelDesk(database, FakeSignIns(harness))
     model.switch_on(model.account())
 
     def ask(*limits, wishes=(), search=None, **others):

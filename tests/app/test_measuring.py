@@ -73,7 +73,7 @@ def test_two_models_get_the_same_labels(setup, desk, capsys):
     label(desk, setup.home, Medium.TEXT, roof_year=2015, bedrooms=3)
     label(desk, setup.home, Medium.PHOTOS, kitchen_state="Dated")
     setup.harness.questions.clear()
-    setup.harness.models.clear()
+    setup.harness.asked.clear()
     setup.harness.answers = [
         filled(ROOF | {"guest_room": read_in_text(True, "et værelse til gæster")}),
         filled({"fact_0": None}),
@@ -83,7 +83,7 @@ def test_two_models_get_the_same_labels(setup, desk, capsys):
     ]
     facts = setup.questions.facts()
     assert measure_models(desk, ["small", "large"], facts) == 0
-    assert setup.harness.models == ["small", "small", "small", "large", "large"]
+    assert setup.harness.asked == ["small", "small", "small", "large", "large"]
     # A trial asks for all facts that photos can show, also for those that the text states.
     assert "has_covered_parking" in setup.harness.questions[2].schema["properties"]
     small, large = desk.measure("small"), desk.measure("large")
@@ -100,7 +100,7 @@ def test_two_models_get_the_same_labels(setup, desk, capsys):
     assert "We rejected 1 of 2 quotes (50%)." in shown
 
     assert measure_models(desk, ["small", "large"], facts) == 0  # Each model has seen it all.
-    assert len(setup.harness.models) == 5
+    assert len(setup.harness.asked) == 5
 
 
 def test_an_answer_that_nobody_can_use_misses_each_stated_fact(setup, desk, capsys):

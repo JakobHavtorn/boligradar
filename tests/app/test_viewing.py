@@ -1,13 +1,13 @@
 from datetime import UTC, datetime
 
 import pytest
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 
 from boligradar.app.demo import InventedRoads
 from boligradar.app.demo_model import prepare_invented_viewing
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.model_desk import ModelDesk
-from boligradar.app.settings import ModelSettings, Settings
+from boligradar.app.settings import Settings
 from boligradar.app.viewing_desk import AlreadyPreparing, ViewingDesk
 from boligradar.app.viewing_page import write_page
 from boligradar.app.viewing_points import register_facts
@@ -44,7 +44,7 @@ def home(client, save, database):
 @pytest.fixture
 def desk(home, database):
     harness = FakeHarness(*[prepare_invented_viewing] * 3)
-    model = ModelDesk(database, harness, ModelSettings())
+    model = ModelDesk(database, FakeSignIns(harness))
     model.switch_on(model.account())
     return ViewingDesk(database, HomeDesk.of(database, Settings(), InventedRoads()), model), harness
 

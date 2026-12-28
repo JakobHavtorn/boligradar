@@ -32,6 +32,8 @@ from boligradar.extraction.harness import (
 from boligradar.extraction.program import entry_of, environment, lines_of
 
 _PROVIDERS = {"firstParty": "Anthropic", "bedrock": "Amazon Bedrock", "vertex": "Google Vertex AI"}
+# Claude Code has no command that lists them. The settings can name another one.
+_MODELS = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2")
 _ANSWER = "StructuredOutput"  # the tool with which the model gives an answer that fits a schema
 _SIGNED_OUT = re.compile(r"/login|not logged in|authentication|unauthorized|\b401\b", re.IGNORECASE)
 _LIMIT = re.compile(r"usage limit|rate limit|hit your .*limit|\b429\b", re.IGNORECASE)
@@ -58,6 +60,9 @@ class ClaudeCode:
         provider = state.get("apiProvider", "")
         name = state.get("email") or state.get("orgName") or state.get("authMethod") or "unknown"
         return Account(_PROVIDERS.get(provider, provider or "Anthropic"), name)
+
+    def models(self) -> tuple[str, ...]:
+        return _MODELS
 
     def run(self, question: Question, model: str, timeout: float = 120, report: Report = ignore) -> Reply:
         started = time.monotonic()

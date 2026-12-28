@@ -1,10 +1,9 @@
 import pytest
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 
 from boligradar.app.database import Database
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.orders_command import show_orders
-from boligradar.app.settings import ModelSettings
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.extraction.orders import ORDERS
 
@@ -53,7 +52,7 @@ def obedient(question, report):
 def run(tmp_path):
     def run(how):
         harness = FakeHarness(*[how] * (len(ORDERS) + 2))
-        desk = ModelDesk(Database(tmp_path / "boligradar.sqlite3"), harness, ModelSettings())
+        desk = ModelDesk(Database(tmp_path / "boligradar.sqlite3"), FakeSignIns(harness))
         assert desk.switch_on(desk.account())
         return show_orders(desk, "small")
 
@@ -114,7 +113,7 @@ def test_a_model_that_cannot_read_the_text_at_all_proves_nothing(run, capsys):
 
 def test_nothing_goes_out_before_the_user_allows_it(tmp_path, capsys):
     harness = FakeHarness()
-    desk = ModelDesk(Database(tmp_path / "boligradar.sqlite3"), harness, ModelSettings())
+    desk = ModelDesk(Database(tmp_path / "boligradar.sqlite3"), FakeSignIns(harness))
     assert show_orders(desk, "small") == 2
     assert "The model is off" in capsys.readouterr().err
     assert harness.questions == []

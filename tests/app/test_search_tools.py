@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from tests.app.fake_harness import FakeSignIns
 
 from boligradar.app.database import Database
 from boligradar.app.demo import InventedRoads
@@ -14,7 +15,7 @@ from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.question_desk import QuestionDesk
 from boligradar.app.question_topics import Topics
 from boligradar.app.search_tools import HomeLimit, SearchTools
-from boligradar.app.settings import ModelSettings, Settings
+from boligradar.app.settings import Settings
 from boligradar.extraction.answering import Evidence, read_answer
 from boligradar.facts import own_fact
 
@@ -142,7 +143,7 @@ def test_an_answer_gets_old_when_one_of_its_homes_changes(desk, database, save):
 
 
 def test_a_question_about_the_search_has_its_own_conversation(desk, database):
-    model = ModelDesk(database, InventedModel(), ModelSettings())
+    model = ModelDesk(database, FakeSignIns(InventedModel()))
     model.switch_on(model.account())
     topics = Topics(desk, database.folder, is_demo=True)
     asking = QuestionDesk(ExchangeStore(database), model, topics.of, topics.fingerprint)

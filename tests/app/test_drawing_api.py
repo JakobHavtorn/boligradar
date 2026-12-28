@@ -7,7 +7,7 @@ from tests.app.fake_source import FakeSource
 from boligradar.app.api import Services, create_api
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.map_store import MapStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
@@ -41,7 +41,7 @@ def open_client(database, collector, tmp_path):
             maps,
             InventedRoads(),
             Services(InventedRegister(), postcodes, {"datafordeler": InventedKey()}),
-            InventedModel(),
+            InventedSignIns(),
             tmp_path / "no-page",
         )
         return TestClient(api, base_url="http://localhost:8765")
