@@ -38,6 +38,7 @@ from boligradar.model import (
     Parcel,
     ParkingKind,
     PlaceKind,
+    PlanRules,
     Plans,
     Point,
     Polygon,
@@ -257,6 +258,14 @@ def _buildings(chance: random.Random) -> Buildings | None:
 
 
 def _plans(chance: random.Random) -> Plans:
+    rules = PlanRules(
+        share=chance.choice([None, Decimal(25), Decimal(30), Decimal(40)]),
+        floors=chance.choice([None, Decimal(2)]),
+        height=Decimal("8.5"),
+        zone="Byzone",
+        part=chance.choice([None, "II"]),
+    )
+
     def plan(name: str, *, is_proposal: bool) -> LocalPlan:
         return LocalPlan(
             number=str(chance.randrange(100, 999)),
@@ -265,6 +274,7 @@ def _plans(chance: random.Random) -> Plans:
             since=date(2026, 11, 2) if is_proposal else date(1970 + chance.randrange(50), 5, 1),
             until=date(2027, 1, 11) if is_proposal else None,
             url="https://example.com/plan.pdf",
+            rules=None if is_proposal else rules,
         )
 
     has_plan, has_proposal = chance.random() < 0.7, chance.random() < 0.2

@@ -19,8 +19,16 @@ from boligradar.registers.water import WaterRegister
 LIVE = "BOLIGRADAR_LIVE_MAP_SERVICES"
 
 
+def rules(**numbers):
+    """The numbers of a plan or a part, as the register gives them. What it does not state is None."""
+    by_use = {f"{name}{at}": None for name in ("bygpct", "maxetage", "maxbhjd") for at in (1, 2, 3)}
+    empty = dict.fromkeys(("bebygpct", "maxetager", "maxbygnhjd", "zonestatus"))
+    return empty | by_use | numbers
+
+
 def plan(number, **changes):
     return {
+        **rules(),
         "planid": number,
         "plannr": str(number),
         "plannavn": f"Opdigtet plan {number} ",
@@ -58,6 +66,42 @@ def test_reads_the_plans_at_the_home_and_the_proposals_near_it():
     assert [one.number for one in found.nearby] == ["3"]
     assert found.near == 500
     assert ",500,meters)" in asked[-1]["cql_filter"]
+
+
+def part(plan_number, name, **numbers):
+    return {"lokplan_id": plan_number, "delnr": name, **rules(**numbers)}
+
+
+def rules_with(plan_, parts_at_home, all_parts):
+    """The rules of one plan, with these parts at the home and in the whole plan."""
+
+    def parts(question):
+        return parts_at_home if "INTERSECTS" in question["cql_filter"] else all_parts
+
+    answer, _ = ask_plans(theme_pdk_lokalplan_vedtaget=[plan_], theme_pdk_lokalplandelomraade_vedtaget=parts)
+    return answer.value.adopted[0].rules
+
+
+WITH_NUMBERS = plan(1, datoikraft=None, bebygpct=30, maxbygnhjd=8.5, zonestatus="Byzone")
+
+
+def test_reads_what_a_plan_allows():
+    found = rules_with(WITH_NUMBERS, [], [])
+    assert (found.share, found.floors, found.height, found.zone) == (30, None, Decimal("8.5"), "Byzone")
+    assert (found.part, found.is_part_unknown, found.differs_by_use) == (None, False, False)
+
+
+def test_the_part_with_the_home_counts():
+    own, other_plan = part(1, "II", bebygpct=0, maxetage1=2), part(7, "I", bebygpct=90)
+    found = rules_with(WITH_NUMBERS, [own, other_plan], [own])
+    assert (found.part, found.share, found.height) == ("II", 0, Decimal("8.5"))
+    assert (found.is_part_unknown, found.differs_by_use) == (False, True)
+
+
+@pytest.mark.parametrize("at_home", [[], [part(1, "I"), part(1, "II", bebygpct=90)]])
+def test_a_plan_says_so_when_we_cannot_tell_which_part_it_is(at_home):
+    found = rules_with(WITH_NUMBERS, at_home, [part(1, "I")])
+    assert (found.part, found.is_part_unknown, found.share) == (None, True, 30)
 
 
 def test_a_place_without_a_plan_is_an_answer():

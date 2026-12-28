@@ -1,10 +1,10 @@
-import type { House, LocalPlan, NoiseLevel, SoilCase, Surroundings } from "./api";
+import type { House, LocalPlan, NoiseLevel, PlanRules, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
 import { RegisterPart } from "./RegisterPart";
 
 /** What the registers say about the place of a home: its plans, its protection, water, soil and noise. */
-export function SurroundingsSection({ house: { surroundings } }: { house: House }) {
-  const { can_check, plans, heritage, water, soil, noise } = surroundings;
+export function SurroundingsSection({ house }: { house: House }) {
+  const { can_check, plans, heritage, water, soil, noise } = house.surroundings;
   if (!can_check) {
     return (
       <section>
@@ -27,6 +27,7 @@ export function SurroundingsSection({ house: { surroundings } }: { house: House 
       </RegisterPart>
       <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
+        {plans?.found?.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
       </RegisterPart>
       <RegisterPart title="Protection" answer={heritage}>
         <p>{describeHeritage(heritage?.found ?? null)}</p>
@@ -185,10 +186,76 @@ function PlanList({ plans }: { plans: LocalPlan[] }) {
               name
             )}
             <small> {describePlan(plan)}</small>
+            {plan.rules && <Rules rules={plan.rules} />}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+const NOT_STATED = "not stated in the register, see the plan";
+const ZONES: Partial<Record<string, string>> = {
+  Byzone: "town (byzone)",
+  Landzone: "countryside (landzone)",
+  Sommerhusområde: "holiday homes (sommerhusområde)",
+};
+
+/** The numbers of a plan. The document has more rules, and the municipality decides. */
+function Rules({ rules }: { rules: PlanRules }) {
+  const { share, floors, height, zone, part } = rules;
+  const lines: [string, string | null][] = [
+    ["Most floor area, of the land (bebyggelsesprocent)", share === null ? null : `${formatNumber(share)}%`],
+    ["Most floors", floors === null ? null : formatNumber(floors)],
+    ["Greatest height", height === null ? null : `${formatNumber(height)} m`],
+    ["Zone", zone === null ? null : (ZONES[zone] ?? zone)],
+  ];
+  return (
+    <>
+      <table className="lines">
+        {part !== null && <caption>Part {part} of the plan, where the home is</caption>}
+        <tbody>
+          {lines.map(([label, value]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{value ?? <span className="unknown">{NOT_STATED}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rules.is_part_unknown && (
+        <p>
+          The plan has parts with their own rules, and the register does not tell which part has the home.
+          These numbers are of the whole plan.
+        </p>
+      )}
+      {rules.differs_by_use && <p>The plan has other numbers for some uses, such as terraced houses.</p>}
+    </>
+  );
+}
+
+/** How much floor area the home has now, to compare with the share of a plan. */
+function BuiltNow({ house }: { house: House }) {
+  const { property, buildings } = house.surroundings;
+  const land = property?.found?.has_own_land
+    ? property.found.parcels.reduce((total, { area }) => total + area, 0)
+    : 0;
+  const { main, unit } = buildings?.found ?? {};
+  const floors = main?.area ?? 0;
+  // The floors of a building with several homes do not belong to this land alone.
+  const isShared = main?.living_area !== unit?.living_area;
+  return (
+    <p>
+      {!isShared && land > 0 && floors > 0 && (
+        <>
+          The home has {formatNumber(floors)} m² of floors now (BBR) on {formatNumber(land)} m² of land
+          (Matriklen), or {Math.round((floors / land) * 100)}%. Garages and sheds are not in it, and can count
+          in part.{" "}
+        </>
+      )}
+      The plan can also set the share for a whole area, and older rules can hold beside it. The municipality
+      decides.
+    </p>
   );
 }
 

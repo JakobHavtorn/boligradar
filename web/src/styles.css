@@ -1649,3 +1649,7 @@ mark {
 .reading-bar {
   margin: 6px 0;
 }
+
+.plans caption {
+  text-align: left;
+}

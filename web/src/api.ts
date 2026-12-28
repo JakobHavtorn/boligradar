@@ -331,6 +331,19 @@ export interface Notes {
   questions: { text: string; is_answered: boolean }[];
 }
 
+/** What a plan allows, as far as the register has it as numbers. `null` means "not stated there". */
+export interface PlanRules {
+  /** The most floor area, in percent of the land. */
+  share: number | null;
+  floors: number | null;
+  height: number | null;
+  zone: string | null;
+  /** The part of the plan with the home. The numbers are of that part. */
+  part: string | null;
+  is_part_unknown: boolean;
+  differs_by_use: boolean;
+}
+
 export interface LocalPlan {
   number: string;
   name: string;
@@ -341,6 +354,8 @@ export interface LocalPlan {
   /** The last day of the hearing about a proposal. */
   until: string | null;
   url: string | null;
+  /** Only for an adopted plan at the home. */
+  rules: PlanRules | null;
 }
 
 /** The answer of one register. `found` is `null` when it has nothing about the place. */
