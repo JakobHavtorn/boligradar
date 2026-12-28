@@ -5,12 +5,15 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from tests.registers.fake_datafordeler import FakeDatafordeler
 from tests.registers.map_answers import SITE, MapAnswers
 
 from boligradar.model import Heritage, WaterThreat
 from boligradar.registers.base import Found, NotFound, Unavailable
+from boligradar.registers.coordinates import to_degrees
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
+from boligradar.registers.soil import SoilRegister
 from boligradar.registers.water import WaterRegister
 
 LIVE = "BOLIGRADAR_LIVE_MAP_SERVICES"
@@ -165,3 +168,9 @@ def test_the_real_services_still_answer_as_expected():
     assert isinstance(plans, Found)
     assert isinstance(water, Found)
     assert water.value.municipality_has_marks
+    # The town classes its centre as lightly contaminated.
+    service = FakeDatafordeler({"DAR_Husnummer": [{"id_lokalId": "house", "jordstykke": None}]}).service
+    known = {"register_id": "house", "is_house_number": True, "point": to_degrees(723_850, 6_176_910)}
+    [soil] = SoilRegister(service).lookup([square.model_copy(update=known)])
+    assert soil.value.in_classified_area
+    assert soil.value.cases

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from decimal import Decimal
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 from boligradar.model import Parcel, Property, Site
 from boligradar.registers.base import Answer
@@ -31,33 +31,38 @@ class CadastreRegister:
         return [self._service.answer(partial(find_property, self._service, site)) for site in questions]
 
 
+class ParcelKey(NamedTuple):
+    """How other registers name a parcel."""
+
+    district: int  # ejerlavskode
+    number: str  # matrikelnummer
+
+
+def find_parcels(service: Datafordeler, site: Site) -> list[ParcelKey]:
+    """The parcels of the land of a home, also when others share it. Raises `NoAnswer`."""
+    find = service.find
+    land = _find_land(service, find_dwelling(service, site, "id_lokalId").house_number)
+    parcels = _find_valid_parcels(service, land) if land else []
+    codes = {
+        one["id_lokalId"]: one["ejerlavskode"]
+        for one in find(
+            "MAT_Ejerlav", "id_lokalId ejerlavskode", id_lokalId=[one["ejerlavLokalId"] for one in parcels]
+        )
+    }
+    return [ParcelKey(int(codes[one["ejerlavLokalId"]]), one["matrikelnummer"]) for one in parcels]
+
+
 def find_property(service: Datafordeler, site: Site) -> Property | None:
     """None when the address has no land. Raises `NoAnswer`."""
     find = service.find
     home = find_dwelling(service, site, "id_lokalId bygning")
-    [house_number] = find("DAR_Husnummer", "jordstykke", id_lokalId=[home.house_number])
-    here = _valid_first(
-        find(
-            "MAT_Jordstykke",
-            "samletFastEjendomLokalId status",
-            id_lokalId=filter(None, [house_number["jordstykke"]]),
-        )
-    )
-    if not here:
+    land = _find_land(service, home.house_number)
+    if land is None:
         return None
-    land = here[0]["samletFastEjendomLokalId"]
     whole = _valid_first(
         find("MAT_SamletFastEjendom", "BFEnummer hovedejendomOpdeltIEjerlejligh status", id_lokalId=[land])
     )[0]
-    parcels = [
-        one
-        for one in find(
-            "MAT_Jordstykke",
-            "matrikelnummer ejerlavLokalId registreretAreal status",
-            samletFastEjendomLokalId=[land],
-        )
-        if one["status"] == _VALID
-    ]
+    parcels = _find_valid_parcels(service, land)
     districts = {
         one["id_lokalId"]: one["ejerlavsnavn"]
         for one in find(
@@ -82,6 +87,25 @@ def find_property(service: Datafordeler, site: Site) -> Property | None:
             for one in parcels
         ),
     )
+
+
+def _find_land(service: Datafordeler, house_number: str) -> str | None:
+    """The ID of the property whose land the house stands on."""
+    [entry] = service.find("DAR_Husnummer", "jordstykke", id_lokalId=[house_number])
+    here = _valid_first(
+        service.find(
+            "MAT_Jordstykke",
+            "samletFastEjendomLokalId status",
+            id_lokalId=filter(None, [entry["jordstykke"]]),
+        )
+    )
+    return str(here[0]["samletFastEjendomLokalId"]) if here else None
+
+
+def _find_valid_parcels(service: Datafordeler, land: str) -> list[dict[str, Any]]:
+    columns = "matrikelnummer ejerlavLokalId registreretAreal status"
+    found = service.find("MAT_Jordstykke", columns, samletFastEjendomLokalId=[land])
+    return [one for one in found if one["status"] == _VALID]
 
 
 def _number_of_part(service: Datafordeler, unit: dict[str, Any]) -> int | None:

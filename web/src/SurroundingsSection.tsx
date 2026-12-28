@@ -1,10 +1,10 @@
-import type { House, LocalPlan, Surroundings } from "./api";
+import type { House, LocalPlan, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
 import { RegisterPart } from "./RegisterPart";
 
-/** What the registers say about the place of a home: its plans, its protection, and water. */
+/** What the registers say about the place of a home: its plans, its protection, water and soil. */
 export function SurroundingsSection({ house: { surroundings } }: { house: House }) {
-  const { can_check, plans, heritage, water } = surroundings;
+  const { can_check, plans, heritage, water, soil } = surroundings;
   if (!can_check) {
     return (
       <section>
@@ -18,6 +18,9 @@ export function SurroundingsSection({ house: { surroundings } }: { house: House 
       <h2 id="surroundings">Plans and risks</h2>
       <RegisterPart title="Water" answer={water}>
         {water?.found && <Water water={water.found} />}
+      </RegisterPart>
+      <RegisterPart title="Contaminated soil" answer={soil}>
+        {soil?.found && <Soil soil={soil.found} />}
       </RegisterPart>
       <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
@@ -54,6 +57,69 @@ function describeThreats(threats: WaterFound["threats"], hasMarks: boolean): str
   return hasMarks
     ? "The municipality has not marked this place for flooding or erosion."
     : "The municipality has not marked any place for flooding or erosion, so this tells nothing about the home.";
+}
+
+type SoilFound = NonNullable<NonNullable<Surroundings["soil"]>["found"]>;
+
+const SOIL_STATUSES = { suspected: "suspected (V1)", documented: "documented (V2)" };
+const SOIL_NUANCES = {
+  f0: "F0: harmless for the use of house and garden",
+  f1: "F1: harmless when you follow simple advice",
+  f2: "F2: can harm, or needs a closer look",
+};
+
+function Soil({ soil: { cases, near, in_classified_area, report_url } }: { soil: SoilFound }) {
+  const onPlot = cases.filter((one) => one.on_plot);
+  const nearby = cases.filter((one) => !one.on_plot);
+  return (
+    <>
+      <p>
+        {onPlot.length > 0
+          ? "Registered on this land:"
+          : "This land is not registered. That does not mean clean, because nobody has looked at most plots."}
+        {report_url && (
+          <>
+            {" "}
+            <a href={report_url} target="_blank" rel="noreferrer">
+              Report of the authorities
+            </a>
+          </>
+        )}
+      </p>
+      <SoilCases cases={onPlot} />
+      <p>{nearby.length > 0 ? `Registered within ${near} m:` : `Nothing else within ${near} m.`}</p>
+      <SoilCases cases={nearby} />
+      {in_classified_area && (
+        <p>
+          The municipality classes this area as lightly contaminated, as in most towns. Soil that you remove
+          may need a test.
+        </p>
+      )}
+    </>
+  );
+}
+
+function SoilCases({ cases }: { cases: SoilCase[] }) {
+  if (cases.length === 0) return null;
+  return (
+    <ul className="plans">
+      {cases.map(({ number, name, statuses, nuance, distance, on_plot }) => (
+        <li key={number}>
+          {name || "Case without a name"}
+          <small>
+            {" "}
+            {[
+              `${statuses.map((one) => SOIL_STATUSES[one]).join(" and ")}, case ${number}`,
+              nuance && SOIL_NUANCES[nuance],
+              !on_plot && `${formatNumber(distance)} m away`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </small>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 type PlansFound = NonNullable<NonNullable<Surroundings["plans"]>["found"]>;

@@ -4,7 +4,7 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import subject
 
-from boligradar.model import Hollow, Water, WaterThreat
+from boligradar.model import Hollow, Soil, SoilCase, SoilStatus, Water, WaterThreat
 from boligradar.search.red_flags import red_flags
 
 
@@ -38,3 +38,21 @@ def test_warns_of_a_deep_hollow_that_fills_easily(depth, rain, expected):
 def test_warns_of_a_roof_that_can_have_asbestos(can_have):
     found = buildings(can_have_asbestos_roof=can_have)
     assert flags(buildings=found) == ["asbestos"] * can_have
+
+
+def soil(*cases):
+    return Soil(cases=cases, near=100, in_classified_area=True, report_url=None)
+
+
+def case(*statuses, on_plot=True):
+    return SoilCase(number="1", name="", statuses=statuses, nuance=None, distance=Decimal(5), on_plot=on_plot)
+
+
+def test_warns_of_registered_soil_on_the_plot_only():
+    v1, v2 = SoilStatus.SUSPECTED, SoilStatus.DOCUMENTED
+    assert flags(soil=soil()) == []
+    assert flags(soil=soil(case(v2, on_plot=False))) == []
+    labels = [
+        red_flags(subject(registers={"soil": soil(case(*one))}).home)[0].label for one in ([v1], [v1, v2])
+    ]
+    assert labels == ["Contaminated soil?", "Contaminated soil"]

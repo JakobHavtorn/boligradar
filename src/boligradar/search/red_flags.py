@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
-from boligradar.model import Hollow, Home, WaterThreat
+from boligradar.model import Hollow, Home, SoilStatus, WaterThreat
 
 # When a hollow counts. The limits are our own, because no authority has one: a cloudburst of 100 mm is rare
 # but has happened, and shallow water seldom reaches the floor of a house.
@@ -21,7 +21,7 @@ class RedFlag(NamedTuple):
 
 def red_flags(home: Home) -> list[RedFlag]:
     """What we know to warn about. An empty list can also mean that nothing has been checked."""
-    return [*_about_buildings(home), *_about_water(home)]
+    return [*_about_buildings(home), *_about_water(home), *_about_soil(home)]
 
 
 def _about_buildings(home: Home) -> list[RedFlag]:
@@ -65,6 +65,18 @@ def _about_water(home: Home) -> list[RedFlag]:
             )
         )
     return flags
+
+
+def _about_soil(home: Home) -> list[RedFlag]:
+    soil = home.surroundings.soil
+    on_plot = [one for one in soil.found.cases if one.on_plot] if soil and soil.found else []
+    if any(SoilStatus.DOCUMENTED in one.statuses for one in on_plot):
+        reason = "The region has documented contamination on this land (V2)."
+        return [RedFlag("soil", "Contaminated soil", reason)]
+    if on_plot:
+        reason = "The region has a reason to suspect contamination on this land (V1)."
+        return [RedFlag("soil", "Contaminated soil?", reason)]
+    return []
 
 
 def _counts(hollow: Hollow) -> bool:

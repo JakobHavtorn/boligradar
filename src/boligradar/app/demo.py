@@ -36,6 +36,9 @@ from boligradar.model import (
     RegisteredAddress,
     Roof,
     Site,
+    Soil,
+    SoilCase,
+    SoilStatus,
     Unit,
     Water,
     WaterThreat,
@@ -183,6 +186,7 @@ def invented_site_checks() -> list[SiteCheck]:
         SiteCheck("plans", InventedPlaces(_plans), good_for),
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
+        SiteCheck("soil", InventedPlaces(_soil), good_for),
     ]
 
 
@@ -258,6 +262,24 @@ def _heritage(chance: random.Random) -> Heritage | None:
         return None
     value = chance.randrange(3, 9) if chance.random() < 0.4 else None
     return Heritage(is_listed=chance.random() < 0.02, preservation_value=value)
+
+
+def _soil(chance: random.Random) -> Soil:
+    on_plot = chance.random() < 0.05
+    case = SoilCase(
+        number=f"999-{chance.randrange(10_000):05}",
+        name=chance.choice(["Opdigtet renseri", "Opdigtet benzinsalg"]),
+        statuses=(chance.choice([SoilStatus.SUSPECTED, SoilStatus.DOCUMENTED]),),
+        nuance=None,
+        distance=Decimal(0 if on_plot else chance.randrange(5, 100)),
+        on_plot=on_plot,
+    )
+    return Soil(
+        cases=(case,) if on_plot or chance.random() < 0.2 else (),
+        near=100,
+        in_classified_area=chance.random() < 0.5,
+        report_url=None,
+    )
 
 
 def _water(chance: random.Random) -> Water:
