@@ -11,5 +11,7 @@ dist/
 src/boligradar/app/page/
 *.sqlite3*
 .data/
-# The key for the address service. It belongs in the data folder, but must never be committed from here.
+*.tsbuildinfo
+# The keys for the registers. They belong in the data folder, but must never be committed from here.
 *dataforsyningen-key
+*datafordeler-key
