@@ -104,7 +104,7 @@ wishes:
   - {field: living_area, ideal: 180, worst: 110, weight: 3}
   - {field: road_noise, ideal: 45, worst: 65, weight: 2}               # something to avoid
   - {field: plot_size, good: [600, 1000], weight: 2}                   # a good range
-  - {field: nearest, category: grocery, ideal: 0.5, worst: 4, weight: 2} # km to the nearest
+  - {field: distance_shop, ideal: 0.5, worst: 4, weight: 2}            # km to the nearest
 ```
 
 - Fields come from one registry: listing data, register data, facts and calculated values. A new field becomes available for filters, scores, grouping and the page without special code.
@@ -123,7 +123,7 @@ Each wish gives a fulfilment from 0 to 1:
 - A yes/no or category wish gives 1 when it holds, otherwise 0.
 - A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them. `ideal` can be the lower number, for something to avoid.
 - A range wish gives 1 inside `good`, and falls in a straight line to 0 at half the lower value and at double the upper value. When the range starts below zero, as with a percentage, the fall is as wide as the range instead. An optional `zero: [low, high]` in an exported search overrides these two points. The page shows only the two handles for `good`.
-- A `nearest` wish is a number wish on the distance or travel time to the nearest place of a category. It uses the categories under "Places and travel time".
+- The distance to the nearest place of each kind, such as a shop or a station, is an ordinary number field.
 
 Wishes belong to four groups: **home**, **costs**, **location** and **condition**. The registry gives each field its group. The user weights the groups, and the wishes within each group. Without groups, a search with many wishes gives nearly every home a middle score.
 
@@ -307,7 +307,7 @@ places:
 ```
 
 - **Categories:** daycare, kindergarten, school, grocery, station, park and so on. Each has its own fields for `where` and `rank_by`, in the same form as `must`.
-- **choose:** `closest`, `best` (needs `rank_by` and `within`) or, for schools, `district` (the school the address belongs to).
+- **choose:** `closest` or `best` (needs `rank_by` and `within`).
 - **closest_to:** `home` by default. `route` picks the place that adds the least time to the trip it is part of, which may be a different daycare from the one nearest home.
 - **Order:** apply `where`, then `within`, then `choose`. Ties go to the shortest travel time.
 - **No match:** say so and leave the trip out as "unknown". Don't quietly use a place outside the limits.
@@ -667,12 +667,12 @@ Found while researching, to be confirmed against the official documentation befo
 | Addresses, buildings, valuations, plans, environment | Own integrations | See "Public data". |
 | Earlier sales | By hand from OIS, or the ownership register (EJF) | See "Public data". Sold prices of homes nearby are an open question. |
 | Energy label | The listing | Agents must show it in advertisements. The official source needs an agreement. |
-| Bike, car, walking | OpenStreetMap with Valhalla or OSRM | Can run locally. |
+| Bike, car, walking | OpenStreetMap with Valhalla | Runs on this computer, inside the program. |
 | Public transport | Rejseplanen API 2.0 | Apply for access. 50,000 free non-commercial calls a month. |
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
 | Daycare | Dagtilbudsregisteret (dagtilbudsregister.stil.dk), which has an export web service. Key figures from Dagtilbudsportalen | Free to use. Institution-level staffing figures cover municipal and self-governing daycare, not private. |
-| School districts | Open | Districts are set by each municipality. Find a national source, or show nearby schools where there is none. |
+| School districts | None | Each municipality sets its own, and we found no national source. The page shows nearby schools. |
 
 ## Alerts
 
@@ -779,7 +779,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Compare:** groups side by side, such as regions, with their medians and best homes, or two to four picked homes side by side. The user picks homes in the list, in the table, on the map or on the page of a home. A bar counts them on every page, also when a limit hides them or they are sold. The address holds what stands side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
   - The sections stack at full width: "Budget", "Places and trips", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
-  - "Places and trips" arrives in milestone 4. The prototype has only a stand-in for it, one box with one destination. The first step of that milestone is a separate prototype that settles how the user edits places and trips.
+  - "Places and trips" arrives in milestone 4. The prototype has only a stand-in for it, one box with one destination.
   - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.
@@ -849,7 +849,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 1 | **Walking skeleton** | danbolig as index and detail source, searches, monthly cost, score, list, house page | Houses, terraced houses |
 | 2 | **Map and more sources** | Map as the main view, lasso, compare view, small map on the house page, address IDs, combining listings, grouping, then home, EDC, Nybolig and Estate | + apartments |
 | 3 | **Public registers** | Buildings, heating estimate, plans, flood risk, soil, noise, valuations, tax estimate, earlier sales | |
-| 4 | **Travel and region comparison** | Prototype of the places and trips editor, then places, trips, routing, weekly time, schools and daycare, regions side by side | |
+| 4 | **Travel and region comparison** | Routes on this computer, distances to shops, stations and nature, places and trips with their editor, weekly time, schools and daycare, regions side by side | |
 | 5 | **Extraction and assistant** | Claude Code and opencode, quote check, photos, one combined list of garages and carports, about 30 labelled listings with accuracy per field, then the assistant on the house page with its MCP tools | |
 | 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + holiday homes, cooperative homes, plots |
 
@@ -873,7 +873,7 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 
 | Question | Needed for |
 |---|---|
-| Do people share one bike limit, and does winter differ? Which times of day for car and public transport? | Milestone 4 |
+| Do we get access to Rejseplanen, for public transport? Only the user can ask. | Milestone 4, ticket 08 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 6 |
 | Can we get condition reports automatically, or must the user add the file? | Milestone 5 |
 | How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |

@@ -1,0 +1,21 @@
+# 08: Add public transport
+
+**What to build:** A trip can use bus and train.
+
+**Blocked by:** m4-03, and access to Rejseplanen
+
+**Status:** needs-detail. Only the user can ask for access
+
+Rejseplanen's [API 2.0](https://labs.rejseplanen.dk) is free for private use, up to 50,000 calls a month. Its help pages refuse programs, so we have not read its terms in full.
+
+To find out first, by a person:
+
+- How does one ask for access, and how long does it take?
+- May we store the answers?
+
+Then:
+
+- [ ] The key stays in the data folder, like the other key
+- [ ] Each home and trip is asked once, for one named weekday and time of arrival. The answer is stored with its date
+- [ ] The number of calls in a month is counted, and stays below the limit
+- [ ] The page names Rejseplanen, the day and the time of the search
