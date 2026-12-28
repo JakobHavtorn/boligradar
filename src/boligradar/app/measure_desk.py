@@ -15,7 +15,7 @@ from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.photo_files import MEDIA_TYPE, PhotosUnavailable
 from boligradar.app.reading_desk import PHOTO_VERSIONS, TEXT_VERSIONS, known_fields, texts_of
 from boligradar.extraction.accuracy import Accuracy
-from boligradar.extraction.harness import Picture, Question, Reply
+from boligradar.extraction.harness import Fault, HarnessError, Picture, Question, Reply
 from boligradar.extraction.photos import ShownPhoto, look_at_photos
 from boligradar.extraction.reading import read_text
 from boligradar.facts import FactType, photo_facts, text_facts
@@ -29,12 +29,14 @@ class Measured(NamedTuple):
     """How one model did on the texts or the photos that a person has labelled."""
 
     trials: int
+    unanswered: int  # those of them without an answer that we can use. Each stated fact in them is missed.
+    waiting: int  # labels that this model must still be tried on
     facts: dict[str, Accuracy]
     after_retry: Accuracy  # of the facts whose first quote we rejected
     claims: int
     rejected: int
     seconds: float
-    cost: Decimal
+    cost: Decimal | None  # None when a reply did not say what it cost
 
     @property
     def together(self) -> Accuracy:
@@ -42,6 +44,16 @@ class Measured(NamedTuple):
         for one in self.facts.values():
             total = total.plus(one)
         return total
+
+
+class _Found(NamedTuple):
+    """What a model said about one text or one set of photos."""
+
+    facts: dict[str, FactValue]
+    is_answered: bool = True
+    after_retry: tuple[str, ...] = ()
+    claims: int = 0
+    rejected: int = 0
 
 
 class MeasureDesk:
@@ -105,7 +117,8 @@ class MeasureDesk:
     def try_model(self, label: Label, model: str) -> None:
         """Ask the model about what this label is about. The answers go to no home.
 
-        Raises ModelOff, HarnessError and PhotosUnavailable.
+        An answer that nobody can use is a result too, so it counts. Raises ModelOff, PhotosUnavailable, and
+        HarnessError when there is no answer at all.
         """
         home, material = self._homes.get(label.home_id), label.material
         if home is None:
@@ -118,41 +131,57 @@ class MeasureDesk:
             replies.append(self._model.ask(purpose, question, versions, model=model))
             return replies[-1]
 
-        after_retry: tuple[str, ...] = ()
-        claims = rejected = 0
-        if material.medium is Medium.TEXT:
-            read = read_text(material.content, known_fields(home), facts, ask)
-            found = {key: one.value for key, one in read.facts.items()}
-            after_retry = tuple(key for key, one in read.facts.items() if one.tries > 1)
-            claims = len(read.attempts)
-            rejected = sum(one.rejected is not None for one in read.attempts)
-        else:
-            stored = self._photos.files.get(material.photos, lambda: None).photos
-            if len(stored) < len(material.photos):
-                raise PhotosUnavailable("Some of the labelled photos are gone.")
-            shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]
-            seen = look_at_photos(shown, known_fields(home), facts, ask)
-            found = {key: one.value for key, one in seen.items()}
+        try:
+            found = self._answers(home, material, facts, ask)
+        except HarnessError as error:
+            if error.fault is not Fault.BAD_REPLY:
+                raise
+            found = _Found({}, is_answered=False)
         costs = [one.cost for one in replies]
         trial = Trial(
-            facts=found,
+            facts=found.facts,
             asked=tuple(facts),
-            after_retry=after_retry,
-            claims=claims,
-            rejected=rejected,
+            is_answered=found.is_answered,
+            after_retry=found.after_retry,
+            claims=found.claims,
+            rejected=found.rejected,
             seconds=sum(one.seconds for one in replies),
-            cost=None if None in costs else sum((one for one in costs if one), Decimal(0)),
+            cost=sum((one for one in costs if one), Decimal(0)) if costs and None not in costs else None,
         )
         self.labels.add_trial(material, model, _VERSIONS[material.medium], trial, self._clock())
+
+    def _answers(
+        self,
+        home: Home,
+        material: Material,
+        facts: Mapping[str, FactType],
+        ask: Callable[[Question], Reply],
+    ) -> _Found:
+        if material.medium is Medium.TEXT:
+            read = read_text(material.content, known_fields(home), facts, ask)
+            return _Found(
+                {key: one.value for key, one in read.facts.items()},
+                after_retry=tuple(key for key, one in read.facts.items() if one.tries > 1),
+                claims=len(read.attempts),
+                rejected=sum(one.rejected is not None for one in read.attempts),
+            )
+        stored = self._photos.files.get(material.photos, lambda: None).photos
+        if len(stored) < len(material.photos):
+            raise PhotosUnavailable("Some of the labelled photos are gone.")
+        shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]
+        seen = look_at_photos(shown, known_fields(home), facts, ask)
+        return _Found({key: one.value for key, one in seen.items()})
 
     def measure(self, model: str) -> dict[Medium, Measured]:
         """Compares the labels with the trials so far."""
         trials = self.labels.trials(model, _VERSIONS)
-        known = self._questions.facts()
+        known, missing = self._questions.facts(), self.missing(model)
         pairs = [(one, trial) for one in self.labels.all() if (trial := trials.get(one.material)) is not None]
         return {
             medium: _measured(
-                known, [(one.facts, trial) for one, trial in pairs if one.material.medium is medium]
+                known,
+                [(one.facts, trial) for one, trial in pairs if one.material.medium is medium],
+                waiting=sum(one.material.medium is medium for one in missing),
             )
             for medium in Medium
         }
@@ -172,7 +201,9 @@ class MeasureDesk:
 
 
 def _measured(
-    known: Mapping[str, FactType], pairs: list[tuple[Mapping[str, FactValue | None], Trial]]
+    known: Mapping[str, FactType],
+    pairs: list[tuple[Mapping[str, FactValue | None], Trial]],
+    waiting: int,
 ) -> Measured:
     facts = {
         key: accuracy
@@ -191,12 +222,15 @@ def _measured(
         for key in trial.after_retry
         if key in label and key in known
     )
+    costs = [trial.cost for _, trial in pairs]
     return Measured(
         trials=len(pairs),
+        unanswered=sum(not trial.is_answered for _, trial in pairs),
+        waiting=waiting,
         facts=facts,
         after_retry=after_retry,
         claims=sum(trial.claims for _, trial in pairs),
         rejected=sum(trial.rejected for _, trial in pairs),
         seconds=sum(trial.seconds for _, trial in pairs),
-        cost=sum((trial.cost for _, trial in pairs if trial.cost), Decimal(0)),
+        cost=None if None in costs else sum((one for one in costs if one), Decimal(0)),
     )

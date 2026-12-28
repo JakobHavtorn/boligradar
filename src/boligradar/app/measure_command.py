@@ -37,7 +37,7 @@ def measure_models(desk: MeasureDesk, models: Sequence[str], facts: Mapping[str,
                 failed = True
                 print(error, file=sys.stderr)
         for medium, measured in desk.measure(model).items():
-            if measured.trials:
+            if measured.trials or measured.waiting:
                 _show(model, medium, measured, facts)
     return int(failed)
 
@@ -45,9 +45,18 @@ def measure_models(desk: MeasureDesk, models: Sequence[str], facts: Mapping[str,
 def _show(model: str, medium: Medium, measured: Measured, facts: Mapping[str, FactType]) -> None:
     one, more, states = _TITLES[medium]
     count = measured.trials
-    seconds, cost = measured.seconds / count, measured.cost / count
-    print(f"\n{model}, {count} {one if count == 1 else more}, {seconds:.1f} s and ${cost:.4f} each")
-    width = max(len(facts[key].label) for key in measured.facts)
+    if measured.waiting:
+        labels = count + measured.waiting
+        print(
+            f"\n{model} was not tried on {measured.waiting} of {labels} {more}, so these counts can mislead."
+        )
+    if not count:
+        return
+    cost = "the cost is unknown" if measured.cost is None else f"${measured.cost / count:.4f} each"
+    print(f"\n{model}, {count} {one if count == 1 else more}, {measured.seconds / count:.1f} s each, {cost}")
+    if measured.unanswered:
+        print(f"  No usable answer for {measured.unanswered} of {count}. Each stated fact in them is missed.")
+    width = max((len(facts[key].label) for key in measured.facts), default=0)
     for key, accuracy in measured.facts.items():
         print(f"  {facts[key].label:<{width}}  {accuracy.in_words(states)}")
     print(f"  {'All facts':<{width}}  {measured.together.in_words(states)}")
