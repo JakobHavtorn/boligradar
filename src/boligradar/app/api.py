@@ -33,6 +33,7 @@ from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_api import search_routes
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
+from boligradar.app.travel_desk import TravelDesk
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -75,7 +76,8 @@ def create_api(
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
     ratings = RatingStore(database, settings.people)
-    assessor = Assessor(settings, ratings, homes, searches)
+    travel = TravelDesk(roads)
+    assessor = Assessor(settings, ratings, homes, searches, travel)
     news = NewsDesk(database, homes, assessor)
 
     @asynccontextmanager
@@ -98,10 +100,19 @@ def create_api(
         return await call_next(request)
 
     sales = SaleStore(database)
-    api.include_router(search_routes(searches, homes, settings, assessor, news, collector))
+    api.include_router(search_routes(searches, homes, settings, assessor, news, collector, travel))
     api.include_router(
         home_routes(
-            database, searches, homes, ratings, NoteStore(database), sales, assessor, news, settings.people
+            database,
+            searches,
+            homes,
+            ratings,
+            NoteStore(database),
+            sales,
+            assessor,
+            news,
+            travel,
+            settings.people,
         )
     )
     api.include_router(sale_routes(homes, sales))

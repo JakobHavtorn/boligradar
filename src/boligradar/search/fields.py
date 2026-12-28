@@ -21,6 +21,7 @@ from boligradar.model import (
     HomeType,
     ListingFields,
     ParkingKind,
+    PlaceKind,
     Roof,
 )
 from boligradar.search.market import AREA_WITHIN, NEAR_KM, NOBODY, Basis, Market
@@ -69,6 +70,8 @@ class Subject:
     calculated: Mapping[str, Value | None] = field(default_factory=dict)
     # For an unknown number: what it is at least, from the parts that we do know.
     at_least: Mapping[str, Decimal] = field(default_factory=dict)
+    # Why a calculated value is unknown, in words for the user, when its field cannot tell.
+    reasons: Mapping[str, str] = field(default_factory=dict)
     market: Market = NOBODY  # the homes for sale to compare with, also those that do not fit the search
 
 
@@ -234,6 +237,39 @@ def _road_noise(subject: Subject) -> Decimal | None:
     if noise.road.day is not None:
         return Decimal(noise.road.day)
     return Decimal(FIRST_STEP - STEP) if noise.all_roads_mapped else None
+
+
+_KINDS_OF_PLACE = {
+    PlaceKind.SHOP: "Supermarket",
+    PlaceKind.SCHOOL: "School",
+    PlaceKind.DAYCARE: "Daycare",
+    PlaceKind.STATION: "Station",
+    PlaceKind.PARK: "Park",
+    PlaceKind.FOREST: "Forest",
+    PlaceKind.COAST: "Coast",
+}
+_IN_A_STRAIGHT_LINE = {PlaceKind.PARK, PlaceKind.FOREST, PlaceKind.COAST}
+
+
+def distance_key(kind: PlaceKind) -> str:
+    return f"{kind}_distance"
+
+
+def _distance(kind: PlaceKind, label: str) -> Field:
+    way = (
+        "In a straight line to its edge" if kind in _IN_A_STRAIGHT_LINE else "The way on foot to the nearest"
+    )
+    return Field(
+        distance_key(kind),
+        f"Distance to {label.lower()}",
+        Kind.NUMBER,
+        Group.LOCATION,
+        _calculated(distance_key(kind)),
+        "km",
+        Decimal("0.1"),
+        (0, 5),
+        note=f"{way}, from OpenStreetMap. Volunteers make that map, so a place can be missing or closed.",
+    )
 
 
 def _is_apartment(home: Home) -> bool:
@@ -422,5 +458,6 @@ FIELDS: dict[str, Field] = {
             note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
             register="noise",
         ),
+        *(_distance(kind, label) for kind, label in _KINDS_OF_PLACE.items()),
     ]
 }

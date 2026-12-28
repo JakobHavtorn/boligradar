@@ -8,7 +8,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+import shapely
+
 from boligradar.app.download import Download
+from boligradar.app.road_store import OpenNetwork
 from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
     Address,
@@ -33,6 +36,7 @@ from boligradar.model import (
     NoiseLevel,
     Parcel,
     ParkingKind,
+    PlaceKind,
     Plans,
     Point,
     Polygon,
@@ -52,8 +56,10 @@ from boligradar.model import (
 from boligradar.registers.base import Answer, Found, NotFound
 from boligradar.registers.datafordeler import KeyState
 from boligradar.sources.base import TermsCheck
+from boligradar.travel.answers import Answers
 from boligradar.travel.distance import distance_km
 from boligradar.travel.network import NetworkError, NetworkInfo
+from boligradar.travel.places import WALKED, Entry, Places
 from boligradar.travel.router import Leg, Mode
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
@@ -508,16 +514,42 @@ def _parking(chance: random.Random) -> tuple[CoveredParking, ...] | None:
 
 
 class InventedRoads:
-    """Roads that are a third longer than a straight line. It sends no request."""
+    """Roads that are a third longer than a straight line, with invented places. It sends no request."""
 
     def __init__(self) -> None:
         self.download = Download("roads", lambda _: None, NetworkError)
+        self._network = OpenNetwork(
+            NetworkInfo(date(2026, 1, 2), 0), InventedRouter(), _invented_places(), Answers(None)
+        )
 
-    def info(self) -> NetworkInfo:
-        return NetworkInfo(date(2026, 1, 2), 0)
+    def network(self) -> OpenNetwork:
+        return self._network
 
-    def router(self) -> InventedRouter:
-        return InventedRouter()
+
+_INVENTED_PLACES = {  # how many near each town
+    PlaceKind.SHOP: ("Prøvekøb", 5),
+    PlaceKind.SCHOOL: ("Prøveskolen", 3),
+    PlaceKind.DAYCARE: ("Børnehuset Prøven", 6),
+    PlaceKind.STATION: ("Prøvested Station", 1),
+    PlaceKind.PARK: ("Prøveparken", 2),
+    PlaceKind.FOREST: ("Prøveskoven", 1),
+}
+
+
+def _invented_places() -> Places:
+    entries = []
+    for postcode, (latitude, longitude) in _CENTRES.items():
+        chance = random.Random(postcode)
+        for kind, (name, count) in _INVENTED_PLACES.items():
+            for number in range(1, count + 1):
+                middle = shapely.Point(
+                    longitude + chance.uniform(-0.05, 0.05), latitude + chance.uniform(-0.03, 0.03)
+                )
+                outline = middle if kind in WALKED else middle.buffer(0.004)
+                entries.append(Entry(kind, name if count == 1 else f"{name} {number}", outline))
+        shore = shapely.LineString([(longitude + 0.07, latitude - 0.1), (longitude + 0.07, latitude + 0.1)])
+        entries.append(Entry(PlaceKind.COAST, "", shore))
+    return Places(entries)
 
 
 class InventedRouter:

@@ -11,6 +11,7 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
+from boligradar.app.travel_desk import NO_NETWORK, TravelDesk
 from boligradar.costs.association import association_remarks
 from boligradar.costs.financing import Financing, finance
 from boligradar.costs.heating import HeatingCost, estimate_heating
@@ -18,10 +19,11 @@ from boligradar.costs.maintenance import Maintenance, estimate_maintenance
 from boligradar.costs.monthly import MonthlyCost, monthly_cost
 from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
 from boligradar.costs.remark import Remark
-from boligradar.model import Budget, Home
-from boligradar.search.fields import Subject
+from boligradar.model import Budget, Home, PlaceKind
+from boligradar.search.fields import Subject, distance_key
 from boligradar.search.market import NOBODY, Market
 from boligradar.search.search import Search
+from boligradar.travel.nearest import Nearest
 
 
 class Costs(NamedTuple):
@@ -60,7 +62,9 @@ def assess(
     today: date,
     own_rating: Decimal | None = None,
     market: Market = NOBODY,
+    near: Nearest | str = NO_NETWORK,
 ) -> Subject:
+    """`near` has the nearest places, or the reason why we have none."""
     costs = costs_of(home, budget, settings, today)
     return Subject(
         home,
@@ -72,18 +76,39 @@ def assess(
             "loan": costs.financing.loan if costs.financing else None,
             "monthly_cost": costs.monthly.total,
             "own_rating": own_rating,
+            **_distances(near),
         },
         at_least={"monthly_cost": costs.monthly.known},
         market=market,
+        reasons=_no_distances(near),
     )
+
+
+def _distances(near: Nearest | str) -> dict[str, Decimal]:
+    if isinstance(near, str):
+        return {}
+    return {distance_key(kind): Decimal(str(round(place.km, 2))) for kind, place in near.items() if place}
+
+
+def _no_distances(near: Nearest | str) -> dict[str, str]:
+    """Why each distance is unknown."""
+    if isinstance(near, str):
+        return {distance_key(kind): near for kind in PlaceKind}
+    return {distance_key(kind): "we found no way to one" for kind, place in near.items() if place is None}
 
 
 class Assessor:
     """Assesses homes for a search with everything that the household has set."""
 
     def __init__(
-        self, settings: Settings, ratings: RatingStore, homes: HomeStore, searches: SearchStore
+        self,
+        settings: Settings,
+        ratings: RatingStore,
+        homes: HomeStore,
+        searches: SearchStore,
+        travel: TravelDesk,
     ) -> None:
+        self._travel = travel
         self._settings = settings
         self._ratings = ratings
         self._homes = homes
@@ -94,9 +119,11 @@ class Assessor:
         """The ratings belong to the stored search `search_id`."""
         today = date.today()
         rated = {} if search_id is None else self._ratings.averages(search_id)
-        market = self.market()
+        market, homes = self.market(), list(homes)
+        near = self._travel.nearest(homes)
         return [
-            assess(home, search.budget, self._settings, today, rated.get(home.id), market) for home in homes
+            assess(home, search.budget, self._settings, today, rated.get(home.id), market, near[home.id])
+            for home in homes
         ]
 
     def market(self) -> Market:

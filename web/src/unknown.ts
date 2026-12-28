@@ -27,6 +27,8 @@ export function missingFields(keys: string[], home: Home, fields: Map<string, Fi
 /** Why the value of this field is unknown. It claims no more than we know. */
 export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>): string {
   if (field.key === "own_rating") return "not rated";
+  const reason = home.reasons[field.key];
+  if (reason) return reason;
   const notCompared = whyNotCompared(field, home);
   if (notCompared) return notCompared;
   const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);

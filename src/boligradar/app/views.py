@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from boligradar.app.history import Change, ChangeKind
+from boligradar.app.travel_desk import Progress
 from boligradar.costs.financing import LoanTerms
 from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
@@ -143,6 +144,7 @@ class HomeView(BaseModel):
     estimated: list[str]  # the fields that a listing normally states, and that we estimated for this home
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
+    reasons: dict[str, str]  # why a calculated value is unknown, when its field cannot tell
     red_flags: list[RedFlagView]
     checked: list[str]  # the parts of `Surroundings` for which a register has answered
 
@@ -171,6 +173,7 @@ class HomeView(BaseModel):
                 for key, field in FIELDS.items()
                 if field.compared_with and (found := subject.market.compare(home, field.compared_with))
             },
+            reasons=dict(subject.reasons),
             red_flags=[RedFlagView(**flag._asdict()) for flag in red_flags(home)],
             checked=[
                 part for part in type(home.surroundings).model_fields if getattr(home.surroundings, part)
@@ -300,6 +303,17 @@ class LimitView(BaseModel):
         return cls(ruled_out=effect.ruled_out, unknown=effect.unknown)
 
 
+class ProgressView(BaseModel):
+    """The homes for which we calculate travel times now."""
+
+    done: int
+    total: int
+
+    @classmethod
+    def of(cls, progress: Progress | None) -> ProgressView | None:
+        return progress and cls(done=progress.done, total=progress.total)
+
+
 class EvaluationView(BaseModel):
     considered: int
     order: list[int]  # the ids of all matching homes, in order
@@ -311,6 +325,7 @@ class EvaluationView(BaseModel):
     limits: list[LimitView]  # for each limit under "Must have"
     budget: dict[str, LimitView]  # for the limits of the budget, by field
     distributions: dict[str, DistributionView]
+    calculates: ProgressView | None  # When it is there, some distances follow. So ask again.
 
     @classmethod
     def of(
@@ -320,6 +335,7 @@ class EvaluationView(BaseModel):
         gone: Sequence[Match],
         news: Mapping[int, Sequence[Change]],
         limit: int,
+        calculates: Progress | None,
         *,
         only_news: bool,
     ) -> EvaluationView:
@@ -344,6 +360,7 @@ class EvaluationView(BaseModel):
                 for key, effect in zip(BUDGET_FIELDS, evaluation.limits[len(search.must) :], strict=True)
             },
             distributions={key: DistributionView.of(one) for key, one in evaluation.distributions.items()},
+            calculates=ProgressView.of(calculates),
         )
 
 
@@ -390,6 +407,7 @@ class GroupView(BaseModel):
 class GroupingView(BaseModel):
     borders: list[float]
     groups: list[GroupView]
+    calculates: ProgressView | None
 
     @classmethod
     def of(
@@ -399,10 +417,12 @@ class GroupingView(BaseModel):
         news: Mapping[int, Sequence[Change]],
         limit: int,
         only: str | None,
+        calculates: Progress | None,
     ) -> GroupingView:
         """`limit` is the number of rows in each group. With `only`, just that group has rows."""
         return cls(
             borders=[float(border) for border in grouping.borders],
+            calculates=ProgressView.of(calculates),
             groups=[
                 GroupView.of(
                     group,

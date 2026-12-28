@@ -8,6 +8,7 @@ import { FieldValue } from "./FieldValue";
 import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
 import { ListingSection } from "./ListingSection";
 import { HomeMap } from "./map/HomeMap";
+import { NearSection } from "./NearSection";
 import { NoteSection } from "./NoteSection";
 import { NewsTags } from "./NewsTags";
 import { PickButton } from "./PickControls";
@@ -93,6 +94,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
               <PriceHistory house={home} />
               <SalesSection key={`sales ${home.id}`} house={home} />
               <PropertySection house={home} />
+              <NearSection house={home} fields={fields} />
               <SurroundingsSection house={home} />
               <AddressSection house={home} />
               <HomeMap house={home} />

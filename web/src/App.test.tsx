@@ -657,6 +657,18 @@ describe("a home", () => {
     );
   });
 
+  it("names the nearest places, and says why one is unknown", async () => {
+    const home = row(1, { reasons: { park_distance: "being calculated" } });
+    const shop = { field: "shop_distance", name: "Prøvekøb", km: 0.85, walk: 10.2, bike: 3.4 };
+    fakeApi([search()], [home], { near: [shop] });
+    show("/searches/1/homes/1");
+    const near = within(await screen.findByRole("region", { name: "Places nearby" }));
+    expect(
+      near.getByRole("row", { name: /Supermarket.*Prøvekøb.*0,85 km.*10 min on foot, 3 min by bike/ }),
+    ).toBeTruthy();
+    expect(near.getByRole("row", { name: /Park.*Being calculated/ })).toBeTruthy();
+  });
+
   it("shows the plans, the protection and the warnings with their reasons", async () => {
     const checked = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit" };
     const plan = { use: "Boligområde", since: "2004-11-23", until: null, url: "https://plan.example/1.pdf" };

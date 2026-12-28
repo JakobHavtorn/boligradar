@@ -3,55 +3,65 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 import threading
 from pathlib import Path
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import httpx2
 
 from boligradar.app.download import Download
+from boligradar.travel.answers import Answers
 from boligradar.travel.geofabrik import download_network
-from boligradar.travel.network import Network, NetworkError, NetworkInfo, find_network
+from boligradar.travel.network import NetworkError, NetworkInfo, find_network
+from boligradar.travel.places import Places, load_places
 from boligradar.travel.router import Router, ValhallaRouter
+
+
+class OpenNetwork(NamedTuple):
+    """A network in use, with the places in it and what we have calculated with it."""
+
+    info: NetworkInfo
+    router: Router
+    places: Places
+    answers: Answers
 
 
 class Roads(Protocol):
     download: Download
 
-    def info(self) -> NetworkInfo | None:
-        """About the network on this computer. None when there is none."""
+    def network(self) -> OpenNetwork | None:
+        """The newest network on this computer. None when there is none."""
         ...
-
-    def router(self) -> Router | None: ...
 
 
 class RoadStore:
     def __init__(self, folder: Path, transport: httpx2.BaseTransport | None = None) -> None:
         self._folder = folder
         self._lock = threading.Lock()
-        self._open: tuple[Network, ValhallaRouter] | None = None
+        self._opened: tuple[Path, OpenNetwork] | None = None
         self.download = Download(
             "roads", lambda report: download_network(folder, report, transport), NetworkError
         )
 
-    def info(self) -> NetworkInfo | None:
-        opened = self._newest()
-        return opened and opened[0].info
-
-    def router(self) -> Router | None:
-        opened = self._newest()
-        return opened and opened[1]
-
-    def _newest(self) -> tuple[Network, ValhallaRouter] | None:
-        """The newest network. Another program can add one, so we look each time."""
+    def network(self) -> OpenNetwork | None:
+        # Another program can add a network, so we look each time.
         with self._lock:
             try:
-                network = find_network(self._folder)
-                if network is None:
-                    self._open = None
-                elif self._open is None or self._open[0].tiles != network.tiles:
-                    self._open = network, ValhallaRouter(network.tiles)
-            except (OSError, ValueError, LookupError, RuntimeError):
+                found = find_network(self._folder)
+                if found is None:
+                    self._opened = None
+                elif self._opened is None or self._opened[0] != found.tiles:
+                    self._opened = (
+                        found.tiles,
+                        OpenNetwork(
+                            found.info,
+                            ValhallaRouter(found.tiles),
+                            load_places(found.places),
+                            Answers(found.answers),
+                        ),
+                    )
+            except (OSError, ValueError, LookupError, RuntimeError, sqlite3.Error):
                 logging.getLogger(__name__).exception("cannot read the road network")
-                self._open = None
-            return self._open
+                self._opened = None
+            return self._opened and self._opened[1]

@@ -9,22 +9,27 @@ HARBOUR = (9.950, 56.000)  # a ferry goes from here to the end of the road on th
 SEA = (3.500, 56.500)
 
 
-def write_roads(file, *extra):
-    """Writes the town, and anything `extra`."""
+def square(middle, half):
+    east, north = middle
+    return [(east + x * half, north + y * half) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+
+
+def write_roads(file, places=None, outlines=()):
+    """Writes the town. `places` has tags by point, and `outlines` has lines of points with their tags."""
     header = osmium.io.Header()
     header.set("osmosis_replication_timestamp", "2026-01-02T20:21:00Z")
-    nodes = [WEST, (9.516, 56.000), EAST, NORTH, ISLAND, (9.910, 56.000), HARBOUR, (9.960, 56.000)]
+    roads = [
+        ([WEST, (9.516, 56.000), EAST], {"highway": "residential"}),
+        ([EAST, NORTH], {"highway": "residential"}),
+        ([ISLAND, (9.910, 56.000)], {"highway": "residential"}),
+        ([HARBOUR, (9.960, 56.000)], {"highway": "residential"}),
+        ([(9.910, 56.000), HARBOUR], {"route": "ferry", "motor_vehicle": "yes", "bicycle": "yes"}),
+    ]
+    lines = [*roads, *outlines]
+    points = dict.fromkeys(point for line, _ in lines for point in line) | (places or {})
+    numbers = {point: number for number, point in enumerate(points, 1)}
     with osmium.SimpleWriter(str(file), header=header, overwrite=True) as writer:
-        for number, place in enumerate(nodes, 1):
-            writer.add_node(Node(id=number, location=place, version=1))
-        for one in extra:
-            if isinstance(one, Node):
-                writer.add_node(one)
-        for number, refs in enumerate([[1, 2, 3], [3, 4], [5, 6], [7, 8]], 1):
-            tags = {"highway": "residential", "name": f"Prøvevej {number}"}
-            writer.add_way(Way(id=number, nodes=refs, tags=tags, version=1))
-        ferry = {"route": "ferry", "motor_vehicle": "yes", "foot": "yes", "bicycle": "yes"}
-        writer.add_way(Way(id=99, nodes=[6, 7], tags=ferry, version=1))
-        for one in extra:
-            if isinstance(one, Way):
-                writer.add_way(one)
+        for point, number in numbers.items():
+            writer.add_node(Node(id=number, location=point, tags=points[point] or {}, version=1))
+        for number, (line, tags) in enumerate(lines, 1):
+            writer.add_way(Way(id=number, nodes=[numbers[one] for one in line], tags=tags, version=1))

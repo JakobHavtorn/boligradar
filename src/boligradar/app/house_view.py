@@ -15,16 +15,17 @@ from boligradar.app.surroundings_view import SurroundingsView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
-from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Sale, Status
+from boligradar.model import Home, HomeType, Listing, ParkingKind, PlaceKind, Position, Sale, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
-from boligradar.search.fields import FIELDS, Group, Subject
+from boligradar.search.fields import FIELDS, Group, Subject, distance_key
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import Search
+from boligradar.travel.nearest import Nearest
 
 
 class PartView(BaseModel):
@@ -386,6 +387,30 @@ class ParkingView(BaseModel):
     area: float | None
 
 
+class NearPlaceView(BaseModel):
+    """The nearest place of a kind."""
+
+    field: str  # the field with the distance
+    name: str  # empty when the map has none
+    km: float
+    walk: float | None  # minutes. None when the distance is a straight line.
+    bike: float | None
+
+    @classmethod
+    def all_of(cls, places: Nearest, by_bike: Mapping[PlaceKind, float]) -> list[NearPlaceView]:
+        return [
+            cls(
+                field=distance_key(kind),
+                name=place.name,
+                km=round(place.km, 2),
+                walk=place.minutes,
+                bike=by_bike.get(kind),
+            )
+            for kind, place in places.items()
+            if place
+        ]
+
+
 class HouseView(HomeView):
     covered_parking: list[ParkingView]  # each garage and carport that the listing states
     score: ScoreView | None
@@ -398,6 +423,8 @@ class HouseView(HomeView):
     related: list[RelatedView]
     address: AddressView
     surroundings: SurroundingsView
+    near: list[NearPlaceView]
+    is_calculating: bool  # Some distances follow. So ask again.
     # The value that counts, then values that differ: of other listings for price and living area, and of the
     # registers for every field. Calculated fields are not in it.
     stated: dict[str, list[StatedView]]
@@ -420,6 +447,9 @@ class HouseView(HomeView):
         sales: list[Sale],
         news: Sequence[Change],
         related: list[RelatedView],
+        near: list[NearPlaceView],
+        *,
+        is_calculating: bool,
     ) -> HouseView:
         score, home = score_of(search, subject), subject.home
         return cls(
@@ -438,6 +468,8 @@ class HouseView(HomeView):
             related=related,
             address=AddressView.of(home),
             surroundings=SurroundingsView.of(home),
+            near=near,
+            is_calculating=is_calculating,
             stated=_stated(subject, snapshots),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],

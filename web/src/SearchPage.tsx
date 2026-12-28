@@ -113,12 +113,20 @@ export function SearchPage(props: Props) {
   const setShow = (chosen: Show) => {
     onPlace({ ...TOP, show: chosen });
   };
+  const calculates = evaluation?.calculates;
   const heading = (
-    <h1 aria-live="polite">
-      {count === undefined
-        ? "…"
-        : `${count} ${show === "hidden" ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
-    </h1>
+    <>
+      <h1 aria-live="polite">
+        {count === undefined
+          ? "…"
+          : `${count} ${show === "hidden" ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
+      </h1>
+      {calculates && (
+        <small role="status">
+          Calculates distances: {calculates.done} of {calculates.total} homes
+        </small>
+      )}
+    </>
   );
   const nothing = evaluation && count === 0 && show === "matches" && (
     <p>

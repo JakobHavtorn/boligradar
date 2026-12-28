@@ -139,6 +139,8 @@ export interface Home {
   /** For each field that compares the home with others. */
   comparisons: Record<string, Comparison>;
   /** Warnings that a good score must not hide. */
+  /** Why a calculated value is unknown, by field, when the field cannot tell. */
+  reasons: Record<string, string>;
   red_flags: RedFlag[];
   /** The registers that have answered about this home. */
   checked: string[];
@@ -453,6 +455,9 @@ export interface House extends Home {
     position: { latitude: number; longitude: number; source: string | null } | null;
   };
   surroundings: Surroundings;
+  near: NearPlace[];
+  /** Whether some distances follow, so that the page asks again. */
+  is_calculating: boolean;
   /**
    * By field: the value that counts, then the values of other sources that differ. Only price and living area
    * have others, and calculated fields are not in it.
@@ -508,6 +513,24 @@ export interface Distribution {
   high: number;
 }
 
+/** The nearest place of a kind. */
+export interface NearPlace {
+  /** The field with the distance. */
+  field: string;
+  /** Empty when the map has none. */
+  name: string;
+  km: number;
+  /** In minutes. `null` when the distance is a straight line. */
+  walk: number | null;
+  bike: number | null;
+}
+
+/** The homes for which distances are calculated now. While it is there, the page asks again. */
+export interface Calculating {
+  done: number;
+  total: number;
+}
+
 export interface Evaluation {
   considered: number;
   order: number[];
@@ -522,6 +545,7 @@ export interface Evaluation {
   news: number;
   budget: Record<"loan" | "monthly_cost", LimitEffect>;
   distributions: Record<string, Distribution>;
+  calculates: Calculating | null;
 }
 
 export interface Median {
@@ -555,6 +579,7 @@ export interface HomeGroup {
 export interface Grouping {
   borders: number[];
   groups: HomeGroup[];
+  calculates: Calculating | null;
 }
 
 /** What to group by: "region" or a field. Without borders, a number gets round ones. */
@@ -593,11 +618,14 @@ export const useCatalogue = () =>
     staleTime: Infinity,
   });
 
+const CALCULATES_EVERY = 2_000;
+
 /** A home as one search sees it. */
 export const houseQuery = (search: number, home: number) =>
   queryOptions({
     queryKey: ["house", search, home],
     queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
+    refetchInterval: ({ state }) => (state.data?.is_calculating ? CALCULATES_EVERY : false),
   });
 
 export const useHouse = (search: number, home: number) => useQuery(houseQuery(search, home));
@@ -610,6 +638,7 @@ export const useEvaluation = (id: number, search: Search, rows: number, show: Sh
       send<Evaluation>(`/api/evaluate?rows=${rows}&show=${show}&search_id=${id}`, "POST", search),
     placeholderData: keepPreviousData,
     gcTime: 10_000,
+    refetchInterval: ({ state }) => (state.data?.calculates ? CALCULATES_EVERY : false),
   });
 
 interface GroupRequest extends GroupBy {
@@ -631,6 +660,7 @@ export const useGroups = (id: number, search: Search, asked: GroupRequest | null
       return send<Grouping>(`/api/groups?${query}`, "POST", search);
     },
     enabled: asked !== null,
+    refetchInterval: ({ state }) => (state.data?.calculates ? CALCULATES_EVERY : false),
     placeholderData: (before, query) => (query?.queryKey[3] === asked?.by ? before : undefined),
     gcTime: 10_000,
   });
