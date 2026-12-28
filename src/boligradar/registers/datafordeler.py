@@ -66,6 +66,11 @@ class Datafordeler:
         # The last key that we used, whether it worked, and when that was.
         self._last_use: tuple[str, KeyState, float] | None = None
 
+    @property
+    def has_key(self) -> bool:
+        """It asks nobody, so the key can still be one that the service refuses."""
+        return bool(self._read_key())
+
     def key_state(self, *, try_now: bool = False) -> KeyState:
         """Whether the key works. It asks the service at most once an hour, unless `try_now` is set."""
         key = self._read_key()

@@ -61,6 +61,7 @@ class NearPlace(NamedTuple):
     km: float
     minutes: float | None  # on foot. None for a straight line.
     point: Point | None  # None for a straight line, which ends at an edge.
+    ferry: bool = False  # Whether the only way that we found has a ferry. The minutes leave out the wait.
 
 
 class Entry(NamedTuple):

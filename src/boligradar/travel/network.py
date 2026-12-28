@@ -24,7 +24,8 @@ _BUILDER = Path(valhalla.__file__).parent / "bin" / "valhalla_build_tiles"
 _PLACES = "places.sqlite3"
 _WAIT = 0.2  # seconds between two looks at the builder
 
-type GetDaycares = Callable[[], Sequence[Point] | None]  # None when nobody can tell
+# None when no register is there to ask. It raises `NetworkError` when there is one, but it does not answer.
+type GetDaycares = Callable[[], Sequence[Point] | None]
 
 
 class NetworkError(Exception):
@@ -67,8 +68,10 @@ def build_network(
 
     `get_roads` writes the file of OpenStreetMap, and it goes away after the build. `still_wanted` is
     called while we build. When it raises, the work stops and leaves nothing behind. `get_daycares` gives
-    the buildings of a register, because the map lacks many.
+    the buildings of a register, because the map lacks many. It comes first: when it raises, the earlier
+    network stays, and no roads are downloaded for nothing.
     """
+    buildings = get_daycares()
     unfinished = folder / "unfinished"
     try:
         shutil.rmtree(unfinished, ignore_errors=True)
@@ -77,7 +80,7 @@ def build_network(
         get_roads(roads)
         day = _day_of(roads)
         _build(roads, unfinished / "tiles", still_wanted)
-        places, buildings = read_places(roads, still_wanted), get_daycares()
+        places = read_places(roads, still_wanted)
         save_places(unfinished / _PLACES, places if buildings is None else add_daycares(places, buildings))
         roads.unlink()
         size = sum(file.stat().st_size for file in unfinished.rglob("*") if file.is_file())
