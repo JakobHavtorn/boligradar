@@ -7,7 +7,7 @@ import threading
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from enum import StrEnum
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
@@ -32,6 +32,14 @@ class Progress(NamedTuple):
     problem: str | None  # why the last reading of this home failed
 
 
+class Supply(Protocol):
+    """Gives homes to read when the user asked for none."""
+
+    def next(self) -> int | None: ...
+
+    def done(self, home_id: int, error: Exception | None) -> None: ...
+
+
 class _Stopped(Exception):
     """The user stopped the reading."""
 
@@ -44,12 +52,14 @@ class ReadingDesk:
         model: ModelDesk,
         clock: Callable[[], datetime] = now,
     ) -> None:
+        self.supply: Supply | None = None
         self._homes = homes
         self._readings = readings
         self._model = model
         self._clock = clock
         self._lock = threading.Lock()
         self._waiting: list[int] = []
+        self._is_woken = False  # whether something changed since the supply last had no home
         self._current: int | None = None
         self._stop = threading.Event()
         self._problems: dict[int, str] = {}
@@ -63,6 +73,12 @@ class ReadingDesk:
             if home_id != self._current:
                 self._waiting = [home_id, *(one for one in self._waiting if one != home_id)]
             self._problems.pop(home_id, None)
+        self.wake()
+
+    def wake(self) -> None:
+        """Start to work, if there can be a home to read."""
+        with self._lock:
+            self._is_woken = True
             if self._thread is None:
                 self._thread = threading.Thread(target=self._work, name="readings", daemon=True)
                 self._thread.start()
@@ -81,6 +97,10 @@ class ReadingDesk:
                 state = State.WAITING if home_id in self._waiting else State.IDLE
             return Progress(state, self._problems.get(home_id))
 
+    @property
+    def is_reading(self) -> bool:
+        return self._current is not None
+
     def wait(self, seconds: float) -> None:
         """Wait until all is read. For tests."""
         if thread := self._thread:
@@ -89,19 +109,38 @@ class ReadingDesk:
     def _work(self) -> None:
         while True:
             with self._lock:
-                if not self._waiting:
-                    self._thread = self._current = None
-                    return
-                self._current = home_id = self._waiting.pop(0)
+                asked = self._waiting.pop(0) if self._waiting else None
+                self._current = asked
                 self._stop.clear()
-            problem = self._read(home_id)
+                self._is_woken = False
+            supplied = self._supplied() if asked is None else None
+            home_id = supplied if asked is None else asked
+            if home_id is None:
+                with self._lock:
+                    if self._waiting or self._is_woken:
+                        continue
+                    self._thread = None
+                    return
+            with self._lock:
+                self._current = home_id
+            error = self._read(home_id)
             with self._lock:
                 self._current = None
-                if problem:
-                    self._problems[home_id] = problem
+                if error:
+                    self._problems[home_id] = _in_words(error)
+            if supplied is not None and self.supply:
+                self.supply.done(home_id, error)
 
-    def _read(self, home_id: int) -> str | None:
-        """Read the texts of one home that need it. Gives the problem, if there is one."""
+    def _supplied(self) -> int | None:
+        try:
+            return self.supply.next() if self.supply else None
+        except Exception:
+            # Without this, one fault would end all readings until the next start.
+            logging.getLogger(__name__).exception("cannot choose a home to read")
+            return None
+
+    def _read(self, home_id: int) -> Exception | None:
+        """Read the texts of one home that need it. Gives the fault, if there is one."""
         home = self._homes.get(home_id)
         if home is None:
             return None
@@ -119,16 +158,22 @@ class ReadingDesk:
         except _Stopped:
             return None
         except (ModelOff, HarnessError) as error:
-            return str(error)
+            return error
         except Exception as error:
             # The thread must go on, or the page would show a reading that never ends.
             logging.getLogger(__name__).exception("cannot read a home")
-            return f"The home could not be read because of a fault: {type(error).__name__}"
+            return error
         return None
 
     def _look(self, _: Event) -> None:
         if self._stop.is_set():
             raise _Stopped
+
+
+def _in_words(error: Exception) -> str:
+    if isinstance(error, (ModelOff, HarnessError)):
+        return str(error)
+    return f"The home could not be read because of a fault: {type(error).__name__}"
 
 
 def texts_of(home: Home) -> list[tuple[Listing, str]]:

@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.address_store import Addresses
 from boligradar.app.assess import Assessor
+from boligradar.app.auto_reader import AutoReader
 from boligradar.app.border_store import BorderStore
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collection_api import collection_routes
@@ -32,7 +33,7 @@ from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
 from boligradar.app.place_api import place_routes
 from boligradar.app.rating_store import RatingStore
-from boligradar.app.reading_api import fact_routes, reading_routes
+from boligradar.app.reading_api import auto_reading_routes, fact_routes, reading_routes
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.road_api import road_routes
@@ -102,10 +103,22 @@ def create_api(
     model = ModelDesk(database, harness, settings.model)
     readings = ReadingStore(database)
     reader = ReadingDesk(homes, readings, model)
+    auto = AutoReader(
+        homes,
+        searches,
+        assessor,
+        readings,
+        model,
+        reader,
+        lambda: collector.is_running,
+        settings.model.readings_per_day,
+    )
+    collector.on_done = auto.wake
 
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
         collector.collect_due(searches.wanted())
+        auto.wake()
         yield
 
     api = FastAPI(
@@ -151,6 +164,7 @@ def create_api(
     api.include_router(place_routes(services.addresses))
     api.include_router(model_routes(model, settings.model))
     api.include_router(reading_routes(homes, reader))
+    api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(fact_routes(homes, CorrectionStore(database)))
 
     @api.get("/api/{_:path}")

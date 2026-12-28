@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from boligradar.app.auto_reader import AutoReader
 from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelOff
 from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.search_store import SearchStore
 from boligradar.extraction.harness import HarnessError
 from boligradar.facts import FACTS, fits
 from boligradar.model import FactValue
@@ -29,6 +33,45 @@ def reading_routes(homes: HomeStore, desk: ReadingDesk) -> APIRouter:
     @routes.delete("", status_code=204)
     def stop_reading(home_id: int) -> None:
         desk.stop(home_id)
+
+    return routes
+
+
+class AutoReadingView(BaseModel):
+    """How far the readings without a press are, for one search."""
+
+    waiting: int  # homes that fit the search, and that nobody has read as they are now
+    is_reading: bool
+    read_today: int  # for all searches together, also those that the user asked for
+    limit: int  # homes each day
+    problem: str | None  # why it waits
+    until: datetime | None
+
+
+def auto_reading_routes(searches: SearchStore, auto: AutoReader, desk: ReadingDesk) -> APIRouter:
+    routes = APIRouter(prefix="/api/searches/{search_id}/readings")
+
+    @routes.get("")
+    def get_readings(search_id: int) -> AutoReadingView:
+        search = searches.get(search_id)
+        if search is None:
+            raise HTTPException(404, "There is no such search.")
+        if search.reads_texts:
+            auto.wake()  # A new day has a new limit, and a pause ends.
+        pause = auto.pause
+        return AutoReadingView(
+            waiting=len(auto.waiting(search_id, search)),
+            is_reading=desk.is_reading,
+            read_today=auto.read_today(),
+            limit=auto.limit,
+            problem=pause and pause.reason,
+            until=pause and pause.until,
+        )
+
+    @routes.post("", status_code=202)
+    def try_again(search_id: int) -> None:
+        """Read again after a fault, also the homes that failed."""
+        auto.resume()
 
     return routes
 
