@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uvicorn
 
-from boligradar.app.api import PAGE_FOLDER, create_api
+from boligradar.app.api import PAGE_FOLDER, Services, create_api
 from boligradar.app.backup import RUNNING_LOCK, BackupError, held
 from boligradar.app.backup_command import list_backups, make_backup, restore
 from boligradar.app.backup_keeper import BackupKeeper
@@ -21,33 +21,51 @@ from boligradar.app.demo import (
     InventedAgent,
     InventedBorders,
     InventedKey,
+    InventedPhotos,
     InventedPostcodes,
     InventedRegister,
+    InventedRoads,
     InventedSource,
     invented_site_checks,
 )
 from boligradar.app.demo_map import invented_map_provider
+from boligradar.app.demo_model import InventedModel
+from boligradar.app.exchange_store import About
+from boligradar.app.harness_list import harness_of
+from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
+from boligradar.app.label_store import LabelStore
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
+from boligradar.app.measure_command import measure_models
+from boligradar.app.measure_desk import MeasureDesk
+from boligradar.app.model_desk import ModelDesk
+from boligradar.app.orders_command import show_orders
+from boligradar.app.question_topics import tools_about
+from boligradar.app.road_store import RoadStore, daycares_of
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
     MAP_FILE,
+    ROADS_FOLDER,
+    Settings,
     data_folder,
     load_settings,
-    read_address_key,
+    read_register_key,
 )
 from boligradar.app.site_store import look_up_sites
 from boligradar.app.source_list import Sources, enabled_sources
+from boligradar.app.tool_server import serve_tools
 from boligradar.basemap.download import DownloadError, download_map
 from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
-from boligradar.registers.bifrost import Bifrost
 from boligradar.registers.borders import BorderRegister
+from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
+from boligradar.travel.geofabrik import download_network
+from boligradar.travel.network import NetworkError
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -78,6 +96,26 @@ def _parser() -> argparse.ArgumentParser:
     )
     background = commands.add_parser("map", help="the background map on this computer")
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
+    network = commands.add_parser("roads", help="the roads on this computer, to calculate travel times")
+    network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
+    measure = commands.add_parser(
+        "measure", help="ask a model about the homes that you have labelled, and count what is right"
+    )
+    measure.add_argument(
+        "--model", action="append", default=[], dest="models", help="default: the one in the settings"
+    )
+    orders = commands.add_parser(
+        "orders", help="send invented texts with orders to a model, and see which ones have an effect"
+    )
+    orders.add_argument(
+        "--model", action="append", default=[], dest="models", help="default: the one in the settings"
+    )
+    # Only the program of the model starts this one, so it is not in the help.
+    tools = commands.add_parser("tools")
+    tools.add_argument("--home", type=int)  # all homes of the search without it
+    tools.add_argument("--search", type=int, required=True)
+    tools.add_argument("--private", action="store_true")
+    tools.add_argument("--demo", action="store_true")
     commands.add_parser("backup", help="make a backup of your data now")
     back = commands.add_parser("restore", help="go back to a backup")
     back.add_argument("number", type=int, nargs="?", help="of the backup in the list. Without it, you choose")
@@ -153,9 +191,37 @@ def _download_map(file: Path) -> int:
     return 0
 
 
+def _download_roads(folder: Path, service: Datafordeler) -> int:
+    try:
+        download_network(folder, _show_download, daycares_of(service))
+    except NetworkError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"\nThe roads of Denmark are in {folder}")
+    return 0
+
+
 def _show_download(done: int, total: int) -> None:
     if sys.stdout.isatty():
         print(f"\r{done / 1e6:.0f} of {total / 1e6:.0f} MB   ", end="", flush=True)
+
+
+def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) -> int:
+    """Give a model what the page of one home shows. The database is open for reading only."""
+    database = Database(folder / DATABASE_FILE, read_only=True)
+    roads = InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER)
+    desk = HomeDesk.of(database, settings, roads)
+    about = About(options.search, options.home)
+    serve_tools(tools_about(desk, about, is_private_open=options.private))
+    return 0
+
+
+def _measure(models: list[str], database: Database, settings: Settings) -> int:
+    """Ask each model about each label that it has not seen, and print the counts."""
+    model = ModelDesk(database, harness_of(settings.model), settings.model)
+    desk = HomeDesk.of(database, settings, RoadStore(database.folder / ROADS_FOLDER))
+    measuring = MeasureDesk(LabelStore(database), desk.homes, desk.questions, desk.photos, model)
+    return measure_models(measuring, models or [model.reading_model], desk.questions.facts())
 
 
 def _invented(count: int) -> Sources:
@@ -180,7 +246,7 @@ def main(arguments: list[str] | None = None) -> int:
 def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     folder = data_folder(options.data)
     settings = load_settings(folder)
-    # These three come before `Database`, because it migrates the file.
+    # These come before `Database`, because it migrates the file.
     match options.command:
         case "map":
             return _download_map(folder / MAP_FILE)
@@ -190,9 +256,18 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
             return list_backups(folder / DATABASE_FILE, options.place)
         case "restore":
             return restore(folder / DATABASE_FILE, options.place, options.number)
+        case "tools":
+            return _serve_tools(options, folder, settings)
+    service = Datafordeler(lambda: read_register_key(folder))
+    if options.command == "roads":
+        return _download_roads(folder / ROADS_FOLDER, service)
     database = Database(folder / DATABASE_FILE)
-    service = Bifrost(lambda: read_address_key(folder))
-    registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings))
+    if options.command == "measure":
+        return _measure(options.models, database, settings)
+    if options.command == "orders":
+        model = ModelDesk(database, harness_of(settings.model), settings.model)
+        return max(show_orders(model, name) for name in options.models or [model.reading_model])
+    registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:
         case "serve":
@@ -215,8 +290,12 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
                 settings,
                 collector,
                 maps,
-                InventedPostcodes() if options.demo else PostcodeRegister(service),
-                InventedKey() if options.demo else service,
+                InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER, daycares_of(service)),
+                Services(InventedRegister(), InventedPostcodes(), InventedKey(), InventedPhotos)
+                if options.demo
+                else Services(AddressRegister(service), PostcodeRegister(service), service),
+                InventedModel() if options.demo else harness_of(settings.model),
+                is_demo=options.demo,
                 backups=backups,
             )
             with held(
@@ -233,3 +312,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
             home_types = options.home_types or DEFAULT_HOME_TYPES
             return _collect(enabled_sources(settings), options.areas, home_types, database, registers)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import NamedTuple
 
+from boligradar.costs.remark import Remark
 from boligradar.model import Home, HomeType
 
 # The loan of an association, as listings write about it. A loan of the buyer is not one of these.
@@ -16,15 +16,6 @@ _LOAN = re.compile(
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÆØÅ])|\n+")
 _LONGEST_QUOTE = 300
 _MOST_QUOTES = 3
-
-
-class Remark(NamedTuple):
-    """Something that the reader must know about the costs, because no amount can say it."""
-
-    label: str
-    text: str
-    quotes: tuple[str, ...] = ()  # the words of the listing itself
-    is_known: bool = False  # whether we know the amount that the remark is about
 
 
 def association_remarks(home: Home) -> list[Remark]:

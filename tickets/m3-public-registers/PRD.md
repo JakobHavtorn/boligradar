@@ -13,7 +13,7 @@ A person in the household sees what the public registers say about a home: its b
 - Soil contamination
 - Noise from roads, railways and airports
 - Public valuations, and a tax estimate where the owner cost is missing
-- Earlier sales, entered by hand, and from the ownership register if we get access
+- Earlier sales, copied from OIS by hand, and from the ownership register if we get access
 
 ## Out of scope
 

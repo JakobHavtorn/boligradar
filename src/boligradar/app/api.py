@@ -5,31 +5,58 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from boligradar.app.assess import Assessor
+from boligradar.app.address_store import Addresses
+from boligradar.app.auto_reader import AutoReader
 from boligradar.app.backup_keeper import BackupKeeper, backup_routes
 from boligradar.app.border_store import BorderStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
+from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.database import Database
+from boligradar.app.document_api import document_routes
+from boligradar.app.document_desk import DocumentDesk
+from boligradar.app.document_files import DOCUMENTS_FOLDER, DocumentFiles
+from boligradar.app.document_store import DocumentStore
 from boligradar.app.drawing_api import Postcodes, drawing_routes
+from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
-from boligradar.app.home_store import HomeStore
+from boligradar.app.home_desk import HomeDesk
 from boligradar.app.key_api import KeyCheck, key_routes
+from boligradar.app.label_api import label_routes
+from boligradar.app.label_store import LabelStore
 from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
+from boligradar.app.measure_desk import MeasureDesk
+from boligradar.app.model_api import model_routes
+from boligradar.app.model_desk import ModelDesk
 from boligradar.app.news import NewsDesk
-from boligradar.app.note_store import NoteStore
-from boligradar.app.rating_store import RatingStore
+from boligradar.app.own_question_api import own_question_routes
+from boligradar.app.photo_files import PhotoClient
+from boligradar.app.photo_view import photo_routes
+from boligradar.app.place_api import place_routes
+from boligradar.app.question_api import question_routes
+from boligradar.app.question_desk import QuestionDesk
+from boligradar.app.question_topics import Topics
+from boligradar.app.reading_api import auto_reading_routes, fact_routes, reading_routes
+from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.road_api import road_routes
+from boligradar.app.road_store import Roads
 from boligradar.app.run_store import RunStore
+from boligradar.app.sale_api import sale_routes
 from boligradar.app.search_api import search_routes
-from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
+from boligradar.app.suggestion_api import suggestion_routes
+from boligradar.app.viewing_api import viewing_routes
+from boligradar.app.viewing_desk import ViewingDesk
+from boligradar.extraction.harness import Harness
+from boligradar.sources.polite import PoliteClient
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -60,24 +87,61 @@ def is_local_request(host: str, origin: str | None) -> bool:
     return origin is None or urlsplit(origin).netloc.lower() == host.lower()
 
 
+class Services(NamedTuple):
+    """What the page asks on the internet, without the collector."""
+
+    addresses: Addresses
+    postcodes: Postcodes
+    key: KeyCheck
+    photo_client: Callable[[str], PhotoClient] = PoliteClient  # gets photos from one site
+
+
 def create_api(
     database: Database,
     settings: Settings,
     collector: Collector,
     maps: MapStore,
-    postcodes: Postcodes,
-    key: KeyCheck,
+    roads: Roads,
+    services: Services,
+    harness: Harness,
     page_folder: Path = PAGE_FOLDER,
+    *,
+    is_demo: bool = False,
     backups: BackupKeeper | None = None,
 ) -> FastAPI:
-    searches, homes = SearchStore(database), HomeStore(database)
-    ratings = RatingStore(database, settings.people)
-    assessor = Assessor(settings, ratings, homes, searches)
+    """`is_demo` gives the tools of the model the invented roads too."""
+    desk = HomeDesk.of(database, settings, roads, services.photo_client)
+    searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
     news = NewsDesk(database, homes, assessor)
+    model = ModelDesk(database, harness, settings.model)
+    reader = ReadingDesk(homes, readings, desk.questions, model, desk.photos)
+    documents = DocumentDesk(
+        homes, DocumentStore(database), DocumentFiles(database.folder / DOCUMENTS_FOLDER), model
+    )
+    measuring = MeasureDesk(LabelStore(database), homes, desk.questions, desk.photos, model)
+    auto = AutoReader(
+        homes,
+        searches,
+        assessor,
+        readings,
+        desk.photos,
+        desk.questions,
+        model,
+        reader,
+        lambda: collector.is_running,
+        settings.model.readings_per_day,
+    )
+
+    def after_collecting() -> None:
+        desk.photos.tidy()
+        auto.wake()
+
+    collector.on_done = after_collecting
 
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
         collector.collect_due(searches.wanted())
+        auto.wake()
         yield
 
     api = FastAPI(
@@ -94,15 +158,33 @@ def create_api(
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(searches, homes, settings, assessor, news, collector))
     api.include_router(
-        home_routes(database, searches, homes, ratings, NoteStore(database), assessor, news, settings.people)
+        search_routes(
+            searches, homes, settings, assessor, news, collector, desk.travel, desk.questions, measuring
+        )
     )
+    api.include_router(home_routes(database, desk, news, reader, documents, settings.people))
+    topics = Topics(desk, database.folder, is_demo=is_demo)
+    questions = QuestionDesk(ExchangeStore(database), model, topics.of, topics.fingerprint)
+    api.include_router(question_routes(searches, homes, questions))
+    api.include_router(viewing_routes(searches, homes, ViewingDesk(database, desk, model)))
+    api.include_router(sale_routes(homes, desk.sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
-    api.include_router(drawing_routes(postcodes, homes, collector))
-    api.include_router(key_routes(key, collector))
+    api.include_router(drawing_routes(services.postcodes, homes, collector))
+    api.include_router(key_routes(services.key, collector))
     api.include_router(map_routes(BorderStore(database), maps))
+    api.include_router(road_routes(roads))
+    api.include_router(place_routes(services.addresses))
+    api.include_router(model_routes(model, settings.model))
+    api.include_router(reading_routes(homes, reader))
+    api.include_router(photo_routes(desk.photos.files))
+    api.include_router(label_routes(homes, measuring, desk.photos.files))
+    api.include_router(document_routes(homes, documents))
+    api.include_router(auto_reading_routes(searches, auto, reader))
+    api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
+    api.include_router(suggestion_routes(desk.questions, model))
+    api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
     if backups:
         api.include_router(backup_routes(backups))
 

@@ -25,7 +25,7 @@ from boligradar.app.home_store import HomeStore, now
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import ADDRESS_KEY_FILE, DATABASE_FILE, MAP_FILE, SETTINGS_FILE
+from boligradar.app.settings import DATABASE_FILE, MAP_FILE, REGISTER_KEY_FILE, SETTINGS_FILE
 from boligradar.search.search import Search
 
 NOW = datetime(2026, 6, 1, 12, tzinfo=UTC)
@@ -73,7 +73,7 @@ def go_back(file, chosen, source=None):
 def test_a_backup_has_all_that_the_user_made_and_no_key(file):
     data = file.parent
     (data / SETTINGS_FILE).write_text('people = ["Ea"]')
-    (data / ADDRESS_KEY_FILE).write_text("secret")
+    (data / REGISTER_KEY_FILE).write_text("secret")
     (data / MAP_FILE).write_text("map")
     made = back_up(file, Reason.ASKED, NOW)
     assert {one.name for one in made.folder.iterdir()} == {DATABASE_FILE, SETTINGS_FILE, "contents.json"}

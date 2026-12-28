@@ -1,0 +1,191 @@
+"""Adds documents to a home, and reads them with the model in the background."""
+
+from __future__ import annotations
+
+import logging
+import threading
+from collections.abc import Callable
+from datetime import datetime
+from typing import NamedTuple
+
+from boligradar.app.document_files import DocumentFiles, NotReadable, count_pages
+from boligradar.app.document_store import DocumentStore
+from boligradar.app.home_store import HomeStore, now
+from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
+from boligradar.app.reading_desk import known_fields
+from boligradar.documents import DOCUMENT_TYPES, DocumentType
+from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
+from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
+from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, PlanRules
+
+_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
+_TIMEOUT = 300
+
+
+class DocumentProgress(NamedTuple):
+    is_reading: bool = False
+    pages: int = 0  # that the model has read by now
+    problem: str | None = None  # why the last reading failed
+
+
+class _Stopped(Exception):
+    """The user stopped the reading, or removed the document."""
+
+
+class DocumentDesk:
+    def __init__(
+        self,
+        homes: HomeStore,
+        store: DocumentStore,
+        files: DocumentFiles,
+        model: ModelDesk,
+        clock: Callable[[], datetime] = now,
+    ) -> None:
+        self.files = files
+        self._homes = homes
+        self._store = store
+        self._model = model
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._stops: dict[int, threading.Event] = {}  # one for each reading that goes on
+        self._progress: dict[int, DocumentProgress] = {}
+        self._threads: list[threading.Thread] = []
+
+    def add(self, home_id: int, kind: DocumentKind, name: str, data: bytes) -> int:
+        """Keep the file on this computer. Nobody gets it until `read`. Raises NotReadable."""
+        document_id = self._store.add(home_id, kind, name, count_pages(data), self._clock())
+        try:
+            self.files.save(document_id, data)
+        except OSError:
+            self._store.delete(document_id)
+            raise
+        return document_id
+
+    def delete(self, document_id: int) -> None:
+        self.stop(document_id)
+        self._store.delete(document_id)
+        self.files.delete(document_id)
+        with self._lock:
+            self._progress.pop(document_id, None)
+
+    def find(self, document_id: int) -> tuple[Home, HomeDocument] | None:
+        home_id = self._store.home_of(document_id)
+        home = self._homes.get(home_id) if home_id is not None else None
+        return next(((home, one) for one in home.documents if one.id == document_id), None) if home else None
+
+    def progress(self, document_id: int) -> DocumentProgress:
+        with self._lock:
+            return self._progress.get(document_id, DocumentProgress())
+
+    def read(self, document_id: int, *, has_pictures: bool) -> None:
+        """Start to read. `has_pictures` allows pictures of the pages, where the text does not help.
+
+        Raises LookupError, and ModelOff or HarnessError when no model can be asked.
+        """
+        found = self.find(document_id)
+        if found is None:
+            raise LookupError("There is no such document.")
+        if not self._model.is_on():
+            raise ModelOff
+        stop = threading.Event()
+        with self._lock:
+            if document_id in self._stops:
+                return
+            self._stops[document_id] = stop
+            self._progress[document_id] = DocumentProgress(is_reading=True)
+            thread = threading.Thread(
+                target=self._work, args=(*found, has_pictures, stop), name="document", daemon=True
+            )
+            self._threads = [*(one for one in self._threads if one.is_alive()), thread]
+            thread.start()
+
+    def stop(self, document_id: int) -> None:
+        with self._lock:
+            if stop := self._stops.get(document_id):
+                stop.set()
+
+    def wait(self, seconds: float) -> None:
+        """Until all is read. For tests."""
+        for thread in self._threads:
+            thread.join(seconds)
+
+    def _work(self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event) -> None:
+        problem = None
+        try:
+            self._read(home, document, has_pictures, stop)
+        except _Stopped:
+            pass
+        except (ModelOff, HarnessError, NotReadable) as error:
+            problem = str(error)
+        except Exception as error:
+            # Without this, the page would show a reading that never ends.
+            logging.getLogger(__name__).exception("cannot read a document")
+            problem = f"The document could not be read because of a fault: {type(error).__name__}"
+        with self._lock:
+            del self._stops[document.id]
+            self._progress[document.id] = DocumentProgress(problem=problem)
+
+    def _read(self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event) -> None:
+        model = ""
+
+        def look(_: Event | None = None) -> None:
+            if stop.is_set():
+                raise _Stopped
+
+        def ask(question: Question) -> Reply:
+            nonlocal model
+            reply = self._model.ask(Purpose.DOCUMENTS, question, _VERSIONS, _TIMEOUT, look)
+            model = reply.model
+            return reply
+
+        def draw(page: int) -> Picture:
+            look()
+            return self.files.draw(document.id, page)
+
+        def report(pages: int) -> None:
+            with self._lock:
+                self._progress[document.id] = DocumentProgress(is_reading=True, pages=pages)
+
+        pages = self.files.pages(document.id)
+        type_, known = _asked(home, document.kind)
+        found = read_document(type_, pages, known, ask, draw if has_pictures else None, report)
+        look()
+        self._store.add_reading(
+            document.id,
+            DocumentReading(
+                at=self._clock(),
+                model=model,
+                has_pictures=has_pictures,
+                findings=found.findings,
+                unread=found.unread,
+                unproven=found.unproven,
+            ),
+        )
+
+
+def _asked(home: Home, kind: DocumentKind) -> tuple[DocumentType, str]:
+    """What to look for in a document of this home, and what helps the model to understand it."""
+    type_, known = DOCUMENT_TYPES[kind], known_fields(home)
+    plans = home.surroundings.plans
+    adopted = plans.found.adopted if plans and plans.found else ()
+    if kind is not DocumentKind.PLAN or not adopted:
+        return type_, known
+    lines = [known]
+    lines += [
+        f"it lies in part {plan.rules.part} of plan {plan.number}, so the rules of other parts do not count"
+        for plan in adopted
+        if plan.rules and plan.rules.part
+    ]
+    # The page shows these numbers from the register. They can be those of another part or use.
+    known_numbers = {
+        topic
+        for topic, name in (("Share of the plot", "share"), ("Floors", "floors"), ("Height", "height"))
+        if all(plan.rules and _is_settled(plan.rules, name) for plan in adopted)
+    }
+    topics = tuple(one for one in type_.topics if one.label not in known_numbers)
+    return type_._replace(topics=topics), "\n".join(lines)
+
+
+def _is_settled(rules: PlanRules, name: str) -> bool:
+    """Whether the register has this number, and has it for the part and the use of the home."""
+    return getattr(rules, name) is not None and not (rules.is_part_unknown or rules.differs_by_use)

@@ -8,32 +8,43 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from boligradar.app.assess import Assessor
 from boligradar.app.combine import allow_together, keep_apart
 from boligradar.app.database import Database
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.house_view import HouseView, RelatedView
+from boligradar.app.document_desk import DocumentDesk
+from boligradar.app.home_desk import HomeDesk
+from boligradar.app.home_store import now
+from boligradar.app.house_view import HouseView
 from boligradar.app.news import NewsDesk
-from boligradar.app.note_store import Notes, NoteStore
-from boligradar.app.rating_store import RatingStore
-from boligradar.app.search_store import SearchStore
+from boligradar.app.note_store import Notes
+from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.travel_view import RouteView
+from boligradar.model import Point
+from boligradar.travel.places import Place
 
 
 class RatingBody(BaseModel):
     rating: Annotated[int, Field(ge=0, le=2)] | None  # None takes the rating back
 
 
+class ChosenPlace(BaseModel):
+    name: str
+    point: Point
+
+
+class ChoiceBody(BaseModel):
+    chosen: ChosenPlace | None  # None lets Boligradar choose again
+
+
 def home_routes(
     database: Database,
-    searches: SearchStore,
-    homes: HomeStore,
-    ratings: RatingStore,
-    notes: NoteStore,
-    assessor: Assessor,
+    desk: HomeDesk,
     news: NewsDesk,
+    reader: ReadingDesk,
+    documents: DocumentDesk,
     people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
+    searches, homes, travel, choices = desk.searches, desk.homes, desk.travel, desk.choices
 
     @routes.get("/searches/{search_id}/homes/{home_id}")
     def get_home(search_id: int, home_id: int) -> HouseView:
@@ -41,34 +52,44 @@ def home_routes(
         search, home = searches.get(search_id), homes.get(home_id)
         if search is None or home is None:
             raise HTTPException(404, "There is no such home.")
-        related = {
-            other.id: RelatedView.of(other, is_kept_apart=other_id in home.kept_apart)
-            for other_id in (*home.possible_duplicates, *home.kept_apart)
-            if (other := homes.get(other_id))
-        }
-        [subject] = assessor.assess([home], search, search_id)
-        return HouseView.build(
-            search,
-            subject,
-            assessor.costs(home, search),
-            ratings.of_home(search_id, home.id),
-            homes.snapshots(home.id),
-            notes.get(home.id),
-            news.of(search_id).get(home.id, []),
-            list(related.values()),
-        )
+        # A reading can end now. The home comes after the progress, so "idle" never shows the facts of before.
+        progress = reader.progress(home.id)
+        documents_at = {one.id: documents.progress(one.id) for one in home.documents}
+        home = homes.get(home_id) or home
+        changes = news.of(search_id).get(home.id, [])
+        return desk.view(home, search, search_id, changes, progress, documents_at.__getitem__)
+
+    @routes.get("/searches/{search_id}/homes/{home_id}/routes")
+    def get_routes(search_id: int, home_id: int) -> list[RouteView]:
+        """The ways of all trips, to draw them on the map."""
+        search, home = searches.get(search_id), homes.get(home_id)
+        if search is None or home is None:
+            raise HTTPException(404, "There is no such home.")
+        lines = travel.lines(home, search.travel, choices.all(search_id).get(home.id, {}))
+        return [RouteView(mode=mode, points=points) for mode, points in lines]
+
+    @routes.put("/searches/{search_id}/homes/{home_id}/places/{place:path}", status_code=204)
+    def choose_place(search_id: int, home_id: int, place: str, body: ChoiceBody) -> None:
+        """Use another place for this home than the one that Boligradar chooses."""
+        search = searches.get(search_id)
+        kinds = {one.name: one.kind for one in search.travel.places} if search else {}
+        kind = kinds.get(place)
+        if homes.get(home_id) is None or kind is None:
+            raise HTTPException(404, "There is no such home or place.")
+        chosen = Place(kind, body.chosen.name, body.chosen.point) if body.chosen else None
+        choices.choose(search_id, home_id, place, chosen)
 
     @routes.put("/searches/{search_id}/homes/{home_id}/ratings/{person}", status_code=204)
     def rate_home(search_id: int, home_id: int, person: str, body: RatingBody) -> None:
         if searches.get(search_id) is None or homes.get(home_id) is None or person not in people:
             raise HTTPException(404, "There is no such home or person.")
-        ratings.rate(search_id, home_id, person, body.rating)
+        desk.ratings.rate(search_id, home_id, person, body.rating)
 
     @routes.put("/homes/{home_id}/notes", status_code=204)
     def write_notes(home_id: int, body: Notes) -> None:
         if homes.get(home_id) is None:
             raise HTTPException(404, "There is no such home.")
-        notes.save(home_id, body)
+        desk.notes.save(home_id, body)
 
     @routes.put("/homes/{home_id}/apart", status_code=204)
     def separate_home(home_id: int) -> None:

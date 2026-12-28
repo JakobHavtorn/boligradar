@@ -9,18 +9,27 @@ from typing import Literal
 from pydantic import BaseModel
 
 from boligradar.app.assess import Costs
+from boligradar.app.document_view import DocumentView
 from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
+from boligradar.app.reading_view import FactView, ReadingView, parking_facts
 from boligradar.app.surroundings_view import SurroundingsView
+from boligradar.app.travel_view import TravelView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
-from boligradar.costs.monthly import NOT_COUNTED
-from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
+from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
+from boligradar.costs.maintenance import Line
+from boligradar.model import Home, HomeType, Listing, ParkingKind, PlaceKind, Position, Sale, Status
 from boligradar.registers.addresses import AddressRegister
+from boligradar.registers.buildings import BuildingRegister
+from boligradar.registers.noise import NoiseRegister
+from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
-from boligradar.search.fields import FIELDS, Group, Subject
+from boligradar.search.fields import FIELDS, Field, Group, Subject, distance_key
+from boligradar.search.market import compared_area
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import Search
+from boligradar.travel.nearest import Nearest
 
 
 class PartView(BaseModel):
@@ -67,17 +76,24 @@ class AmountView(BaseModel):
     label: str
     amount: float | None
     needs: str | None = None  # the field without which the amount is unknown
+    why_unknown: str = ""  # when no field explains it
     is_estimate: bool = False
 
 
-class MaintenanceLineView(BaseModel):
+class EstimateLineView(BaseModel):
+    """One part of an estimate, in kr. per year, with the way that we calculated it."""
+
     label: str
     yearly: float
     reason: str
 
+    @classmethod
+    def all_of(cls, lines: list[Line]) -> list[EstimateLineView]:
+        return [cls(label=line.label, yearly=float(line.yearly), reason=line.reason) for line in lines]
+
 
 class RemarkView(BaseModel):
-    """What no amount can say about the costs of an apartment."""
+    """What the reader must know about the costs, and no amount can say."""
 
     label: str
     text: str
@@ -92,13 +108,16 @@ class CostsView(BaseModel):
     monthly_total: float | None
     monthly_known: float
     monthly_missing: list[str]
-    not_counted: list[str]
     remarks: list[RemarkView]
-    maintenance: list[MaintenanceLineView]
+    maintenance: list[EstimateLineView]
     maintenance_missing: list[str]  # the fields that we did not know
+    heating: list[EstimateLineView]
+    heating_missing: list[str]
+    owner_cost: list[EstimateLineView]  # our estimate, also when the listing states the owner cost
     loan: float | None
     purchase: list[AmountView]
     mortgage: float | None
+    mortgage_share: float | None  # the most that a mortgage may cover, as a part of the price
     bank_loan: float | None
 
     @classmethod
@@ -109,7 +128,8 @@ class CostsView(BaseModel):
                 AmountView(
                     label=part.label,
                     amount=None if part.amount is None else float(part.amount),
-                    needs=part.needs,
+                    needs=part.needs or None,
+                    why_unknown=part.why_unknown,
                     is_estimate=part.is_estimate,
                 )
                 for part in monthly.parts
@@ -117,22 +137,22 @@ class CostsView(BaseModel):
             monthly_total=None if monthly.total is None else float(monthly.total),
             monthly_known=float(monthly.known),
             monthly_missing=monthly.missing,
-            not_counted=list(NOT_COUNTED),
             remarks=[
                 RemarkView(label=one.label, text=one.text, quotes=list(one.quotes), is_known=one.is_known)
                 for one in costs.remarks
             ],
-            maintenance=[
-                MaintenanceLineView(label=line.label, yearly=float(line.yearly), reason=line.reason)
-                for line in costs.maintenance.lines
-            ],
+            maintenance=EstimateLineView.all_of(costs.maintenance.lines),
             maintenance_missing=costs.maintenance.missing,
+            heating=EstimateLineView.all_of(costs.heating.lines),
+            heating_missing=costs.heating.missing,
+            owner_cost=EstimateLineView.all_of(costs.owner_cost.lines),
             loan=float(financing.loan) if financing else None,
             purchase=[
                 AmountView(label=cost.label, amount=float(cost.amount), is_estimate=True)
                 for cost in (financing.costs if financing else [])
             ],
             mortgage=float(financing.mortgage) if financing else None,
+            mortgage_share=float(financing.mortgage_share) if financing else None,
             bank_loan=float(financing.bank_loan) if financing else None,
         )
 
@@ -254,44 +274,116 @@ class AddressView(BaseModel):
             state="found" if found else "not_found" if lookup else "not_looked_up",
             looked_up=lookup.looked_up if lookup else None,
             municipality=MUNICIPALITIES.get(found.municipality, found.municipality) if found else None,
-            is_whole_building=home.home_type is HomeType.APARTMENT
-            and found is not None
-            and found.is_house_number,
+            is_whole_building=home.home_type.is_shared and found is not None and found.is_house_number,
             register_name=AddressRegister.name,
             credit=AddressRegister.credit,
             position=home.position,
         )
 
 
+class SinceLastSaleView(BaseModel):
+    """The asking price beside the last normal sale. A share of 0.5 is 50% more than then."""
+
+    date: date
+    price: float
+    difference: float
+    change: float
+    yearly: float | None
+    market: float | None  # how much prices around the home rose in the same time
+    market_until: str | None
+    market_credit: str
+
+    @classmethod
+    def of(cls, found: SinceLastSale | None) -> SinceLastSaleView | None:
+        if found is None:
+            return None
+        return cls(
+            date=found.sale.date,
+            price=float(found.sale.price),
+            difference=float(found.difference),
+            change=float(found.change),
+            yearly=None if found.yearly is None else float(found.yearly),
+            market=None if found.market is None else float(found.market),
+            market_until=found.market_until,
+            market_credit=PriceIndexRegister.credit,
+        )
+
+
 class StatedView(BaseModel):
     """What one source states."""
 
-    source: str
+    source: str | None  # None when the user says it
     value: PlainValue
     since: datetime  # when we first read this value
+    model_found_it_in: Literal["text", "photo"] | None = None  # None when the source states it in a field
 
 
-# The fields for which the page also shows the values of other sources.
+# The fields for which the page also shows the values of other listings. It shows those of a register for all.
 _COMPARED = ("price", "living_area")
 
 
-def _stated(home: Home, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:
-    """What the sources state, by field. The value that counts comes first, then others that differ."""
+# The registers whose values a search can use, by their part of `Surroundings`.
+_REGISTER_NAMES = {"buildings": BuildingRegister.name, "noise": NoiseRegister.name}
+
+
+type _Snapshots = Mapping[int, Sequence[Snapshot]]  # by listing
+
+
+def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedView]]:
+    """What the listings, the registers, their texts and the user state, by field.
+
+    The value that counts comes first, then others that differ.
+    """
     found = {}
-    for key, field in FIELDS.items():
-        read = field.stated
-        if read is None or not field.applies_to(home) or (value := read(home.fields)) is None:
+    for key, field in subject.fields.items():
+        if not field.applies_to(subject):
             continue
-        views: list[StatedView] = []
-        for listing in home.ranked:
-            stated = read(listing.fields)
-            is_shown = not views and stated == value
-            differs = key in _COMPARED and stated is not None and stated != value
-            since = stated_since(snapshots.get(listing.id, ()), read)
-            if since and (is_shown or differs):
-                views.append(StatedView(source=listing.source, value=plain(stated), since=since))
-        found[key] = views
+        views = _in_register(subject, field) if field.register else _in_fields(subject, field, snapshots)
+        if field.is_fact and (fact := subject.home.facts.get(key)):
+            own = StatedView(
+                source=fact.source,
+                value=fact.value,
+                since=fact.at,
+                model_found_it_in="photo" if fact.photo else "text",
+            )
+            if fact.source is None:
+                views = [own, *(view for view in views if view.value != fact.value)]
+            elif not views or views[0].value != fact.value:
+                views = [*views, own]
+        if views:
+            found[key] = views
     return found
+
+
+def _in_register(subject: Subject, field: Field) -> list[StatedView]:
+    """A value that only a public register gives."""
+    known = plain(field.read(subject))
+    if field.register is None or known is None:
+        return []
+    answer = getattr(subject.home.surroundings, field.register)
+    return [StatedView(source=_REGISTER_NAMES[field.register], value=known, since=answer.looked_up)]
+
+
+def _in_fields(subject: Subject, field: Field, snapshots: _Snapshots) -> list[StatedView]:
+    """A value from the fields of the listings, or of the registers that know the same facts."""
+    home, read = subject.home, field.stated
+    if read is None or (value := read(home.fields)) is None:
+        return []
+    views: list[StatedView] = []
+    for listing in home.ranked:
+        stated = read(listing.fields)
+        is_shown = not views and stated == value
+        differs = field.key in _COMPARED and stated is not None and stated != value
+        since = stated_since(snapshots.get(listing.id, ()), read)
+        if since and (is_shown or differs):
+            views.append(StatedView(source=listing.source, value=plain(stated), since=since))
+    for facts in home.registered:
+        registered = read(facts.fields)
+        if registered is not None and (not views or registered != value):
+            views.append(
+                StatedView(source=facts.register_name, value=plain(registered), since=facts.looked_up)
+            )
+    return views
 
 
 class NeighbourView(BaseModel):
@@ -302,36 +394,98 @@ class NeighbourView(BaseModel):
     postcode: str
     city: str
     home_type: HomeType
-    living_area: PlainValue
+    area: PlainValue  # the living area, or the size of a plot
     price_per_m2: PlainValue
 
 
 def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
     """The homes behind each comparison, by field. The lowest price per m² comes first."""
-    price_per_m2 = FIELDS["price_per_m2"]
+    has_building = subject.home.home_type.has_building
+    price_per_m2 = FIELDS["price_per_m2" if has_building else "plot_price_per_m2"]
     return {
         key: [
             NeighbourView(
                 id=other.id,
                 **other.address.model_dump(),
                 home_type=other.home_type,
-                living_area=plain(other.fields.living_area),
+                area=plain(compared_area(other)),
                 price_per_m2=plain(price_per_m2.read(Subject(other, subject.today))),
             )
             for other in subject.market.compare(subject.home, field.compared_with).others
         ]
-        for key, field in FIELDS.items()
+        for key, field in subject.fields.items()
         if field.compared_with
     }
 
 
 class ParkingView(BaseModel):
+    """One garage or carport."""
+
     kind: ParkingKind
-    area: float | None
+    area: float | None  # what a listing or a register states
+    is_stated: bool  # whether a listing or a register states it. Otherwise only the text names it.
+    facts: list[FactView]  # what the text says about it
+
+    @classmethod
+    def all_of(cls, home: Home) -> list[ParkingView]:
+        """One list from the fields and the text.
+
+        We join them only when both have the same number of a kind. Otherwise we cannot tell which one the
+        text means, so both show.
+        """
+        views = []
+        for kind in ParkingKind:
+            stated = [one for one in home.fields.covered_parking or () if one.kind is kind]
+            read = [
+                one
+                for one in home.read_parking
+                if (one.kind.value == "closed") is (kind is ParkingKind.GARAGE)
+            ]
+            is_same = len(stated) == len(read)
+            views += [
+                cls(
+                    kind=kind,
+                    area=None if one.area is None else float(one.area),
+                    is_stated=True,
+                    facts=parking_facts(read[at]) if is_same else [],
+                )
+                for at, one in enumerate(stated)
+            ]
+            if not is_same:
+                views += [
+                    cls(kind=kind, area=None, is_stated=False, facts=parking_facts(one)) for one in read
+                ]
+        return views
+
+
+class NearPlaceView(BaseModel):
+    """The nearest place of a kind."""
+
+    field: str  # the field with the distance
+    name: str  # empty when the map has none
+    km: float
+    walk: float | None  # minutes. None when the distance is a straight line.
+    bike: float | None
+    ferry: bool  # whether the way has one
+
+    @classmethod
+    def all_of(cls, places: Nearest, by_bike: Mapping[PlaceKind, float]) -> list[NearPlaceView]:
+        return [
+            cls(
+                field=distance_key(kind),
+                name=place.name,
+                km=round(place.km, 2),
+                walk=place.minutes,
+                bike=by_bike.get(kind),
+                ferry=place.ferry,
+            )
+            for kind, place in places.items()
+            if place
+        ]
 
 
 class HouseView(HomeView):
-    covered_parking: list[ParkingView]  # each garage and carport that the listing states
+    covered_parking: list[ParkingView]
     score: ScoreView | None
     score_groups: list[GroupScoreView]
     ratings: dict[str, int | None]  # By person. None means "not rated".
@@ -342,11 +496,18 @@ class HouseView(HomeView):
     related: list[RelatedView]
     address: AddressView
     surroundings: SurroundingsView
-    # The value that counts, then other sources' values of price and living area that differ. Calculated
-    # fields are not in it.
+    near: list[NearPlaceView]
+    travel: TravelView | None  # None without trips, or when we do not know them yet
+    reading: ReadingView  # what a model read in the listing texts
+    documents: list[DocumentView]
+    is_calculating: bool  # Some distances follow. So ask again.
+    # The value that counts, then values that differ: of other listings for price and living area, and of the
+    # registers for every field. Calculated fields are not in it.
     stated: dict[str, list[StatedView]]
     neighbours: dict[str, list[NeighbourView]]  # the homes behind each of `comparisons`
     prices: list[PriceView]
+    sales: list[Sale]  # the earlier ones, with the newest first
+    since_last_sale: SinceLastSaleView | None
     notes: Notes
     news: list[ChangeView]
 
@@ -359,16 +520,20 @@ class HouseView(HomeView):
         ratings: dict[str, int | None],
         snapshots: Mapping[int, Sequence[Snapshot]],  # by listing
         notes: Notes,
+        sales: list[Sale],
         news: Sequence[Change],
         related: list[RelatedView],
+        near: list[NearPlaceView],
+        travel: TravelView | None,
+        reading: ReadingView,
+        documents: list[DocumentView],
+        *,
+        is_calculating: bool,
     ) -> HouseView:
         score, home = score_of(search, subject), subject.home
         return cls(
             **HomeView.of(subject).model_dump(),
-            covered_parking=[
-                ParkingView(kind=one.kind, area=None if one.area is None else float(one.area))
-                for one in home.fields.covered_parking or ()
-            ],
+            covered_parking=ParkingView.all_of(home),
             score=ScoreView.of(score),
             score_groups=_by_group(score),
             ratings=ratings,
@@ -379,9 +544,16 @@ class HouseView(HomeView):
             related=related,
             address=AddressView.of(home),
             surroundings=SurroundingsView.of(home),
-            stated=_stated(home, snapshots),
+            near=near,
+            travel=travel,
+            reading=reading,
+            documents=documents,
+            is_calculating=is_calculating,
+            stated=_stated(subject, snapshots),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
+            sales=sales,
+            since_last_sale=SinceLastSaleView.of(since_last_sale(home, sales, subject.today)),
             notes=notes,
             news=[ChangeView.of(change) for change in news],
         )

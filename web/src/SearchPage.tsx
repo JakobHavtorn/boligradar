@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useEvaluation, type Catalogue, type Field, type Region, type Search, type Show } from "./api";
+import { AskHomesSection } from "./AskHomesSection";
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
@@ -8,6 +9,7 @@ import { GroupsView } from "./GroupsView";
 import { MapPanel } from "./map/MapPanel";
 import type { Picks } from "./picks";
 import { goTo, type Route } from "./route";
+import { ReadingBar } from "./ReadingBar";
 import { useShortcuts } from "./shortcuts";
 import { moveTo, ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
@@ -113,12 +115,20 @@ export function SearchPage(props: Props) {
   const setShow = (chosen: Show) => {
     onPlace({ ...TOP, show: chosen });
   };
+  const calculates = evaluation?.calculates;
   const heading = (
-    <h1 aria-live="polite">
-      {count === undefined
-        ? "…"
-        : `${count} ${show === "hidden" ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
-    </h1>
+    <>
+      <h1 aria-live="polite">
+        {count === undefined
+          ? "…"
+          : `${count} ${show === "hidden" ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
+      </h1>
+      {calculates && (
+        <small role="status">
+          Calculates distances: {calculates.done} of {calculates.total} homes
+        </small>
+      )}
+    </>
   );
   const nothing = evaluation && count === 0 && show === "matches" && (
     <p>
@@ -143,6 +153,7 @@ export function SearchPage(props: Props) {
         <section className="live" aria-label="Homes">
           {heading}
           <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
+          <ReadingBar id={props.id} search={search} onChange={onChange} />
           {error && <p role="alert">{error.message}</p>}
           <SortChoice
             fields={fields}
@@ -187,6 +198,8 @@ export function SearchPage(props: Props) {
         onShow={setShow}
         onOpen={onOpen}
       />
+      <ReadingBar id={props.id} search={search} onChange={onChange} />
+      <AskHomesSection key={props.id} search={props.id} picks={picks} onOpen={onOpen} />
       {nothing}
     </>
   );

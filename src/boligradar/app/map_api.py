@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from boligradar.app.border_store import BorderStore
 from boligradar.app.map_store import MapStore
+from boligradar.app.views import DownloadView
 from boligradar.model import Border
 from boligradar.registers.borders import BorderRegister
 from boligradar.search.search import Region
@@ -18,11 +19,6 @@ class InstalledView(BaseModel):
     build: str  # part of the address of each tile, so that a new map never mixes with stored tiles
     day: date
     size: int  # bytes
-
-
-class DownloadView(BaseModel):
-    done: int  # bytes
-    total: int  # 0 until it is known
 
 
 class MapView(BaseModel):
@@ -49,23 +45,23 @@ def map_routes(borders: BorderStore, maps: MapStore) -> APIRouter:
 
     @routes.get("/map")
     def get_map() -> MapView:
-        archive, progress = maps.archive(), maps.progress
+        archive, progress = maps.archive(), maps.download.progress
         installed = archive and InstalledView(
             build=archive.info.build,
             day=datetime.strptime(archive.info.build, "%Y%m%d").date(),
             size=archive.info.size,
         )
         download = progress and DownloadView(**progress._asdict())
-        return MapView(installed=installed, download=download, problem=maps.problem)
+        return MapView(installed=installed, download=download, problem=maps.download.problem)
 
     @routes.post("/map/download", status_code=202)
     def start_download() -> MapView:
-        maps.start_download()
+        maps.download.start()
         return get_map()
 
     @routes.delete("/map/download", status_code=202)
     def stop_download() -> MapView:
-        maps.stop_download()
+        maps.download.stop()
         return get_map()
 
     @routes.get("/map/tiles/{build}/{zoom}/{x}/{y}")

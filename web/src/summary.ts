@@ -1,4 +1,4 @@
-import type { Field, Limit, Search } from "./api";
+import type { Field, Limit, Search, Wish } from "./api";
 import { formatNumber, formatValue, HOME_TYPE_NAMES, HOME_TYPES, OP_NAMES } from "./format";
 
 /** The search in a few short parts, for the line above the list. */
@@ -10,18 +10,21 @@ export function sumUp(search: Search, fields: Map<string, Field>): string[] {
     ? search.regions.map((region) => region.name).join(" and ")
     : "every collected region";
   const limits = search.must.flatMap((limit) => describeLimit(limit, fields) ?? []);
-  const { cash, max_loan, max_monthly_cost } = search.budget;
+  const { cash, max_loan, max_monthly_cost, counts_heating } = search.budget;
   const budget = [
     cash && `${formatNumber(cash)} kr. cash`,
     max_loan && `loan at most ${formatNumber(max_loan)} kr.`,
-    max_monthly_cost && `at most ${formatNumber(max_monthly_cost)} kr. per month`,
+    max_monthly_cost &&
+      `at most ${formatNumber(max_monthly_cost)} kr. per month${counts_heating ? "" : " without heating"}`,
   ].filter((part) => typeof part === "string");
+  const trips = search.travel.trips.length;
+  const travel = trips ? [`${trips} ${trips === 1 ? "trip" : "trips"}`] : [];
   const count = search.wishes.length;
   const wishes = count ? [`score from ${count} ${count === 1 ? "wish" : "wishes"}`] : [];
-  return [`${types} in ${regions}`, ...budget, ...limits, ...wishes];
+  return [`${types} in ${regions}`, ...budget, ...travel, ...limits, ...wishes];
 }
 
-function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {
+export function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {
   const field = fields.get(limit.field);
   const { value } = limit;
   if (!field || value === null || (Array.isArray(value) && value.length === 0)) return null;
@@ -29,4 +32,17 @@ function describeLimit(limit: Limit, fields: Map<string, Field>): string | null 
   if (Array.isArray(value)) return `${label} ${OP_NAMES[limit.op]} ${value.join(", ")}`;
   if (typeof value === "boolean") return `${label}: ${formatValue(field, value).toLowerCase()}`;
   return `${label} ${OP_NAMES[limit.op]} ${formatValue(field, value)}`;
+}
+
+/** A wish in a few words, such as "distance to station: best at 0.5 km, no points at 2 km". */
+export function describeWish(wish: Wish, fields: Map<string, Field>): string | null {
+  const field = fields.get(wish.field);
+  if (!field) return null;
+  const label = field.label.toLowerCase();
+  const { value, ideal, worst, good } = wish;
+  if (Array.isArray(value)) return `${label} ${OP_NAMES[wish.op]} ${value.join(", ")}`;
+  if (value !== null) return `${label}: ${formatValue(field, value).toLowerCase()}`;
+  if (good) return `${label}: best from ${formatValue(field, good[0])} to ${formatValue(field, good[1])}`;
+  if (ideal === null || worst === null) return null;
+  return `${label}: best at ${formatValue(field, ideal)}, no points at ${formatValue(field, worst)}`;
 }

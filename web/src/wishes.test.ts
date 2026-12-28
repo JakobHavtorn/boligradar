@@ -18,6 +18,10 @@ const field = (changes: Partial<Field>): Field => ({
   is_whole: false,
   compared_with: null,
   note: "",
+  only_in_text: false,
+  is_of_one_type: false,
+  accuracy: [],
+  is_uncertain: false,
   is_estimate: false,
   needs: [],
   ...changes,
@@ -50,9 +54,10 @@ describe("points", () => {
 });
 
 describe("a new wish", () => {
-  it("wants less of a cost and more of the rest", () => {
+  it("wants less of a cost or a distance, and more of the rest", () => {
     expect(newWish(field({}))).toMatchObject({ ideal: 300, worst: 100, weight: 3 });
     expect(newWish(field({ group: "costs" }))).toMatchObject({ ideal: 100, worst: 300 });
+    expect(newWish(field({ group: "location" }))).toMatchObject({ ideal: 100, worst: 300 });
     expect(newWish(field({ low: 0, high: 2, step: 1 }))).toMatchObject({ ideal: 2, worst: 0 });
     expect(newWish(field({ kind: "yes_no" })).value).toBe(true);
   });

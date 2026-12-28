@@ -1,11 +1,10 @@
-import type { ReactNode } from "react";
-
-import type { Checked, House, LocalPlan, Surroundings } from "./api";
+import type { House, LocalPlan, NoiseLevel, PlanRules, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
+import { RegisterPart } from "./RegisterPart";
 
-/** What the registers say about the place of a home: its plans, its protection, and water. */
-export function SurroundingsSection({ house: { surroundings } }: { house: House }) {
-  const { can_check, plans, heritage, water } = surroundings;
+/** What the registers say about the place of a home: its plans, its protection, water, soil and noise. */
+export function SurroundingsSection({ house }: { house: House }) {
+  const { can_check, plans, heritage, water, soil, noise } = house.surroundings;
   if (!can_check) {
     return (
       <section>
@@ -17,43 +16,31 @@ export function SurroundingsSection({ house: { surroundings } }: { house: House 
   return (
     <section aria-labelledby="surroundings">
       <h2 id="surroundings">Plans and risks</h2>
-      <Part title="Water" answer={water}>
+      <RegisterPart title="Water" answer={water}>
         {water?.found && <Water water={water.found} />}
-      </Part>
-      <Part title="Local plans" answer={plans}>
+      </RegisterPart>
+      <RegisterPart title="Contaminated soil" answer={soil}>
+        {soil?.found && <Soil soil={soil.found} />}
+      </RegisterPart>
+      <RegisterPart title="Noise" answer={noise}>
+        {noise?.found && <Noise noise={noise.found} />}
+      </RegisterPart>
+      <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
-      </Part>
-      <Part title="Protection" answer={heritage}>
+        {plans?.found?.adopted.some(({ url }) => url) && (
+          <p>
+            <small>
+              A model can find the rules in a plan. Open the plan, save it, and add the file under Documents.
+              Boligradar does not get it for you, because the server of the plans refuses programs.
+            </small>
+          </p>
+        )}
+        {plans?.found?.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
+      </RegisterPart>
+      <RegisterPart title="Protection" answer={heritage}>
         <p>{describeHeritage(heritage?.found ?? null)}</p>
-      </Part>
+      </RegisterPart>
     </section>
-  );
-}
-
-/** One register, with its date and credit. Without an answer it says so, and nothing else. */
-function Part({
-  title,
-  answer,
-  children,
-}: {
-  title: string;
-  answer: Checked<unknown> | null;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <h3>{title}</h3>
-      {answer ? (
-        <>
-          {children}
-          <small>
-            Read {formatDate(answer.looked_up)}. {answer.credit}
-          </small>
-        </>
-      ) : (
-        <p>Not checked yet.</p>
-      )}
-    </>
   );
 }
 
@@ -83,6 +70,98 @@ function describeThreats(threats: WaterFound["threats"], hasMarks: boolean): str
     ? "The municipality has not marked this place for flooding or erosion."
     : "The municipality has not marked any place for flooding or erosion, so this tells nothing about the home.";
 }
+
+type SoilFound = NonNullable<NonNullable<Surroundings["soil"]>["found"]>;
+
+const SOIL_STATUSES = { suspected: "suspected (V1)", documented: "documented (V2)" };
+const SOIL_NUANCES = {
+  f0: "F0: harmless for the use of house and garden",
+  f1: "F1: harmless when you follow simple advice",
+  f2: "F2: can harm, or needs a closer look",
+};
+
+function Soil({ soil: { cases, near, in_classified_area, report_url } }: { soil: SoilFound }) {
+  const onPlot = cases.filter((one) => one.on_plot);
+  const nearby = cases.filter((one) => !one.on_plot);
+  return (
+    <>
+      <p>
+        {onPlot.length > 0
+          ? "Registered on this land:"
+          : "This land is not registered. That does not mean clean, because nobody has looked at most plots."}
+        {report_url && (
+          <>
+            {" "}
+            <a href={report_url} target="_blank" rel="noreferrer">
+              Report of the authorities
+            </a>
+          </>
+        )}
+      </p>
+      <SoilCases cases={onPlot} />
+      <p>{nearby.length > 0 ? `Registered within ${near} m:` : `Nothing else within ${near} m.`}</p>
+      <SoilCases cases={nearby} />
+      {in_classified_area && (
+        <p>
+          The municipality classes this area as lightly contaminated, as in most towns. Soil that you remove
+          may need a test.
+        </p>
+      )}
+    </>
+  );
+}
+
+function SoilCases({ cases }: { cases: SoilCase[] }) {
+  if (cases.length === 0) return null;
+  return (
+    <ul className="plans">
+      {cases.map(({ number, name, statuses, nuance, distance, on_plot }) => (
+        <li key={number}>
+          {name || "Case without a name"}
+          <small>
+            {" "}
+            {[
+              `${statuses.map((one) => SOIL_STATUSES[one]).join(" and ")}, case ${number}`,
+              nuance && SOIL_NUANCES[nuance],
+              !on_plot && `${formatNumber(distance)} m away`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type NoiseFound = NonNullable<NonNullable<Surroundings["noise"]>["found"]>;
+
+function Noise({ noise: { road, all_roads_mapped, rail, airport } }: { noise: NoiseFound }) {
+  const quietRoad = all_roads_mapped
+    ? "below 55 dB"
+    : "not known, because the map has only large roads here, and none of them reaches the home";
+  return (
+    <>
+      <ul className="plans">
+        <li>Roads: {describeNoise(road, quietRoad)}</li>
+        <li>Railways: {describeNoise(rail, "nothing from the large railways")}</li>
+        <li>Copenhagen Airport: {describeNoise(airport, "below 55 dB")}</li>
+      </ul>
+      <p>
+        Calculated for 2022, outside at the loudest side of the home. The limits for homes are 58 dB from
+        roads, 64 dB from railways and 55 dB from airports.
+      </p>
+    </>
+  );
+}
+
+function describeNoise({ day, night }: NoiseLevel, nothing: string): string {
+  if (day === null) return nothing;
+  return `${noiseStep(day)} over a day, ${night === null ? "below 50 dB" : noiseStep(night)} at night`;
+}
+
+/** The map has steps of 5 dB, and the last one has no end. */
+const noiseStep = (from: number) => (from >= 75 ? `${from} dB or more` : `${from} to ${from + 5} dB`);
 
 type PlansFound = NonNullable<NonNullable<Surroundings["plans"]>["found"]>;
 
@@ -115,10 +194,76 @@ function PlanList({ plans }: { plans: LocalPlan[] }) {
               name
             )}
             <small> {describePlan(plan)}</small>
+            {plan.rules && <Rules rules={plan.rules} />}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+const NOT_STATED = "not stated in the register, see the plan";
+const ZONES: Partial<Record<string, string>> = {
+  Byzone: "town (byzone)",
+  Landzone: "countryside (landzone)",
+  Sommerhusområde: "holiday homes (sommerhusområde)",
+};
+
+/** The numbers of a plan. The document has more rules, and the municipality decides. */
+function Rules({ rules }: { rules: PlanRules }) {
+  const { share, floors, height, zone, part } = rules;
+  const lines: [string, string | null][] = [
+    ["Most floor area, of the land (bebyggelsesprocent)", share === null ? null : `${formatNumber(share)}%`],
+    ["Most floors", floors === null ? null : formatNumber(floors)],
+    ["Greatest height", height === null ? null : `${formatNumber(height)} m`],
+    ["Zone", zone === null ? null : (ZONES[zone] ?? zone)],
+  ];
+  return (
+    <>
+      <table className="lines">
+        {part !== null && <caption>Part {part} of the plan, where the home is</caption>}
+        <tbody>
+          {lines.map(([label, value]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{value ?? <span className="unknown">{NOT_STATED}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rules.is_part_unknown && (
+        <p>
+          The plan has parts with their own rules, and the register does not tell which part has the home.
+          These numbers are of the whole plan.
+        </p>
+      )}
+      {rules.differs_by_use && <p>The plan has other numbers for some uses, such as terraced houses.</p>}
+    </>
+  );
+}
+
+/** How much floor area the home has now, to compare with the share of a plan. */
+function BuiltNow({ house }: { house: House }) {
+  const { property, buildings } = house.surroundings;
+  const land = property?.found?.has_own_land
+    ? property.found.parcels.reduce((total, { area }) => total + area, 0)
+    : 0;
+  const { main, unit } = buildings?.found ?? {};
+  const floors = main?.area ?? 0;
+  // The floors of a building with several homes do not belong to this land alone.
+  const isShared = main?.living_area !== unit?.living_area;
+  return (
+    <p>
+      {!isShared && land > 0 && floors > 0 && (
+        <>
+          The home has {formatNumber(floors)} m² of floors now (BBR) on {formatNumber(land)} m² of land
+          (Matriklen), or {Math.round((floors / land) * 100)}%. Garages and sheds are not in it, and can count
+          in part.{" "}
+        </>
+      )}
+      The plan can also set the share for a whole area, and older rules can hold beside it. The municipality
+      decides.
+    </p>
   );
 }
 

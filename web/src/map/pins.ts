@@ -1,4 +1,4 @@
-import type { Place } from "../api";
+import type { Place, RouteLine } from "../api";
 import type { Point, RegionBorders } from "./api";
 import { FONT } from "./style";
 import type { Colours } from "./theme";
@@ -7,6 +7,12 @@ import type { Colours } from "./theme";
 const MUCH_UNKNOWN = 35;
 
 export type Placed = Place & { point: Point };
+
+/** A place with a name that is not a home. */
+export interface Spot {
+  name: string;
+  point: Point;
+}
 
 export const isPlaced = (place: Place): place is Placed => place.point !== null;
 
@@ -44,15 +50,38 @@ export const regionFeatures = (regions: RegionBorders[]) => ({
   })),
 });
 
+export const spotFeatures = (spots: Spot[]) => ({
+  type: "FeatureCollection" as const,
+  features: spots.map(({ name, point }) => ({
+    type: "Feature" as const,
+    properties: { name },
+    geometry: { type: "Point" as const, coordinates: point },
+  })),
+});
+
+export const routeFeatures = (routes: RouteLine[]) => ({
+  type: "FeatureCollection" as const,
+  features: routes.map(({ mode, points }) => ({
+    type: "Feature" as const,
+    properties: { mode },
+    geometry: { type: "LineString" as const, coordinates: points },
+  })),
+});
+
 export type Bounds = [west: number, south: number, east: number, north: number];
 
 const DENMARK: Bounds = [8, 54.5, 12.8, 57.8];
 
-/** The part of the map to start with: the regions, or else the homes, or else the country. */
-export function startBounds(regions: RegionBorders[], places: Placed[]): Bounds {
+/** The part of the map to start with: the regions, or else the homes and the other places, or else the country. */
+export function startBounds(regions: RegionBorders[], places: { point: Point }[]): Bounds {
   const borders = regions.flatMap((region) => region.borders.flat(2));
   const points = borders.length > 0 ? borders : places.map((place) => place.point);
-  if (points.length === 0) return DENMARK;
+  return boundsOf(points) ?? DENMARK;
+}
+
+/** The box around some points. */
+export function boundsOf(points: Point[]): Bounds | null {
+  if (points.length === 0) return null;
   // With a loop, because a border can have more points than a function takes arguments.
   const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [longitude, latitude] of points) {

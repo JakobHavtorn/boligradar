@@ -1,30 +1,24 @@
-import type { Field, Home } from "./api";
-import { whyNotCompared } from "./comparison";
+import type { Amount, Field, Home } from "./api";
 
-/** What we did to find this fact. A fact table can leave out what the text or a photo shows. */
-export function readState(home: Pick<Home, "is_read" | "unreadable">, key: string): string {
-  if (!home.is_read) return "not read yet";
-  return home.unreadable.includes(key) ? "could not be read" : "not found";
-}
+/** Why the value of this field is unknown. The server says so, for the page and the assistant alike. */
+export const whyUnknown = (field: Pick<Field, "key">, home: Pick<Home, "reasons">): string =>
+  home.reasons[field.key] ?? "not found";
 
 /** These fields by name, with the reason why they are unknown, such as "price and rooms, not found". */
 export function missingFields(keys: string[], home: Home, fields: Map<string, Field>): string {
   const names = new Map<string, string[]>();
   for (const key of keys) {
-    const state = readState(home, key);
-    names.set(state, [...(names.get(state) ?? []), lowerFirst(fields.get(key)?.label ?? key)]);
+    const reason = whyUnknown({ key }, home);
+    names.set(reason, [...(names.get(reason) ?? []), lowerFirst(fields.get(key)?.label ?? key)]);
   }
-  return [...names].map(([state, labels]) => `${labels.join(" and ")}, ${state}`).join("; ");
+  return [...names].map(([reason, labels]) => `${labels.join(" and ")}, ${reason}`).join("; ");
 }
 
-/** Why the value of this field is unknown. It claims no more than we know. */
-export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>): string {
-  if (field.key === "own_rating") return "not rated";
-  const notCompared = whyNotCompared(field, home);
-  if (notCompared) return notCompared;
-  const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);
-  return missing.length === 0 ? readState(home, field.key) : `needs ${missingFields(missing, home, fields)}`;
-}
+/** Why a part of the monthly cost has no amount. A cost that is in no listing says so itself. */
+export const whyNoAmount = (
+  { needs, why_unknown }: Pick<Amount, "needs" | "why_unknown">,
+  home: Home,
+): string => why_unknown || (home.reasons[needs ?? ""] ?? (home.is_read ? "not found" : "not read yet"));
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

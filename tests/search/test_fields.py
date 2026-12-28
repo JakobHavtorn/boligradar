@@ -1,9 +1,12 @@
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
-from boligradar.model import HomeType, ListingFields
+from boligradar.facts import FACTS
+from boligradar.model import Heating, HomeType, ListingFields, Noise, NoiseLevel
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
 
@@ -22,21 +25,43 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
     assert FIELDS["carport_area"].read(home) == carports
 
 
+# The fields of a cooperative home or a plot only.
+_OTHER_TYPES = {"technical_price", "plot_price_per_m2", "is_for_all_year"}
+
+
 @pytest.mark.parametrize(
     ("home", "fields"),
     [
-        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors"}),
-        ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"}),
+        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors", "basement_area"} | _OTHER_TYPES),
+        ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"} | _OTHER_TYPES),
+        ({"home_type": HomeType.HOLIDAY_HOME}, {"floor", "has_lift", "association_fee"} | _OTHER_TYPES),
+        (
+            {"home_type": HomeType.COOPERATIVE_HOME},
+            {"plot_size", "floors", "basement_area", "association_fee"}
+            | (_OTHER_TYPES - {"technical_price"}),
+        ),
         (
             {"home_type": HomeType.TERRACED_HOUSE, "is_plot_shared": True},
-            {"plot_size", "floor", "has_lift", "association_fee"},
+            {"plot_size", "floor", "has_lift", "association_fee"} | _OTHER_TYPES,
         ),
     ],
 )
 def test_a_field_that_does_not_apply_is_neither_known_nor_unknown(home, fields):
     """Sources state the plot and the floors of the whole building for an apartment."""
-    one = subject(**home, plot_size=900, floors=5)
-    assert {key for key, field in FIELDS.items() if field.read(one) is NOT_APPLICABLE} == fields
+    one = replace(subject(**home, plot_size=900, floors=5), has_trips=True)
+    stated = {key: field for key, field in FIELDS.items() if key not in FACTS or field.stated}
+    assert {key for key, field in stated.items() if field.read(one) is NOT_APPLICABLE} == fields
+
+
+def test_a_plot_has_no_fact_of_a_building():
+    plot = subject(home_type=HomeType.PLOT, plot_size=900, living_area=100, build_year=1950, rooms=4)
+    known = {key for key, field in FIELDS.items() if field.stated and field.read(plot) is not NOT_APPLICABLE}
+    assert known == {
+        "price",
+        "owner_cost",
+        "plot_size",
+        "is_for_all_year",
+    }
 
 
 def test_a_lift_is_yes_or_no_or_unknown():
@@ -51,3 +76,22 @@ def test_the_facts_behind_a_field_are_listing_fields():
     for field in FIELDS.values():
         assert set(field.facts) <= set(ListingFields.model_fields)
         assert field.facts or not field.stated
+
+
+def test_facts_that_only_the_building_register_has_are_unknown_until_it_has_answered():
+    keys = ("heating", "roof", "basement_area")
+    found = buildings(heating=Heating.HEAT_PUMP, basement=60)
+    known, unchecked = subject(registers={"buildings": found}), subject()
+    assert [FIELDS[key].read(known) for key in keys] == ["Heat pump", None, 60]
+    assert [FIELDS[key].read(unchecked) for key in keys] == [None, None, None]
+
+
+@pytest.mark.parametrize(
+    ("day", "all_roads_mapped", "value"),
+    [(65, True, 65), (65, False, 65), (None, True, 50), (None, False, None)],
+)
+def test_road_noise_is_unknown_and_not_low_where_the_map_lacks_roads(day, all_roads_mapped, value):
+    quiet = NoiseLevel(day=None, night=None)
+    road = NoiseLevel(day=day, night=None)
+    noise = Noise(road=road, all_roads_mapped=all_roads_mapped, rail=quiet, airport=quiet)
+    assert FIELDS["road_noise"].read(subject(registers={"noise": noise})) == value

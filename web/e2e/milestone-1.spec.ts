@@ -72,7 +72,7 @@ test("two different searches, from the first region to the news of a later run",
     await second.click();
     await expect(page.getByRole("heading", { level: 1, name: street })).toBeVisible();
     await expect(page.getByRole("heading", { name: /^Why it scores \d+$/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /kr\. a month, without heating$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /kr\. a month$/ })).toBeVisible();
     await expect(
       page.getByRole("row", { name: /^Price\s*(Invented source|Eksempelmægleren), read/ }),
     ).toBeVisible();
@@ -86,11 +86,14 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
     await page.getByRole("heading", { level: 1 }).click();
     // The keys need the order of the homes, which loads after the home itself.
-    await expect(page.getByText(/^Number 2 of/)).toBeVisible();
+    // The registers can answer meanwhile, and then the home has another number than it had in the list.
+    const number = page.getByText(/^Number \d+ of/);
+    await expect(number).toBeVisible({ timeout: 15_000 });
+    const before = Number(/\d+/.exec(await number.innerText())?.[0]);
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByText(/^Number 3 of/)).toBeVisible();
+    await expect(number).toHaveText(new RegExp(`^Number ${before + 1} of`));
     await page.keyboard.press("Escape");
-    await expect(page.locator("tbody tr").nth(2)).toBeFocused();
+    await expect(page.locator("tbody tr").nth(before)).toBeFocused();
   });
 
   await test.step("a later run brings news until the user has seen it", async () => {
@@ -142,14 +145,14 @@ test("two different searches, from the first region to the news of a later run",
     await page.getByRole("combobox", { name: "Compare by" }).selectOption({ label: "Build year" });
     await expect(page.locator(".group")).not.toHaveCount(0);
     await expect(page.locator(".group").first()).toContainText(/\d+ of \d+ homes fit/);
-    await fill(page, "Border 1", "1950");
-    await expect(page).toHaveURL(/by=build_year&borders=1950/);
-    await expect(page.getByRole("heading", { name: "Under 1950" })).toBeVisible();
+    await fill(page, "Border 1", "1930");
+    await expect(page).toHaveURL(/by=build_year&borders=1930/);
+    await expect(page.getByRole("heading", { name: "Under 1930" })).toBeVisible();
     await page
       .getByRole("button", { name: /^Show all \d+ in the table$/ })
       .first()
       .click();
-    await expect(page.locator("tbody .group-row h2")).toHaveText(["Build year: Under 1950"]);
+    await expect(page.locator("tbody .group-row h2")).toHaveText(["Build year: Under 1930"]);
     await page.getByRole("combobox", { name: "Group by" }).selectOption({ label: "Nothing" });
     await expect(page.locator(".group-row")).toHaveCount(0);
   });
@@ -226,7 +229,9 @@ test("two different searches, from the first region to the news of a later run",
     await expect(types.getByRole("button", { pressed: true })).toHaveText(["Apartment"]);
 
     await live(page).locator("li").first().press("Enter");
-    await expect(page.getByText(/^Does not apply to this home: Plot; Number of floors\.$/)).toBeVisible();
+    await expect(
+      page.getByText(/^Does not apply to this home: Plot; Number of floors; Basement\.$/),
+    ).toBeVisible();
     await expect(page.getByText("Loan of the association (fælleslån)")).toBeVisible();
   });
 
@@ -304,6 +309,6 @@ async function makeSearch(page: Page, name: string, postcodes: string) {
   await fill(page, "Postcodes", postcodes);
   await expect(
     live(page).getByText(/^Homes from Invented source and Eksempelmægleren, collected/),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 });
   await expect(live(page).getByRole("heading", { level: 1 })).toHaveText(/^[1-9]\d* homes$/);
 }

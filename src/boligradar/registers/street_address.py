@@ -54,12 +54,24 @@ class StreetAddress(NamedTuple):
     @property
     def normalised(self) -> StreetAddress:
         """The same address with the street in plain letters. Equal addresses give equal results."""
-        return self._replace(street=_plain(self.street))
+        return self._replace(street=self.plain(self.street))
 
     @property
     def building(self) -> StreetAddress:
         """The house number alone."""
         return self._replace(floor="", door="")
+
+    @staticmethod
+    def plain(street: str) -> str:
+        """A street without what people write in different ways: capitals, dots, spaces and short forms."""
+        words = (_SHORT.get(word, word) for word in street.casefold().split())
+        text = "".join(words).replace("aa", "å")
+        # Accents go, but æ, ø and å are letters of their own.
+        text = "".join(
+            letter if letter == "å" else unicodedata.normalize("NFD", letter)[0]
+            for letter in unicodedata.normalize("NFC", text)
+        )
+        return re.sub(r"[^\w]", "", text)
 
     def is_same_as(self, other: StreetAddress) -> bool:
         """Whether both name the same address. Only the way of writing the street may differ."""
@@ -72,15 +84,3 @@ class StreetAddress(NamedTuple):
             return False
         details = zip((one.letter, one.floor, one.door), (two.letter, two.floor, two.door), strict=True)
         return all(a == b or not a or not b for a, b in details)
-
-
-def _plain(street: str) -> str:
-    """The street without what people write in different ways: capitals, dots, spaces and short forms."""
-    words = (_SHORT.get(word, word) for word in street.casefold().split())
-    text = "".join(words).replace("aa", "å")
-    # Accents go, but æ, ø and å are letters of their own.
-    text = "".join(
-        letter if letter == "å" else unicodedata.normalize("NFD", letter)[0]
-        for letter in unicodedata.normalize("NFC", text)
-    )
-    return re.sub(r"[^\w]", "", text)

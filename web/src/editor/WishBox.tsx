@@ -2,6 +2,7 @@ import type { Distribution, Field, Op, Wish } from "../api";
 import { leastOf, OP_NAMES } from "../format";
 import { asNumberWish, asRangeWish, pointsAt, pointsLine } from "../wishes";
 import { Chart, chartRange, type Handle } from "./Chart";
+import { FieldNote } from "./FieldNote";
 import { NumberField } from "./NumberField";
 import { OptionButtons } from "./OptionButtons";
 import { doesNotApply } from "./notApplicable";
@@ -38,7 +39,7 @@ export function WishBox({ field, wish, distribution, onChange, onRemove }: Props
           <RemoveButton label={`Remove the wish for ${field.label}`} onRemove={onRemove} />
         </span>
       </div>
-      {field.compared_with && <small>Below zero, the home costs less per m² than the others.</small>}
+      <FieldNote field={field} />
       {field.kind === "number" && (
         <NumberWish field={field} wish={wish} distribution={distribution} onChange={onChange} />
       )}

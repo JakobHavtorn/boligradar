@@ -50,7 +50,18 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
         />
         <BudgetLimit
           label="Per month at most"
-          note="without heating"
+          note={
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={budget.counts_heating}
+                onChange={(event) => {
+                  onChange({ ...budget, counts_heating: event.target.checked });
+                }}
+              />
+              Count heating
+            </label>
+          }
           field={fields.get("monthly_cost")}
           value={budget.max_monthly_cost}
           evaluation={evaluation}
@@ -177,7 +188,7 @@ function PlainBox({ label, value, unit, step, low = 0, high, emptyText, onChange
 
 interface BudgetLimitProps {
   label: string;
-  note?: string;
+  note?: React.ReactNode;
   field: Field | undefined;
   value: number | null;
   evaluation: Evaluation | undefined;
@@ -212,10 +223,8 @@ function BudgetLimit(props: BudgetLimitProps) {
         handles={[{ value, restsAt: "high", at: "bottom", onMove: onChange }]}
       />
       <div className="row effect">
-        <small>
-          Hides {effect?.ruled_out ?? 0}
-          {note && `, ${note}`}
-        </small>
+        <small>Hides {effect?.ruled_out ?? 0}</small>
+        {note}
         {effect !== undefined && effect.unknown > 0 && (
           <IfUnknownChoice count={effect.unknown} value={ifUnknown} onChange={onIfUnknown} />
         )}

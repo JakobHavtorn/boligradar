@@ -9,7 +9,7 @@ from typing import Any, Literal, NamedTuple
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_store import SearchStore
-from boligradar.model import Frozen, Home, Site, Status
+from boligradar.model import Frozen, Home, HomeType, Site, Status
 from boligradar.registers.base import Found, PublicRegister, Unavailable
 
 # A service that fails this many times in a row is probably down. One home that it cannot answer about must
@@ -18,9 +18,14 @@ _FAULTS_IN_A_ROW = 3
 
 
 class SiteCheck(NamedTuple):
-    kind: Literal["plans", "heritage", "water"]  # the part of `Surroundings` that the answer fills
+    # The part of `Surroundings` that the answer fills.
+    kind: Literal[
+        "property", "buildings", "plans", "heritage", "water", "soil", "noise", "valuation", "price_index"
+    ]
     register: PublicRegister[Site, Any]
     good_for: timedelta
+    # The types of homes that the register can say something about on their own.
+    home_types: frozenset[HomeType] = frozenset(HomeType)
 
 
 class Checking(NamedTuple):
@@ -77,6 +82,8 @@ def look_up_sites(
 
 
 def _is_due(home: Home, check: SiteCheck, at: datetime) -> bool:
+    if home.home_type not in check.home_types:
+        return False
     known = getattr(home.surroundings, check.kind)
     return known is None or known.looked_up < at - check.good_for
 

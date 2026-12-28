@@ -5,7 +5,8 @@ import { FieldValue } from "./FieldValue";
 import { formatNumber, formatValue } from "./format";
 import { RATING_NAMES } from "./Ratings";
 import { PointsBar, ScoreBar } from "./ScoreBar";
-import { readState } from "./unknown";
+import { isDistance, isTravelField, minutesOf, placeOf, WAY_NAMES } from "./travel";
+import { upperFirst, whyNoAmount } from "./unknown";
 import { GROUP_NAMES } from "./wishes";
 
 /** What one home has in a row. `value` is what the user sees, to tell whether homes differ. */
@@ -54,7 +55,8 @@ export function likeness({ cells }: BesideRow): "equal" | "different" | "unknown
 export const sectionsOf = (houses: House[], fields: Map<string, Field>): RowSection[] =>
   [
     scoreSection(houses),
-    costSection(houses),
+    costSection(houses, fields),
+    travelSection(houses, fields),
     fieldSection(houses, fields),
     ratingSection(houses),
     noteSection(houses),
@@ -98,7 +100,7 @@ function scoreSection(houses: House[]): RowSection {
 /** The labels of all homes together, in the order in which they come. */
 const labelsOf = (lists: { label: string }[][]) => [...new Set(lists.flat().map(({ label }) => label))];
 
-function costSection(houses: House[]): RowSection {
+function costSection(houses: House[], fields: Map<string, Field>): RowSection {
   const total = houses.map(({ costs }): Cell =>
     costs.monthly_total === null
       ? unknown(`at least ${kr(costs.monthly_known)}`)
@@ -109,7 +111,7 @@ function costSection(houses: House[]): RowSection {
     cells: houses.map((house) => {
       const part = house.costs.monthly.find((one) => one.label === label);
       if (!part) return NOT_APPLICABLE;
-      if (part.amount === null) return unknown(readState(house, part.needs ?? ""));
+      if (part.amount === null) return unknown(whyNoAmount(part, house));
       return part.is_estimate ? estimate(kr(part.amount)) : known(kr(part.amount));
     }),
   }));
@@ -131,33 +133,66 @@ function costSection(houses: House[]): RowSection {
       return remark.is_known ? known(remark.text, content) : { state: "unknown", content };
     }),
   }));
-  const left = houses[0]?.costs.not_counted ?? [];
-  const title = `Costs per month${left.length > 0 ? `, without ${left.join(" and ")}` : ""}`;
+  const title = fields.get("monthly_cost")?.label ?? "Monthly cost";
   return { title, rows: [{ label: "Total", cells: total }, ...parts, ...remarks] };
+}
+
+function travelSection(houses: House[], fields: Map<string, Field>): RowSection {
+  const own = [...fields.values()].filter(isTravelField);
+  const times = own.filter((field) => !isDistance(field)).map((field) => valueRow(field, houses));
+  const names = houses.flatMap(({ travel }) => travel?.trips.map(({ name }) => name) ?? []);
+  const trips = [...new Set(names)].map((name): BesideRow => ({
+    label: name,
+    cells: houses.map((house) => {
+      const trip = house.travel?.trips.find((one) => one.name === name);
+      if (!trip) return unknown(house.reasons.weekly_travel ?? "not known");
+      if (!trip.way) return unknown("no route");
+      return known(`${minutesOf(trip.way.minutes)} ${WAY_NAMES[trip.way.mode]}`);
+    }),
+  }));
+  const distances = own.filter(isDistance).map((field): BesideRow => {
+    const row = valueRow(field, houses);
+    return {
+      label: upperFirst(placeOf(field)),
+      cells: row.cells.map((cell, at) => {
+        const name = houses[at]?.near.find((one) => one.field === field.key)?.name;
+        if (cell.state !== "known" || !name) return cell;
+        const content = (
+          <>
+            {cell.content} <small>{name}</small>
+          </>
+        );
+        return { ...cell, content };
+      }),
+    };
+  });
+  return { title: "Places and trips", rows: [...times, ...trips, ...distances] };
 }
 
 /** The fields in the order and with the names of the page of a home. */
 function fieldSection(houses: House[], fields: Map<string, Field>): RowSection {
-  const all = [...fields.values()];
+  const all = [...fields.values()].filter((field) => !isTravelField(field));
   const applies = (field: Field) => houses.some((house) => !house.not_applicable.includes(field.key));
   const others = all.filter((field) => !applies(field)).map((field) => field.label);
-  const rows = all.filter(applies).map((field): BesideRow => ({
-    label: field.label,
-    cells: houses.map((house): Cell => {
-      if (house.not_applicable.includes(field.key)) return NOT_APPLICABLE;
-      const value = house.values[field.key] ?? null;
-      const content = <FieldValue field={field} home={house} fields={fields} isInWords />;
-      if (value === null) return { state: "unknown", content };
-      const isRounded = field.is_estimate && typeof value === "number";
-      return known(formatValue(field, isRounded ? Math.round(value) : value), content);
-    }),
-  }));
+  const rows = all.filter(applies).map((field) => valueRow(field, houses));
   return {
     title: "All values",
     rows,
     ...(others.length > 0 && { text: `Does not apply to any of these homes: ${others.join("; ")}.` }),
   };
 }
+
+const valueRow = (field: Field, houses: House[]): BesideRow => ({
+  label: field.label,
+  cells: houses.map((house): Cell => {
+    if (house.not_applicable.includes(field.key)) return NOT_APPLICABLE;
+    const value = house.values[field.key] ?? null;
+    const content = <FieldValue field={field} home={house} isInWords />;
+    if (value === null) return { state: "unknown", content };
+    const isRounded = field.is_estimate && typeof value === "number";
+    return known(formatValue(field, isRounded ? Math.round(value) : value), content);
+  }),
+});
 
 function ratingSection(houses: House[]): RowSection {
   const people = Object.keys(houses[0]?.ratings ?? {});

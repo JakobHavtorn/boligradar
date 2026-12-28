@@ -1,4 +1,4 @@
-"""What the page about one home shows of its place: plans, protection and water."""
+"""What the page about one home shows of the public registers."""
 
 from __future__ import annotations
 
@@ -6,9 +6,25 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from boligradar.model import Checked, Heritage, Home, Plans, WaterThreat
+from boligradar.model import (
+    Buildings,
+    Checked,
+    Heritage,
+    Home,
+    Noise,
+    Plans,
+    Property,
+    Soil,
+    Valuation,
+    WaterThreat,
+)
+from boligradar.registers.buildings import BuildingRegister
+from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.heritage import HeritageRegister
+from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.plans import PlanRegister
+from boligradar.registers.soil import SoilRegister
+from boligradar.registers.valuation import ValuationRegister
 from boligradar.registers.water import WaterRegister
 
 
@@ -35,9 +51,17 @@ class SurroundingsView(BaseModel):
     """A part is None when it has not been checked. That never means "no risk"."""
 
     can_check: bool  # whether we know the place, because the address register found the home
+    # Whether the register can say something about this home alone. The page leaves out the other parts.
+    has_building: bool
+    has_own_property: bool
+    property: PartView[Property] | None
+    buildings: PartView[Buildings] | None
     plans: PartView[Plans] | None
     heritage: PartView[Heritage] | None
     water: PartView[WaterView] | None
+    soil: PartView[Soil] | None
+    noise: PartView[Noise] | None
+    valuation: PartView[Valuation] | None
 
     @classmethod
     def of(cls, home: Home) -> SurroundingsView:
@@ -58,9 +82,16 @@ class SurroundingsView(BaseModel):
             )
         return cls(
             can_check=home.site is not None,
+            has_building=home.home_type.has_building,
+            has_own_property=home.home_type.has_own_property,
+            property=_part(about.property, CadastreRegister.credit),
+            buildings=_part(about.buildings, BuildingRegister.credit),
             plans=_part(about.plans, PlanRegister.credit),
             heritage=_part(about.heritage, HeritageRegister.credit),
             water=water,
+            soil=_part(about.soil, SoilRegister.credit),
+            noise=_part(about.noise, NoiseRegister.credit),
+            valuation=_part(about.valuation, ValuationRegister.credit),
         )
 
 

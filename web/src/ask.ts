@@ -1,0 +1,110 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+
+import { send, type Value } from "./api";
+
+/** What is wrong with a part of an answer. */
+export type Doubt = "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home";
+
+/** A part of an answer after the checks. */
+export interface AnswerPart {
+  text: string;
+  /** Exactly as it stands in the source. */
+  quote: string | null;
+  source: string | null;
+  /** What the model looked up for it. */
+  tool: string | null;
+  doubts: Doubt[];
+  /** The numbers that nothing supports. */
+  numbers: string[];
+  /** A fact that the quote proves. The user can save it. */
+  fact: { key: string; value: Value } | null;
+  /** Those that the part is about, in an answer about all homes of a search. */
+  homes: { id: number; address: string }[];
+  /** The one whose text has the quote. */
+  quoted_home: number | null;
+}
+
+/** A question and its answer, as far as it is there. */
+export interface Exchange {
+  question: string;
+  at: string;
+  is_private_open: boolean;
+  state: "answering" | "done" | "stopped" | "failed";
+  problem: string | null;
+  looked_up: string[];
+  parts: AnswerPart[];
+  /** How many homes state a fact that the answer is about. */
+  remarks: string[];
+  question_for_agent: string | null;
+  model: string | null;
+  /** Whether the data that the answer rests on has changed since. */
+  is_old: boolean;
+}
+
+export interface Asked {
+  text: string;
+  is_private_open: boolean;
+}
+
+const ASKS_EVERY = 500;
+
+/** The conversation about one home, or about all homes of the search. While the model answers, it asks again. */
+export function useConversation(search: number, home: number | null) {
+  const client = useQueryClient();
+  const path = `/api/searches/${search}${home === null ? "" : `/homes/${home}`}/questions`;
+  const key = ["questions", search, home];
+  const { data: exchanges = [] } = useQuery({
+    queryKey: key,
+    queryFn: () => send<Exchange[]>(path),
+    refetchInterval: ({ state }) => (state.data?.at(-1)?.state === "answering" ? ASKS_EVERY : false),
+  });
+  const onSettled = () => client.invalidateQueries({ queryKey: key });
+  const ask = useMutation({ mutationFn: (asked: Asked) => send(path, "POST", asked), onSettled });
+  const stop = useMutation({ mutationFn: () => send(`${path}/current`, "DELETE"), onSettled });
+  const forget = useMutation({ mutationFn: () => send(path, "DELETE"), onSettled });
+  return { exchanges, ask, stop, forget };
+}
+
+/** What each tool looks up in all homes of a search. */
+export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
+  find_homes: "The homes of this search",
+  listing_texts: "The listing texts",
+  home: "All fields of a home",
+  household: "Your search",
+};
+
+/** What each tool looks up, and the part of the page that shows the same. */
+export const LOOKED_UP: Partial<Record<string, { name: string; section: string }>> = {
+  home: { name: "All fields", section: "fields" },
+  listing_texts: { name: "The listing text", section: "reading" },
+  costs: { name: "The costs", section: "costs" },
+  documents: { name: "The documents", section: "documents" },
+  registers: { name: "Building, land, plans and risks", section: "surroundings" },
+  distances: { name: "Places and trips", section: "near" },
+  similar_homes: { name: "Similar homes", section: "similar" },
+  household: { name: "Your search and notes", section: "notes" },
+};
+
+const PRIVACY = "boligradar:ask-without-private";
+const PRIVACY_CHANGED = "boligradar:privacy";
+
+const listen = (onChange: () => void) => {
+  window.addEventListener(PRIVACY_CHANGED, onChange);
+  return () => {
+    window.removeEventListener(PRIVACY_CHANGED, onChange);
+  };
+};
+
+/** Whether the model may see the budget, places, wishes, notes and ratings. All parts of the page share it. */
+export function usePrivacy(): [isOpen: boolean, setIsOpen: (isOpen: boolean) => void] {
+  const isOpen = useSyncExternalStore(listen, () => localStorage.getItem(PRIVACY) === null);
+  return [
+    isOpen,
+    (open) => {
+      if (open) localStorage.removeItem(PRIVACY);
+      else localStorage.setItem(PRIVACY, "1");
+      window.dispatchEvent(new Event(PRIVACY_CHANGED));
+    },
+  ];
+}

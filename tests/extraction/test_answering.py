@@ -1,0 +1,152 @@
+import json
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from boligradar.extraction.answering import (
+    Doubt,
+    Earlier,
+    Evidence,
+    homes_question_about,
+    question_about,
+    read_answer,
+    read_draft,
+)
+from boligradar.extraction.harness import HarnessError, ToolServer
+from boligradar.facts import text_facts
+from boligradar.model import HomeType
+
+EVIDENCE = Evidence(
+    "What if we put in 200,000 kr. more?",
+    {"danbolig": "Taget er fra 2015. Haven er stor.", "home": "Der er 12 m til skoven."},
+    text_facts(HomeType.HOUSE),
+    {"costs", "listing_texts"},
+    {Decimal(16_450)},
+)
+
+
+def check(text, quote=None, tool="costs", fact=None):
+    answer = {
+        "parts": [{"text": text, "quote": quote, "tool": tool, "fact": fact}],
+        "question_for_agent": None,
+    }
+    [[part], _] = read_answer(answer, EVIDENCE)
+    return part
+
+
+def test_a_quote_shows_as_it_stands_in_its_listing():
+    part = check("The roof is from 2015.", "taget er  fra 2015", "listing_texts")
+    assert (part.quote, part.source, part.doubts) == ("Taget er fra 2015", "danbolig", ())
+
+
+def test_a_quote_that_nobody_wrote_never_shows():
+    part = check("The roof is from 2016.", "Taget er fra 2016", "listing_texts")
+    assert (part.quote, part.numbers) == (None, ("2016",))
+    assert part.doubts == (Doubt.NO_SUCH_QUOTE, Doubt.UNKNOWN_NUMBER)
+
+
+def test_numbers_come_from_a_tool_or_from_the_user():
+    assert check("With 200,000 kr. more, it is 16,450 kr. a month.").doubts == ()
+    part = check("You save 700 kr. a month.")
+    assert (part.doubts, part.numbers) == ((Doubt.UNKNOWN_NUMBER,), ("700",))
+
+
+def test_a_part_must_rest_on_something_that_the_model_looked_up():
+    assert check("It is a fine home.", tool="registers").doubts == (Doubt.NO_BASIS,)
+    assert check("It is a fine home.", tool=None).doubts == (Doubt.NO_BASIS,)
+
+
+def test_a_draft_gives_the_parts_that_are_complete():
+    parts = [{"text": f"Part {name}", "quote": None, "tool": "costs", "fact": None} for name in "ab"]
+    whole = json.dumps({"parts": parts, "question_for_agent": None})
+    counts = [len(read_draft(whole[:end], EVIDENCE)) for end in range(len(whole) + 1)]
+    assert counts == sorted(counts)
+    assert set(counts) == {0, 1, 2}
+    assert all(part.text in ("Part a", "Part b") for part in read_draft(whole[:-3], EVIDENCE))
+
+
+def test_an_answer_in_another_form_is_a_fault():
+    with pytest.raises(HarnessError):
+        read_answer({"parts": "yes"}, EVIDENCE)
+
+
+def test_the_model_can_only_name_tools_that_exist():
+    question = question_about(
+        "How old is it?", ToolServer("x", ("run",), ("home", "costs")), date(2026, 12, 28)
+    )
+    names = question.schema["$defs"]["_Part"]["properties"]["tool"]["anyOf"][0]["enum"]
+    assert names == ["home", "costs"]
+    assert "28 December 2026" in question.prompt
+
+
+def test_a_part_can_prove_a_fact_that_the_user_can_save():
+    def fact(key, value, quote="Taget er fra 2015"):
+        return check("From 2015.", quote, "listing_texts", {"key": key, "value": value}).fact
+
+    proven = fact("roof_year", 2015)
+    assert (proven.key, proven.value) == ("roof_year", 2015)
+    assert fact("roof_year", 2016) is None  # The quote has another year.
+    assert fact("kitchen_year", 2015) is None  # The quote is about the roof.
+    assert fact("roof_year", True) is None
+    assert fact("has_lift", True) is None  # A house has no such fact.
+    assert fact("roof_year", 2015, "Taget er nyt") is None
+
+
+def test_the_model_gets_the_conversation_and_the_facts():
+    tools = ToolServer("x", ("run",), ("home",))
+    before = [Earlier("How old is it?", "It is from 1965.")]
+    prompt = question_about("And the roof?", tools, date(2026, 1, 1), EVIDENCE.facts, before).prompt
+    assert prompt.index("How old is it?") < prompt.index("from 1965") < prompt.index("And the roof?")
+    assert "- roof_year: Roof replaced. a year" in prompt
+
+
+def many():
+    """What the tools say about two homes of a search."""
+    evidence = Evidence("Which three have the best garden?")
+    homes = [
+        {"id": 7, "address": "Prøvevej 7, 8000 Aarhus C", "values": {"plot_size": 812}},
+        {"id": 9, "address": "Prøvevej 9, 8000 Aarhus C", "values": {"plot_size": 455}},
+    ]
+    found = {"pass_your_limits": 23, "remarks": ["Garden: known for 2 of 23 homes."], "homes": homes}
+    evidence.add("find_homes", json.dumps(found))
+    evidence.add("find_homes", json.dumps(found))
+    texts = [
+        {"id": 7, "address": "Prøvevej 7, 8000 Aarhus C", "texts": {"danbolig": "Haven er fra 1987."}},
+        {"id": 9, "address": "Prøvevej 9, 8000 Aarhus C", "texts": {"danbolig": "Der er en gynge."}},
+    ]
+    evidence.add("listing_texts", json.dumps({"homes": texts}))
+    return evidence
+
+
+def check_many(text, homes, quote=None):
+    part = {"text": text, "quote": quote, "tool": "find_homes", "homes": homes}
+    [[checked], _] = read_answer({"parts": [part]}, many())
+    return checked
+
+
+def test_a_part_names_only_homes_that_a_tool_returned():
+    assert many().remarks == ["Garden: known for 2 of 23 homes."]
+    part = check_many("Both are good.", [7, 8, 7])
+    assert ([one.address for one in part.homes], part.doubts) == (
+        ["Prøvevej 7, 8000 Aarhus C"],
+        (Doubt.NO_SUCH_HOME,),
+    )
+
+
+def test_a_number_and_a_quote_belong_to_their_own_home():
+    assert check_many("The plot at Prøvevej 7 is 812 m².", [7]).doubts == ()
+    assert check_many("The plot at Prøvevej 9 is 812 m².", [9]).numbers == ("812",)
+    assert check_many("Of 23 homes, the largest plot is 812 m².", []).doubts == ()
+    part = check_many("It has a swing.", [7, 9], "Der er en gynge")
+    assert (part.source, part.quoted_home, part.doubts) == ("danbolig", 9, ())
+    assert check_many("It has a swing.", [7], "Der er en gynge").doubts == (Doubt.NO_SUCH_QUOTE,)
+    assert check_many("The garden is from 1987.", [7]).numbers == ("1987",)
+
+
+def test_an_answer_about_many_homes_has_its_own_form():
+    question = homes_question_about("Why?", ToolServer("x", ("run",), ("a",)), date(2026, 1, 2), "- price")
+    assert question.schema["title"] == "HomesAnswer"
+    assert question.schema["required"] == ["parts"]
+    assert question.schema["$defs"]["_Part"]["required"] == ["text", "quote", "tool", "homes"]
+    assert "- price" in question.prompt

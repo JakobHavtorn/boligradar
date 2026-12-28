@@ -14,6 +14,15 @@ ADDRESS = Address(street="Prøvevej 7", postcode="2500", city="Valby")
 LINK = f"https://www.byens-bolig.dk/ejendom/proevevej-7--2500-valby____{CASE}"
 
 
+def image(name, kind, ai=None):
+    return {
+        "lgUrl": f"/media/images/1/{name}/lg",
+        "description": "",
+        "namespace": f"dk.example.image.{kind}",
+        "aiMarking": ai,
+    }
+
+
 def page(**parts):
     """An invented page, with the structure of 27 December 2026. `parts` replaces values of the case."""
     case = {
@@ -36,6 +45,11 @@ def page(**parts):
         "latitude": 55.66,
         "longitude": 12.5,
         "marketingTexts": {"headline": "Hus med have", "description": "$2a", "label": ""},
+        "images": [
+            image("Stue 1.jpg", "photo"),
+            image("sofa.jpg", "photo", ai="staged"),
+            image("plan.jpg", "drawing"),
+        ],
     }
     text = "<p>Et hus.</p>"
     data = {"case": replaced(case, parts), "similar": [{"id": "other", "price": 1}]}

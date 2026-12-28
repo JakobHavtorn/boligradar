@@ -18,6 +18,9 @@ SITEMAPS = {
     HomeType.HOUSE: "/sitemaps/estate/cases-villa.xml",
     HomeType.TERRACED_HOUSE: "/sitemaps/estate/cases-terracedhouse.xml",
     HomeType.APARTMENT: "/sitemaps/estate/cases-condo.xml",
+    HomeType.HOLIDAY_HOME: "/sitemaps/estate/cases-vacationhousing.xml",
+    HomeType.COOPERATIVE_HOME: "/sitemaps/estate/cases-housingcooperative.xml",
+    HomeType.PLOT: "/sitemaps/estate/cases-allyearroundplot.xml",
 }
 
 
@@ -92,7 +95,7 @@ def test_the_class_of_the_picture_names_the_energy_label(value, expected):
         ),
         (listing_page(HOME | {"Energim&#230;rke:": "Se m&#230;rket"}), "energy label", {"energy_label"}),
         (listing_page(place=MAP.replace("data-poi", "data-place")), "map", {"latitude", "longitude"}),
-        (listing_page(economy={}), "Økonomien i boligen", {"price", "owner_cost"}),
+        (listing_page(economy={}), "Økonomien i boligen", {"price", "technical_price", "owner_cost"}),
     ],
 )
 def test_a_changed_part_costs_only_its_own_facts(page, part, unreadable):

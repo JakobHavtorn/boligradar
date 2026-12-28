@@ -15,9 +15,10 @@ from typing import Any, NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from boligradar.model import Address, HomeType, ListingDetails, ListingFields, ListingRef
+from boligradar.model import Address, HomeType, ListingDetails, ListingFields, ListingRef, Photo
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.page_facts import read_facts
+from boligradar.sources.photos import photos, smaller
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
@@ -32,11 +33,14 @@ from boligradar.sources.values import (
     street_in,
 )
 
-# The sitemap files of each home type. Cooperative homes have a file of their own, which we do not read.
+# The sitemap files of each home type.
 _SITEMAPS = {
     HomeType.HOUSE: ("cases-villa.xml",),
     HomeType.TERRACED_HOUSE: ("cases-terracedhouse.xml",),
     HomeType.APARTMENT: ("cases-condo.xml", "cases-villaapartment.xml"),
+    HomeType.HOLIDAY_HOME: ("cases-vacationhousing.xml",),
+    HomeType.COOPERATIVE_HOME: ("cases-housingcooperative.xml",),
+    HomeType.PLOT: ("cases-allyearroundplot.xml", "cases-vacationplot.xml"),
 }
 _LISTING_PAGE = "the listing page"
 _YEARS = re.compile(r"(\d{4})?\s*(?:/\s*(\d{4})?)?")
@@ -60,7 +64,9 @@ _HOME_LABELS = frozenset(
 _ECONOMY_LABELS = frozenset(
     {
         "Kontantpris",
+        "Teknisk pris",
         "Ejerudgift pr. md.",
+        "Boligydelse pr. md.",
         "Udbetaling",
         "Brutto ekskl. ejerudgift",
         "Netto ekskl. ejerudgift",
@@ -140,8 +146,10 @@ class NykreditChain:
         if page.case(cls._case_link()) != case or not page.is_at(address):
             raise WrongPage(f"{cls.name}'s page shows another home, or is no longer a listing page")
         read, problems = read_facts(page, _FACTS)
-        body = read.pop("text", None)
-        return ListingDetails(fields=ListingFields(**read), text=body, url=url, problems=problems)
+        body, pictures = read.pop("text", None), read.pop("photos", ())
+        return ListingDetails(
+            fields=ListingFields(**read), text=body, photos=pictures, url=url, problems=problems
+        )
 
 
 class _Page(NamedTuple):
@@ -201,9 +209,15 @@ class _Page(NamedTuple):
         row = self.row(self.form.home, label, is_optional=is_optional)
         return row.text(strip=True) if row is not None else None
 
-    def cost(self, label: str) -> str | None:
-        row = self.row(self.form.economy, label)
+    def cost(self, label: str, *, is_optional: bool = False) -> str | None:
+        row = self.row(self.form.economy, label, is_optional=is_optional)
         return row.text(strip=True) if row is not None else None
+
+
+def _owner_cost(page: _Page) -> Decimal | None:
+    """The page of a cooperative home has the fee to the association in its place."""
+    fee = page.cost("Boligydelse pr. md.", is_optional=True)
+    return stated_number(fee or page.cost("Ejerudgift pr. md."))
 
 
 def _floor(page: _Page) -> int | None:
@@ -261,11 +275,26 @@ def _text(page: _Page) -> str | None:
     return "\n\n".join(part for part in parts if part) or None
 
 
-# How to read each listing field, and the text. The pages do not state bathrooms or toilets, and we have
-# not seen a row for a garage or carport. The text and the photos can name one, but that is not a fact.
+def _photos(page: _Page) -> tuple[Photo, ...]:
+    """The photos of the slider at the top. Each one names the room, and a computer-made one says so."""
+    return photos(
+        Photo(
+            url=smaller(image.attributes.get("src") or ""),
+            caption=image.attributes.get("data-image-type"),
+            is_floor_plan=is_plan,
+        )
+        for selector, is_plan in (("img.slider-image__image", False), ("img.floorplan__drawing", True))
+        for image in page.tree.css(selector)
+    )
+
+
+# How to read each listing field, the text and the photos. The pages do not state bathrooms or toilets, and
+# we have not seen a row for a garage or carport. The text and the photos can name one, but that is not a
+# fact.
 _FACTS: dict[str, Callable[[_Page], object]] = {
     "price": lambda page: stated_number(page.cost("Kontantpris")),
-    "owner_cost": lambda page: stated_number(page.cost("Ejerudgift pr. md.")),
+    "technical_price": lambda page: stated_number(page.cost("Teknisk pris", is_optional=True)),
+    "owner_cost": _owner_cost,
     "living_area": lambda page: stated_number(page.about_home("Boligareal")),
     "plot_size": _plot_size,
     "rooms": _rooms,
@@ -278,4 +307,5 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "longitude": lambda page: _coordinate(page, page.form.longitude),
     "posted": _posted,
     "text": _text,
+    "photos": _photos,
 }

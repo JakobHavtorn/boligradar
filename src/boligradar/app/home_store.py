@@ -15,17 +15,24 @@ from pydantic import TypeAdapter
 from boligradar.app.database import Database
 from boligradar.app.event_store import store_changes
 from boligradar.app.history import Change, ChangeKind, Snapshot, changes_between, timeline
+from boligradar.app.photo_store import save_photos
+from boligradar.extraction.quotes import tidy
+from boligradar.extraction.reading import still_said
 from boligradar.model import (
     Address,
     AddressLookup,
     Area,
+    Correction,
     Home,
+    HomeDocument,
     HomeType,
     Listing,
     ListingDetails,
     ListingFields,
     ListingId,
+    ListingReading,
     ListingRef,
+    PhotoReading,
     Problem,
     RegisteredAddress,
     Status,
@@ -33,6 +40,8 @@ from boligradar.model import (
 )
 
 _PROBLEMS = TypeAdapter(tuple[Problem, ...])
+_CORRECTIONS = TypeAdapter(dict[str, Correction])
+_DOCUMENTS = TypeAdapter(tuple[HomeDocument, ...])
 _PLACE = TypeAdapter(tuple[str, str, str, HomeType])
 _NOTHING = ListingFields()
 
@@ -51,6 +60,19 @@ _SELECT = """
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
             WHERE homes.id IN (home_id, other_id)) AS apart,
+           (SELECT json_object('at', at, 'found', json(result)) FROM readings
+            WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS reading,
+           (SELECT json_object('at', at, 'model', model, 'shown', json_array_length(shown),
+                               'found', json(result)) FROM photo_readings
+            WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS photo_reading,
+           (SELECT text FROM readings WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS read_text,
+           (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
+            FROM fact_corrections WHERE home_id = homes.id) AS corrections,
+           (SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'added', added,
+                'pages', pages, 'reading',
+                json((SELECT result FROM document_readings WHERE document_id = home_documents.id
+                      ORDER BY id DESC LIMIT 1))))
+            FROM home_documents WHERE home_id = homes.id) AS documents,
            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
            lookup.is_house_number,
            -- An answer about another address or point of the home does not count either.
@@ -211,7 +233,7 @@ class HomeStore:
                 known = _find(db, ref.seller_listing)
                 assert known is not None
             earlier = ListingFields.model_validate_json(known["fields"])
-            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text"}}
+            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text", "photos"}}
             in_list = ListingFields.model_validate_json(known["list_fields"])
             fields = details.fields.completed_by(in_list).completed_by(ListingFields(**kept))
             text = known["text"] if "text" in details.unreadable else details.text
@@ -235,6 +257,8 @@ class HomeStore:
                     known["id"],
                 ),
             )
+            if "photos" not in details.unreadable:
+                save_photos(db, known["id"], details.photos)
             _record(db, known["home_id"], at)
 
     def changed_parts(self, refs: Iterable[ListingRef]) -> Counter[str]:
@@ -464,6 +488,16 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
         listings=tuple(_listing(row) for row in rows),
         address_lookup=_address_lookup(first),
         surroundings=Surroundings.model_validate_json(first["surroundings"]),
+        # When two homes turn out to be one, the correction of the first counts.
+        corrections={
+            key: one
+            for row in reversed(rows)
+            for key, one in _CORRECTIONS.validate_json(row["corrections"]).items()
+        },
+        # A home has one row for each listing, and each row has all its documents.
+        documents=tuple(
+            {one.id: one for row in rows for one in _DOCUMENTS.validate_json(row["documents"])}.values()
+        ),
         possible_duplicates=_ids(first["duplicates"]),
         kept_apart=_ids(first["apart"]),
     )
@@ -487,6 +521,19 @@ def _areas(row: sqlite3.Row) -> list[Area]:
     return [Area.parse(area) for area in (row["areas"] or "").split(",") if area]
 
 
+def _photo_reading(text: str | None) -> PhotoReading | None:
+    return PhotoReading.model_validate_json(text) if text else None
+
+
+def _reading(row: sqlite3.Row) -> ListingReading | None:
+    if row["reading"] is None:
+        return None
+    reading, text = ListingReading.model_validate_json(row["reading"]), tidy(row["text"] or "").strip()
+    if text == row["read_text"]:
+        return reading
+    return reading.model_copy(update={"found": still_said(reading.found, text), "is_old": True})
+
+
 def _listing(row: sqlite3.Row) -> Listing:
     problems = _PROBLEMS.validate_json(row["problems"])
     return Listing(
@@ -502,6 +549,8 @@ def _listing(row: sqlite3.Row) -> Listing:
         text=row["text"],
         is_read=bool(row["has_details"]),
         unreadable=frozenset(fact for problem in problems for fact in problem.facts),
+        photo_reading=_photo_reading(row["photo_reading"]),
+        reading=_reading(row),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
     )

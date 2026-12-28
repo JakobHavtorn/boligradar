@@ -1,186 +1,178 @@
-import json
-import os
-from pathlib import Path
-
 import httpx2
 import pytest
+from tests.registers.fake_datafordeler import FakeDatafordeler, live_service, needs_live_key
 
 from boligradar.model import Address
 from boligradar.registers.addresses import AddressRegister
-from boligradar.registers.base import Found, NotFound, Unavailable
-from boligradar.registers.bifrost import Bifrost
-
-KEY = "invented-key"
-LIVE_KEY_FILE = "BOLIGRADAR_LIVE_ADDRESS_KEY_FILE"
+from boligradar.registers.base import NotFound, Unavailable
 
 
 def address(street="Prøvevej 4", postcode="8000"):
     return Address(street=street, postcode=postcode, city="Prøveby")
 
 
-def match(street="Prøvevej", number="4", postcode="8000", point=(574743.25, 6223719.0), **parts):
+def house(key, number, road="road", postcode="p8000", status="3"):
     return {
-        "components": {
-            "street": street,
-            "house_number": number,
-            "postcodes": [{"postcode": postcode, "city": "Prøveby"}],
-            "kommuner": [{"kommunekode": "0751", "kommune": "Aarhus"}],
-            **parts,
-        },
-        "point": {"type": "Point", "coordinates": list(point)},
-        "meta": {
-            "score": 0.97,
-            "upstream": {
-                "entrance": {"source": "DAR.Husnummer", "id": "house-number"},
-                "unit": {"source": "DAR.Adresse", "id": "dwelling"},
-            },
-        },
+        "id_lokalId": key,
+        "navngivenVej": road,
+        "postnummer": postcode,
+        "husnummertekst": number,
+        "status": status,
+        "adgangspunkt": "point",
+        "kommuneinddeling": "m",
     }
 
 
-class Service:
-    """An invented address service. It gives the same matches for each address, or the replies in turn."""
+def dwelling(key, floor, door, status="3"):
+    return {
+        "id_lokalId": key,
+        "husnummer": "four",
+        "etagebetegnelse": floor,
+        "doerbetegnelse": door,
+        "status": status,
+    }
 
-    def __init__(self, *matches, replies=()):
-        self.matches = list(matches)
-        self.replies = list(replies)
-        self.requests = []
-        self.pauses = []
 
-    def register(self, key=KEY):
-        return AddressRegister(Bifrost(lambda: key, httpx2.MockTransport(self._reply), self.pauses.append))
+def fake(**changes):
+    """A road with a few numbers. It is in two postcodes, and another one has a similar name."""
+    tables = {
+        "DAR_Postnummer": [
+            {"id_lokalId": "p8000", "postnr": "8000"},
+            {"id_lokalId": "p8200", "postnr": "8200"},
+        ],
+        "DAR_NavngivenVejPostnummer": [
+            {"navngivenVej": "road", "postnummer": "p8000"},
+            {"navngivenVej": "road", "postnummer": "p8200"},
+            {"navngivenVej": "other", "postnummer": "p8000"},
+        ],
+        "DAR_NavngivenVej": [
+            {"id_lokalId": "road", "vejnavn": "Søndre Prøvevej"},
+            {"id_lokalId": "other", "vejnavn": "Prøveparkvej"},
+        ],
+        "DAR_Husnummer": [
+            house("four", "4"),
+            house("four-a", "4A"),
+            house("four-in-8200", "4", postcode="p8200"),
+            house("old", "6", status="4"),
+            house("early", "8", status="2"),
+            house("twice", "10"),
+            house("twice-early", "10", status="2"),
+        ],
+        "DAR_Adresse": [
+            dwelling("whole", None, None),
+            dwelling("first-left", "1", "tv"),
+            dwelling("ground", "st", None),
+            dwelling("gone", "2", "tv", status="4"),
+        ],
+        "DAR_Adressepunkt": [{"id_lokalId": "point", "position": {"wkt": "POINT (574743.25 6223719.0)"}}],
+        "DAGI_Kommuneinddeling": [{"id_lokalId": "m", "kommunekode": "0751"}],
+        **changes,
+    }
+    return FakeDatafordeler(tables)
 
-    def _reply(self, request):
-        self.requests.append(request)
-        reply = self.replies.pop(0) if self.replies else None
-        if isinstance(reply, Exception):
-            raise reply
-        entries = [{"input": None, "matches": self.matches} for _ in json.loads(request.content)]
-        return reply or httpx2.Response(200, json=entries)
 
-    def asked(self):
-        return [json.loads(request.content) for request in self.requests]
+def ask(*questions, service=None):
+    return AddressRegister((service or fake()).service).lookup(questions)
 
 
 def test_finds_the_house_number_with_its_municipality_and_position():
-    service = Service(match())
-    [answer] = service.register().lookup([address()])
-    assert (answer.value.register_id, answer.value.municipality) == ("house-number", "751")
+    [answer] = ask(address("Sdr. Prøvevej 4"))
+    assert (answer.value.register_id, answer.value.municipality) == ("four", "751")
+    assert answer.value.is_house_number
     # The city hall of Aarhus.
     assert (answer.value.latitude, answer.value.longitude) == pytest.approx((56.1525, 10.2032), abs=0.001)
-    assert service.asked() == [
-        [{"components": {"street": "Prøvevej", "house_number": "4", "postcode": "8000"}, "limit": 1}]
-    ]
-
-
-def test_positions_are_right_at_known_points():
-    # The zone's central meridian is 9 degrees east by definition. The other is the city hall of Copenhagen.
-    for point, expected in {
-        (500000, 6206000): (55.999, 9.0),
-        (724434.93, 6175755.61): (55.6757, 12.5697),
-    }.items():
-        [answer] = Service(match(point=point)).register().lookup([address()])
-        assert (answer.value.latitude, answer.value.longitude) == pytest.approx(expected, abs=0.001)
-
-
-def test_a_dwelling_has_the_id_of_the_dwelling():
-    service = Service(match(floor="1", door="tv"))
-    [answer] = service.register().lookup([address("Prøvevej 4, 1. tv")])
-    assert (answer.value.register_id, answer.value.is_house_number) == ("dwelling", False)
-
-
-def test_a_floor_without_its_door_still_gives_the_building():
-    nearest = httpx2.Response(200, json=[{"matches": [match(floor="1", door="tv")]}])
-    service = Service(match(), replies=[nearest])
-    [answer] = service.register().lookup([address("Prøvevej 4, 1.")])
-    assert (answer.value.register_id, answer.value.is_house_number) == ("house-number", True)
-    assert "floor" not in service.asked()[1][0]["components"]
 
 
 @pytest.mark.parametrize(
-    "nearest",
+    ("street", "postcode", "expected"),
     [
-        match(number="5"),
-        match(house_letter="A"),
-        match(floor="1"),
-        match(postcode="8200"),
-        match(street="Prøveparkvej"),
-        {**match(), "components": {"street": "Prøvevej", "postcodes": [{"postcode": "8000"}]}},
+        ("søndre prøvevej 4a", "8000", "four-a"),
+        ("Søndre Prøvevej 4", "8200", "four-in-8200"),
+        ("Søndre Prøvevej 8", "8000", "early"),
+        # The address in use wins from the preliminary one.
+        ("Søndre Prøvevej 10", "8000", "twice"),
     ],
 )
-def test_a_neighbour_is_not_the_home(nearest):
-    assert Service(nearest).register().lookup([address()]) == [NotFound()]
+def test_every_part_of_the_address_counts(street, postcode, expected):
+    [answer] = ask(address(street, postcode))
+    assert answer.value.register_id == expected
 
 
-def test_an_address_that_the_register_does_not_have_is_not_found():
-    assert Service().register().lookup([address()]) == [NotFound()]
+@pytest.mark.parametrize(
+    "asked",
+    [
+        address("Søndre Prøvevej 5"),
+        address("Søndre Prøvevej 4B"),
+        address("Søndre Prøvevej 6"),
+        address("Prøvevej 4"),
+        address("Søndre Prøvevej 8", "8200"),
+        address("Søndre Prøvevej 4", "9999"),
+    ],
+)
+def test_a_neighbour_is_not_the_home(asked):
+    assert ask(asked) == [NotFound()]
+
+
+def test_two_roads_with_one_name_give_no_answer():
+    roads = [{"id_lokalId": one, "vejnavn": "Prøvevej"} for one in ("road", "other")]
+    houses = [house("one", "4"), house("two", "4", road="other")]
+    service = fake(DAR_NavngivenVej=roads, DAR_Husnummer=houses)
+    assert ask(address("Prøvevej 4"), service=service) == [NotFound()]
+
+
+@pytest.mark.parametrize(
+    ("written", "expected", "is_house_number"),
+    [
+        ("Søndre Prøvevej 4, 1. tv", "first-left", False),
+        ("Søndre Prøvevej 4, st.", "ground", False),
+        # Without its door, the floor still gives the building. So does a dwelling that is no longer there.
+        ("Søndre Prøvevej 4, 1.", "four", True),
+        ("Søndre Prøvevej 4, 2. tv", "four", True),
+    ],
+)
+def test_a_dwelling_has_the_id_of_the_dwelling(written, expected, is_house_number):
+    [answer] = ask(address(written))
+    assert (answer.value.register_id, answer.value.is_house_number) == (expected, is_house_number)
 
 
 def test_a_text_that_is_not_an_address_is_not_sent():
-    service = Service(match())
-    first, second = service.register().lookup([address("Prøvevej 12-14"), address()])
+    service = fake()
+    first, second = ask(address("Prøvevej 12-14"), address("Søndre Prøvevej 4"), service=service)
     assert isinstance(first, NotFound)
-    assert isinstance(second, Found)
-    assert len(service.asked()[0]) == 1
-
-
-def test_many_addresses_go_in_requests_of_a_thousand():
-    service = Service(match())
-    streets = [f"{'x' * (1 + n // 900)}vej {n % 900 + 1}" for n in range(1001)]
-    assert len(service.register().lookup([address(street) for street in streets])) == 1001
-    assert [len(body) for body in service.asked()] == [1000, 1]
-
-
-def test_the_key_is_in_the_header_only():
-    service = Service(match())
-    service.register().lookup([address()])
-    [request] = service.requests
-    assert request.headers["Authorization"] == f"Bearer {KEY}"
-    assert KEY not in str(request.url)
-    assert KEY not in request.content.decode()
-
-
-def test_without_a_key_nothing_is_sent():
-    service = Service(match())
-    [answer] = service.register(key=None).lookup([address()])
-    assert "no key" in answer.reason
+    assert second.value.register_id == "four"
+    service = fake()
+    assert ask(address("Prøvevej 12-14"), service=service) == [NotFound()]
     assert service.requests == []
 
 
-@pytest.mark.parametrize(
-    ("reply", "reason"),
-    [
-        (httpx2.Response(401, json={"detail": "invalid credential"}), "expired"),
-        (httpx2.Response(500), "answered 500"),
-        (httpx2.Response(200, text="<html>"), "cannot read"),
-        (httpx2.Response(200, json=[]), "cannot read"),
-        (httpx2.Response(200, json=[{"matches": [{"components": {}}]}, {}]), "cannot read"),
-        (httpx2.Response(200, json=[{"matches": [], "error": "resolution failed"}]), "could not look up"),
-        (httpx2.ConnectError(f"failed with {KEY}"), "did not answer"),
-    ],
-)
-def test_a_fault_is_never_not_found_and_never_shows_the_key(reply, reason, caplog):
-    [answer] = Service(replies=[reply]).register().lookup([address()])
-    assert isinstance(answer, Unavailable)
-    assert reason in answer.reason
-    assert KEY not in answer.reason + caplog.text
+def test_many_homes_need_few_requests():
+    service = fake()
+    ask(*(address(f"Søndre Prøvevej {number}") for number in range(1, 400)), service=service)
+    assert len(service.requests) == 6
 
 
-def test_waits_for_a_busy_service_but_not_for_ever():
-    busy = httpx2.Response(503, headers={"Retry-After": "2"})
-    service = Service(match(), replies=[busy])
-    assert isinstance(service.register().lookup([address()])[0], Found)
-    assert service.pauses == [2]
-    service = Service(match(), replies=[httpx2.Response(503, headers={"Retry-After": "900"})] * 3)
-    assert isinstance(service.register().lookup([address()])[0], Unavailable)
-    assert service.pauses == [10, 10]
+def test_a_fault_at_any_step_is_never_not_found():
+    steps = len(_requests_of_one_lookup())
+    for step in range(steps):
+        service = fake()
+        service.replies = [*_requests_of_one_lookup()[:step], httpx2.Response(500)]
+        asked = [address("Prøvevej 12-14"), address("Søndre Prøvevej 4, 1. tv")]
+        no_address, home = ask(*asked, service=service)
+        assert no_address == NotFound()
+        assert isinstance(home, Unavailable)
 
 
-@pytest.mark.skipif(LIVE_KEY_FILE not in os.environ, reason=f"set {LIVE_KEY_FILE} to call the real service")
+def _requests_of_one_lookup():
+    """The replies of the invented service to one lookup, in order."""
+    service = fake()
+    ask(address("Søndre Prøvevej 4, 1. tv"), service=service)
+    return service.sent
+
+
+@needs_live_key
 def test_the_real_service_still_answers_as_expected():
     """Public buildings only."""
-    key = Path(os.environ[LIVE_KEY_FILE]).expanduser().read_text().strip()
-    hall, flat, missing = AddressRegister(Bifrost(lambda: key)).lookup(
+    hall, flat, missing = AddressRegister(live_service()).lookup(
         [
             Address(street="Rådhuspladsen 1", postcode="1550", city="København V"),
             Address(street="Åboulevarden 37, 1.", postcode="8000", city="Aarhus C"),

@@ -102,6 +102,8 @@ class Collector:
         self._reading: tuple[Area, frozenset[HomeType]] | None = None
         # The sources that failed, with the reason. They get no requests until the user asks.
         self._stopped: dict[str, SourceError] = {}
+        self.on_done: Callable[[], None] = lambda: None
+        """Called after each time that the collector has worked."""
         self.activity: Activity | None = None
         self.checking: Checking | None = None
         """How far the questions about the places of the homes are, while they run."""
@@ -199,7 +201,8 @@ class Collector:
                     self._waiting.clear()
                 if not self._waiting:
                     self._thread = None
-                    return
+                    break
+        self.on_done()
 
     def _run_round(self) -> str | None:
         try:

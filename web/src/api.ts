@@ -1,6 +1,9 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-export type HomeType = "house" | "terraced_house" | "apartment";
+import type { HomeDocument } from "./documents";
+
+export type HomeType =
+  "house" | "terraced_house" | "apartment" | "holiday_home" | "cooperative_home" | "plot";
 export type Kind = "number" | "category" | "yes_no";
 export type Group = "home" | "costs" | "location" | "condition";
 export type Op = "=" | "<=" | ">=" | "in" | "not_in";
@@ -28,12 +31,22 @@ export interface Field {
   compared_with: "similar" | "postcode" | null;
   /** What the user must know to read the value. */
   note: string;
+  /** Whether only a model that reads a text can give the value. */
+  only_in_text: boolean;
+  /** Whether only one type of home can have a value, such as the technical price of a cooperative home. */
+  is_of_one_type: boolean;
+  /** For a value from a model: how often it is right, or that nobody has measured it. */
+  accuracy: string[];
+  /** Whether a limit on it can easily hide a home by mistake. */
+  is_uncertain: boolean;
 }
 
 export interface Catalogue {
   fields: Field[];
   municipalities: Record<string, string>;
   loan: LoanDefaults;
+  /** The names of the household, from the settings. */
+  people: string[];
 }
 
 export interface Region {
@@ -81,6 +94,8 @@ export interface Budget {
   cash: number | null;
   max_loan: number | null;
   max_monthly_cost: number | null;
+  /** Whether the monthly cost has heating in it. */
+  counts_heating: boolean;
   if_unknown: IfUnknown;
   loan: LoanChoice;
 }
@@ -96,6 +111,39 @@ export interface LoanDefaults {
   tax_deduction: "one_person" | "couple";
 }
 
+export type PlaceKind = "shop" | "school" | "daycare" | "station";
+
+/** A place where the household goes: a fixed one with a point, or the closest of a kind. */
+export interface StopPlace {
+  name: string;
+  address: string;
+  /** Longitude and latitude. */
+  point: [number, number] | null;
+  kind: PlaceKind | null;
+  /** Whether an automatic one is the best for the trips, and not the closest to the home. */
+  on_the_way: boolean;
+}
+
+export type TravelMode = "auto" | "bike" | "car" | "walk";
+
+export interface Trip {
+  name: string;
+  people: string[];
+  /** Names of places, and "home". */
+  stops: string[];
+  times_per_week: number;
+  mode: TravelMode;
+  bike_max_km: number | null;
+}
+
+export interface Travel {
+  places: StopPlace[];
+  trips: Trip[];
+  bike_max_km: number;
+  bike_speed: number;
+  car_overhead_min: number;
+}
+
 export interface Search {
   name: string;
   regions: Region[];
@@ -104,7 +152,10 @@ export interface Search {
   wishes: Wish[];
   group_weights: Partial<Record<Group, number>>;
   budget: Budget;
+  travel: Travel;
   sort: { field: string; descending: boolean };
+  /** Whether a model reads its homes without a press. */
+  reads_texts: boolean;
 }
 
 export interface StoredSearch {
@@ -125,13 +176,19 @@ export interface Home {
   status: string;
   /** Whether we have read the listing's own page. Until then, an unknown value can still be on it. */
   is_read: boolean;
-  /** The unknown fields that stand in a part of that page that looks changed. */
-  unreadable: string[];
   values: Record<string, Value | null>;
+  /** The fields that a listing normally states, and that we estimated for this home. */
+  estimated: string[];
+  /** The fields whose value a model read in a text. */
+  from_model: string[];
+  /** Those of them that the model saw in a photo, which is less certain. */
+  from_photo: string[];
   /** The fields that this home cannot have, such as a plot for an apartment. */
   not_applicable: string[];
   /** For each field that compares the home with others. */
   comparisons: Record<string, Comparison>;
+  /** Why each unknown value is unknown, by field. */
+  reasons: Record<string, string>;
   /** Warnings that a good score must not hide. */
   red_flags: RedFlag[];
 }
@@ -145,8 +202,6 @@ export interface RedFlag {
 /** What a percentage above or below other homes is based on. */
 export interface Comparison {
   others: number;
-  /** Why there is no value. */
-  gap: "no_price" | "no_place" | "too_few" | null;
 }
 
 /** A home that a price is compared with. */
@@ -156,7 +211,8 @@ export interface Neighbour {
   postcode: string;
   city: string;
   home_type: HomeType;
-  living_area: number;
+  /** The living area, or the size of a plot. */
+  area: number;
   price_per_m2: number;
 }
 
@@ -222,15 +278,28 @@ export interface Amount {
   amount: number | null;
   /** The field without which the amount is unknown. */
   needs: string | null;
+  /** Why the amount is unknown, when no field explains it. */
+  why_unknown: string;
   is_estimate: boolean;
 }
 
 /** What one source states. */
 export interface Stated {
-  source: string;
+  /** `null` when the user says it. */
+  source: string | null;
+  /** Whether a model read it in the text of this source. */
+  /** `null` when the source states it in a field. */
+  model_found_it_in: "text" | "photo" | null;
   value: Value;
   /** When we first read this value. */
   since: string;
+}
+
+/** One part of an estimate, in kr. per year. */
+export interface EstimateLine {
+  label: string;
+  yearly: number;
+  reason: string;
 }
 
 /** What a home costs with the budget of one search. */
@@ -239,22 +308,49 @@ export interface Costs {
   monthly_total: number | null;
   monthly_known: number;
   monthly_missing: string[];
-  not_counted: string[];
-  /** What no amount can say about the association of an apartment. `quotes` has the listing's own words. */
+  /** What no amount can say. `quotes` has the listing's own words. */
   remarks: { label: string; text: string; quotes: string[]; is_known: boolean }[];
-  maintenance: { label: string; yearly: number; reason: string }[];
+  maintenance: EstimateLine[];
   /** The fields that we did not know. */
   maintenance_missing: string[];
+  heating: EstimateLine[];
+  heating_missing: string[];
+  /** Our estimate, also when the listing states the owner cost. */
+  owner_cost: EstimateLine[];
   loan: number | null;
   purchase: Amount[];
   mortgage: number | null;
+  /** The most that a mortgage may cover, as a part of the price. */
+  mortgage_share: number | null;
   bank_loan: number | null;
+}
+
+/** An earlier sale of a home. */
+export interface Sale {
+  date: string;
+  price: number;
+  /** False for a sale that says little about the value. No calculation uses it. */
+  is_normal: boolean;
+  note: string;
 }
 
 export interface Notes {
   text: string;
   /** For the agent. */
   questions: { text: string; is_answered: boolean }[];
+}
+
+/** What a plan allows, as far as the register has it as numbers. `null` means "not stated there". */
+export interface PlanRules {
+  /** The most floor area, in percent of the land. */
+  share: number | null;
+  floors: number | null;
+  height: number | null;
+  zone: string | null;
+  /** The part of the plan with the home. The numbers are of that part. */
+  part: string | null;
+  is_part_unknown: boolean;
+  differs_by_use: boolean;
 }
 
 export interface LocalPlan {
@@ -267,6 +363,8 @@ export interface LocalPlan {
   /** The last day of the hearing about a proposal. */
   until: string | null;
   url: string | null;
+  /** Only for an adopted plan at the home. */
+  rules: PlanRules | null;
 }
 
 /** The answer of one register. `found` is `null` when it has nothing about the place. */
@@ -277,10 +375,68 @@ export interface Checked<T> {
   credit: string;
 }
 
-/** What the registers say about the place of a home. `null` is "not checked", and never "no risk". */
+/** One building in the building register. `null` means "not stated". All areas are in m². */
+export interface Building {
+  kind: string;
+  build_year: number | null;
+  rebuilt_year: number | null;
+  area: number | null;
+  living_area: number | null;
+  /** How much land it covers. */
+  footprint: number | null;
+  garage: number | null;
+  carport: number | null;
+  floors: number | null;
+  walls: string | null;
+  roof: string | null;
+  heating: string | null;
+  extra_heating: string | null;
+}
+
+/** Land that a region has registered. V1 is `suspected`, and V2 is `documented`. */
+export interface SoilCase {
+  number: string;
+  name: string;
+  statuses: ("suspected" | "documented")[];
+  /** What documented contamination means for a house and its garden. */
+  nuance: "f0" | "f1" | "f2" | null;
+  /** Metres from the door to the nearest area. */
+  distance: number;
+  on_plot: boolean;
+}
+
+/** Where a step of 5 dB starts. `null` is below the first step of the map. */
+export interface NoiseLevel {
+  day: number | null;
+  night: number | null;
+}
+
+/** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
   can_check: boolean;
+  /** Whether the registers can say something about this home alone. */
+  has_building: boolean;
+  has_own_property: boolean;
+  property: Checked<{
+    /** The property number (BFE). `null` when several dwellings share the address. */
+    number: number | null;
+    /** The number of the property that has the land. */
+    land_number: number;
+    /** False for a condominium, and for a building on the land of another. */
+    has_own_land: boolean;
+    parcels: { number: string; district: string; area: number }[];
+  }> | null;
+  buildings: Checked<{
+    unit: Record<"living_area" | "rooms" | "bathrooms" | "toilets", number | null>;
+    /** The building with the home. An apartment shares it. */
+    main: Building;
+    basement: number;
+    basement_to_live_in: number;
+    used_attic: number;
+    /** The other buildings on the home's own land. */
+    others: Building[];
+  }> | null;
   plans: Checked<{
     adopted: LocalPlan[];
     proposed: LocalPlan[];
@@ -295,11 +451,160 @@ export interface Surroundings {
     /** Without any mark in the municipality, a missing mark tells nothing about the home. */
     municipality_has_marks: boolean;
   }> | null;
+  soil: Checked<{
+    /** On the plot and near it. */
+    cases: SoilCase[];
+    /** What "near" means, in metres. */
+    near: number;
+    in_classified_area: boolean;
+    report_url: string | null;
+  }> | null;
+  noise: Checked<{
+    road: NoiseLevel;
+    /** False where the map has only the large roads. */
+    all_roads_mapped: boolean;
+    rail: NoiseLevel;
+    airport: NoiseLevel;
+  }> | null;
+  valuation: Checked<{
+    /** The year whose prices it has. */
+    year: number;
+    property_value: number;
+    land_value: number;
+    /** From before the reform, so that it says nothing about the tax. */
+    is_from_old_system: boolean;
+    /** An older valuation, moved to the prices of `year`. */
+    is_indexed: boolean;
+    has_own_land: boolean;
+    /** Per mille, in `tax_year`. */
+    land_tax_rate: number;
+    tax_year: number;
+  }> | null;
+}
+
+export type WayMode = "bike" | "car" | "walk";
+
+/** A whole trip with one mode. */
+export interface Way {
+  mode: WayMode;
+  /** With the minutes to park. */
+  minutes: number;
+  km: number;
+  ferry: boolean;
+}
+
+export interface TripOfHome {
+  name: string;
+  people: string[];
+  stops: string[];
+  times_per_week: number;
+  chosen_mode: TravelMode;
+  /** Null when there is no route. */
+  way: Way | null;
+  /** With the other mode, when Boligradar chose. */
+  other: Way | null;
+  /** What it adds to the week, in minutes for all people. */
+  weekly: number;
+}
+
+/** The real place behind an automatic one, such as "daycare". A name is empty when the map has none. */
+export interface ChosenPlace {
+  place: string;
+  kind: PlaceKind;
+  name: string;
+  point: [number, number];
+  reason: "closest" | "on_the_way" | "by_user";
+  /** The next best ones, with the minutes a week that each adds. */
+  options: { name: string; point: [number, number]; difference: number | null }[];
+}
+
+export interface TravelOfHome {
+  trips: TripOfHome[];
+  chosen: ChosenPlace[];
+  spots: { name: string; point: [number, number] }[];
+}
+
+/** One leg on the map. */
+export interface RouteLine {
+  mode: WayMode;
+  points: [number, number][];
+}
+
+/** What a model read in a text, with the passage that proves it. */
+export interface Fact {
+  key: string;
+  label: string;
+  value: Value;
+  quote: string;
+  confidence: "high" | "medium" | "low";
+}
+
+/** One text about the home, as it is now, with what the model read in it. */
+export interface ReadText {
+  listing_id: number;
+  source: string;
+  text: string;
+  /** `null` when nobody has read it. */
+  read: string | null;
+  model: string | null;
+  /** Whether the text has changed since. */
+  is_old: boolean;
+  facts: Fact[];
+  not_stated: string[];
+  /** What the model claimed without a proof. */
+  unverified: string[];
+  /** What the agent changed in the text, by sentence, with the newest first. */
+  changes: { since: string; removed: string[]; added: string[] }[];
+}
+
+/** What a model saw in one photo. */
+export interface SeenFact {
+  key: string;
+  label: string;
+  value: Value;
+  confidence: "high" | "medium" | "low";
+  /** The path of the file. `null` when it is gone. */
+  photo: string | null;
+  /** What the agent calls the photo. */
+  caption: string | null;
+  /** Whether nothing better states the fact. */
+  counts: boolean;
+}
+
+export interface Photos {
+  /** How many the listing has, and how many the model got. */
+  offered: number;
+  shown: number;
+  looked: string | null;
+  model: string | null;
+  seen: SeenFact[];
+  not_seen: string[];
+  /** Whether the model can still learn something from them. */
+  has_new: boolean;
+}
+
+export interface Reading {
+  state: "idle" | "waiting" | "reading";
+  problem: string | null;
+  has_new_text: boolean;
+  photos: Photos;
+  texts: ReadText[];
+  /** What the user says about the facts. `null` only rejects what the model read. */
+  corrections: { key: string; label: string; value: Value | null }[];
+  /** That the model suggests for the agent. */
+  questions: string[];
 }
 
 export interface House extends Home {
-  /** Each garage and carport that the listing states. */
-  covered_parking: { kind: "garage" | "carport"; area: number | null }[];
+  reading: Reading;
+  covered_parking: {
+    kind: "garage" | "carport";
+    area: number | null;
+    /** Whether a listing or a register states it. Otherwise only the text names it. */
+    is_stated: boolean;
+    /** What the text says about it. The first fact proves that it is there. */
+    facts: Fact[];
+  }[];
   news: Change[];
   /** The seller's own listing, or an index's entry while we have none. */
   listing: {
@@ -341,7 +646,13 @@ export interface House extends Home {
     /** `source` is `null` when the register gives the position, and otherwise the listing's source. */
     position: { latitude: number; longitude: number; source: string | null } | null;
   };
+  documents: HomeDocument[];
   surroundings: Surroundings;
+  near: NearPlace[];
+  /** Null without trips, or while we calculate. */
+  travel: TravelOfHome | null;
+  /** Whether some distances follow, so that the page asks again. */
+  is_calculating: boolean;
   /**
    * By field: the value that counts, then the values of other sources that differ. Only price and living area
    * have others, and calculated fields are not in it.
@@ -358,6 +669,22 @@ export interface House extends Home {
     /** How much the asking price went up. `null` also when only the source of the price is another one. */
     change: number | null;
   }[];
+  /** The earlier ones, with the newest first. */
+  sales: Sale[];
+  /** The asking price beside the last normal sale. A share of 0.5 is 50% more than then. */
+  since_last_sale: {
+    date: string;
+    price: number;
+    difference: number;
+    change: number;
+    /** `null` for less than a year. */
+    yearly: number | null;
+    /** How much prices around the home rose in the same time. */
+    market: number | null;
+    /** The last quarter that counts, such as "2026K2". */
+    market_until: string | null;
+    market_credit: string;
+  } | null;
   notes: Notes;
   score: Score | null;
   score_groups: GroupScore[];
@@ -381,6 +708,26 @@ export interface Distribution {
   high: number;
 }
 
+/** The nearest place of a kind. */
+export interface NearPlace {
+  /** The field with the distance. */
+  field: string;
+  /** Empty when the map has none. */
+  name: string;
+  km: number;
+  /** In minutes. `null` when the distance is a straight line. */
+  walk: number | null;
+  bike: number | null;
+  /** Whether the way has a ferry. The minutes leave out the wait. */
+  ferry: boolean;
+}
+
+/** The homes for which distances are calculated now. While it is there, the page asks again. */
+export interface Calculating {
+  done: number;
+  total: number;
+}
+
 export interface Evaluation {
   considered: number;
   order: number[];
@@ -395,6 +742,7 @@ export interface Evaluation {
   news: number;
   budget: Record<"loan" | "monthly_cost", LimitEffect>;
   distributions: Record<string, Distribution>;
+  calculates: Calculating | null;
 }
 
 export interface Median {
@@ -428,6 +776,7 @@ export interface HomeGroup {
 export interface Grouping {
   borders: number[];
   groups: HomeGroup[];
+  calculates: Calculating | null;
 }
 
 /** What to group by: "region" or a field. Without borders, a number gets round ones. */
@@ -437,14 +786,28 @@ export interface GroupBy {
 }
 
 /** Sends a request, and turns an error answer into an `Error` with the reason that the API gives. */
+/** In letters. The limit of browsers is 64 KB for all requests together, and a letter can need 3 bytes. */
+const MOST_KEPT_ALIVE = 15_000;
+
 export async function send<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const response = await fetch(path, {
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  return answerOf(path, {
     method,
-    ...(body !== undefined && {
-      body: JSON.stringify(body),
+    // So the last change arrives when the user closes the page. The browser refuses it for a long text.
+    keepalive: method !== "GET" && (text?.length ?? 0) < MOST_KEPT_ALIVE,
+    ...(text !== undefined && {
+      body: text,
       headers: { "Content-Type": "application/json" },
     }),
   });
+}
+
+/** Sends the bytes of a file. */
+export const sendFile = <T>(path: string, file: File) =>
+  answerOf<T>(path, { method: "POST", body: file, headers: { "Content-Type": file.type } });
+
+async function answerOf<T>(path: string, request: RequestInit): Promise<T> {
+  const response = await fetch(path, request);
   const answer: unknown = response.status === 204 ? undefined : await response.json().catch(() => null);
   if (!response.ok) throw new Error(reasonOf(answer) ?? response.statusText);
   return answer as T;
@@ -466,11 +829,43 @@ export const useCatalogue = () =>
     staleTime: Infinity,
   });
 
+const CALCULATES_EVERY = 2_000;
+
 /** A home as one search sees it. */
 export const houseQuery = (search: number, home: number) =>
   queryOptions({
     queryKey: ["house", search, home],
     queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
+    refetchInterval: ({ state: { data } }) =>
+      data &&
+      (data.is_calculating ||
+        data.reading.state !== "idle" ||
+        data.documents.some(({ is_reading: isReading }) => isReading))
+        ? CALCULATES_EVERY
+        : false,
+  });
+
+/** Uses another place for this home. Null lets Boligradar choose again. */
+export function usePlaceChoice(search: number, home: number, place: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (chosen: { name: string; point: [number, number] } | null) =>
+      send(`/api/searches/${search}/homes/${home}/places/${encodeURIComponent(place)}`, "PUT", { chosen }),
+    onSettled: () =>
+      Promise.all(
+        ["house", "evaluation", "groups", "routes"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
+
+/** The ways of all trips from a home, to draw them on its map. */
+export const useRoutes = (search: number, house: House) =>
+  useQuery({
+    queryKey: ["routes", search, house.id, house.travel],
+    queryFn: () => send<RouteLine[]>(`/api/searches/${search}/homes/${house.id}/routes`),
+    enabled: house.travel !== null,
   });
 
 export const useHouse = (search: number, home: number) => useQuery(houseQuery(search, home));
@@ -483,6 +878,7 @@ export const useEvaluation = (id: number, search: Search, rows: number, show: Sh
       send<Evaluation>(`/api/evaluate?rows=${rows}&show=${show}&search_id=${id}`, "POST", search),
     placeholderData: keepPreviousData,
     gcTime: 10_000,
+    refetchInterval: ({ state }) => (state.data?.calculates ? CALCULATES_EVERY : false),
   });
 
 interface GroupRequest extends GroupBy {
@@ -504,6 +900,7 @@ export const useGroups = (id: number, search: Search, asked: GroupRequest | null
       return send<Grouping>(`/api/groups?${query}`, "POST", search);
     },
     enabled: asked !== null,
+    refetchInterval: ({ state }) => (state.data?.calculates ? CALCULATES_EVERY : false),
     placeholderData: (before, query) => (query?.queryKey[3] === asked?.by ? before : undefined),
     gcTime: 10_000,
   });
@@ -547,6 +944,41 @@ export function useNotes(home: number) {
   };
   return { keep, store: store.mutate, error: store.error };
 }
+
+/** Stores what the user says about a fact. `undefined` takes it back. */
+export function useCorrection(home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fact, value }: { fact: string; value: Value | null | undefined }) =>
+      value === undefined
+        ? send(`/api/homes/${home}/facts/${fact}`, "DELETE")
+        : send(`/api/homes/${home}/facts/${fact}`, "PUT", { value }),
+    onSettled: () => client.invalidateQueries(),
+  });
+}
+
+/** Starts to read a home with the model, or stops it. */
+export function useReading(home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (action: "start" | "stop") =>
+      send(`/api/homes/${home}/reading`, action === "start" ? "POST" : "DELETE"),
+    onSettled: () => client.invalidateQueries({ queryKey: ["house"] }),
+  });
+}
+
+/** Stores all earlier sales of a home. The page then reads the home again, because they change what it compares. */
+export function useSales(home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (sales: Sale[]) => send(`/api/homes/${home}/sales`, "PUT", sales),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["house"] }),
+  });
+}
+
+/** Reads the sales in text that the user copied. It stores nothing. */
+export const useReadSales = () =>
+  useMutation({ mutationFn: (text: string) => send<Sale[]>("/api/sales/read", "POST", { text }) });
 
 /** The user has seen the news of a search. */
 export function useMarkSeen(search: number) {

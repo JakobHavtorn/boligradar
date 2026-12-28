@@ -1,8 +1,14 @@
+import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { Backup } from "../backup";
-import type { AddressKey } from "../KeyNotice";
+import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
+import type { Suggestions } from "../editor/DescribeBox";
+import type { Preparation } from "../ViewingSection";
+import type { OwnQuestion } from "../ownQuestions";
+import type { AutoReading, ModelState } from "../model";
+import type { RoadState } from "../roads";
 import { vi } from "vitest";
 
 import type {
@@ -13,10 +19,12 @@ import type {
   Grouping,
   HomeGroup,
   Region,
+  RouteLine,
   Row,
   Search,
   StoredSearch,
   Notes,
+  Sale,
 } from "../api";
 
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
@@ -35,13 +43,17 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   is_whole: false,
   compared_with: null,
   note: "",
+  only_in_text: false,
+  is_of_one_type: false,
+  accuracy: [],
+  is_uncertain: false,
   ...changes,
 });
 
 export const CATALOGUE: Catalogue = {
   fields: [
     number("price", "Price", { group: "costs", unit: "kr.", step: 50_000, high: 8_000_000 }),
-    number("monthly_cost", "Monthly cost without heating", {
+    number("monthly_cost", "Monthly cost", {
       group: "costs",
       unit: "kr./month",
       is_estimate: true,
@@ -55,11 +67,17 @@ export const CATALOGUE: Catalogue = {
       is_whole: true,
       compared_with: "similar",
       note: "The same type.",
+      only_in_text: false,
+      is_of_one_type: false,
+      accuracy: [],
+      is_uncertain: false,
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
     number("living_area", "Living area"),
     number("garage_area", "Garage"),
     number("maintenance", "Maintenance", { group: "costs", unit: "kr./month", is_estimate: true }),
+    number("shop_distance", "Distance to supermarket", { group: "location", unit: "km" }),
+    number("park_distance", "Distance to park", { group: "location", unit: "km" }),
     number("build_year", "Build year", { group: "condition", unit: "year" }),
     number("energy_label", "Energy label", {
       kind: "category",
@@ -77,6 +95,7 @@ export const CATALOGUE: Catalogue = {
     tax_rate: 33.6,
     tax_deduction: "couple",
   },
+  people: ["Ea", "Bo"],
 };
 
 export const SHAPE: [number, number][] = [
@@ -104,9 +123,12 @@ export const search = (changes: Partial<Search> = {}): Search => ({
     cash: null,
     max_loan: null,
     max_monthly_cost: null,
+    counts_heating: true,
     if_unknown: "flag",
     loan: { type: null, term_years: null, interest_rate: null, interest_rate_entered: null, tax_rate: null },
   },
+  travel: { places: [], trips: [], bike_max_km: 6, bike_speed: 18, car_overhead_min: 5 },
+  reads_texts: false,
   sort: { field: "price", descending: false },
   ...changes,
 });
@@ -119,7 +141,6 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   home_type: "house",
   status: "for_sale",
   is_read: true,
-  unreadable: [],
   values: {
     price: 3_250_000,
     living_area: 142,
@@ -128,8 +149,12 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
     energy_label: null,
     price_vs_similar: -9,
   },
+  estimated: [],
+  from_model: [],
+  from_photo: [],
   not_applicable: [],
-  comparisons: { price_vs_similar: { others: 14, gap: null } },
+  comparisons: { price_vs_similar: { others: 14 } },
+  reasons: {},
   red_flags: [],
   news: [],
   score: null,
@@ -155,6 +180,16 @@ export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup 
 /** What the page of a home shows, on top of its row. */
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
+  documents: [],
+  reading: {
+    state: "idle",
+    problem: null,
+    has_new_text: false,
+    photos: { offered: 0, shown: 0, looked: null, model: null, seen: [], not_seen: [], has_new: false },
+    texts: [],
+    corrections: [],
+    questions: [],
+  },
   score_groups: [],
   covered_parking: [],
   listing: {
@@ -175,10 +210,27 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     credit: "Address credit",
     position: null,
   },
-  surroundings: { can_check: false, plans: null, heritage: null, water: null },
+  surroundings: {
+    can_check: false,
+    has_building: true,
+    has_own_property: true,
+    property: null,
+    buildings: null,
+    plans: null,
+    heritage: null,
+    water: null,
+    soil: null,
+    noise: null,
+    valuation: null,
+  },
+  near: [],
+  travel: null,
+  is_calculating: false,
   stated: {},
   neighbours: {},
   prices: [],
+  sales: [],
+  since_last_sale: null,
   notes: { text: "", questions: [] },
   ratings: {},
   costs: {
@@ -186,13 +238,16 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     monthly_total: null,
     monthly_known: 0,
     monthly_missing: [],
-    not_counted: [],
     remarks: [],
     maintenance: [],
     maintenance_missing: [],
+    heating: [],
+    heating_missing: [],
+    owner_cost: [],
     loan: null,
     purchase: [],
     mortgage: null,
+    mortgage_share: null,
     bank_loan: null,
   },
   ...changes,
@@ -210,7 +265,7 @@ export function fakeApi(
   const evaluated: Search[] = [];
   /** The query of each question for groups. */
   const grouped: string[] = [];
-  const grouping: Grouping = { borders: [], groups: [] };
+  const grouping: Grouping = { borders: [], groups: [], calculates: null };
   let asked: string | null = null;
   const collection: Collection = {
     is_running: false,
@@ -226,6 +281,30 @@ export function fakeApi(
   const coverage: RegionCoverage[] = [];
   /** The homes that the user took apart, and those that the user allowed again. */
   const apart: string[] = [];
+  /** The places that the user chose for a home, and the legs on its map. */
+  const chosen: [place: string, body: unknown][] = [];
+  const autoReading: AutoReading = {
+    waiting: 0,
+    skipped: 0,
+    is_reading: false,
+    read_today: 0,
+    limit: 50,
+    problem: null,
+    until: null,
+  };
+  const own = { questions: [] as OwnQuestion[], similar: [] as string[] };
+  const described = {
+    answer: { suggestions: [], not_expressible: [], left_to_user: [], refused: 0 } as Suggestions,
+    asked: [] as object[],
+  };
+  const viewing = {
+    last: null as Preparation | null,
+    next: null as Preparation | null,
+    asked: [] as object[],
+  };
+  const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
+  const corrections: [fact: string, body: unknown][] = [];
+  const routes: RouteLine[] = [];
   const drawings = {
     problem: null as string | null,
     refusal: null as string | null,
@@ -237,7 +316,8 @@ export function fakeApi(
       unplaced: 1,
     } as CheckedDrawing,
   };
-  const key = { state: "works" as AddressKey["state"], renewed: false };
+  const places = { refusal: null as string | null };
+  const key = { state: "works" as RegisterKey["state"], renewed: false };
   const backup: Backup = {
     last_made: "2026-06-01T12:00:00Z",
     problem: null,
@@ -248,6 +328,19 @@ export function fakeApi(
     second_is_late: false,
   };
   const mapFile: MapState = { installed: null, download: null, problem: null };
+  const model: ModelState = {
+    harness: "claude-code",
+    account: { provider: "Anthropic", name: "ea@example.com" },
+    is_on: false,
+    fault: null,
+    problem: null,
+    until: null,
+    reading: "small",
+    assistant: "large",
+    calls_today: 0,
+    cost_today: 0,
+  };
+  const roads: RoadState = { installed: null, download: null, problem: null, credit: "© OpenStreetMap" };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
@@ -263,6 +356,58 @@ export function fakeApi(
       apart.push(`${method} ${path}`);
       return [204];
     }
+    if (path.endsWith("/sales")) {
+      details.sales = body as unknown as Sale[];
+      return [204];
+    }
+    if (path === "/api/sales/read") {
+      return [200, [{ date: "2015-03-02", price: 2_000_000, is_normal: true, note: "" }]];
+    }
+    if (path.includes("/places/") && method === "PUT") {
+      chosen.push([decodeURIComponent(path.split("/").at(-1) ?? ""), body]);
+      return [204];
+    }
+    if (path.endsWith("/routes")) return [200, routes];
+    if (path.includes("/facts/")) {
+      corrections.push([path.split("/").at(-1) ?? "", body]);
+      return [204];
+    }
+    if (path.endsWith("/reading")) {
+      const before = details.reading ?? house(row(1)).reading;
+      details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
+      return [method === "POST" ? 202 : 204];
+    }
+    if (path === "/api/suggestions") {
+      described.asked.push(body);
+      return [200, described.answer];
+    }
+    if (path.startsWith("/api/own-questions/similar")) return [200, { labels: own.similar }];
+    if (path.startsWith("/api/own-questions")) {
+      if (method === "GET") return [200, own.questions];
+      if (method === "DELETE") own.questions = own.questions.filter((one) => !path.endsWith(one.key));
+      if (method === "POST") {
+        const added = { ...(body as unknown as OwnQuestion), key: "own_new" };
+        own.questions = [...own.questions, { ...added, yes: 0, no: 0, not_stated: 0, waiting: 0 }];
+      }
+      return [method === "POST" ? 201 : 204];
+    }
+    if (path.endsWith("/viewing")) {
+      if (method === "POST") {
+        viewing.asked.push(body);
+        viewing.last = viewing.next;
+      }
+      return [200, viewing.last];
+    }
+    if (path.endsWith("/questions/current")) {
+      asking.exchanges = asking.exchanges.map((one) => ({ ...one, state: "stopped" }));
+      return [204];
+    }
+    if (path.endsWith("/questions")) {
+      if (method === "GET") return [200, asking.exchanges];
+      if (method === "POST") asking.asked.push(body as unknown as Asked);
+      if (method === "DELETE") asking.exchanges = [];
+      return [method === "POST" ? 202 : 204];
+    }
     if (path.endsWith("/notes")) {
       details.notes = body as unknown as Notes;
       return [204];
@@ -272,14 +417,28 @@ export function fakeApi(
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
     if (path === "/api/backup") return [200, backup];
-    if (path.startsWith("/api/address-key")) {
+    if (path.endsWith("/readings")) return [200, autoReading];
+    if (path.startsWith("/api/model")) {
+      if (method === "PUT") model.is_on = true;
+      if (method === "DELETE") model.is_on = false;
+      return [200, { ...model }];
+    }
+    if (path.startsWith("/api/register-key")) {
       if (method === "POST" && key.renewed) key.state = "works";
       const { state } = key;
       return [200, { state, account_url: "https://account.example/", guide_url: "https://guide.example/" }];
     }
+    if (path === "/api/places/find") {
+      return places.refusal ? [404, { detail: places.refusal }] : [200, { point: [10.2, 56.15] }];
+    }
     if (path === "/api/drawings") {
       if (method === "GET") return [200, { problem: drawings.problem }];
       return drawings.refusal ? [422, { detail: drawings.refusal }] : [200, drawings.answer];
+    }
+    if (path.startsWith("/api/roads")) {
+      if (method === "POST") roads.download = { done: 500_000_000, total: 500_000_000 };
+      if (method === "DELETE") roads.download = null;
+      return [200, roads];
     }
     if (path.startsWith("/api/map")) {
       if (method === "POST") mapFile.download = { done: 100_000_000, total: 600_000_000 };
@@ -334,9 +493,20 @@ export function fakeApi(
     collection,
     coverage,
     apart,
+    chosen,
+    asking,
+    own,
+    described,
+    viewing,
+    corrections,
+    autoReading,
+    routes,
     mapFile,
     backup,
+    roads,
     drawings,
+    places,
+    model,
     key,
     asked: () => asked,
   };
@@ -363,6 +533,7 @@ function evaluationOf(body: Search, rows: Row[]): Evaluation {
     news: rows.filter((one) => one.news.length > 0).length,
     regions: body.regions.map(() => 1),
     budget: { loan: { ruled_out: 1, unknown: 0 }, monthly_cost: { ruled_out: 5, unknown: 2 } },
+    calculates: null,
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
     distributions: Object.fromEntries([...body.must, ...body.wishes].map((one) => [one.field, spread])),
   };

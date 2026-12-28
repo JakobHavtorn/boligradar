@@ -1,0 +1,424 @@
+"""The facts that a model looks for in the words and the photos of a listing.
+
+To add a fact, add an entry to `FACTS`. It then has a place in the question to the model, a check, and a field
+with the same key that a search can use.
+A fact is never a price, an area, a build year, a distance or a cost.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from boligradar.model import HomeType
+
+# Change the first with each change to what we look for in a text or to the form of the answer, and the second
+# with each change about photos, so that results stay comparable. The model then reads every home again.
+SCHEMA_VERSION = "1"
+PHOTO_SCHEMA_VERSION = "1"
+
+
+class FactKind(StrEnum):
+    YES_NO = "yes_no"
+    CATEGORY = "category"
+    COUNT = "count"
+    YEAR = "year"
+
+
+_WITH_BUILDING = frozenset(one for one in HomeType if one.has_building)
+_SHARED = frozenset(one for one in HomeType if one.is_shared)
+_HOUSES = _WITH_BUILDING - _SHARED
+# A cooperative home can be a terraced house with a garden.
+_WITH_GARDEN = _HOUSES | {HomeType.COOPERATIVE_HOME}
+
+
+@dataclass(frozen=True)
+class Option:
+    """One value of a category."""
+
+    value: str  # what the page shows and searches store
+    meaning: str = ""  # for the model
+    words: str = ""  # a pattern: the quote must have one of these words
+
+
+@dataclass(frozen=True)
+class Sight:
+    """How a photo shows a fact."""
+
+    ask: str  # what the model must decide from the photos
+    captions: str = ""  # a pattern for the words of the agent under the photos that can show it
+    needs_floor_plan: bool = False
+    can_show_no: bool = False  # Most photos cannot: what they do not show can still be there.
+
+
+@dataclass(frozen=True)
+class FactType:
+    key: str
+    label: str
+    kind: FactKind
+    ask: str  # what the model must decide
+    # A pattern, because a real quote can be about something else: "4 værelser" is not 4 bedrooms.
+    words: str = ""
+    denied_by: str = ""  # What proves a "no", beside a word such as "ikke" or "without". A pattern too.
+    options: tuple[Option, ...] = ()
+    home_types: frozenset[HomeType] = field(default_factory=lambda: _WITH_BUILDING)
+    in_photos: Sight | None = None  # None when no photo can show it
+    in_text: bool = True  # whether we look for it in a text
+    is_own: bool = False  # whether the household asks it. Then `ask` is its question.
+
+
+_DIRECTIONS = (
+    Option("North", words=r"\bnord(?!øst|vest)|\bnorth(?!-?(east|west))"),
+    Option("North-east", words=r"nord-?øst|north-?east"),
+    Option("East", words=r"(?<!nord)(?<!nord-)(?<!syd)(?<!syd-)øst|(?<!north)(?<!south)(?<!-)\beast"),
+    Option("South-east", words=r"syd-?øst|south-?east"),
+    Option("South", words=r"\bsyd(?!-?(øst|vest))|\bsouth(?!-?(east|west))"),
+    Option("South-west", words=r"syd-?vest|south-?west"),
+    Option("West", words=r"(?<!nord)(?<!nord-)(?<!syd)(?<!syd-)vest|(?<!north)(?<!south)(?<!-)\bwest"),
+    Option("North-west", words=r"nord-?vest|north-?west"),
+)
+_STATES = (
+    Option("New", "looks as if it is at most five years old"),
+    Option("Good", "older, but modern and well kept"),
+    Option("Dated", "in the style of an earlier time, and whole"),
+    Option("Worn", "damaged, stained or worn out"),
+)
+_OUTSIDE = r"facade|ejendom|luftfoto|drone|udvendig|udefra|indkørsel|forside"
+
+
+def _year(key: str, label: str, part: str, words: str) -> FactType:
+    return FactType(
+        key,
+        label,
+        FactKind.YEAR,
+        f"The year in which {part} replaced or fully renovated. Only a year that the text states in digits.",
+        words,
+    )
+
+
+def _seen(
+    key: str,
+    label: str,
+    ask: str,
+    options: tuple[Option, ...],
+    captions: str = "",
+    home_types: frozenset[HomeType] = _WITH_BUILDING,
+    *,
+    needs_floor_plan: bool = False,
+) -> FactType:
+    """A fact that we look for in the photos only."""
+    sight = Sight(ask, captions, needs_floor_plan)
+    return FactType(
+        key,
+        label,
+        FactKind.CATEGORY,
+        ask,
+        options=options,
+        home_types=home_types,
+        in_photos=sight,
+        in_text=False,
+    )
+
+
+FACTS: Mapping[str, FactType] = {
+    one.key: one
+    for one in [
+        FactType(
+            "condition",
+            "Overall condition",
+            FactKind.CATEGORY,
+            "The condition of the whole home, as the text describes it. Praise alone, such as 'lovely', "
+            "says nothing.",
+            options=(
+                Option(
+                    "New",
+                    "built in the last years",
+                    r"nybyg|nyopfør|som nyt?\b|helt nyt?\b|\bnyt? (hus|villa|bolig|rækkehus|lejlighed)"
+                    r"|opført i 20[12]\d|built in 20[12]\d|brand new|new(ly)?[- ]buil",
+                ),
+                Option(
+                    "Renovated",
+                    "fully renovated or modernised",
+                    r"renover|renovat|modernis|moderniz|istandsat|istandsæt|ombyg|refurbish",
+                ),
+                Option(
+                    "Maintained",
+                    "well kept, or in good condition",
+                    r"vedligehold|velhold|velplej|passet|stand\b|indflytningsklar|maintained|kept|condition",
+                ),
+                Option(
+                    "Dated",
+                    "sound, but old kitchen, bathroom or surfaces",
+                    r"ældre|gammel|gamle|original|oprindelig|tidssvarende|slidt|trænger|dated|\bold\b|worn",
+                ),
+                Option(
+                    "Needs work",
+                    "a renovation is needed, or it is offered as a project",
+                    r"renover|renovat|modernis|moderniz|istandsæt|håndværker|projekt|project|opdater|update"
+                    r"|trænger|kærlig hånd|needs",
+                ),
+            ),
+            in_photos=Sight(
+                "The condition of the whole home. Only if the photos show several rooms and they agree.",
+                r"køkken|bad|stue|alrum",
+                can_show_no=True,
+            ),
+        ),
+        _year("roof_year", "Roof replaced", "the roof was", r"\btag|roof"),
+        _year("windows_year", "Windows replaced", "the windows were", r"vindue|ruder|window"),
+        _year("kitchen_year", "Kitchen renewed", "the kitchen was", r"køkken|kitchen"),
+        _year("bathroom_year", "Bathroom renewed", "a bathroom was", r"\bbad|badeværelse|bathroom"),
+        FactType(
+            "bedrooms",
+            "Bedrooms",
+            FactKind.COUNT,
+            "The number of bedrooms. Rooms (værelser) in general are not bedrooms.",
+            r"sove|børneværelse|bedroom",
+        ),
+        FactType(
+            "home_office",
+            "Home office",
+            FactKind.YES_NO,
+            "Whether a room is an office, or is offered as one.",
+            r"kontor|arbejdsværelse|hjemmearbejd|office|study",
+        ),
+        FactType(
+            "guest_room",
+            "Guest room",
+            FactKind.YES_NO,
+            "Whether a room or an annexe is for guests, or is offered for them.",
+            r"gæst|guest",
+        ),
+        FactType(
+            "open_kitchen",
+            "Open kitchen",
+            FactKind.YES_NO,
+            "Whether the kitchen is open to a living or dining room.",
+            r"køkken|kitchen",
+            r"lukket|separat|adskilt|for sig|closed|separate",
+            in_photos=Sight(
+                "Whether the kitchen is open to a living or dining room. False only if a photo or the floor "
+                "plan shows walls and a door around it.",
+                r"køkken|alrum",
+                can_show_no=True,
+            ),
+        ),
+        FactType(
+            "utility_room",
+            "Utility room",
+            FactKind.YES_NO,
+            "Whether there is a utility or laundry room (bryggers, vaskerum) in the home.",
+            r"bryggers|vaskerum|grovkøkken|utility|laundry",
+        ),
+        FactType(
+            "on_one_floor",
+            "Everything on one floor",
+            FactKind.YES_NO,
+            "Whether kitchen, bathroom, living room and all bedrooms are on one floor.",
+            r"plan|etage|\bsal(en)?\b|førstesal|floor|niveau|level",
+            r"[1-9]\. ?sal(en)?\b|(første|anden) ?sal|overetage|(to|tre|[23]|flere) (plan|etager|niveauer)"
+            r"|first floor|upper floor|(two|three|several) (floors|levels)",
+            in_photos=Sight(
+                "Whether kitchen, bathroom, living room and all bedrooms are on one floor. False if they are "
+                "on more floors. Null if the plans leave a floor out.",
+                needs_floor_plan=True,
+                can_show_no=True,
+            ),
+        ),
+        FactType(
+            "garden_direction",
+            "Garden faces",
+            FactKind.CATEGORY,
+            "The direction that the garden or its terrace faces. Sunny alone says no direction.",
+            r"have|terrasse|garden|gård|terrace",
+            options=_DIRECTIONS,
+            home_types=_WITH_GARDEN,
+        ),
+        FactType(
+            "private_garden",
+            "Private garden",
+            FactKind.YES_NO,
+            "Whether others cannot look into the garden.",
+            r"ugener|privat|indkig|indblik|lukket|secluded|private|overlooked",
+            r"indkig|indblik|overlooked",
+            home_types=_WITH_GARDEN,
+            in_photos=Sight(
+                "Whether hedges, walls or trees around the garden keep others from looking in.",
+                r"have|terrasse|gård|luftfoto|drone",
+            ),
+        ),
+        FactType(
+            "unused_attic",
+            "Unused attic",
+            FactKind.YES_NO,
+            "Whether there is an attic that is not used as living space, but could be. Storage counts.",
+            # "Udnyttet" is the opposite of "uudnyttet", and a model can miss that one letter.
+            r"^(?!.*\budnyttet).*(\bloft|uudnyttet|tagetage|attic)",
+            r"indrettet|converted",
+            home_types=_HOUSES,
+        ),
+        FactType(
+            "view",
+            "View",
+            FactKind.CATEGORY,
+            "What the home looks out on, if the text calls it a view.",
+            options=(
+                Option("Water", "the sea, a fjord or a lake", r"vand|hav|fjord|sø|bugt|sea|lake|water"),
+                Option(
+                    "Nature",
+                    "a forest, a park or fields",
+                    r"natur|skov|park(?!er)|\bmark(er|en)?\b|\beng|ådal|grøn|nature|forest|field|green|meadow",
+                ),
+                Option(
+                    "Town",
+                    "over the roofs or the streets of a town",
+                    r"\bby(en|ens)?\b|\btag(e|ene)?\b|gade|city|town|street|roof",
+                ),
+            ),
+            words=r"udsigt|kig|udsyn|view",
+            home_types=frozenset(HomeType),
+            in_photos=Sight(
+                "What the home looks out on, seen from a window, a balcony or a terrace. A photo from the "
+                "air or of the neighbourhood does not show it.",
+                r"udsigt|altan|terrasse|stue",
+            ),
+        ),
+        FactType(
+            "balcony",
+            "Balcony",
+            FactKind.YES_NO,
+            "Whether the apartment has a balcony or a terrace of its own.",
+            r"altan|terrasse|balcon|terrace",
+            home_types=_SHARED,
+            in_photos=Sight(
+                "Whether a photo from the home or the floor plan shows a balcony or terrace of its own.",
+                r"altan|terrasse|plan",
+            ),
+        ),
+        FactType(
+            "balcony_direction",
+            "Balcony faces",
+            FactKind.CATEGORY,
+            "The direction that the balcony faces.",
+            r"altan|terrasse|balcon|terrace",
+            options=_DIRECTIONS,
+            home_types=_SHARED,
+        ),
+        FactType(
+            "has_lift",
+            "Lift",
+            FactKind.YES_NO,
+            "Whether the building has a lift.",
+            r"elevator|\blift",
+            home_types=_SHARED,
+        ),
+        FactType(
+            "without_liability",
+            "Seller takes no liability",
+            FactKind.YES_NO,
+            "Whether the seller disclaims liability for faults (ansvarsfraskrivelse), as an estate of a dead "
+            "person (dødsbo) or a bank often does.",
+            r"ansvar|dødsbo|konkurs|liab|tvangs",
+        ),
+        FactType(
+            "has_covered_parking",
+            "Garage or carport",
+            FactKind.YES_NO,
+            "Whether the home has a garage or a carport. No only if the text says that there is none.",
+            r"garage|carport|overdækket",
+            in_photos=Sight(
+                "Whether a photo or the plan shows a garage or a carport of the home.",
+                rf"garage|carport|{_OUTSIDE}",
+            ),
+        ),
+        _seen(
+            "garage_placement",
+            "Garage or carport stands",
+            "Where the garage or the carport of the home stands.",
+            (
+                Option("Integrated", "inside the house"),
+                Option("Attached", "shares a wall with the house"),
+                Option("Freestanding", "stands alone"),
+            ),
+            rf"garage|carport|{_OUTSIDE}",
+            _HOUSES,
+        ),
+        _seen("kitchen_state", "State of the kitchen", "How the kitchen looks.", _STATES, r"køkken|alrum"),
+        _seen(
+            "bathroom_state",
+            "State of the bathroom",
+            "How the bathroom looks. With several, the worst one.",
+            _STATES,
+            r"\bbad|toilet",
+        ),
+        _seen(
+            "roof_state",
+            "State of the roof",
+            "How the covering of the roof looks. Null unless a photo shows it from near.",
+            (
+                Option("Good", "even, and without moss or repairs"),
+                Option("Worn", "moss, broken tiles, repairs or an uneven surface"),
+            ),
+            rf"\btag|{_OUTSIDE}",
+            _HOUSES,
+        ),
+        _seen(
+            "daylight",
+            "Daylight",
+            "How much daylight the living rooms get. Judge the size and the number of the windows, because "
+            "agents make photos brighter.",
+            (
+                Option("Much", "large windows, or windows on two sides"),
+                Option("Normal", "windows of a usual size"),
+                Option("Little", "small or few windows"),
+            ),
+            r"stue|alrum|spise",
+        ),
+        _seen(
+            "bedroom_layout",
+            "Bedrooms are",
+            "Where the bedrooms are.",
+            (
+                Option("Together", "all on one floor, beside each other or on one hall"),
+                Option("Apart on one floor", "on one floor, with other rooms between them"),
+                Option("On several floors"),
+            ),
+            needs_floor_plan=True,
+        ),
+    ]
+}
+
+
+def own_fact(name: str, question: str) -> FactType:
+    """A question of the household. The same question has the same key everywhere."""
+    text = " ".join(question.split())
+    key = f"own_{hashlib.sha256(text.casefold().encode()).hexdigest()[:10]}"
+    every = frozenset(HomeType)
+    return FactType(key, name, FactKind.YES_NO, text, home_types=every, in_photos=Sight(text), is_own=True)
+
+
+def text_facts(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> dict[str, FactType]:
+    """What we look for in the text about a home of this type."""
+    return {key: one for key, one in facts.items() if home_type in one.home_types and one.in_text}
+
+
+def photo_facts(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> dict[str, Sight]:
+    """What we look for in the photos of a home of this type."""
+    return {
+        key: one.in_photos
+        for key, one in facts.items()
+        if home_type in one.home_types and one.in_photos is not None
+    }
+
+
+def fits(fact: FactType, value: object) -> bool:
+    """Whether the fact can have this value."""
+    match fact.kind:
+        case FactKind.YES_NO:
+            return isinstance(value, bool)
+        case FactKind.CATEGORY:
+            return value in [option.value for option in fact.options]
+        case FactKind.COUNT | FactKind.YEAR:
+            return isinstance(value, int) and not isinstance(value, bool) and value >= 0

@@ -2,23 +2,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
 from boligradar.app.assess import Assessor
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore
+from boligradar.app.measure_desk import MeasureDesk
 from boligradar.app.news import NewsDesk
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
+from boligradar.app.travel_desk import TravelDesk
 from boligradar.app.views import CatalogueView, EvaluationView, GroupingView, SearchView, having_news
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
-from boligradar.search.fields import FIELDS
+from boligradar.search.fields import Field as SearchField
 from boligradar.search.groups import group_homes, problem_with
 from boligradar.search.search import Search, problems
 
@@ -31,15 +35,6 @@ class Show(StrEnum):
     HIDDEN = "hidden"  # the homes that the limits rule out, with the reasons
 
 
-def _checked(search: Search) -> Search:
-    if found := problems(search, FIELDS):
-        raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
-    return search
-
-
-CheckedSearch = Annotated[Search, Depends(_checked)]
-
-
 def search_routes(
     searches: SearchStore,
     homes: HomeStore,
@@ -47,8 +42,18 @@ def search_routes(
     assessor: Assessor,
     news: NewsDesk,
     collector: Collector,
+    travel: TravelDesk,
+    questions: OwnQuestionStore,
+    measuring: MeasureDesk,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
+
+    def check(search: Search) -> Mapping[str, SearchField]:
+        """The fields that the search can use now."""
+        fields = questions.fields()
+        if found := problems(search, fields, settings.people):
+            raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
+        return fields
 
     def collect_new(search: Search) -> None:
         """Another search can need more home types in the same areas, and one run collects them all."""
@@ -57,21 +62,25 @@ def search_routes(
 
     @routes.get("/catalogue")
     def catalogue() -> CatalogueView:
-        return CatalogueView.current(settings.loan)
+        return CatalogueView.current(
+            questions.fields(), settings.loan, settings.people, measuring.of_reading()
+        )
 
     @routes.get("/searches")
     def list_searches() -> list[SearchView]:
         return [SearchView(id=key, search=search) for key, search in searches.all().items()]
 
     @routes.post("/searches", status_code=201)
-    def add_search(search: CheckedSearch) -> SearchView:
+    def add_search(search: Search) -> SearchView:
+        check(search)
         search_id = searches.add(search)
         news.mark_seen(search_id, search)
         collect_new(search)
         return SearchView(id=search_id, search=search)
 
     @routes.put("/searches/{search_id}", status_code=204)
-    def replace_search(search_id: int, search: CheckedSearch) -> None:
+    def replace_search(search_id: int, search: Search) -> None:
+        check(search)
         if not searches.replace(search_id, search):
             raise HTTPException(404, "There is no such search.")
         news.follow(search_id, search)
@@ -90,7 +99,7 @@ def search_routes(
 
     @routes.post("/evaluate")
     def evaluate_search(
-        search: CheckedSearch,
+        search: Search,
         rows: Annotated[int, Query(ge=0, le=10_000)] = 100,
         show: Show = Show.MATCHES,
         search_id: int | None = None,
@@ -99,6 +108,8 @@ def search_routes(
 
         The ratings and the news belong to the stored search `search_id`.
         """
+        check(search)
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale, gone = [], []
         for home in homes.all():
@@ -106,15 +117,21 @@ def search_routes(
                 for_sale.append(home)
             elif home.id in found:
                 gone.append(home)
-        evaluation = evaluate(
-            search, assessor.assess(for_sale, search, search_id), hidden=show is Show.HIDDEN
+        evaluation = assessor.evaluate(for_sale, search, search_id, hidden=show is Show.HIDDEN)
+        gone_matches = assessor.evaluate(gone, search, search_id).matches
+        return EvaluationView.of(
+            search,
+            evaluation,
+            gone_matches,
+            found,
+            rows,
+            travel.progress_since(answered),
+            only_news=show is Show.NEWS,
         )
-        gone_matches = evaluate(search, assessor.assess(gone, search, search_id)).matches
-        return EvaluationView.of(search, evaluation, gone_matches, found, rows, only_news=show is Show.NEWS)
 
     @routes.post("/groups")
     def group_search(
-        search: CheckedSearch,
+        search: Search,
         by: str,
         borders: Annotated[list[Annotated[Decimal, Field(allow_inf_nan=False)]], Query()] = [],  # noqa: B006
         rows: Annotated[int, Query(ge=0, le=10_000)] = 3,
@@ -126,14 +143,17 @@ def search_routes(
 
         A number has groups between `borders`, and round borders of our own when there are none.
         """
-        if problem := problem_with(by, borders):
+        fields = check(search)
+        if problem := problem_with(by, borders, fields):
             raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
         subjects = assessor.assess(for_sale, search, search_id)
-        matches = evaluate(search, subjects, hidden=show is Show.HIDDEN).matches
+        matches = evaluate(search, subjects, fields, show is Show.HIDDEN).matches
         if show is Show.NEWS:
             matches = having_news(matches, found)
-        return GroupingView.of(search, group_homes(search, subjects, matches, by, borders), found, rows, only)
+        groups = group_homes(search, subjects, matches, by, borders, fields)
+        return GroupingView.of(search, groups, found, rows, only, travel.progress_since(answered))
 
     return routes

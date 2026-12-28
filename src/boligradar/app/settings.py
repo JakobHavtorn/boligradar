@@ -8,13 +8,15 @@ import tomllib
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal, Self
 
 import platformdirs
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from boligradar.costs.financing import LoanTerms, PurchaseRates
+from boligradar.costs.heating import HeatingRates
 from boligradar.costs.maintenance import MaintenanceRates
+from boligradar.costs.owner_cost import FixedCosts
 from boligradar.sources.all_sources import INDEXES, READERS
 from boligradar.sources.base import Source
 from boligradar.sources.edc import Edc
@@ -23,7 +25,8 @@ DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
 DATABASE_FILE = "boligradar.sqlite3"
 MAP_FILE = "denmark.pmtiles"
-ADDRESS_KEY_FILE = "dataforsyningen-key"
+ROADS_FOLDER = "roads"
+REGISTER_KEY_FILE = "datafordeler-key"
 
 TEMPLATE = """\
 # Settings for Boligradar. This file stays on this computer. Restart Boligradar after a change.
@@ -54,6 +57,75 @@ per_year_of_age = {maintenance.per_year_of_age}
 most_for_age = {maintenance.most_for_age}
 # The age to use when the build year is unknown.
 assumed_age = {maintenance.assumed_age}
+
+# What heating and hot water cost. This is an estimate for normal use, and families differ a lot.
+# Kilowatt-hours of heat per m² of living area per year, for a house. The energy label says what a building
+# needs in theory. These are what homes with each label really used, because the two differ. SBi measured
+# 135,000 houses, and those with label G used 182 kWh, and not 349:
+# https://vbn.aau.dk/ws/portalfiles/portal/626902650/SBi_2016-09_3udg.pdf
+# That was in 2012. We multiply by 0.68, to get to the use of a typical house in 2017 to 2023. It was 107 kWh,
+# or 13.4 MWh for 125 m². An apartment used 97 kWh, which is 91% of that: https://ens.dk/media/6560/download
+[heating.use]
+label_a2020 = {heating.use.label_a2020}
+label_a2015 = {heating.use.label_a2015}
+label_a2010 = {heating.use.label_a2010}
+label_a = {heating.use.label_a}
+label_b = {heating.use.label_b}
+label_c = {heating.use.label_c}
+label_d = {heating.use.label_d}
+label_e = {heating.use.label_e}
+label_f = {heating.use.label_f}
+label_g = {heating.use.label_g}
+# For a home without a known label. We read these from figure 4 of Energistyrelsen, so they are less exact.
+built_until_1960 = {heating.use.built_until_1960}
+built_until_1980 = {heating.use.built_until_1980}
+built_until_2000 = {heating.use.built_until_2000}
+built_later = {heating.use.built_later}
+# For a home without a known label and build year.
+typical = {heating.use.typical}
+apartment_share = {heating.use.apartment_share}
+
+# Prices in kr. per kWh of heat, with tax, and a fixed amount per year.
+# District heating is the average of the country in August 2026. Your company can cost half or twice as much,
+# and its website has the price: https://forsyningstilsynet.dk/analyser-og-tal/forbrugerpriser/fjernvarmepriser
+[heating.district]
+per_kwh = {heating.district.per_kwh}
+yearly = {heating.district.yearly}
+yearly_in_apartment = {heating.district.yearly_in_apartment}
+
+# The others are what Bolius calculated for a house that needs 18,100 kWh, with the average prices of the
+# 12 months until November 2026. The yearly amount is service. Read on 28 December 2026:
+# https://www.bolius.dk/det-koster-de-forskellige-opvarmningsformer-887
+# Air to water with radiators. The electricity for the heat pump is in it, and other electricity is not.
+[heating.heat_pump]
+per_kwh = {heating.heat_pump.per_kwh}
+yearly = {heating.heat_pump.yearly}
+
+[heating.gas]
+per_kwh = {heating.gas.per_kwh}
+yearly = {heating.gas.yearly}
+
+[heating.oil]
+per_kwh = {heating.oil.per_kwh}
+yearly = {heating.oil.yearly}
+
+[heating.electric]
+per_kwh = {heating.electric.per_kwh}
+yearly = {heating.electric.yearly}
+
+# Wood pellets.
+[heating.solid]
+per_kwh = {heating.solid.per_kwh}
+yearly = {heating.solid.yearly}
+
+# What a house costs its owner beside the taxes and the heating, in kr. per year. Boligradar uses this only
+# to estimate the owner cost (ejerudgift) of a house whose listing does not state it.
+[owner_cost]
+# The middle of the prices in the test of Forbrugerrådet Tænk in January 2025: 5,152 to 8,629 kr. for a house.
+insurance = {owner_cost.insurance}
+# Refuse, chimney sweep, and the association of a road or an area. This is our assumption. With it, the
+# estimate fits what agents state for most houses.
+other = {owner_cost.other}
 
 # The loan that a new search uses. Rates are in percent. A search can change the first four.
 # These are examples, not market rates. Enter the rates of today, and the date.
@@ -99,6 +171,26 @@ survey = {purchase.survey}
 # it as they are checked again, which takes up to a week.
 proposals_within = {surroundings.proposals_within}
 
+# The language model that reads listings and answers questions. It is off until you switch it on, on the page
+# under "Model". That page also shows which account gets the data.
+[model]
+# The program that runs the model, which must be on this computer: "claude-code" or "opencode".
+harness = "{model.harness}"
+# The folder with the sign-in of that program. Empty is its usual one. Set it when you have several accounts,
+# such as one of your own and one of your employer.
+# For opencode, it is a folder with an "opencode.json" that describes providers of your own, such as a model
+# on this computer. The sign-ins of `opencode auth login` work without it.
+config_folder = "{model.config_folder}"
+# The model that reads homes, and the one that answers your questions. For opencode, name the provider
+# too, such as "openai/gpt-5". Both must have the same provider, because you allow one account.
+reading = "{model.reading}"
+assistant = "{model.assistant}"
+# How many homes Boligradar may read by itself each day.
+readings_per_day = {model.readings_per_day}
+# How many photos of a home the model gets at most, for the facts that no text states. 0 sends none.
+# Boligradar gets them from the site of the agent, one each 3 seconds.
+photos_per_home = {model.photos_per_home}
+
 # Boligradar keeps copies of your data in the folder "backups", beside this file. See README.md.
 [backup]
 # A second folder for the same copies, such as one that iCloud keeps, or one on another disk. It must exist.
@@ -123,6 +215,28 @@ class SurroundingsSettings(BaseModel):
     proposals_within: Annotated[int, Field(ge=1, le=5_000)] = 500  # metres
 
 
+class ModelSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    harness: Literal["claude-code", "opencode"] = "claude-code"
+    config_folder: str = ""
+    reading: str = "claude-haiku-5-5"
+    assistant: str = "claude-opus-5-5"
+    readings_per_day: Annotated[int, Field(ge=0, le=2_000)] = 50
+    photos_per_home: Annotated[int, Field(ge=0, le=30)] = 12
+
+    @model_validator(mode="after")
+    def _names_one_provider(self) -> Self:
+        if self.harness == "opencode":
+            names = [one.split("/", 1) for one in (self.reading, self.assistant)]
+            if any(len(one) < 2 for one in names) or names[0][0] != names[1][0]:
+                raise ValueError(
+                    'with opencode, "reading" and "assistant" must name one provider and a model, '
+                    'such as "openai/gpt-5"'
+                )
+        return self
+
+
 class BackupSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -139,9 +253,12 @@ class Settings(BaseModel):
     people: list[str] = []
     sources: dict[str, SourceSettings] = {}
     maintenance: MaintenanceRates = MaintenanceRates()
+    heating: HeatingRates = HeatingRates()
+    owner_cost: FixedCosts = FixedCosts()
     loan: LoanTerms = LoanTerms()
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
+    model: ModelSettings = ModelSettings()
     backup: BackupSettings = BackupSettings()
 
     def is_enabled(self, source: str) -> bool:
@@ -167,9 +284,9 @@ def load_settings(folder: Path) -> Settings:
     return Settings.model_validate(tomllib.loads(file.read_text(encoding="utf-8"), parse_float=Decimal))
 
 
-def read_address_key(folder: Path) -> str | None:
-    """The key for the address register. It has its own file, so that the settings hold no secret."""
-    file = folder / ADDRESS_KEY_FILE
+def read_register_key(folder: Path) -> str | None:
+    """The key for the public registers. It has its own file, so that the settings hold no secret."""
+    file = folder / REGISTER_KEY_FILE
     return (file.read_text(encoding="utf-8").strip() or None) if file.exists() else None
 
 
@@ -201,8 +318,11 @@ def _default_text() -> str:
     return TEMPLATE.format(
         sources=_switches(),
         maintenance=defaults.maintenance,
+        heating=defaults.heating,
+        owner_cost=defaults.owner_cost,
         loan=defaults.loan,
         purchase=defaults.purchase,
         surroundings=defaults.surroundings,
+        model=defaults.model,
         today=date.today(),
     )

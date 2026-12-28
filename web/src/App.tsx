@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { BackupNotice, BackupTime } from "./BackupNotice";
+import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
+import { LabelPage } from "./LabelPage";
 import { HomesPage } from "./HomesPage";
+import { ModelDialog } from "./ModelDialog";
 import { PickBar } from "./PickControls";
 import { moveTo, TOP } from "./place";
 import { storePicks, usePicks } from "./picks";
@@ -21,10 +24,10 @@ export function App() {
   const changes = useSearchChanges();
   const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const fields = useMemo(() => new Map(catalogue?.fields.map((field) => [field.key, field])), [catalogue]);
-
+  const [showModel, setShowModel] = useState(false);
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const chosenId = chosen?.id ?? 0;
+  const fields = useMemo(() => fieldsFor(catalogue?.fields ?? [], chosen?.search), [catalogue, chosen]);
   const picks = usePicks(chosenId);
   // The address holds the homes beside each other. So a bookmark also decides what is picked.
   useEffect(() => {
@@ -100,6 +103,14 @@ export function App() {
         <button
           className="link"
           onClick={() => {
+            setShowModel(true);
+          }}
+        >
+          Model
+        </button>
+        <button
+          className="link"
+          onClick={() => {
             setShowShortcuts(true);
           }}
         >
@@ -130,9 +141,23 @@ export function App() {
             goBack();
           }}
           onOpen={openHome}
+          onLabel={() => {
+            goFurther({ view: "label", search: chosen.id, home: route.home });
+          }}
           onMove={(home, index) => {
             setPlace(moveTo(place, home, index));
             goTo({ view: "home", search: chosen.id, home }, { replaces: true });
+          }}
+        />
+      )}
+      {chosen && route.view === "label" && (
+        <LabelPage
+          home={route.home}
+          onBack={() => {
+            goTo({ view: "home", search: chosen.id, home: route.home });
+          }}
+          onNext={(home) => {
+            goTo({ view: "label", search: chosen.id, home }, { replaces: true });
           }}
         />
       )}
@@ -150,7 +175,7 @@ export function App() {
           onOpen={openHome}
         />
       )}
-      {chosen && catalogue && route.view !== "home" && route.view !== "homes" && (
+      {chosen && catalogue && route.view !== "home" && route.view !== "label" && route.view !== "homes" && (
         <SearchPage
           key={chosen.id}
           id={chosen.id}
@@ -168,7 +193,9 @@ export function App() {
             if (isEditing) goFurther({ view: "edit", search: chosen.id });
             else goBack();
           }}
-          onCopy={() => void addAndEdit({ ...chosen.search, name: `${chosen.search.name}, copy` })}
+          onCopy={() =>
+            void addAndEdit({ ...chosen.search, name: `${chosen.search.name}, copy`, reads_texts: false })
+          }
           onDelete={() => {
             if (!window.confirm(`Delete the search "${chosen.search.name}"?`)) return;
             void changes.remove(chosen.id).then(() => {
@@ -182,8 +209,15 @@ export function App() {
           }}
         />
       )}
-      {chosen && route.view !== "edit" && route.view !== "homes" && (
+      {chosen && route.view !== "edit" && route.view !== "label" && route.view !== "homes" && (
         <PickBar picks={picks} onCompare={compare} />
+      )}
+      {showModel && (
+        <ModelDialog
+          onClose={() => {
+            setShowModel(false);
+          }}
+        />
       )}
       {showShortcuts && (
         <ShortcutDialog

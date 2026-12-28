@@ -32,11 +32,12 @@ export function PickBox({ home, picks }: Props) {
   );
 }
 
-/** Picks the one home that the page is about. */
-export function PickButton({ home, picks }: Props) {
+/** Picks the one home that the page is about, or with `isInList` one of several with a button. */
+export function PickButton({ home, picks, isInList = false }: Props & { isInList?: boolean }) {
   const isPicked = picks.has(home.id);
   return (
     <button
+      aria-label={isInList ? `Pick ${home.street} to compare` : undefined}
       aria-pressed={isPicked}
       disabled={!isPicked && picks.isFull}
       title={titleOf(isPicked, picks.isFull)}

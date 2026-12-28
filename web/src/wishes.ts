@@ -43,7 +43,10 @@ export function pointsLine(wish: Wish, low: number, high: number): [value: numbe
 
 const EMPTY = { op: "=", value: null, ideal: null, worst: null, good: null, zero: null } as const;
 
-/** A wish with a sensible start: less for a cost, more for other numbers, and "yes" for a yes/no field. */
+/** Whether people want less of a number: of a cost, a distance or a travel time. */
+export const isLessBetter = ({ group }: Field) => group === "costs" || group === "location";
+
+/** A wish with a sensible start: less for a cost or a distance, more for other numbers, and "yes" for a yes/no field. */
 export function newWish(field: Field): Wish {
   const wish: Wish = { ...EMPTY, field: field.key, weight: NORMAL_WEIGHT };
   if (field.kind === "yes_no") return { ...wish, value: true };
@@ -57,8 +60,8 @@ const partOf = (field: Field, share: number) =>
 export function asNumberWish(field: Field): Pick<Wish, "ideal" | "worst" | "good" | "zero"> {
   const isShort = (field.high - field.low) / field.step <= 4;
   const [low, high] = isShort ? [field.low, field.high] : [partOf(field, 0.25), partOf(field, 0.75)];
-  const isLessBetter = field.group === "costs";
-  return { ideal: isLessBetter ? low : high, worst: isLessBetter ? high : low, good: null, zero: null };
+  const isLess = isLessBetter(field);
+  return { ideal: isLess ? low : high, worst: isLess ? high : low, good: null, zero: null };
 }
 
 export const asRangeWish = (field: Field): Pick<Wish, "ideal" | "worst" | "good" | "zero"> => ({

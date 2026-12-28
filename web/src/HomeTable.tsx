@@ -16,6 +16,7 @@ const COLUMNS = [
   "monthly_cost",
   "price_per_m2",
   "price_vs_similar",
+  "weekly_travel",
   "living_area",
   "plot_size",
   "rooms",
@@ -102,7 +103,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                 {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
                 {columns.map((field) => (
                   <td key={field.key} className="number">
-                    <FieldValue field={field} home={row} fields={fields} />
+                    <FieldValue field={field} home={row} />
                   </td>
                 ))}
               </tr>

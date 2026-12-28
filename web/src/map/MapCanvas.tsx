@@ -10,9 +10,20 @@ import {
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import type { RouteLine } from "../api";
 import type { Point, RegionBorders } from "./api";
 import { DrawingLayer } from "./DrawingLayer";
-import { drawPin, homeFeatures, regionFeatures, startBounds, type Placed } from "./pins";
+import {
+  boundsOf,
+  drawPin,
+  homeFeatures,
+  regionFeatures,
+  routeFeatures,
+  spotFeatures,
+  startBounds,
+  type Placed,
+  type Spot,
+} from "./pins";
 import { backgroundStyle, FONT } from "./style";
 import { readColours, useTheme, type Theme } from "./theme";
 
@@ -22,11 +33,20 @@ const CLOSEST = 19;
 // Finer than the user can zoom. So homes that share one point always form a group that can be opened.
 const GROUPS_UNTIL = 24;
 const NO_HOME = homeFeatures([]);
+const NO_SPOTS: Spot[] = [];
+const NO_ROUTES: RouteLine[] = [];
+const FIT = { padding: 40, maxZoom: 15 };
 
 export interface CanvasProps {
   label: string;
   places: Placed[];
   regions: RegionBorders[];
+  /** Places with a name that are not homes. */
+  spots?: Spot[] | undefined;
+  /** The ways of trips. */
+  routes?: RouteLine[] | undefined;
+  /** What the map shows: the homes, or also the places and the ways. A change moves the map. */
+  fits?: "homes" | "all";
   /** The home that stands out. The map moves to it when it is out of sight. */
   chosen: number | null;
   /** Another home to mark, without moving the map. */
@@ -42,6 +62,8 @@ export interface CanvasProps {
   onChoose?: (home: number) => void;
   /** The user opened a group of homes that stand on the same spot. */
   onSameSpot?: (homes: number[]) => void;
+  /** The user clicked beside the homes. */
+  onSpot?: (point: Point) => void;
   /** While this is here, the user draws and does not move the map. It gets the corners of the drawing. */
   onDrawn?: ((corners: Point[]) => void) | undefined;
 }
@@ -61,13 +83,14 @@ export default function MapCanvas(props: CanvasProps) {
 }
 
 function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
-  const { places, regions, chosen, pointed, label, onDrawn } = props;
+  const { places, regions, spots = NO_SPOTS, routes = NO_ROUTES, chosen, pointed, label, onDrawn } = props;
   const marked = pointed ?? chosen;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
 
   const choose = useEffectEvent((id: number) => props.onChoose?.(id));
   const sameSpot = useEffectEvent((ids: number[]) => props.onSameSpot?.(ids));
+  const spot = useEffectEvent((point: Point) => props.onSpot?.(point));
   const open = useEffectEvent((container: HTMLDivElement) => {
     const made = openMap(container, props, theme);
     made.on("moveend", () => {
@@ -79,6 +102,11 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
       if (typeof id === "number") choose(id);
     });
     made.on("click", "groups", (event) => void openGroup(made, event, sameSpot));
+    if (props.onSpot) made.getCanvas().style.cursor = "crosshair";
+    made.on("click", (event) => {
+      const isHome = made.queryRenderedFeatures(event.point).some(({ source }) => source === "homes");
+      if (!isHome) spot(toPoint(made, [event.point.x, event.point.y]));
+    });
     for (const layer of ["homes", "groups"]) {
       made.on("mouseenter", layer, () => (made.getCanvas().style.cursor = "pointer"));
       made.on("mouseleave", layer, () => (made.getCanvas().style.cursor = ""));
@@ -111,9 +139,29 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
     void map?.getSource<GeoJSONSource>("homes")?.setData(homeFeatures(places));
   }, [map, places]);
   useEffect(() => {
+    void map?.getSource<GeoJSONSource>("spots")?.setData(spotFeatures(spots));
+  }, [map, spots]);
+  useEffect(() => {
+    void map?.getSource<GeoJSONSource>("routes")?.setData(routeFeatures(routes));
+  }, [map, routes]);
+  useEffect(() => {
     const home = places.find((place) => place.id === marked);
     void map?.getSource<GeoJSONSource>("chosen")?.setData(home ? homeFeatures([home]) : NO_HOME);
   }, [map, places, marked]);
+
+  const fit = useEffectEvent((opened: MapLibre, what: "homes" | "all") => {
+    const points = [...places, ...(what === "all" ? spots : [])].map(({ point }) => point);
+    if (what === "all") points.push(...routes.flatMap((route) => route.points));
+    const bounds = boundsOf(points);
+    if (bounds) opened.fitBounds(bounds, FIT);
+  });
+  const { fits } = props;
+  const lastFit = useRef(fits);
+  useEffect(() => {
+    if (!map || !fits || lastFit.current === fits) return;
+    lastFit.current = fits;
+    fit(map, fits);
+  }, [map, fits]);
 
   const show = useEffectEvent((opened: MapLibre) => {
     const home = places.find((place) => place.id === chosen);
@@ -145,7 +193,7 @@ function toPoint(map: MapLibre, corner: Point): Point {
 }
 
 function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): MapLibre {
-  const { build, places, regions, credits, isInPage, memory } = props;
+  const { build, places, regions, spots = NO_SPOTS, credits, isInPage, memory } = props;
   const colours = readColours();
   const camera = memory === undefined ? undefined : cameras.get(memory);
   const map = new MapLibre({
@@ -158,8 +206,8 @@ function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): M
     cooperativeGestures: isInPage ?? false,
     attributionControl: false,
     ...(camera ?? {
-      bounds: startBounds(regions, places),
-      fitBoundsOptions: { padding: 40, maxZoom: 15 },
+      bounds: startBounds(regions, places.length > 0 ? places : spots),
+      fitBoundsOptions: FIT,
     }),
   });
   map.touchZoomRotate.disableRotation();
@@ -174,7 +222,7 @@ function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): M
 }
 
 function addLayers(map: MapLibre) {
-  const { deep, signal } = readColours();
+  const { deep, signal, ink, land } = readColours();
   map.addSource("regions", { type: "geojson", data: regionFeatures([]) });
   map.addSource("homes", {
     type: "geojson",
@@ -195,6 +243,35 @@ function addLayers(map: MapLibre) {
     type: "line",
     source: "regions",
     paint: { "line-color": signal, "line-width": 2, "line-dasharray": [3.5, 2.5] },
+  });
+  map.addSource("routes", { type: "geojson", data: routeFeatures([]) });
+  map.addLayer({
+    id: "routes",
+    type: "line",
+    source: "routes",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": deep, "line-width": 3.5, "line-opacity": 0.75 },
+  });
+  map.addSource("spots", { type: "geojson", data: spotFeatures([]) });
+  map.addLayer({
+    id: "spots",
+    type: "circle",
+    source: "spots",
+    paint: { "circle-radius": 6, "circle-color": ink, "circle-stroke-color": land, "circle-stroke-width": 2 },
+  });
+  map.addLayer({
+    id: "spot-names",
+    type: "symbol",
+    source: "spots",
+    layout: {
+      "text-field": ["get", "name"],
+      "text-font": [FONT],
+      "text-size": 13,
+      "text-offset": [0, 0.8],
+      "text-anchor": "top",
+      "text-optional": true,
+    },
+    paint: { "text-color": ink, "text-halo-color": land, "text-halo-width": 2 },
   });
   const always = { "icon-allow-overlap": true, "icon-ignore-placement": true } as const;
   map.addLayer({

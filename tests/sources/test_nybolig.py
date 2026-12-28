@@ -14,6 +14,10 @@ from boligradar.sources.nybolig import Nybolig
 ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
 VILLAS = "/sitemaps/nybolig/cases-villa.xml"
 TERRACED = "/sitemaps/nybolig/cases-terracedhouse.xml"
+OTHERS = [
+    f"/sitemaps/nybolig/cases-{name}.xml"
+    for name in ("vacationhousing", "housingcooperative", "allyearroundplot", "vacationplot")
+]
 APARTMENTS = ["/sitemaps/nybolig/cases-condo.xml", "/sitemaps/nybolig/cases-villaapartment.xml"]
 
 
@@ -30,7 +34,7 @@ class FakeClient:
 
     def __init__(self):
         self.pages = {VILLAS: sitemap(LINK), TERRACED: sitemap(LINK + "9"), LINK: listing_page()}
-        self.pages |= {path: sitemap(LINK + "9") for path in APARTMENTS}
+        self.pages |= {path: sitemap(LINK + "9") for path in (*APARTMENTS, *OTHERS)}
         self.asked = []
 
     def get(self, path):
@@ -134,7 +138,7 @@ def test_a_row_that_the_page_leaves_out_is_unknown():
             "Bygget/Ombygget",
             {"build_year", "rebuilt_year"},
         ),
-        (listing_page(economy={}), "Økonomien i boligen", {"price", "owner_cost"}),
+        (listing_page(economy={}), "Økonomien i boligen", {"price", "technical_price", "owner_cost"}),
         (listing_page(data=linked(numberOfRooms="mange")), "rooms", {"rooms"}),
         (listing_page(data=linked() | {"datePosted": "i går"}), "posted", {"posted"}),
         (listing_page(place=MAP.replace("map-thumb", "map")), "map", {"latitude", "longitude"}),
@@ -199,7 +203,7 @@ def test_only_the_sitemap_of_the_home_type_is_read():
     assert client.asked == [VILLAS, LINK]
     assert agent.read(ref(kind="Rækkehus")) is None
     assert client.asked == [VILLAS, LINK, TERRACED]
-    # Apartments in villas have a file of their own. The file of the cooperative homes is never read.
+    # Apartments in villas have a file of their own.
     assert agent.read(ref(kind="Lejlighed")) is None
     assert client.asked == [VILLAS, LINK, TERRACED, *APARTMENTS]
 
@@ -208,6 +212,12 @@ def test_only_the_sitemap_of_the_home_type_is_read():
 def test_each_home_type_has_a_sitemap(home_type):
     home = ref("12340000999891234nyb").model_copy(update={"home_type": home_type})
     assert Nybolig(FakeClient()).read(home) is None
+
+
+def test_the_page_of_a_cooperative_home_has_a_technical_price_and_a_fee():
+    rows = {"Kontantpris": "895.000 kr.", "Boligydelse pr. md.": "3.503 kr.", "Teknisk pris": "1.276.240 kr."}
+    fields = read(listing_page(economy=rows)).fields
+    assert (fields.price, fields.technical_price, fields.owner_cost) == (895_000, 1_276_240, 3_503)
 
 
 def test_a_home_of_another_agent_is_never_opened():

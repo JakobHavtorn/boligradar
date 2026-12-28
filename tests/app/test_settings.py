@@ -2,17 +2,22 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
+from boligradar.app.harness_list import harness_of
 from boligradar.app.settings import (
-    ADDRESS_KEY_FILE,
     DATA_FOLDER_VARIABLE,
+    REGISTER_KEY_FILE,
     SETTINGS_FILE,
+    ModelSettings,
     data_folder,
     load_settings,
-    read_address_key,
+    read_register_key,
 )
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
+from boligradar.extraction.opencode import OpenCode
 from boligradar.sources.all_sources import INDEXES, READERS
 
 
@@ -77,7 +82,24 @@ def test_an_older_file_without_a_switch_for_edc_leaves_it_off(tmp_path):
 
 def test_the_address_key_has_its_own_file(tmp_path):
     load_settings(tmp_path)
-    assert read_address_key(tmp_path) is None
-    (tmp_path / ADDRESS_KEY_FILE).write_text(" key \n")
-    assert read_address_key(tmp_path) == "key"
+    assert read_register_key(tmp_path) is None
+    (tmp_path / REGISTER_KEY_FILE).write_text(" key \n")
+    assert read_register_key(tmp_path) == "key"
     assert "key" not in (tmp_path / SETTINGS_FILE).read_text()
+
+
+@pytest.mark.parametrize(
+    ("reading", "assistant", "is_good"),
+    [
+        ("openai/small", "openai/large", True),
+        ("openai/small", "other/large", False),  # The user allows one account.
+        ("claude-haiku-5-5", "claude-opus-5-5", False),
+    ],
+)
+def test_opencode_needs_models_of_one_provider(reading, assistant, is_good):
+    named = {"harness": "opencode", "reading": reading, "assistant": assistant}
+    if is_good:
+        assert isinstance(harness_of(ModelSettings.model_validate(named)), OpenCode)
+    else:
+        with pytest.raises(ValueError, match="must name one provider"):
+            ModelSettings.model_validate(named)

@@ -1,28 +1,18 @@
 import { useState } from "react";
 
-import { useNotes, type House, type Notes } from "./api";
+import type { House } from "./api";
 import { RemoveButton } from "./editor/RemoveButton";
-import { useDelayed } from "./useDelayed";
+import type { NoteBook } from "./noteBook";
 
-/** What the user writes about a home. It is stored a moment after each change. */
-export function NoteSection({ house }: { house: House }) {
-  const [notes, setNotes] = useState(house.notes);
+/** What the user writes about a home. */
+export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
+  const { notes, change, addQuestions, error } = book;
   const [question, setQuestion] = useState("");
-  const { keep, store, error } = useNotes(house.id);
-  const { later } = useDelayed();
-
-  const change = (changed: Partial<Notes>) => {
-    const all = { ...notes, ...changed };
-    setNotes(all);
-    keep(all);
-    later(house.id, () => {
-      store(all);
-    });
-  };
   const { questions } = notes;
+  const suggested = house.reading.questions.filter((text) => !questions.some((one) => one.text === text));
   return (
-    <section>
-      <h2>Your notes</h2>
+    <section aria-labelledby="notes">
+      <h2 id="notes">Your notes</h2>
       <textarea
         aria-label="Notes"
         placeholder="What did you notice at the viewing?"
@@ -59,12 +49,29 @@ export function NoteSection({ house }: { house: House }) {
           ))}
         </ul>
       )}
+      {suggested.length > 0 && (
+        <ul className="questions" aria-label="Questions that the model suggests">
+          {suggested.map((text) => (
+            <li key={text}>
+              <span lang="da">{text}</span>
+              <button
+                aria-label={`Add the question: ${text}`}
+                onClick={() => {
+                  addQuestions([text]);
+                }}
+              >
+                Add
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form
         className="new-question"
         onSubmit={(event) => {
           event.preventDefault();
           if (!question.trim()) return;
-          change({ questions: [...questions, { text: question.trim(), is_answered: false }] });
+          addQuestions([question.trim()]);
           setQuestion("");
         }}
       >

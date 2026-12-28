@@ -13,6 +13,8 @@ const data = (process.env.BOLIGRADAR_E2E_DATA ??= mkdtempSync(join(tmpdir(), "bo
 export default defineConfig({
   testDir: "e2e",
   outputDir: join(data, "results"),
+  // The tests share one server, and the first one starts with an empty tool.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   // One test follows the whole path, and takes about 25 seconds in CI. Each step has a shorter limit of its own.
   timeout: 90_000,

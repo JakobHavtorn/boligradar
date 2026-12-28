@@ -5,19 +5,30 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from tests.registers.fake_datafordeler import FakeDatafordeler
 from tests.registers.map_answers import SITE, MapAnswers
 
-from boligradar.model import Heritage, Site, WaterThreat
+from boligradar.model import Heritage, WaterThreat
 from boligradar.registers.base import Found, NotFound, Unavailable
+from boligradar.registers.coordinates import to_degrees
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
+from boligradar.registers.soil import SoilRegister
 from boligradar.registers.water import WaterRegister
 
 LIVE = "BOLIGRADAR_LIVE_MAP_SERVICES"
 
 
+def rules(**numbers):
+    """The numbers of a plan or a part, as the register gives them. What it does not state is None."""
+    by_use = {f"{name}{at}": None for name in ("bygpct", "maxetage", "maxbhjd") for at in (1, 2, 3)}
+    empty = dict.fromkeys(("bebygpct", "maxetager", "maxbygnhjd", "zonestatus"))
+    return empty | by_use | numbers
+
+
 def plan(number, **changes):
     return {
+        **rules(),
         "planid": number,
         "plannr": str(number),
         "plannavn": f"Opdigtet plan {number} ",
@@ -55,6 +66,42 @@ def test_reads_the_plans_at_the_home_and_the_proposals_near_it():
     assert [one.number for one in found.nearby] == ["3"]
     assert found.near == 500
     assert ",500,meters)" in asked[-1]["cql_filter"]
+
+
+def part(plan_number, name, **numbers):
+    return {"lokplan_id": plan_number, "delnr": name, **rules(**numbers)}
+
+
+def rules_with(plan_, parts_at_home, all_parts):
+    """The rules of one plan, with these parts at the home and in the whole plan."""
+
+    def parts(question):
+        return parts_at_home if "INTERSECTS" in question["cql_filter"] else all_parts
+
+    answer, _ = ask_plans(theme_pdk_lokalplan_vedtaget=[plan_], theme_pdk_lokalplandelomraade_vedtaget=parts)
+    return answer.value.adopted[0].rules
+
+
+WITH_NUMBERS = plan(1, datoikraft=None, bebygpct=30, maxbygnhjd=8.5, zonestatus="Byzone")
+
+
+def test_reads_what_a_plan_allows():
+    found = rules_with(WITH_NUMBERS, [], [])
+    assert (found.share, found.floors, found.height, found.zone) == (30, None, Decimal("8.5"), "Byzone")
+    assert (found.part, found.is_part_unknown, found.differs_by_use) == (None, False, False)
+
+
+def test_the_part_with_the_home_counts():
+    own, other_plan = part(1, "II", bebygpct=0, maxetage1=2), part(7, "I", bebygpct=90)
+    found = rules_with(WITH_NUMBERS, [own, other_plan], [own])
+    assert (found.part, found.share, found.height) == ("II", 0, Decimal("8.5"))
+    assert (found.is_part_unknown, found.differs_by_use) == (False, True)
+
+
+@pytest.mark.parametrize("at_home", [[], [part(1, "I"), part(1, "II", bebygpct=90)]])
+def test_a_plan_says_so_when_we_cannot_tell_which_part_it_is(at_home):
+    found = rules_with(WITH_NUMBERS, at_home, [part(1, "I")])
+    assert (found.part, found.is_part_unknown, found.share) == (None, True, 30)
 
 
 def test_a_place_without_a_plan_is_an_answer():
@@ -145,17 +192,29 @@ def test_an_unknown_kind_of_mark_is_not_read_as_no_mark():
     assert isinstance(answer, Unavailable)
 
 
+def place(street, postcode, point):
+    """A public place in Copenhagen."""
+    known = {"street": street, "postcode": postcode, "municipality": "101", "point": point}
+    return SITE.model_copy(update=known)
+
+
 @pytest.mark.skipif(LIVE not in os.environ, reason=f"set {LIVE} to call the real services")
 def test_the_real_services_still_answer_as_expected():
     """Public buildings and places only."""
     # The church Nikolaj Kunsthal in Copenhagen is listed.
-    church = Site(street="Nikolaj Plads 10", postcode="1067", municipality="101", point=(12.5813, 55.6786))
+    church = place("Nikolaj Plads 10", "1067", (12.5813, 55.6786))
     listed = church.model_copy(update={"street": "Nikolaj Plads 11"})
     [heritage] = HeritageRegister().lookup([listed])
     assert heritage.value.is_listed
     # The town hall square of Copenhagen has a large hollow, and Jernbanegade beside it a local plan.
-    square = Site(street="Rådhuspladsen 1", postcode="1550", municipality="101", point=(12.5697, 55.6757))
+    square = place("Rådhuspladsen 1", "1550", (12.5697, 55.6757))
     [plans], [water] = PlanRegister(1_500).lookup([square]), WaterRegister().lookup([square])
     assert isinstance(plans, Found)
     assert isinstance(water, Found)
     assert water.value.municipality_has_marks
+    # The town classes its centre as lightly contaminated.
+    service = FakeDatafordeler({"DAR_Husnummer": [{"id_lokalId": "house", "jordstykke": None}]}).service
+    known = {"register_id": "house", "is_house_number": True, "point": to_degrees(723_850, 6_176_910)}
+    [soil] = SoilRegister(service).lookup([square.model_copy(update=known)])
+    assert soil.value.in_classified_area
+    assert soil.value.cases

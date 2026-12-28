@@ -2,6 +2,7 @@ import type { Distribution, Field, Limit, LimitEffect, Op } from "../api";
 import { leastOf, OP_NAMES } from "../format";
 import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
+import { FieldNote } from "./FieldNote";
 import { NumberField } from "./NumberField";
 import { OptionButtons } from "./OptionButtons";
 import { doesNotApply } from "./notApplicable";
@@ -40,7 +41,7 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
         {field.kind === "number" && <LimitNumber field={field} limit={limit} onChange={onChange} />}
         <RemoveButton label={`Remove the limit on ${field.label}`} onRemove={onRemove} />
       </div>
-      {field.compared_with && <small>Below zero, the home costs less per m² than the others.</small>}
+      <FieldNote field={field} />
       {field.kind === "number" && (
         <LimitChart field={field} limit={limit} distribution={distribution} onChange={onChange} />
       )}

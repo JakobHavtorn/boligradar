@@ -6,6 +6,7 @@ from typing import Any
 from tests.sources.home_pages import replaced
 
 CASE = "12340000567"
+MEDIA = "https://agent.mindworking.eu/api/mediaData"
 
 
 def link(site, case=CASE):
@@ -39,6 +40,8 @@ def listing_page(**parts):
         "longitude": 10.2,
         "firstListingDate": "2026-12-08",
         "websiteHeadline": "Hus med have ",
+        "imagesDefault": [{"url": f"{MEDIA}/one?ref=web", "description": "Køkken"}],
+        "imagesPlan": [{"url": f"{MEDIA}/plan?ref=web", "description": "Plantegning"}],
         "descriptionHtml": "<p>Taget er <b>nyt</b>.<br></p>",
     }
     case = json.dumps(replaced(data, parts), ensure_ascii=False)

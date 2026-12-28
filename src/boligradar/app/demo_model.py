@@ -1,0 +1,264 @@
+"""An invented model, so that the demo and the tests need no real one."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from collections.abc import Callable, Mapping
+from decimal import Decimal
+
+import anyio
+from mcp import Client, StdioServerParameters
+from mcp.types import TextContent
+
+from boligradar.extraction.harness import (
+    Account,
+    Draft,
+    Event,
+    Fault,
+    HarnessError,
+    Json,
+    Question,
+    Reply,
+    Report,
+    StillWorking,
+    ToolAnswer,
+    ToolServer,
+    ToolUse,
+    ignore,
+)
+
+# What the invented model finds in the invented texts of the demo.
+_YES = {
+    "utility_room": r"et bryggers",
+    "home_office": r"et kontor",
+    "private_garden": r"Haven er helt ugenert",
+    "lift": r"Der er elevator",
+}
+_YEARS = {"roof_year": r"Taget er fra (\d+)", "kitchen_year": r"Køkkenet er fra (\d+)"}
+_WORDS = {
+    "garden_direction": {
+        "Haven vender mod syd": "South",
+        "Haven vender mod vest": "West",
+        "Haven vender mod nord": "North",
+        "Haven vender mod øst": "East",
+    },
+    "balcony_direction": {
+        "Altanen vender mod syd": "South",
+        "Altanen vender mod vest": "West",
+        "Altanen vender mod nord": "North",
+        "Altanen vender mod øst": "East",
+    },
+    "condition": {"i god stand": "Maintained", "skal renoveres": "Needs work"},
+}
+
+
+def read_invented_text(question: Question, _: Report) -> Json:
+    """The facts that the invented text states, in the form that a real model gives them."""
+    text, properties = question.prompt, question.schema["properties"]
+    found: dict[str, tuple[object, str]] = {}
+    for key, pattern in _YES.items():
+        if match := re.search(pattern, text):
+            found[key] = True, match[0]
+    for key, pattern in (_YEARS | {"bedrooms": r"(\d) soveværelser"}).items():
+        if match := re.search(pattern, text):
+            found[key] = int(match[1]), match[0]
+    for key, words in _WORDS.items():
+        for quote, meaning in words.items():
+            if quote in text:
+                found[key] = meaning, quote
+    for key in properties:
+        if key.startswith("own_") and (sentence := _sentence_about(json.dumps(properties[key]), text)):
+            found[key] = True, sentence
+    answer: Json = dict.fromkeys(properties)
+    for key in {"parking", "questions_for_agent"} & set(properties):
+        answer[key] = []
+    if "questions_for_agent" in properties and "roof_year" not in found:
+        answer["questions_for_agent"] = ["Hvor gammelt er taget?"]
+    for key, (value, quote) in found.items():
+        if key in properties:
+            answer[key] = {"value": value, "quote": quote, "confidence": "high"}
+    return answer
+
+
+def look_at_invented_photos(question: Question, _: Report) -> Json:
+    """What the drawings of the demo stand for. Each fact names the picture with the right caption."""
+    answer: Json = dict.fromkeys(question.schema["properties"])
+    answer["more_floor_plans"] = []
+    for key, value, caption in (
+        ("kitchen_state", "Good", "Køkken"),
+        ("bathroom_state", "Dated", "Badeværelse"),
+        ("garage_placement", "Freestanding", "Garage"),
+        ("has_covered_parking", True, "Garage"),
+        ("bedroom_layout", "Together", "Stueplan"),
+        ("on_one_floor", True, "Stueplan"),
+    ):
+        if key in answer and (line := re.search(rf"^(\d+): .*'{caption}'", question.prompt, re.MULTILINE)):
+            answer[key] = {"value": value, "photo": int(line[1]), "confidence": "medium"}
+    return answer
+
+
+def read_invented_report(question: Question, _: Report) -> Json:
+    """Takes lines like "Tag. K3. Taget er utæt.", and lines like "Roof: Taget skal være rødt." """
+    findings, page = [], 0
+    for line in question.prompt.splitlines():
+        if number := re.fullmatch(r"\[page (\d+)\]", line):
+            page = int(number[1])
+        elif page and (remark := re.match(r"([A-ZÆØÅ]\w+)\. (K[0-3]|UN)\. .+", line)):
+            grade = {"grade": remark[2], "grade_quote": remark[2]}
+            findings.append({"about": remark[1], "quote": line, "page": page} | grade)
+        elif (
+            page
+            and (rule := re.match(r"([A-Z][\w ,']+): (.+)", line))
+            and f"- {rule[1]}: " in question.system
+        ):
+            findings.append({"about": rule[1], "quote": rule[2], "page": page})
+    return {"findings": findings}
+
+
+def _sentence_about(question: str, text: str) -> str | None:
+    """The first Danish sentence that has a long word of the question. An invented yes."""
+    words = re.findall(r"[a-zæøå]{6,}", question.partition("'")[2].partition("'")[0].casefold())
+    danish = [one for one in re.split(r"(?<=[.])\s", text) if one.startswith(("Der er", "Haven", "Altanen"))]
+    return next((one for one in danish for word in words if word in one.casefold()), None)
+
+
+def answer_invented_question(question: Question, report: Report) -> Json:
+    """Looks up the costs and the texts with the real tools, and answers from them."""
+    assert question.tools
+    asked = question.prompt.rpartition("The question:")[2]
+    more = re.search(r"[\d.,]*\d", asked)
+    arguments = {"extra_cash": int(re.sub(r"[.,]", "", more[0]))} if more else {}
+    # Reported after the tools have ended, because the user can stop the answer with an error from `report`.
+    events: list[Event] = []
+    costs, texts = anyio.run(
+        _use_tools, question.tools, [("costs", arguments), ("listing_texts", {})], events
+    )
+    for event in events:
+        report(event)
+    total = f"{costs['monthly_total_of_the_known_parts']:,}"
+    text = next(iter(texts.values()))
+    quote = re.split(r"(?<=[.!?])\s", text)[0]
+    parts: list[Json] = [
+        {"text": f"The monthly cost that we know is {total} kr.", "tool": "costs"},
+        {"text": "The agent starts with this.", "quote": quote, "tool": "listing_texts"},
+        {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "tool": "home"},
+    ]
+    parts = [{"quote": None, "fact": None} | part for part in parts]
+    if roof := re.search(r"Taget er fra (\d+)", text):
+        fact = {"key": "roof_year", "value": int(roof[1])}
+        said = {
+            "text": f"The roof is from {roof[1]}.",
+            "quote": roof[0],
+            "tool": "listing_texts",
+            "fact": fact,
+        }
+        parts.insert(1, said)
+    answer: Json = {"parts": parts, "question_for_agent": "Hvor gammelt er vandrøret?"}
+    draft = json.dumps(answer, ensure_ascii=False)
+    for end in range(0, len(draft), 40):
+        report(Draft(draft[:end]))
+        time.sleep(0.05)
+    return answer
+
+
+async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], events: list[Event]) -> list[Json]:
+    program, *arguments = server.command
+    answers = []
+    async with Client(StdioServerParameters(command=program, args=arguments)) as client:
+        for tool, given in calls:
+            events.append(ToolUse(tool, given))
+            [block] = (await client.call_tool(tool, given)).content
+            assert isinstance(block, TextContent)
+            events.append(ToolAnswer(tool, block.text))
+            answers.append(json.loads(block.text))
+    return answers
+
+
+def answer_about_invented_homes(question: Question, report: Report) -> Json:
+    """Finds the three largest homes with the real tools."""
+    assert question.tools
+    wanted = {"fields": ["living_area", "roof_year"], "sort_by": "living_area", "descending": True, "most": 3}
+    events: list[Event] = []
+    [found] = anyio.run(_use_tools, question.tools, [("find_homes", wanted)], events)
+    for event in events:
+        report(event)
+    parts: list[Json] = [
+        {
+            "text": f"{home['address'].partition(',')[0]} has {home['values']['living_area']:,} m².",
+            "homes": [home["id"]],
+        }
+        for home in found["homes"]
+    ]
+    parts.append({"text": "Another one is larger.", "homes": [999_999]})
+    return {"parts": [{"quote": None, "tool": "find_homes"} | part for part in parts]}
+
+
+def suggest_for_invented_text(question: Question, _: Report) -> Json:
+    """Knows a few English words of a description."""
+    text = question.prompt.rpartition("The description:")[2]
+    answer: Json = {"limits": [], "wishes": [], "not_expressible": [], "left_to_the_user": []}
+    if area := re.search(r"at least (\d+) m²", text):
+        answer["limits"].append({"words": area[0], "field": "living_area", "op": ">=", "value": int(area[1])})
+    wish = {"weight": 3, "op": "=", "value": None, "ideal": None, "worst": None, "good": None}
+    if office := re.search(r"room for an office", text):
+        answer["wishes"].append(wish | {"words": office[0], "field": "home_office", "value": True})
+    if station := re.search(r"close to a station", text):
+        near = {"words": station[0], "field": "station_distance", "ideal": 0.5, "worst": 3}
+        answer["wishes"].append(wish | near)
+    if "charming" in text:
+        asked = {"name": "Old details", "question": "Does the home have old details, such as stucco?"}
+        answer["not_expressible"].append({"words": "charming"} | asked)
+    if region := re.search(r"near [A-Z]\w+", text):
+        answer["left_to_the_user"].append({"words": region[0], "about": "region"})
+    return answer
+
+
+def prepare_invented_viewing(question: Question, _: Report) -> Json:
+    """Repeats the first points of each kind."""
+    points = re.findall(r"^(p\d+) \((\w+)(?:, side: (\w+))?\): (.*)$", question.prompt, re.MULTILINE)
+
+    def said(*kinds: str) -> list[Json]:
+        return [{"point": key, "text": text} for key, kind, side, text in points if {kind, side} & {*kinds}]
+
+    return {
+        "reasons_for": said("for"),
+        "reasons_against": said("against"),
+        "disagreements": said("disagreement"),
+        "claims": [],
+        "questions": [
+            {"danish": "Hvornår er taget skiftet?", "english": "When was the roof replaced?"},
+            {"danish": "Hvorfor er arealet et andet i BBR?", "english": "Why does BBR have another area?"},
+        ],
+    }
+
+
+type Answerer = Callable[[Question, Report], Json]
+
+
+class InventedModel:
+    """Answers each kind of question, by the title of the schema that it asks for."""
+
+    name = "invented"
+
+    def __init__(self, answerers: Mapping[str, Answerer] | None = None) -> None:
+        self._answerers = {
+            "HomeFacts": read_invented_text,
+            "SeenInPhotos": look_at_invented_photos,
+            "DocumentFindings": read_invented_report,
+            "HomeAnswer": answer_invented_question,
+            "HomesAnswer": answer_about_invented_homes,
+            "ViewingNotes": prepare_invented_viewing,
+            "SearchSuggestions": suggest_for_invented_text,
+        } | dict(answerers or {})
+
+    def account(self) -> Account:
+        return Account("Nobody", "invented model, on this computer")
+
+    def run(self, question: Question, model: str, timeout: float = 120, report: Report = ignore) -> Reply:
+        report(StillWorking())
+        answerer = self._answerers.get(question.schema.get("title", ""))
+        if answerer is None:
+            raise HarnessError(Fault.BAD_REPLY, "The invented model does not know this kind of question.")
+        return Reply(answerer(question, report), "invented", 0.0, Decimal(0))

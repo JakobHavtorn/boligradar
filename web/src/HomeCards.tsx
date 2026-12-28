@@ -72,7 +72,7 @@ export function HomeCard(props: CardProps) {
   const { row, fields, picks, isChosen = false, showsComparison = false, onPoint, itemProps } = props;
   const show = (key: string) => {
     const field = fields.get(key);
-    return field && <FieldValue field={field} home={row} fields={fields} />;
+    return field && <FieldValue field={field} home={row} />;
   };
   return (
     <li
@@ -86,12 +86,16 @@ export function HomeCard(props: CardProps) {
         {picks && <PickBox home={row} picks={picks} />}
       </span>
       <small>
-        {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()}, {show("living_area")}
+        {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()},{" "}
+        {show(row.home_type === "plot" ? "plot_size" : "living_area")}
       </small>
       <span className="row spread">
         <b>{show("price")}</b>
         <small>{show("monthly_cost")}</small>
       </span>
+      {fields.has("weekly_travel") && !row.not_applicable.includes("weekly_travel") && (
+        <small>Travel {show("weekly_travel")}</small>
+      )}
       {row.score && <ScoreBar score={row.score} />}
       {showsComparison && <BesideSimilar row={row} fields={fields} />}
       <RedFlagMarks flags={row.red_flags} />
@@ -108,5 +112,5 @@ function BesideSimilar({ row, fields }: { row: Row; fields: Map<string, Field> }
   if (!field) return null;
   const value = row.values[field.key];
   if (typeof value === "number") return <small>{upperFirst(besideOthers(field, row, value))}</small>;
-  return <small>{upperFirst(whyUnknown(field, row, fields))}</small>;
+  return <small>{upperFirst(whyUnknown(field, row))}</small>;
 }

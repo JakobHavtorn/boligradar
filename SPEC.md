@@ -104,7 +104,7 @@ wishes:
   - {field: living_area, ideal: 180, worst: 110, weight: 3}
   - {field: road_noise, ideal: 45, worst: 65, weight: 2}               # something to avoid
   - {field: plot_size, good: [600, 1000], weight: 2}                   # a good range
-  - {field: distance_shop, ideal: 0.5, worst: 4, weight: 2}            # km to the nearest
+  - {field: shop_distance, ideal: 0.5, worst: 4, weight: 2}            # km to the nearest
 ```
 
 - Fields come from one registry: listing data, register data, facts and calculated values. A new field becomes available for filters, scores, grouping and the page without special code.
@@ -175,7 +175,8 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
-- The user adds the condition report as a file.
+- The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
+- The user can also add the local plan, the energy label report and the papers of the association or the sale. An amount in them shows as a quote and changes no cost.
 
 ### Grouping and comparing
 
@@ -229,11 +230,11 @@ Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The
 | Loan payment after tax | `dk-mortgage-calculator` | Never missing when the price is known |
 | Property value tax, land tax, insurance, association fees | The listing's owner cost (ejerudgift) | Estimate the parts, see below |
 | Maintenance | Our model | Estimate |
-| Heating | Energy label, area and heating type | Unknown until milestone 3 |
+| Heating and hot water | Kind of heating from BBR, living area, and the use of homes with the same energy label | Without a label: the build year. Without the kind of heating: unknown |
 
 Limits, wishes and sorting use one **comparable total**:
 
-- A part that the tool cannot find for any home yet is left out, and the total names it: "without heating".
+- A search can leave heating out of the total, and the name of the total then says so: "without heating".
 - If any other part is unknown for a home, its total is unknown. The page shows the sum of the known parts and lists what is missing.
 - If the known parts alone are over the limit, the home is over the limit, whatever the unknown part is.
 
@@ -246,8 +247,8 @@ Limits, wishes and sorting use one **comparable total**:
 
 When the owner cost is missing:
 
-- **Taxes:** calculate from the public valuation and the municipality's land tax rate. The valuation is public through the Datafordeler. The actual bill is not known to be open, and it can include a discount that the buyer does not get. Verify the national rates and the thresholds for the year against skat.dk: the secondary sources disagree.
-- **Insurance:** estimate from home type and area. We know of no public register.
+- **Taxes:** calculate from the public valuation and the municipality's land tax rate. The valuation is public through the Datafordeler. The actual bill is not known to be open, and it can include a discount that the buyer does not get. The national rates and the limit stand in `costs/owner_cost.py`, with their official source. They must be checked each year.
+- **Insurance and other fixed costs:** typical amounts from the settings file. We know of no public register.
 
 When the valuation is available, also compare the calculated tax with the listing's owner cost, and flag a large gap.
 
@@ -384,7 +385,7 @@ When a search has several regions, trips use the same fixed places for all of th
 
 ## Facts extracted by the model
 
-`facts.py` holds the schema and the quote check, and `test_facts.py` the tests. Each fact has a value, evidence, a source and a confidence level.
+`facts.py` lists the facts, and `extraction/reading.py` asks for them and checks the answers. Each fact has a value, evidence, a source and a confidence level. The quote must also name what the fact is about: "4 værelser" does not prove 4 bedrooms.
 
 The schema describes homes in general, not what one search asks for. Facts that apply to some home types only, such as lift and floor for apartments, form groups for that type.
 
@@ -405,15 +406,16 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 - When a field and the model disagree, show both.
 - A fact from photos needs a photo number, and the page shows it as less certain. Measure photo accuracy separately from text accuracy.
 - Send photos only when a wanted fact is still missing after the text, because photos cost more.
+- What the photos do not show stays unknown. Only a few facts, such as a closed kitchen, can get a "no" from a photo.
+- The answer about photos has room for numbers and fixed words only. So the model cannot describe a person.
 
 ### Garage and carport
 
 - `covered_parking` is a list, because a home can have several garages and carports. A search counts the total area of each kind.
-- The listing's fields fill `CoveredParking` in `model.py` (kind and area). The model fills `CoveredParking` in `facts.py` (enclosure, cars, placement, EV charger). **Milestone 5 combines them:** one list, where each garage has its area from the fields and the rest from the model. It must decide how to match the two when a home has several.
+- The listing's fields fill `CoveredParking` in `model.py` (kind and area). The model fills `ReadParking` in `model.py` (closed or open, cars, placement, EV charger). **Milestone 5 combines them:** one list, where each garage has its area from the fields and the rest from the model. It must decide how to match the two when a home has several.
 - `enclosure`: closed (garage) or open (carport).
 - `placement`: integrated (inside the house), attached (shares a wall) or freestanding.
 - `has_covered_parking` is false only if a source says there is none. If no source mentions it, the value is null.
-- Change to make: the schema accepts `has_covered_parking` = false together with a non-empty `covered_parking` list. Reject that.
 
 ### Checking and retrying
 
@@ -453,23 +455,24 @@ One interface hides the harness:
 ```python
 class Harness(Protocol):
     name: str
+    def account(self) -> Account: ...            # who gets the data
+
     def run(
         self,
-        system: str,
-        prompt: str,
-        images: list[Path],
-        schema: dict,
-        tools: ToolServer | None = None,     # the assistant only
+        question: Question,                      # system prompt, prompt, schema, pictures and tools
+        model: str,
         timeout: float = 120,
         report: Callable[[Event], None] = ignore,  # progress. It stops the run when it raises
-    ) -> HarnessReply: ...
+    ) -> Reply: ...
 ```
 
 - Start with Claude Code and opencode. Two harnesses prove that the interface is general. Direct model APIs come later, behind the same interface.
 - The schema check, quote check and retries are the same for every harness.
+- The user allows one account of one provider, which the page shows. When the program uses another account, the model is off again.
+- The program gets no keys and no addresses from the shell that starts Boligradar.
 - Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
 - Store harness, model, prompt version and schema version with each result.
-- Claude Code: `claude -p --output-format json --json-schema '...'`, with the prompt on standard input. Read `structured_output`, and check `is_error`. It accepts the nested schema that Pydantic generates. Images go in as base64 with `--input-format stream-json`. `--tools ""` takes away its own tools, and `--restricted` with `--strict-mcp-config` leaves only ours.
+- Claude Code: `claude -p --json-schema '...'`, with `stream-json` for input and output. The prompt and the images, as base64, go to standard input. Read `structured_output` of the last line, and check `is_error`. It accepts the nested schema that Pydantic generates. `--tools ""` takes away its own tools, and `--restricted` with `--strict-mcp-config` leaves only ours.
 - opencode: it has no option for a schema, so validate the reply and retry. It needs a rule that denies all tools, its own configuration folder and a title.
 
 ## Listing sources
@@ -628,13 +631,13 @@ We build our own integrations in Python, directly against the official services.
 
 | Integration | Gives | Service | Access |
 |---|---|---|---|
-| `addresses` | Address ID, coordinates, municipality | [Bifrost](https://docs.dataforsyningen.dk/bifrost) on Dataforsyningen | Free API key. It lasts at most 14 days on a personal account and 2 years in an organisation. |
-| `property` | Property number (BFE), parcel, plot size | Datafordeler: DAR and MAT | Free API key |
+| `addresses` | Address ID, coordinates, municipality | [Datafordeler](https://datafordeler.dk): DAR and DAGI | Free API key. It lasts 2 years, and an e-mail address is enough. |
+| `property` | Property number (BFE), parcel, plot size | Datafordeler: DAR and MAT | Same key |
 | `buildings` | Area, build year, use, heating, garages, outbuildings | Datafordeler: BBR | Same key |
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
 | `plans` | Local plans and proposals | Plandata.dk, WFS | Open |
 | `soil` | Soil contamination on the plot and nearby | Danmarks Miljøportal (DKJord), WFS | Open |
-| `noise` | Noise from roads, railways and airports | MiljøGIS, WFS | Open |
+| `noise` | Noise from roads, railways and airports | MiljøGIS, pictures of the map of 2022 (WMTS) | Open |
 | `water` | Hollows that fill with rain, and areas that the municipality has marked for flooding or erosion | MiljøGIS and Plandata.dk, WFS | Open |
 | `sales` | Earlier sales of the home | Datafordeler: EJF | Needs MitID Erhverv, OAuth and approval. Without it, the user enters sales by hand |
 | `heritage` | Listed buildings, preservation value | FBB, WFS | Open |
@@ -672,8 +675,8 @@ Not built: energy labels (needs an agreement) and the land registry. OIS allows 
 
 Found while researching, to be confirmed against the official documentation before use:
 
-- DAWA, the old address service, answered 401 in December 2026. Use Bifrost instead. Many examples online still use DAWA.
-- Datafordeler's GraphQL can't list its own fields, only accepts an API key made for an "IT-system", and new keys take about 15 minutes to work.
+- DAWA, the old address service, answered 401 in December 2026. Use DAR on Datafordeler instead. Many examples online still use DAWA.
+- Datafordeler's GraphQL can't list its own fields in a question, but `https://graphql.datafordeler.dk/<register>/<version>/schema` gives them all with the key. The key works only in the link, so no log or error text may contain a link. It accepts an API key made for an "IT-system", and new keys take about 15 minutes to work.
 - An apartment has its own property number, but its building belongs to the parent property.
 - One address can have several buildings, and a garage often has no address. Find it through the plot.
 - Skip buildings in BBR that are marked as historical or registered by mistake.
@@ -681,7 +684,7 @@ Found while researching, to be confirmed against the official documentation befo
 - A map layer can hold lines instead of areas, as the high sea levels of MiljøGIS do. A home is never inside a line, so the answer is always "nothing". Check the shapes of a layer first.
 - Nothing on a map can mean "no risk" or "not mapped here". Find out which before you show it.
 - Danish services use the coordinate system EPSG:25832. Convert to WGS84 only for the map.
-- An address search can return a neighbour or the same street in another town. Its score does not show that: in Bifrost, a neighbour can score 0.97. Check street, number, floor, door and postcode, and flag anything that isn't exact.
+- An address search can return a neighbour or the same street in another town. Check street, number, floor, door and postcode, and flag anything that isn't exact.
 
 ## Other data sources
 
@@ -691,7 +694,7 @@ Found while researching, to be confirmed against the official documentation befo
 | Addresses, buildings, valuations, plans, environment | Own integrations | See "Public data". |
 | Earlier sales | By hand from OIS, or the ownership register (EJF) | See "Public data". Sold prices of homes nearby are an open question. |
 | Energy label | The listing | Agents must show it in advertisements. The official source needs an agreement. |
-| Bike, car, walking | OpenStreetMap with Valhalla | Runs on this computer, inside the program. |
+| Bike, car, walking | OpenStreetMap from Geofabrik, with the route planner Valhalla | Runs inside the program. Ask for single routes, because its matrix gives other times. |
 | Public transport | Rejseplanen API 2.0 | Apply for access. 50,000 free non-commercial calls a month. |
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
@@ -805,12 +808,12 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list beside the map.
   - **The map is local.** The streets come from a file on this computer, and the page draws the letters itself. So the map works offline and needs no map service. A content security policy keeps the page local.
   - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
-  - The borders of postcodes and municipalities come from Bifrost. They are simplified, so they are for the map only and never decide whether a home is in a region.
+  - The borders of postcodes and municipalities come from Datafordeler. We simplify them, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **Compare:** groups side by side, such as regions, with their medians and best homes, or two to four picked homes side by side. The user picks homes in the list, in the table, on the map or on the page of a home. A bar counts them on every page, also when a limit hides them or they are sold. The address holds what stands side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
   - The sections stack at full width: "Budget", "Places and trips", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
-  - "Places and trips" arrives in milestone 4. The prototype has only a stand-in for it, one box with one destination.
+  - In "Places and trips", a fixed place gets its position from the official address register, after the user presses "Find", or from a click on the map. The way back is a trip of its own, and a button makes it.
   - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.

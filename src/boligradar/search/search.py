@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
@@ -20,6 +20,7 @@ from boligradar.model import (
     HomeType,
     IfUnknown,
     Number,
+    Travel,
 )
 from boligradar.search.drawing import MOST_CORNERS, Shape, crosses_itself, is_inside
 from boligradar.search.fields import Field, Group, Kind
@@ -150,7 +151,9 @@ class Search(Frozen):
     wishes: tuple[Wish, ...] = ()
     group_weights: Mapping[Group, Weight] = {}  # a group without a weight has the normal weight
     budget: Budget = Budget()
+    travel: Travel = Travel()
     sort: Sort = Sort()
+    reads_texts: bool = False  # whether a model reads its homes without a press
 
     @model_validator(mode="after")
     def regions_have_their_own_names(self) -> Search:
@@ -173,9 +176,41 @@ class Search(Frozen):
         return self.group_weights.get(group, NORMAL_WEIGHT)
 
 
-def problems(search: Search, fields: Mapping[str, Field]) -> list[str]:
-    """What is wrong with a search, such as one from a file: unknown fields, or values that do not fit."""
-    found = []
+def uses_field(search: Search, key: str) -> bool:
+    limits, wishes = (one.field for one in search.must), (one.field for one in search.wishes)
+    return key in (search.sort.field, *limits, *wishes)
+
+
+def without_field(search: Search, key: str) -> Search:
+    """The search after a field is gone."""
+    changed = {
+        "must": tuple(one for one in search.must if one.field != key),
+        "wishes": tuple(one for one in search.wishes if one.field != key),
+        "sort": Sort() if search.sort.field == key else search.sort,
+    }
+    return search.model_copy(update=changed)
+
+
+def with_known_fields(search: Search, fields: Mapping[str, Field]) -> Search:
+    """The search without the fields that are gone, such as the answer to a question that is removed."""
+    used = [search.sort.field, *(one.field for one in search.must), *(one.field for one in search.wishes)]
+    for key in used:
+        if key not in (*fields, SCORE, BEST_SCORE):
+            search = without_field(search, key)
+    return search
+
+
+def problems(search: Search, fields: Mapping[str, Field], people: Collection[str] = ()) -> list[str]:
+    """What is wrong with a search, such as one from a file: unknown fields, or values that do not fit.
+
+    `people` are the names of the household.
+    """
+    found = [
+        f"{person} in the trip {trip.name} is not one of the people in the settings"
+        for trip in search.travel.trips
+        for person in trip.people
+        if person not in people
+    ]
     for region in search.regions:
         found += [
             f"{code} is not a municipality code"

@@ -11,15 +11,23 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
+    "anyio>=4.16.0",
     "dk-mortgage-calculator",
     "fastapi>=0.115",
     "httpx2>=2.18.2",
+    "jsonschema>=4.26",
+    "mcp>=2.4",
+    "osmium>=4",
+    "pillow>=13.0.0",
     "platformdirs>=4.3",
     "pmtiles>=3.8",
     "pydantic>=2.10",
+    "pypdfium2>=5",
     "pyproj>=3.7",
+    "pyvalhalla>=3.9.3",
     "rapidfuzz>=3.10",
     "selectolax>=1.0.2",
+    "shapely>=2.1",
     "uvicorn>=0.32",
 ]
 
@@ -59,6 +67,11 @@ module = "boligregner.*"
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
+# The route planner and the libraries for shapes, PDF files and JSON schemas have no type hints.
+module = ["valhalla.*", "shapely.*", "pypdfium2.*", "jsonschema.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "tests.*"
 # An unexpected None fails the test anyway.
 disable_error_code = ["union-attr", "operator"]
@@ -76,12 +89,13 @@ filterwarnings = ["error"]
 root_package = "boligradar"
 
 [[tool.importlinter.contracts]]
-name = "Modules do not import app or each other, and share types through model only"
+name = "Modules do not import app or each other, and share types through model and facts only"
 type = "layers"
 containers = ["boligradar"]
 layers = [
     "app",
     "sources | search | costs | registers | basemap | extraction | travel",
+    "facts | documents",
     "model",
 ]
 exhaustive = true

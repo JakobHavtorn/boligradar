@@ -1,0 +1,118 @@
+"""What the page of a home shows about its documents."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from boligradar.app.document_desk import DocumentProgress
+from boligradar.documents import DOCUMENT_TYPES
+from boligradar.model import DocumentKind, Finding, Home, HomeDocument, Unread
+
+
+class GradeView(BaseModel):
+    label: str
+    is_most_serious: bool
+    is_seen: bool  # whether the model saw it in a picture, so it is less certain
+
+
+class FindingView(BaseModel):
+    about: str
+    quote: str
+    page: int
+    is_seen: bool  # whether the quote comes from a picture, so nothing proves it
+    grade: GradeView | None
+
+
+class UnreadView(BaseModel):
+    reason: Unread
+    pages: list[int]
+
+
+class DocumentReadingView(BaseModel):
+    at: datetime
+    model: str
+    has_pictures: bool
+    # In the order of the grades with the most serious first, or else of the topics.
+    findings: list[FindingView]
+    unread: list[UnreadView]
+    unproven: list[int]  # the pages with a finding that had no real quote
+
+
+class DocumentView(BaseModel):
+    id: int
+    kind: DocumentKind
+    label: str
+    name: str
+    added: datetime
+    pages: int
+    has_grades: bool
+    advice: str  # the kind of advice that the findings are not
+    is_reading: bool
+    pages_read: int  # by now
+    problem: str | None
+    reading: DocumentReadingView | None
+
+    @classmethod
+    def all_of(cls, home: Home, progress: Callable[[int], DocumentProgress]) -> list[DocumentView]:
+        return [cls._of(one, progress(one.id)) for one in home.documents]
+
+    @classmethod
+    def _of(cls, document: HomeDocument, progress: DocumentProgress) -> DocumentView:
+        type_, reading = DOCUMENT_TYPES[document.kind], document.reading
+        return cls(
+            id=document.id,
+            kind=document.kind,
+            label=type_.label,
+            name=document.name,
+            added=document.added,
+            pages=document.pages,
+            has_grades=bool(type_.grades),
+            advice=type_.advice,
+            is_reading=progress.is_reading,
+            pages_read=progress.pages,
+            problem=progress.problem,
+            reading=reading
+            and DocumentReadingView(
+                at=reading.at,
+                model=reading.model,
+                has_pictures=reading.has_pictures,
+                findings=_findings(document),
+                unread=[
+                    UnreadView(
+                        reason=reason, pages=[page for page, one in reading.unread.items() if one is reason]
+                    )
+                    for reason in dict.fromkeys(reading.unread.values())
+                ],
+                unproven=list(reading.unproven),
+            ),
+        )
+
+
+def _findings(document: HomeDocument) -> list[FindingView]:
+    type_ = DOCUMENT_TYPES[document.kind]
+    names = [one.value for one in type_.grades] or [one.label for one in type_.topics]
+    found = document.reading.findings if document.reading else ()
+
+    def place(one: Finding) -> tuple[int, int]:
+        name = one.grade if type_.grades else one.about
+        # A grade that we do not know can be the most serious one, so it comes first.
+        return names.index(name) if name in names else -1, one.page
+
+    ranked = sorted(found, key=place)
+    return [
+        FindingView(
+            about=one.about,
+            quote=one.quote,
+            page=one.page,
+            is_seen=one.is_seen,
+            grade=GradeView(
+                label=grade.label, is_most_serious=grade.is_most_serious, is_seen=one.is_grade_seen
+            )
+            if (grade := type_.grade(one.grade))
+            else None,
+        )
+        for one in ranked
+    ]

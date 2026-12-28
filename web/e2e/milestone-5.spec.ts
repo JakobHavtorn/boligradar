@@ -1,0 +1,274 @@
+import { expect, test } from "@playwright/test";
+
+import { collect } from "./collect";
+
+/** What the model adds. The demo has an invented model, so nothing leaves the computer. */
+test("a model reads the text of a home", async ({ page, request }) => {
+  const search = { name: "Reading", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+
+  const homes = async () => {
+    const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
+    return ((await answer.json()) as { rows: { id: number }[] }).rows;
+  };
+  await expect.poll(async () => (await homes()).length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const [home] = await homes();
+
+  await page.goto(`/searches/${id}/homes/${home?.id}`);
+  await page.getByRole("button", { name: "Model", exact: true }).click();
+  await page.getByRole("button", { name: /^Allow this account/ }).click();
+  await expect(page.getByText("The model is on.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const section = page.getByRole("region", { name: "What the text and the photos say" });
+  await section.getByRole("button", { name: "Read this home" }).press("Enter");
+  await expect(section.locator("q").first()).toBeVisible();
+  await expect(section).toContainText("Not in the text:");
+});
+
+test("a model looks at the photos for what the text leaves out", async ({ page, request }) => {
+  const search = { name: "Photos", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  // Some homes of the demo have no photos, and another test can have read the first ones.
+  const withPhotos = async () => {
+    const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
+    const { rows } = (await answer.json()) as { rows: { id: number }[] };
+    for (const { id: home } of rows.toReversed()) {
+      const house = (await (await request.get(`/api/searches/${id}/homes/${home}`)).json()) as {
+        home_type: string;
+        reading: { photos: { has_new: boolean } };
+      };
+      if (house.home_type === "house" && house.reading.photos.has_new) return home;
+    }
+    return 0;
+  };
+  await expect.poll(withPhotos, { timeout: 40_000 }).toBeGreaterThan(0);
+  await page.goto(`/searches/${id}/homes/${await withPhotos()}`);
+
+  const section = page.getByRole("region", { name: "What the text and the photos say" });
+  await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
+  const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
+  await expect(fact).toContainText("Good");
+  // The picture comes from this computer, and it has loaded.
+  const picture = fact.getByRole("img");
+  await expect(picture).toHaveAttribute("src", /^\/api\/photos\//);
+  await expect.poll(() => picture.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(0);
+
+  await fact.getByRole("button", { name: "Correct State of the kitchen" }).press("Enter");
+  await fact.getByRole("button", { name: "Worn" }).press("Enter");
+  await expect(section.getByRole("table").last()).toContainText("Worn");
+
+  await section.getByRole("button", { name: /^Label this home/ }).press("Enter");
+  const photos = page.getByRole("region", { name: "The photos" });
+  await expect(photos.getByRole("img").first()).toBeVisible();
+  await photos.getByRole("combobox", { name: "State of the kitchen" }).selectOption({ index: 3 });
+  await photos.getByRole("button", { name: "Save this label" }).press("Enter");
+  await expect(photos.getByRole("row", { name: /State of the kitchen/ })).toContainText("Different");
+  await page.keyboard.press("Escape");
+  await expect(section).toBeVisible();
+});
+
+/** One page with this text, as a small PDF file. */
+function report(text: string): Buffer {
+  const content = `BT /F1 11 Tf 40 780 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  const body = objects.map((one, at) => `${at + 1} 0 obj\n${one}\nendobj\n`).join("");
+  return Buffer.from(`%PDF-1.4\n${body}trailer << /Size 6 /Root 1 0 R >>\n%%EOF`, "latin1");
+}
+
+test("a condition report gives a warning with its page", async ({ page, request }) => {
+  const search = { name: "Report", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+  const homes = async () => {
+    const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
+    return ((await answer.json()) as { rows: { id: number }[] }).rows;
+  };
+  await expect.poll(async () => (await homes()).length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const home = (await homes()).at(-1);
+
+  await page.goto(`/searches/${id}/homes/${home?.id}`);
+  const section = page.getByRole("region", { name: "Documents" });
+  await expect(section).toContainText("Serious remarks are not checked");
+  await expect(section).toContainText("can name people");
+  const buffer = report("Undertag. K3. Der er flere huller mod syd, og vandet kan komme ind.");
+  await section
+    .getByLabel("Add a PDF file")
+    .setInputFiles({ name: "rapport.pdf", mimeType: "application/pdf", buffer });
+  await section.getByRole("button", { name: "Let the model read it" }).press("Enter");
+  await expect(section.getByRole("listitem")).toContainText("K3: critical");
+  await expect(section.getByRole("link", { name: "Page 1" })).toHaveAttribute("href", /#page=1$/);
+  await expect(page.getByRole("list", { name: "Warnings" })).toContainText("Serious remarks.");
+
+  page.once("dialog", (dialog) => void dialog.accept());
+  await section.getByRole("button", { name: "Remove rapport.pdf" }).press("Enter");
+  await expect(section.getByRole("link", { name: "rapport.pdf" })).toHaveCount(0);
+});
+
+test("a model reads the homes of a search by itself", async ({ page, request }) => {
+  const search = { name: "By itself", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}`);
+  const box = page.getByRole("checkbox", { name: /reads the texts of these homes by itself/ });
+  await box.press("Space");
+  await expect(box).toBeChecked();
+  // The demo has more homes than the daily limit.
+  const state = page.getByRole("status").filter({ hasText: "read today" });
+  await expect(state).toContainText("50 read today, at most 50 a day. It goes on tomorrow", {
+    timeout: 60_000,
+  });
+  await box.press("Space");
+  await expect(box).not.toBeChecked();
+
+  // What a model read can be a limit, and a hidden home says which one it was.
+  await page.goto(`/searches/${id}/edit`);
+  await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Roof replaced" });
+  await page.getByRole("textbox", { name: "Roof replaced at least" }).fill("2015");
+  await page.getByRole("button", { name: /^Show \d+ homes$/ }).press("Enter");
+  await page.getByRole("button", { name: "Show what the limits hide" }).press("Enter");
+  await expect(page.locator(".failures li").first()).toHaveText(
+    /^Roof replaced is 20\d\d.+your limit of 2015/,
+  );
+});
+
+test("a model answers a question about a home with the numbers of the page", async ({ page, request }) => {
+  const search = { name: "Ask", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/homes/1`);
+  const box = page.getByRole("textbox", { name: "Your question" });
+  await box.fill("What if we put in 200,000 kr. more?");
+  await box.press("Enter");
+  const answer = page.getByRole("region", { name: "Ask about this home" });
+  await expect(answer.getByText(/^The monthly cost that we know is/)).toBeVisible({ timeout: 30_000 });
+  await expect(answer.getByRole("link", { name: "the costs" })).toBeVisible();
+  await expect(answer.getByText(/does not know this number: 12,345/)).toBeVisible();
+  await answer.getByRole("button", { name: "Add to your questions" }).press("Enter");
+  await expect(page.getByRole("checkbox", { name: "Hvor gammelt er vandrøret?" })).toBeVisible();
+
+  // The conversation stays, and the next question goes with it.
+  await page.reload();
+  await expect(answer.getByRole("heading", { name: "What if we put in 200,000 kr. more?" })).toBeVisible();
+  await box.fill("And the roof?");
+  await box.press("Enter");
+  await expect(answer.getByText("Earlier questions (1)")).toBeVisible();
+  await answer.getByRole("button", { name: "Delete this conversation" }).press("Enter");
+  await expect(answer.getByRole("heading", { name: "And the roof?" })).toBeHidden();
+});
+
+test("the household asks its own question of every home", async ({ page, request }) => {
+  const search = { name: "Own question", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/edit`);
+  const section = page.getByRole("region", { name: "Your own questions" });
+  await section.getByRole("button", { name: "Add a question" }).press("Enter");
+  await page.keyboard.type("Er der et bryggers til hunden?");
+  await expect(section.getByRole("status")).toContainText("Boligradar already has: Utility room");
+  await section.getByRole("textbox", { name: "A short name for the answer" }).fill("Dog room");
+  await page.keyboard.press("Enter");
+  await expect(section.getByRole("group", { name: "Question: Dog room" })).toContainText("for a reading");
+
+  // The answer is a field, so it can be a limit.
+  await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Dog room" });
+  await expect(page.getByRole("region", { name: "Must have" })).toContainText("Dog room");
+  await section.getByRole("button", { name: "Remove the question Dog room" }).press("Enter");
+  await expect(section.getByRole("alertdialog")).toContainText("This search uses it: Own question");
+  await section.getByRole("button", { name: "Remove it" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Must have" })).not.toContainText("Dog room");
+});
+
+test("a description becomes limits and wishes", async ({ page, request }) => {
+  const created = await request.post("/api/searches", { data: { name: "Described" } });
+  const { id } = (await created.json()) as { id: number };
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/edit`);
+  const box = page.getByRole("region", { name: "Describe the home" });
+  await box
+    .getByRole("textbox")
+    .fill("A charming home near Aarhus of at least 120 m², with room for an office, close to a station");
+  await box.getByRole("button", { name: "Suggest limits and wishes" }).press("Enter");
+  await box.getByRole("checkbox", { name: /Living area at least 120 m²/ }).press("Space");
+  await box.getByRole("checkbox", { name: /Home office: yes/ }).press("Space");
+  await expect(box).toContainText("“near Aarhus”: use Regions");
+  await box.getByRole("button", { name: "Add 2 to the search" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Must have" })).toContainText("Living area");
+  await expect(page.getByRole("region", { name: "Nice to have" })).toContainText("Home office");
+  await expect(page.getByRole("group", { name: "Wish: Distance to station" })).toBeHidden();
+});
+
+test("a page for a viewing opens, and its questions join the list", async ({ page, request }) => {
+  const created = await request.post("/api/searches", { data: { name: "Viewing" } });
+  const { id } = (await created.json()) as { id: number };
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/homes/1`);
+  const section = page.getByRole("region", { name: "Prepare a viewing" });
+  await section.getByRole("button", { name: "Prepare a viewing" }).press("Enter");
+  await expect(section).toContainText("2 questions");
+  await expect(page.getByRole("region", { name: "Your notes" })).toContainText("Hvornår er taget skiftet?");
+
+  const opened = page.waitForEvent("popup");
+  await section.getByRole("link", { name: "Open the page to print it" }).press("Enter");
+  const sheet = await opened;
+  await expect(sheet.getByRole("heading", { name: "Questions for the agent" })).toBeVisible();
+  await expect(sheet.locator("body")).toContainText("When was the roof replaced?");
+});
+
+test("a question about all homes gives links, and picks homes to compare", async ({ page, request }) => {
+  const search = { name: "All homes", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}`);
+  await page.locator("summary", { hasText: "Ask about these homes" }).press("Enter");
+  const box = page.getByRole("region", { name: "Ask about these homes" });
+  await box.getByRole("textbox", { name: "Your question" }).fill("Which are the largest?");
+  await box.getByRole("textbox", { name: "Your question" }).press("Enter");
+  const homes = box.getByRole("list", { name: "Homes in this answer" });
+  await expect(homes.getByRole("listitem")).toHaveCount(3, { timeout: 30_000 });
+  await expect(box).toContainText("The model named a home that it did not find in this search");
+  await expect(box).toContainText(/Roof replaced: known for \d+ of \d+ homes/);
+  await homes.getByRole("button").nth(0).press("Enter");
+  await homes.getByRole("button").nth(1).press("Enter");
+  await expect(page.getByText("2 homes picked")).toBeVisible();
+
+  await box.getByRole("link").first().press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/searches/${id}/homes/\\d+$`));
+  await page.goBack();
+  await expect(box.getByRole("heading", { name: "Which are the largest?" })).toBeVisible();
+});

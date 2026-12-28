@@ -3,9 +3,10 @@
 from decimal import Decimal
 
 import pytest
-from tests.homes import stated
+from tests.buildings import building, buildings
+from tests.homes import garage, stated, subject
 
-from boligradar.model import Address, Home, HomeType, Status
+from boligradar.model import Address, BuildingKind, Home, HomeType, Status
 
 SALE, SOLD, GONE = Status.FOR_SALE, Status.SOLD, Status.GONE
 
@@ -54,3 +55,35 @@ def test_a_page_that_is_older_than_the_index_counts_last():
 )
 def test_a_home_is_for_sale_while_an_index_shows_it_and_no_source_says_sold(listings, status):
     assert home(*listings).status is status
+
+
+def registered(home_type=HomeType.HOUSE, found=None, **fields):
+    return subject(home_type=home_type, registers={"buildings": found}, **fields).home.fields
+
+
+def test_the_building_register_fills_only_what_no_listing_states():
+    found = buildings(unit={"bathrooms": 2, "rooms": 6}, build_year=1962, floors=1)
+    fields = registered(found=found, rooms=5)
+    assert (fields.rooms, fields.bathrooms, fields.build_year) == (5, 2, 1962)
+    # Agents count the attic and the basement as floors, and the register does not.
+    assert fields.floors is None
+
+
+def test_the_register_and_the_listing_never_add_up_their_garages():
+    found = buildings(
+        building(BuildingKind.GARAGE, footprint=20),
+        building(BuildingKind.OUTBUILDING, footprint=9),
+        carport=12,
+    )
+    fields = registered(found=found)
+    assert [(one.kind, one.area) for one in fields.covered_parking] == [("carport", 12), ("garage", 20)]
+    assert registered(found=found, covered_parking=(garage(18),)).covered_parking == (garage(18),)
+
+
+def test_no_garage_in_the_register_is_not_the_answer_no():
+    assert registered(found=buildings()).covered_parking is None
+
+
+def test_a_garage_of_the_whole_building_is_not_that_of_an_apartment():
+    fields = registered(HomeType.APARTMENT, buildings(garage=300, unit={"rooms": 3}, build_year=1930))
+    assert (fields.covered_parking, fields.rooms, fields.build_year) == (None, 3, 1930)

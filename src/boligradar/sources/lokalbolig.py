@@ -20,11 +20,13 @@ from boligradar.model import (
     ListingFields,
     ListingRef,
     ParkingKind,
+    Photo,
     Problem,
 )
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.nextjs import NextData, next_data
 from boligradar.sources.page_facts import read_facts
+from boligradar.sources.photos import photos
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
@@ -65,7 +67,7 @@ class LokalBolig:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows everything except the cookie policy and the data policy.",
     )
-    reader_version = 2
+    reader_version = 3
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -92,13 +94,18 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     if not is_this_home:
         raise WrongPage("LokalBolig's page shows another home")
     read, problems = read_facts(page, _FACTS)
-    body, is_sold = read.pop("text", None), None
+    body, pictures, is_sold = read.pop("text", None), read.pop("photos", ()), None
     try:
         is_sold = _is_sold(page)
     except (PageChanged, *UNEXPECTED_FORM):
         problems += (Problem(part='"caseStatus.state"', facts=()),)
     return ListingDetails(
-        fields=ListingFields(**read), text=body, url=url, is_sold=is_sold, problems=problems
+        fields=ListingFields(**read),
+        text=body,
+        photos=pictures,
+        url=url,
+        is_sold=is_sold,
+        problems=problems,
     )
 
 
@@ -183,6 +190,19 @@ def _covered_parking(page: _Case) -> tuple[CoveredParking, ...] | None:
     return tuple(found) or None
 
 
+def _photos(page: _Case) -> tuple[Photo, ...]:
+    """The page has most photos twice, upright and lying. A drawing in the form SVG is no use to us."""
+    found, places = [], set()
+    for name, is_plan in (("pictures", False), ("floorplans", True)):
+        for one in page.objects(name):
+            place = name, one.get("order")
+            if place in places or one.get("aiContent") != "none" or one.get("mimeType") == "image/svg+xml":
+                continue
+            places.add(place)
+            found.append(Photo(url=one.get("url"), caption=one.get("title"), is_floor_plan=is_plan))
+    return photos(found)
+
+
 def _coordinate(page: _Case, name: str) -> float | None:
     number = json_number(page.get(f"coordinates.{name}"))
     return None if number is None else float(number)
@@ -209,9 +229,10 @@ def _text(page: _Case) -> str | None:
     return "\n\n".join(dict.fromkeys(part for text in texts if (part := plain_text(text)))) or None
 
 
-# How to read each listing field, and the text. The page states no year of rebuilding.
+# How to read each listing field, the text and the photos. The page states no year of rebuilding.
 _FACTS: dict[str, Callable[[_Case], object]] = {
     "price": lambda page: json_number(page.get("cashPrice")),
+    "technical_price": lambda page: json_number(page.get("technicalPrice")),
     "owner_cost": lambda page: json_number(page.get("monthlyOwnerCosts")),
     "living_area": lambda page: json_number(page.get("floorArea")),
     "plot_size": _plot_size,
@@ -229,4 +250,5 @@ _FACTS: dict[str, Callable[[_Case], object]] = {
     "posted": _posted,
     "covered_parking": _covered_parking,
     "text": _text,
+    "photos": _photos,
 }

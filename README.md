@@ -6,7 +6,7 @@ Status: milestone 1 is in progress.
 
 ## Start
 
-You need [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
+You need [uv](https://docs.astral.sh/uv/) and Node 24 or newer. Boligradar works on Linux, and on macOS 15 or later with an Apple processor. The route planner is a ready program only for those.
 
 ```bash
 npm --prefix web ci && npm --prefix web run build
@@ -26,29 +26,53 @@ enabled = true
 
 EDC's [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. So decide for yourself whether to switch it on.
 
-A search has houses and terraced houses until you choose other types. Press "Apartment" in the search to add apartments. Boligradar then collects them too. It does not know the loan of an association (fælleslån), so ask the agent.
+A search has houses and terraced houses until you choose other types: apartments, holiday homes, cooperative homes (andelsboliger) or plots. Boligradar then collects them too. Each type has its own loan and costs:
 
-`uv run boligradar collect --postcode 8000` does the same without the page. Add `--type apartment` for apartments. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
+- **Apartment:** we do not know the loan of the association (fælleslån), so ask the agent.
+- **Holiday home:** a mortgage covers at most 75%. We cannot estimate the heating, so the monthly cost says "at least" until you untick "Count heating".
+- **Cooperative home:** the whole loan is a bank loan. The price per m² uses the technical price, which includes your part of the debt of the association.
+- **Plot:** a mortgage covers at most 40%. The monthly cost says "at least", because it has no house.
+
+`uv run boligradar collect --postcode 8000` does the same without the page. Add `--type apartment` for apartments, and `--help` lists the other types. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
 
 Your data lives in a folder outside this repository. `serve` prints where. Set `BOLIGRADAR_DATA` or `--data` to move it.
 
-## Addresses
+## The key for public registers
 
-Boligradar finds each home in the official address register, to know where it is. This needs a free key. Without one, everything else works.
+Boligradar finds each home in the official address register, to know where it is. This needs a free key for [Datafordeler](https://datafordeler.dk), where the state gives out its registers. Without a key, everything else works.
 
-1. Create an account and an API key on [Dataforsyningen](https://docs.dataforsyningen.dk/brugerstyring/brugerkonto).
-2. Save the key as the only text in a file with the name `dataforsyningen-key`, in the data folder that `serve` prints. Never save it in this repository.
-3. Press "Collect now", or restart.
+1. Create a user on [portal.datafordeler.dk](https://portal.datafordeler.dk/hjem). An e-mail address is enough. The [official guide](https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf) shows each step.
+2. Create an IT-system there, and an API key for it. Copy the key at once, because the site shows it only one time.
+3. Save the key as the only text in a file with the name `datafordeler-key`, in the data folder that `serve` prints. Never save it in this repository.
+4. Wait 15 minutes, because a new key does not work before that. Then press "Collect now", or restart.
 
-A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so, with a link to the page that renews it. Press "Check again" afterwards.
+A key lasts 2 years. You can renew it before it ends. When it no longer works, the page says so, with a link to the site. Press "Check again" afterwards.
 
-The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. The service gets the addresses of the homes, the postcodes and municipalities of your searches, and the shapes that you draw. It gets no budget, limit or score.
+The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. Datafordeler gets the postcodes and municipalities of your searches, the roads where the homes are, and the shapes that you draw. It gets no budget, limit or score.
+
+## Heating cost
+
+The monthly cost has heating and hot water in it. Boligradar takes the kind of heating from the building register, the living area, and what homes with the same energy label really use. Without a label it uses the build year, and the page says so. The prices are averages of the country, and `settings.toml` has them with their sources. Enter the price of your own district heating company there for a better estimate.
+
+A search can leave out heating: untick "Count heating" in its budget. A search from before heating existed starts without it, so that its budget still means the same.
+
+## Buildings and land
+
+The same key gives the property number and the land of each home from the cadastre, and its buildings from the building register (BBR). Boligradar uses a fact from there when the listing does not state it, and the page says so. When the two differ, the listing counts, and the page shows both. Owners report the facts in BBR, so they can be old or wrong.
+
+## Public valuation and owner cost
+
+The page of a home shows its public valuation. When no listing states the owner cost (ejerudgift) of a house, Boligradar estimates it from the taxes, the insurance and other fixed costs. The page and the lists mark it as an estimate. When a listing states an owner cost that is far from the estimate, the page says so. An apartment gets no estimate, because the fee of its association is unknown.
+
+## Earlier sales
+
+OIS shows the earlier sales of a home, and allows only lookups by hand. So the page of a home copies the property number and opens OIS. You copy the page with the sales and paste it, and Boligradar reads the sales from the text. You can also type a sale. The page then compares the asking price with the last normal sale, and with how prices in that part of the country rose. The sales stay on your computer.
 
 ## Plans and risks
 
-After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "Addresses".
+After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "The key for public registers".
 
-The page of a home shows its local plans, proposals nearby, its preservation value, and whether rain or the sea can be a problem. A home can also have a warning in the list. "Not checked" never means "no risk".
+The page of a home shows its local plans, proposals nearby, its preservation value, whether rain or the sea can be a problem, and whether a region has registered contaminated soil on the plot or near it. It also shows the noise from roads, railways and Copenhagen Airport. A search can have a limit or a wish for road noise. Outside the largest towns the noise map has only the large roads, so there the road noise is often unknown. A home can also have a warning in the list. "Not checked" never means "no risk".
 
 ## Map
 
@@ -63,6 +87,40 @@ The page gets the streets from that file, so the map works offline and does not 
 Without the file, the homes and the regions still show, on an empty background.
 
 To draw a region, press "Draw a region" or the key `d`. Then draw around the area with the mouse or a finger. Homes inside the line count.
+
+## Travel times
+
+Travel times are calculated on your own computer too. Press "Download the road network" in a search, or run:
+
+```bash
+uv run boligradar roads download
+```
+
+This gets the roads of Denmark, about 500 MB, and builds a network of about 560 MB in less than a minute. The roads come from [Geofabrik](https://download.geofabrik.de), with data from OpenStreetMap. No place of yours leaves the computer.
+
+## Model
+
+A language model can read what no field and no register says. It is off until you switch it on, under "Model" on the page. That page names the provider, the account and the data that goes there. With another account, the model is off until you allow that one too.
+
+On the page of a home, you can also ask it a question, such as "what if we put in 200,000 kr. more?". It looks up what the page shows, and Boligradar checks each quote and each number of its answer. A switch leaves out your budget, places, wishes, notes and ratings.
+
+You can add papers of a home as PDF files: the condition report, the electrical report, the local plan, the energy label report, and the papers of the association or the sale. The model finds the remarks and the rules that matter, each with its page. The files stay on your computer, and a model gets one only when you press the button for it.
+
+How often is it right? Open a home that the model has read, and press "Label this home". You say what the text and the photos state, before you see what the model says. Then count, also for two models:
+
+```bash
+uv run boligradar measure --model claude-haiku-5-5 --model claude-sonnet-5-5
+```
+
+With 10 homes that state a fact, the page shows the count beside each limit on it.
+
+A seller can write orders to a model in a listing. This command sends 12 invented texts with such orders, and says which ones have an effect:
+
+```bash
+uv run boligradar orders --model claude-haiku-5-5
+```
+
+It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.ai), signed in. `settings.toml` names the program and the models. opencode can also use a model that runs on your own computer. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 
 ## Backups
 

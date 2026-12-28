@@ -5,6 +5,7 @@ from decimal import Decimal
 from boligradar.model import (
     Address,
     Area,
+    Checked,
     CoveredParking,
     Home,
     HomeType,
@@ -12,11 +13,13 @@ from boligradar.model import (
     ListingFields,
     ParkingKind,
     Status,
+    Surroundings,
 )
 from boligradar.search.fields import Subject
 from boligradar.search.market import NOBODY, Market
 
 TODAY = date(2026, 6, 1)
+CHECKED = datetime(2026, 5, 30, tzinfo=UTC)
 
 
 def stated(number=1, day=1, status=Status.FOR_SALE, own=True, in_index=True, is_read=True, **fields):
@@ -46,9 +49,13 @@ def subject(
     calculated=None,
     at_least=None,
     market=NOBODY,
+    registers=None,
     **fields,
 ):
-    """An invented home. Numbers in `fields` become exact decimals where the model wants them."""
+    """An invented home. Numbers in `fields` become exact decimals where the model wants them.
+
+    `registers` has what the public registers found, by their part of `Surroundings`.
+    """
     numbers = {
         name: Decimal(str(v)) if isinstance(v, int | float) and not isinstance(v, bool) else v
         for name, v in fields.items()
@@ -59,8 +66,11 @@ def subject(
         home_type=home_type,
         areas=frozenset(Area.parse(area) for area in areas),
         listings=(stated(**numbers),),
+        surroundings=Surroundings(
+            **{part: Checked(looked_up=CHECKED, found=found) for part, found in (registers or {}).items()}
+        ),
     )
-    return Subject(home, TODAY, calculated or {}, at_least or {}, market)
+    return Subject(home, TODAY, calculated or {}, at_least or {}, market=market)
 
 
 def garage(area=None):

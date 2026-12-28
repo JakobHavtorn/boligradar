@@ -399,6 +399,47 @@ tbody tr:focus-visible {
   white-space: nowrap;
 }
 
+.travel-roads {
+  display: grid;
+  gap: 4px;
+  padding: 8px 14px 0;
+}
+
+.stops {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.trips .effect .number-field,
+.trips .often .number-field {
+  margin: 0;
+}
+
+.place-finder {
+  display: grid;
+  gap: 5px;
+}
+
+.place-finder .street {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.place-finder .postcode {
+  width: 62px;
+}
+
+.place-map {
+  width: min(900px, 92vw);
+}
+
+.place-map .map-canvas {
+  height: min(560px, 65vh);
+  margin-block: 10px;
+}
+
 .box > .effect .link {
   min-height: 0;
 }
@@ -1166,12 +1207,12 @@ tbody tr.group-row:hover {
   inset: 10px 10px auto auto;
 }
 
-.map-file {
+.download {
   display: grid;
   gap: 6px;
 }
 
-.map-file.is-missing {
+.download.is-missing {
   padding-block: 4px;
 }
 
@@ -1184,9 +1225,31 @@ tbody tr.group-row:hover {
   border-inline-start: 1px solid var(--line);
 }
 
+.chosen-place {
+  display: grid;
+  gap: 4px;
+  margin-block: 10px 14px;
+}
+
+.chosen-place p > small {
+  display: block;
+}
+
+.chosen-place ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .home-map {
   display: grid;
   gap: 4px;
+}
+
+.home-map > button {
+  justify-self: start;
 }
 
 .home-map .map-canvas {
@@ -1284,6 +1347,10 @@ tbody tr.group-row:hover {
   display: block;
 }
 
+.lines th label {
+  display: block;
+}
+
 .lines td {
   font-weight: 700;
   text-align: end;
@@ -1311,6 +1378,10 @@ tbody tr.group-row:hover {
 
 .stack i:nth-child(3) {
   background: var(--brick);
+}
+
+.stack i:nth-child(4) {
+  background: color-mix(in srgb, var(--brick) 50%, var(--land));
 }
 
 .remarks {
@@ -1533,5 +1604,252 @@ kbd {
     --handle: 24px;
     height: 46px;
     margin-block: 16px;
+  }
+}
+
+.model form {
+  margin-top: 14px;
+}
+
+/* A model read this. It looks different from a known value, as an estimate does. */
+.read {
+  border-bottom: 1px dotted var(--mute);
+}
+
+.facts q {
+  display: block;
+  color: var(--mute);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.text-changes {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+mark {
+  background: var(--soft);
+  color: inherit;
+  text-decoration: underline;
+}
+
+.facts td button {
+  margin-left: 12px;
+  padding: 2px 8px;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.facts td form {
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.reading-bar {
+  margin: 6px 0;
+}
+
+.plans caption {
+  text-align: left;
+}
+
+.ask-homes[open] {
+  max-width: 70ch;
+  padding-bottom: 12px;
+}
+
+.ask-homes > section {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+/* The words that open the section are its title already. Only a screen reader needs the heading. */
+.ask-homes h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.ask-homes h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.ask-homes .questions {
+  display: grid;
+  gap: 4px;
+  max-width: 42ch;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.answer .part {
+  margin: 0 0 10px;
+}
+
+.answer .part p {
+  margin: 0;
+}
+
+.answer small {
+  display: block;
+}
+
+.evidence {
+  display: block;
+  color: var(--mute);
+}
+
+.doubt {
+  color: var(--brick);
+}
+
+.answer {
+  margin-bottom: 12px;
+}
+
+[aria-labelledby="ask"] > .link {
+  justify-self: start;
+}
+
+.describe {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.describe form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: start;
+}
+
+.describe textarea {
+  flex: 1 1 320px;
+}
+
+.suggestions {
+  display: grid;
+  gap: 6px;
+}
+
+/* A model saw it in a photo, so it is less certain than what it read. */
+.seen {
+  border-bottom-style: dashed;
+}
+
+.seen-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seen-facts li {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.seen-facts img {
+  display: block;
+  width: 120px;
+  height: 80px;
+  object-fit: cover;
+}
+
+.seen-facts li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.seen-facts li > div > small {
+  flex-basis: 100%;
+}
+
+.document {
+  margin-bottom: 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.findings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.findings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.findings q,
+.findings details {
+  flex-basis: 100%;
+  color: var(--mute);
+}
+
+.findings img {
+  max-width: 100%;
+  border: 1px solid var(--line);
+}
+
+.label-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2rem;
+}
+.label-part > div:first-child {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+.label-part thead th:not(:first-child) {
+  text-align: end;
+}
+.label-question {
+  margin-bottom: 0.8rem;
+}
+.label-question label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.label-question select,
+.label-question input {
+  width: 55%;
+}
+.label-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.label-photos img {
+  width: 100%;
+}
+@media (max-width: 50rem) {
+  .label-part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .label-part > div:first-child {
+    position: static;
+    max-height: none;
   }
 }

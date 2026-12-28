@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+import io
 import random
-from collections.abc import Callable, Iterator, Sequence
+import re
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+import shapely
+from PIL import Image, ImageDraw
+
+from boligradar.app.download import Download
+from boligradar.app.look_up import WITH_BUILDING, WITH_OWN_PROPERTY, WITH_PRICE_INDEX
+from boligradar.app.road_store import OpenNetwork
 from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
+    VISITED,
     Address,
     Area,
     AreaKind,
     Border,
+    Building,
+    BuildingKind,
+    Buildings,
     CoveredParking,
     Frozen,
+    Heating,
     Heritage,
     Hollow,
     HomeType,
@@ -24,17 +37,37 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     LocalPlan,
+    Noise,
+    NoiseLevel,
+    Parcel,
     ParkingKind,
+    Photo,
+    PlaceKind,
+    PlanRules,
     Plans,
+    Point,
     Polygon,
+    PriceIndex,
+    Property,
     RegisteredAddress,
+    Roof,
     Site,
+    Soil,
+    SoilCase,
+    SoilStatus,
+    Unit,
+    Valuation,
     Water,
     WaterThreat,
 )
 from boligradar.registers.base import Answer, Found, NotFound
-from boligradar.registers.bifrost import KeyState
+from boligradar.registers.datafordeler import KeyState
 from boligradar.sources.base import TermsCheck
+from boligradar.travel.answers import Answers
+from boligradar.travel.distance import distance_km
+from boligradar.travel.network import NetworkError, NetworkInfo
+from boligradar.travel.places import Entry, Places
+from boligradar.travel.router import Leg, Mode
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
 _CENTRES = {"8000": (56.15, 10.20), "8700": (55.86, 9.85), "5700": (55.06, 10.61), "5600": (55.10, 10.24)}
@@ -48,6 +81,7 @@ _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
 _ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
 _APARTMENTS = 200_000  # the numbers of the apartments start here
+_OTHER_TYPES = 300_000  # the numbers of the holiday homes, the cooperative homes and the plots start here
 _SQUARE = "Opdigtet Plads"  # where the apartments are
 _FLOORS = ["st.", "1.", "2.", "3.", "4."]
 _DOORS = ["tv.", "mf.", "th."]
@@ -62,7 +96,8 @@ class InventedSource:
     reader_version = 1
 
     def __init__(self, count: int = 60, seed: int = 1, today: date | None = None) -> None:
-        numbers = [*range(1, count + 1), *_apartment_numbers(count)]
+        others = range(_OTHER_TYPES, _OTHER_TYPES + count // 2)
+        numbers = [*range(1, count + 1), *_apartment_numbers(count), *others]
         self._homes = dict(_invent(number, seed, today or date.today()) for number in numbers)
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
@@ -135,7 +170,8 @@ class InventedRegister:
     @staticmethod
     def _find(address: Address) -> Answer[RegisteredAddress]:
         chance = random.Random(f"{address.street}/{address.postcode}")
-        if chance.random() < 0.08:
+        is_on_road_only = not re.search(r"\d", address.street.partition(",")[0])
+        if address.postcode not in _CENTRES or is_on_road_only or chance.random() < 0.08:
             return NotFound()
         register_id = str(UUID(int=chance.getrandbits(128)))
         building = address.street.partition(",")[0]
@@ -170,13 +206,74 @@ class InventedPlaces[T: Frozen]:
 def invented_site_checks() -> list[SiteCheck]:
     good_for = timedelta(days=7)
     return [
+        SiteCheck("property", InventedPlaces(_property), good_for, WITH_OWN_PROPERTY),
+        SiteCheck("buildings", InventedPlaces(_buildings), good_for, WITH_BUILDING),
         SiteCheck("plans", InventedPlaces(_plans), good_for),
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
+        SiteCheck("soil", InventedPlaces(_soil), good_for),
+        SiteCheck("noise", InventedPlaces(_noise), good_for),
+        SiteCheck("valuation", InventedPlaces(_valuation), good_for, WITH_OWN_PROPERTY),
+        SiteCheck("price_index", InventedPlaces(_price_index), good_for, WITH_PRICE_INDEX),
     ]
 
 
+def _property(chance: random.Random) -> Property:
+    number = chance.randrange(1_000_000, 9_999_999)
+    parcel = Parcel(
+        number=f"{chance.randrange(1, 90)}{chance.choice('abcd')}",
+        district="Opdigtet By, Prøve",
+        area=Decimal(chance.randrange(250, 1400)),
+    )
+    has_own_land = chance.random() < 0.9
+    return Property(number=number, land_number=number, has_own_land=has_own_land, parcels=(parcel,))
+
+
+def _buildings(chance: random.Random) -> Buildings | None:
+    if chance.random() < 0.05:
+        return None
+    area, built = Decimal(chance.randrange(70, 230)), chance.randrange(1890, 2024)
+
+    def building(kind: BuildingKind, size: Decimal, roof: Roof, heating: Heating | None = None) -> Building:
+        return Building(
+            kind=kind,
+            build_year=built,
+            rebuilt_year=None,
+            area=size,
+            living_area=size if kind is BuildingKind.HOME else None,
+            footprint=size,
+            garage=None,
+            carport=None,
+            floors=1,
+            walls="Brick",
+            roof=roof,
+            can_have_asbestos_roof=roof is Roof.FIBRE_CEMENT,
+            heating=heating,
+            extra_heating=None,
+        )
+
+    heating = chance.choice([Heating.DISTRICT, Heating.DISTRICT, Heating.HEAT_PUMP, Heating.GAS])
+    roof = chance.choice([Roof.CLAY, Roof.CLAY, Roof.FELT, Roof.CONCRETE, Roof.FIBRE_CEMENT])
+    kinds = (BuildingKind.GARAGE, BuildingKind.OUTBUILDING)
+    return Buildings(
+        unit=Unit(living_area=area, rooms=max(2, int(area) // 28), bathrooms=1, toilets=2),
+        main=building(BuildingKind.HOME, area, roof, heating),
+        basement=Decimal(chance.choice([0, 0, 45, 80])),
+        basement_to_live_in=Decimal(0),
+        used_attic=Decimal(chance.choice([0, 0, 40])),
+        others=tuple(building(one, Decimal(20), Roof.FELT) for one in kinds if chance.random() < 0.5),
+    )
+
+
 def _plans(chance: random.Random) -> Plans:
+    rules = PlanRules(
+        share=chance.choice([None, Decimal(25), Decimal(30), Decimal(40)]),
+        floors=chance.choice([None, Decimal(2)]),
+        height=Decimal("8.5"),
+        zone="Byzone",
+        part=chance.choice([None, "II"]),
+    )
+
     def plan(name: str, *, is_proposal: bool) -> LocalPlan:
         return LocalPlan(
             number=str(chance.randrange(100, 999)),
@@ -185,6 +282,7 @@ def _plans(chance: random.Random) -> Plans:
             since=date(2026, 11, 2) if is_proposal else date(1970 + chance.randrange(50), 5, 1),
             until=date(2027, 1, 11) if is_proposal else None,
             url="https://example.com/plan.pdf",
+            rules=None if is_proposal else rules,
         )
 
     has_plan, has_proposal = chance.random() < 0.7, chance.random() < 0.2
@@ -201,6 +299,56 @@ def _heritage(chance: random.Random) -> Heritage | None:
         return None
     value = chance.randrange(3, 9) if chance.random() < 0.4 else None
     return Heritage(is_listed=chance.random() < 0.02, preservation_value=value)
+
+
+def _soil(chance: random.Random) -> Soil:
+    on_plot = chance.random() < 0.05
+    case = SoilCase(
+        number=f"999-{chance.randrange(10_000):05}",
+        name=chance.choice(["Opdigtet renseri", "Opdigtet benzinsalg"]),
+        statuses=(chance.choice([SoilStatus.SUSPECTED, SoilStatus.DOCUMENTED]),),
+        nuance=None,
+        distance=Decimal(0 if on_plot else chance.randrange(5, 100)),
+        on_plot=on_plot,
+    )
+    return Soil(
+        cases=(case,) if on_plot or chance.random() < 0.2 else (),
+        near=100,
+        in_classified_area=chance.random() < 0.5,
+        report_url=None,
+    )
+
+
+def _noise(chance: random.Random) -> Noise:
+    road = chance.choice([None, None, None, 55, 60, 65])
+    quiet = NoiseLevel(day=None, night=None)
+    return Noise(
+        road=NoiseLevel(day=road, night=road - 5 if road else None),
+        all_roads_mapped=chance.random() < 0.8,
+        rail=NoiseLevel(day=55, night=50) if chance.random() < 0.1 else quiet,
+        airport=quiet,
+    )
+
+
+def _valuation(chance: random.Random) -> Valuation:
+    value = Decimal(chance.randrange(20, 60)) * 100_000
+    return Valuation(
+        year=2024,
+        property_value=value,
+        land_value=(value * Decimal("0.6")).quantize(Decimal(1)),
+        is_from_old_system=False,
+        is_indexed=True,
+        has_own_land=True,
+        land_tax_rate=Decimal("7.4"),
+        tax_year=2026,
+    )
+
+
+def _price_index(_: random.Random) -> PriceIndex:
+    """Prices that rise by one each quarter."""
+    quarters = [f"{year}K{quarter}" for year in range(1992, 2027) for quarter in range(1, 5)][:-2]
+    index = {quarter: Decimal(20 + number) for number, quarter in enumerate(quarters)}
+    return PriceIndex(houses=index, apartments=index, holiday_homes=index)
 
 
 def _water(chance: random.Random) -> Water:
@@ -306,7 +454,8 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
     )
     loan = "Ejerforeningen har et fælleslån, som er opdigtet. " if inside % 4 == 0 else ""
     details = ListingDetails(
-        text=f"{street} is an invented apartment of {area} m². {loan}It has a balcony.",
+        text=f"{street} is an invented apartment of {area} m². {loan}It has a balcony. "
+        + _invented_facts(number, is_apartment=True),
         fields=ListingFields(
             owner_cost=Decimal(chance.randrange(1_500, 5_500)),
             plot_size=Decimal(1_200),
@@ -320,7 +469,74 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
     return ref, details
 
 
+def _invent_other_type(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
+    """The three types take turns, and so do the towns. Every second plot has no house number."""
+    chance = random.Random(f"{seed}/{number}")
+    place, kind = divmod(number - _OTHER_TYPES, 3)
+    postcode = list(_TOWNS)[place % len(_TOWNS)]
+    street = f"{_STREETS[place % len(_STREETS)]} {500 + 3 * place + kind}"
+    area = Decimal(chance.randrange(50, 120))
+    price = _price(chance, postcode, int(area))
+    match home_type := (HomeType.HOLIDAY_HOME, HomeType.COOPERATIVE_HOME, HomeType.PLOT)[kind]:
+        case HomeType.HOLIDAY_HOME:
+            what = f"a holiday home of {area} m²"
+            fields = ListingFields(living_area=area, plot_size=Decimal(chance.randrange(600, 2_000)), rooms=3)
+        case HomeType.COOPERATIVE_HOME:
+            what = f"a cooperative home of {area} m²"
+            debt = area * chance.randrange(4_000, 12_000)
+            technical = None if place % 6 == 5 else price // 2 + debt
+            price, street = price // 2, f"{street}, {_FLOORS[place % 5]} {_DOORS[place % 3]}"
+            fields = ListingFields(
+                living_area=area, rooms=3, floor=place % 5, technical_price=technical, energy_label="C"
+            )
+        case _:
+            size = Decimal(chance.randrange(600, 1_600))
+            what, price = f"a plot of {size} m²", size * chance.randrange(300, 1_500)
+            fields = ListingFields(plot_size=size, is_for_all_year=place % 3 != 2)
+            if place % 2:
+                street = f"{street.rpartition(' ')[0]}, Grund {place}"
+    ref = ListingRef(
+        source=InventedSource.name,
+        external_id=str(number),
+        url=f"https://example.com/homes/{number}",
+        seller_listing=ListingId(source=InventedSource.name, external_id=str(number)),
+        agent=InventedSource.name,
+        address=Address(street=street, postcode=postcode, city=_TOWNS[postcode]),
+        home_type=home_type,
+        fields=fields.model_copy(update={"price": price}),
+    )
+    latitude, longitude = _CENTRES[postcode]
+    fee = (2_500, 5_500) if home_type is HomeType.COOPERATIVE_HOME else (500, 2_500)
+    details = ListingDetails(
+        text=f"{street} is {what}, and invented.",
+        fields=ListingFields(
+            owner_cost=Decimal(chance.randrange(*fee)),
+            build_year=1950 + place if home_type.has_building else None,
+            latitude=latitude + chance.uniform(-0.04, 0.04),
+            longitude=longitude + chance.uniform(-0.06, 0.06),
+            posted=today - timedelta(days=chance.randrange(1, 400)),
+        ),
+    )
+    return ref, details
+
+
+def _invented_facts(number: int, *, is_apartment: bool = False) -> str:
+    """Danish sentences for the invented model to read. Each home states other things."""
+    sentences = [
+        f"Taget er fra {2000 + number % 24}.",
+        f"Køkkenet er fra {2005 + number % 19}.",
+        f"Der er {2 + number % 3} soveværelser.",
+        "Der er et bryggers og et kontor.",
+        f"{'Altanen' if is_apartment else 'Haven'} vender mod {('syd', 'vest', 'nord', 'øst')[number % 4]}.",
+        "Der er elevator." if is_apartment else "Haven er helt ugenert.",
+        "Boligen er i god stand." if number % 2 else "Boligen skal renoveres.",
+    ]
+    return " ".join(one for place, one in enumerate(sentences) if (number + place) % 3)
+
+
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
+    if number >= _OTHER_TYPES:
+        return _invent_other_type(number, seed, today)
     if number >= _APARTMENTS:
         return _invent_apartment(number, seed, today)
     chance = random.Random(f"{seed}/{number}")
@@ -348,7 +564,9 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
     )
     latitude, longitude = _CENTRES[postcode]
     details = ListingDetails(
-        text=f"{street} is an invented home of {area} m². It has a garden and a shed.",
+        photos=_photos(number),
+        text=f"{street} is an invented home of {area} m². "
+        f"It has a garden and a shed. {_invented_facts(number)}",
         fields=ListingFields(
             owner_cost=None if chance.random() < 0.1 else Decimal(chance.randrange(1_500, 5_500)),
             bathrooms=chance.choice([1, 1, 2]),
@@ -363,6 +581,42 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
         ),
     )
     return ref, details
+
+
+_ROOMS = ("Facade", "Køkken", "Stue", "Badeværelse", "Have", "Garage")
+
+
+def _photos(number: int) -> tuple[Photo, ...]:
+    """Every third home has none."""
+    if number % 3 == 0:
+        return ()
+    url = f"https://photos.example/{number}"
+    rooms = (Photo(url=f"{url}/{at}", caption=room) for at, room in enumerate(_ROOMS))
+    return (*rooms, Photo(url=f"{url}/plan", caption="Stueplan", is_floor_plan=True))
+
+
+class InventedPhotos:
+    """Draws a simple picture for each photo. It sends no request."""
+
+    def __init__(self, site: str) -> None:
+        self._site = site
+
+    def download(self, path: str) -> bytes:
+        number, _, name = path.removeprefix(f"{self._site}/").partition("/")
+        chance = random.Random(number)
+        picture = Image.new("RGB", (600, 400), "white" if name == "plan" else "#cfe3ee")
+        draw = ImageDraw.Draw(picture)
+        if name == "plan":
+            for box in ((60, 60, 300, 340), (300, 60, 540, 200), (300, 200, 540, 340)):
+                draw.rectangle(box, outline="black", width=6)
+        else:
+            draw.rectangle((0, 280, 600, 400), fill=chance.choice(["#9c7b58", "#7d9c5b", "#8d8d8d"]))
+            wall = chance.choice(["#d9a441", "#b5533c", "#f3efe4"])
+            draw.rectangle((150, 130, 450, 300), fill=wall, outline="black", width=3)
+            draw.polygon([(130, 130), (300, 40), (470, 130)], fill="#5b3a29")
+        file = io.BytesIO()
+        picture.save(file, "PNG")
+        return file.getvalue()
 
 
 def _price(chance: random.Random, postcode: str, area: int) -> Decimal:
@@ -382,3 +636,56 @@ def _parking(chance: random.Random) -> tuple[CoveredParking, ...] | None:
         for _ in range(carports)
     ]
     return tuple(found) or None
+
+
+class InventedRoads:
+    """Roads that are a third longer than a straight line, with invented places. It sends no request."""
+
+    def __init__(self) -> None:
+        self.download = Download("roads", lambda _: None, NetworkError)
+        self._network = OpenNetwork(
+            NetworkInfo(date(2026, 1, 2), 0, all_daycares=True),
+            InventedRouter(),
+            _invented_places(),
+            Answers(None),
+        )
+
+    def network(self) -> OpenNetwork:
+        return self._network
+
+
+_INVENTED_PLACES = {  # how many near each town
+    PlaceKind.SHOP: ("Prøvekøb", 5),
+    PlaceKind.SCHOOL: ("Prøveskolen", 3),
+    PlaceKind.DAYCARE: ("Børnehuset Prøven", 6),
+    PlaceKind.STATION: ("Prøvested Station", 1),
+    PlaceKind.PARK: ("Prøveparken", 2),
+    PlaceKind.FOREST: ("Prøveskoven", 1),
+}
+
+
+def _invented_places() -> Places:
+    entries = []
+    for postcode, (latitude, longitude) in _CENTRES.items():
+        chance = random.Random(postcode)
+        for kind, (name, count) in _INVENTED_PLACES.items():
+            for number in range(1, count + 1):
+                middle = shapely.Point(
+                    longitude + chance.uniform(-0.05, 0.05), latitude + chance.uniform(-0.03, 0.03)
+                )
+                outline = middle if kind in VISITED else middle.buffer(0.004)
+                entries.append(Entry(kind, name if count == 1 else f"{name} {number}", outline))
+        shore = shapely.LineString([(longitude + 0.07, latitude - 0.1), (longitude + 0.07, latitude + 0.1)])
+        entries.append(Entry(PlaceKind.COAST, "", shore))
+    return Places(entries)
+
+
+class InventedRouter:
+    def legs(self, pairs: Iterable[tuple[Point, Point]], mode: Mode, bike_speed: float) -> list[Leg | None]:
+        speed = {Mode.BIKE: bike_speed, Mode.CAR: 40.0, Mode.WALK: 5.0}[mode]
+        lengths = [distance_km(start, end) * 4 / 3 for start, end in pairs]
+        return [Leg(minutes=km / speed * 60, km=km) for km in lengths]
+
+    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
+        """Around one corner, as in a town with straight streets."""
+        return [start, (end[0], start[1]), end]

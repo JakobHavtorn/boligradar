@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Literal
 
 import pytest
@@ -8,7 +9,16 @@ from boligradar.app.address_store import look_up_addresses
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.site_store import Checking, SiteCheck, look_up_sites
-from boligradar.model import Address, Heritage, RegisteredAddress, Status
+from boligradar.model import (
+    Address,
+    Heritage,
+    HomeType,
+    ListingFields,
+    Parcel,
+    Property,
+    RegisteredAddress,
+    Status,
+)
 from boligradar.registers.base import Found, NotFound, Unavailable
 from boligradar.search.search import Region, Search
 
@@ -53,12 +63,12 @@ def homes(database):
 
 @pytest.fixture
 def look_up(database):
-    def look_up(*registers, day=0, addresses=True, **options):
+    def look_up(*registers, day=0, addresses=True, kinds=KINDS, **options):
         clock = lambda: DAY + timedelta(days=day)  # noqa: E731
         if addresses:
             look_up_addresses(FakeAddresses(), database, clock)
         checks = [
-            SiteCheck(kind, one, timedelta(days=7)) for kind, one in zip(KINDS, registers, strict=False)
+            SiteCheck(kind, one, timedelta(days=7)) for kind, one in zip(kinds, registers, strict=False)
         ]
         return look_up_sites(checks, database, clock, **options)
 
@@ -88,6 +98,16 @@ def test_asks_only_about_homes_for_sale_that_a_search_wants_and_the_register_fou
     assert places.asked == []
     look_up(places)
     assert places.asked == ["Prøvevej 2"]
+
+
+def test_a_register_that_says_nothing_about_a_type_is_not_asked(database, homes, save):
+    save(1, home_type=HomeType.COOPERATIVE_HOME)
+    save(2)
+    look_up_addresses(FakeAddresses(), database, lambda: DAY)
+    register = FakePlaces()
+    houses = frozenset({HomeType.HOUSE})
+    look_up_sites([SiteCheck("heritage", register, timedelta(days=30), houses)], database, lambda: DAY)
+    assert register.asked == ["Prøvevej 2"]
 
 
 def test_no_search_means_no_question(database, save, look_up):
@@ -162,3 +182,20 @@ def test_the_page_tells_the_answers_apart(client, homes, save, look_up):
     look_up(FakePlaces(), day=8)
     assert shown()["heritage"]["found"] == {"is_listed": True, "preservation_value": 2}
     assert "Slots- og Kulturstyrelsen" in shown()["heritage"]["credit"]
+
+
+def test_the_register_fills_what_no_listing_states_and_stands_beside_the_rest(client, homes, save, look_up):
+    parcel = Parcel(number="1a", district="Prøveby", area=Decimal(640))
+    land = Property(number=7, land_number=7, has_own_land=True, parcels=(parcel,))
+    register = FakePlaces(Found(land))
+    save(1, fields=ListingFields(plot_size=None))
+    save(2, fields=ListingFields(plot_size=Decimal(700)))
+    look_up(register, kinds=["property"])
+
+    def shown(number):
+        home = client.get(f"/api/searches/1/homes/{number}").json()
+        stated = [(one["source"], one["value"]) for one in home["stated"]["plot_size"]]
+        return home["values"]["plot_size"], stated
+
+    assert shown(1) == (640, [("Matriklen", 640)])
+    assert shown(2) == (700, [("fake", 700), ("Matriklen", 640)])
