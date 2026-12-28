@@ -31,7 +31,7 @@ def document_routes(homes: HomeStore, desk: DocumentDesk) -> APIRouter:
     async def add_document(
         home_id: int, kind: DocumentKind, name: Annotated[str, Query(max_length=200)], request: Request
     ) -> int:
-        """Takes the bytes of a PDF file as the body, and gives its id. No model gets it yet."""
+        """Takes the bytes of a PDF file as the body, and gives its id. A model that is on reads it soon."""
         if homes.get(home_id) is None:
             raise HTTPException(404, "There is no such home.")
         data = bytearray()

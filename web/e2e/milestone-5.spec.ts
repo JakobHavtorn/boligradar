@@ -112,8 +112,8 @@ test("a condition report gives a warning with its page", async ({ page, request 
   await section
     .getByLabel("Add a PDF file")
     .setInputFiles({ name: "rapport.pdf", mimeType: "application/pdf", buffer });
-  await section.getByRole("button", { name: "Let the model read it" }).press("Enter");
-  await expect(section.getByRole("listitem")).toContainText("K3: critical");
+  // The model is on, so it reads the report without a press.
+  await expect(section.getByRole("listitem")).toContainText("K3: critical", { timeout: 30_000 });
   await expect(section.getByRole("link", { name: "Page 1" })).toHaveAttribute("href", /#page=1$/);
   await expect(page.getByRole("list", { name: "Warnings" })).toContainText("Serious remarks.");
 

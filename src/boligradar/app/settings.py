@@ -196,6 +196,9 @@ reading = "{model.reading}"
 assistant = "{model.assistant}"
 # How many homes Boligradar may read by itself each day.
 readings_per_day = {model.readings_per_day}
+# How many fetched local plans the model may read by itself each day, while it is on. Homes with the same plan
+# and the same rules share one reading. The documents that you add do not count: it reads all of them.
+plans_per_day = {model.plans_per_day}
 # How many photos of a home the model gets at most, for the facts that no text states. 0 sends none.
 # Boligradar gets them from the site of the agent, one each 3 seconds.
 photos_per_home = {model.photos_per_home}
@@ -232,6 +235,7 @@ class ModelSettings(BaseModel):
     reading: str = "claude-haiku-5-5"
     assistant: str = "claude-opus-5-5"
     readings_per_day: Annotated[int, Field(ge=0, le=2_000)] = 50
+    plans_per_day: Annotated[int, Field(ge=0, le=500)] = 50
     photos_per_home: Annotated[int, Field(ge=0, le=30)] = 12
 
     @model_validator(mode="after")

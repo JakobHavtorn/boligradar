@@ -793,6 +793,8 @@ class DocumentReading(Frozen):
     findings: tuple[Finding, ...]
     unread: Mapping[int, Unread]  # by page
     unproven: tuple[int, ...]  # the pages with a finding that had no real quote, so we left it out
+    # A hash of what we asked. It tells whether the reading holds for another home, or for this one still.
+    context: str | None = None
 
 
 class HomeDocument(Frozen):

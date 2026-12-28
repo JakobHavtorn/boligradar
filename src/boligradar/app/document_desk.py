@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import threading
 from collections.abc import Callable
@@ -13,7 +15,7 @@ from boligradar.app.document_files import DocumentFiles, NotReadable, count_page
 from boligradar.app.document_store import DocumentStore
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
-from boligradar.app.reading_desk import known_fields
+from boligradar.app.reading_desk import known_fields, known_type
 from boligradar.documents import DOCUMENT_TYPES, DocumentType
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
 from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
@@ -29,7 +31,7 @@ class DocumentProgress(NamedTuple):
     problem: str | None = None  # why the last reading failed
 
 
-class _Stopped(Exception):
+class DocumentStopped(Exception):
     """The user stopped the reading, or removed the document."""
 
 
@@ -55,7 +57,7 @@ class DocumentDesk:
     def add(
         self, home_id: int, kind: DocumentKind, name: str, data: bytes | Path, url: str | None = None
     ) -> int:
-        """Keep the file on this computer. Nobody gets it until `read`. Raises NotReadable.
+        """Keep the file on this computer, and send nothing. Raises NotReadable.
 
         `url` says where the tool fetched it, when the user did not add it.
         """
@@ -93,17 +95,41 @@ class DocumentDesk:
             raise LookupError("There is no such document.")
         if not self._model.is_on():
             raise ModelOff
-        stop = threading.Event()
-        with self._lock:
-            if document_id in self._stops:
-                return
-            self._stops[document_id] = stop
-            self._progress[document_id] = DocumentProgress(is_reading=True)
+        if stop := self._begin(document_id):
             thread = threading.Thread(
                 target=self._work, args=(*found, has_pictures, stop), name="document", daemon=True
             )
-            self._threads = [*(one for one in self._threads if one.is_alive()), thread]
+            with self._lock:
+                self._threads = [*(one for one in self._threads if one.is_alive()), thread]
             thread.start()
+
+    def read_now(self, document_id: int) -> Exception | None:
+        """Read the text in this thread. Gives why it ended early."""
+        found, stop = self.find(document_id), self._begin(document_id)
+        if stop is None:
+            return DocumentStopped()  # The user has just started to read it.
+        if found is None:
+            self._end(document_id)
+            return DocumentStopped()
+        return self._work(*found, False, stop)
+
+    def take_over(self, document_id: int, reading: DocumentReading) -> None:
+        """Store what a model read in the same file for another home."""
+        self._store.add_reading(document_id, reading)
+
+    def _begin(self, document_id: int) -> threading.Event | None:
+        """What stops the reading. None when one goes on."""
+        with self._lock:
+            if document_id in self._stops:
+                return None
+            self._progress[document_id] = DocumentProgress(is_reading=True)
+            stop = self._stops[document_id] = threading.Event()
+            return stop
+
+    def _end(self, document_id: int, problem: str | None = None) -> None:
+        with self._lock:
+            del self._stops[document_id]
+            self._progress[document_id] = DocumentProgress(problem=problem)
 
     def stop(self, document_id: int) -> None:
         with self._lock:
@@ -115,28 +141,31 @@ class DocumentDesk:
         for thread in self._threads:
             thread.join(seconds)
 
-    def _work(self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event) -> None:
-        problem = None
+    def _work(
+        self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event
+    ) -> Exception | None:
+        problem: str | None = None
+        ended: Exception | None = None
         try:
             self._read(home, document, has_pictures, stop)
-        except _Stopped:
-            pass
+        except DocumentStopped as error:
+            ended = error
         except (ModelOff, HarnessError, NotReadable) as error:
-            problem = str(error)
+            problem, ended = str(error), error
         except Exception as error:
             # Without this, the page would show a reading that never ends.
             logging.getLogger(__name__).exception("cannot read a document")
             problem = f"The document could not be read because of a fault: {type(error).__name__}"
-        with self._lock:
-            del self._stops[document.id]
-            self._progress[document.id] = DocumentProgress(problem=problem)
+            ended = error
+        self._end(document.id, problem)
+        return ended
 
     def _read(self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event) -> None:
         model = ""
 
         def look(_: Event | None = None) -> None:
             if stop.is_set():
-                raise _Stopped
+                raise DocumentStopped
 
         def ask(question: Question) -> Reply:
             nonlocal model
@@ -165,18 +194,30 @@ class DocumentDesk:
                 findings=found.findings,
                 unread=found.unread,
                 unproven=found.unproven,
+                context=context_of(home, document.kind),
             ),
         )
 
 
+def context_of(home: Home, kind: DocumentKind) -> str:
+    """A hash of all that we ask about a document of this home, without the document."""
+    type_, known = _asked(home, kind)
+    topics = [(one.label, one.ask) for one in type_.topics]
+    asked = json.dumps([*_VERSIONS, type_.label, type_.ask, topics, known])
+    return hashlib.sha256(asked.encode()).hexdigest()
+
+
 def _asked(home: Home, kind: DocumentKind) -> tuple[DocumentType, str]:
     """What to look for in a document of this home, and what helps the model to understand it."""
-    type_, known = DOCUMENT_TYPES[kind], known_fields(home)
+    type_ = DOCUMENT_TYPES[kind]
+    if kind is not DocumentKind.PLAN:
+        return type_, known_fields(home)
+    # Its size and age say nothing about the rules, and homes with the same rules can share a reading.
+    lines = [known_type(home)]
     plans = home.surroundings.plans
     adopted = plans.found.adopted if plans and plans.found else ()
-    if kind is not DocumentKind.PLAN or not adopted:
-        return type_, known
-    lines = [known]
+    if not adopted:
+        return type_, lines[0]
     lines += [
         f"it lies in part {plan.rules.part} of plan {plan.number}, so the rules of other parts do not count"
         for plan in adopted

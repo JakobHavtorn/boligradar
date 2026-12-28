@@ -78,7 +78,7 @@ One model answered "4 rooms" with 4 bedrooms, and marked it as uncertain. So a r
 
 - The text and photos of a listing are public. They go to the provider and the account that the user chose. The page names both, because a computer can have an account of an employer too.
 - Budget, places, notes and ratings are private. The assistant gets them only for a question, and a switch leaves them out.
-- A condition report names people. The page says so before the user adds one.
+- A condition report names people. The page says so before the user adds one, and says that the model reads it by itself while it is on.
 - Conversations and facts stay in the local database.
 
 ## Order and reasons
@@ -105,11 +105,12 @@ flowchart LR
     t6 & t9 & t13 & t14 & t15 & t16 --> t17["17 Acceptance"]
     t18["18 Get local plans"] --> t20["20 Fetch local plans"]
     t9 --> t20
+    t20 --> t22["22 Read documents by itself"]
     t19["19 Get condition reports"] --> t21["21 Reports with fewer steps"]
     t8 --> t21
 ```
 
-18 and 19 are investigations. Acceptance does not wait for 18 to 21.
+18 and 19 are investigations. Acceptance does not wait for 18 to 22.
 
 ## What the user must do
 
