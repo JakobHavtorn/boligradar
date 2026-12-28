@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Collection, Mapping
 from datetime import date
 from decimal import Decimal
@@ -12,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic_core import from_json
 
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, ToolServer
-from boligradar.extraction.numbers import numbers_in, unknown_numbers
+from boligradar.extraction.numbers import numbers_in, unknown_numbers, values_in
 from boligradar.extraction.quotes import find_quote
 
 PROMPT_VERSION = "1"
@@ -25,6 +26,7 @@ You answer about one home, and only from what your tools return.
 - Never calculate. Every number in your answer must be a number that a tool returned, that stands in a \
 quote, or that the household wrote. When they ask what would happen with other money, another price or \
 another loan, call `costs` with those numbers, and use the numbers that it returns.
+- Write numbers in digits, never in words.
 - Answer in short parts of one or two sentences. Put the answer to the question in the first part.
 - Each part rests on one thing. Name the tool that returned it in `tool`. When it rests on the text of a \
 listing, also copy the exact words, in their own language, to `quote`. Leave `quote` null for anything else.
@@ -68,6 +70,22 @@ class Part(BaseModel):
     tool: str | None = None  # what the model looked up for it
     doubts: tuple[Doubt, ...] = ()
     numbers: tuple[str, ...] = ()  # those that nothing supports
+
+
+# The key under which a tool repeats what the model asked with. The model can invent these numbers, so they
+# prove nothing. A number that the household wrote is in the question already.
+ECHO = "what_you_asked_with"
+
+
+def values_of(answer: str) -> set[Decimal]:
+    """The numbers in the answer of a tool that can support a part of an answer."""
+    try:
+        data = json.loads(answer)
+    except ValueError:
+        data = answer
+    if isinstance(data, dict):
+        data = {key: value for key, value in data.items() if key != ECHO}
+    return set(values_in(data))
 
 
 class Evidence(NamedTuple):

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections.abc import Callable
@@ -23,9 +22,9 @@ from boligradar.extraction.answering import (
     question_about,
     read_answer,
     read_draft,
+    values_of,
 )
 from boligradar.extraction.harness import Draft, Event, HarnessError, ToolAnswer, ToolServer, ToolUse
-from boligradar.extraction.numbers import values_in
 from boligradar.model import Home
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
@@ -131,7 +130,7 @@ class QuestionDesk:
                 case ToolAnswer(tool, text):
                     tools.add(tool)
                     if tool != _TEXTS:
-                        values.update(_values(text))
+                        values.update(values_of(text))
                 case Draft(text):
                     parts = read_draft(text, evidence())
                     if len(parts) != drafted:
@@ -163,10 +162,3 @@ class QuestionDesk:
         with self._lock:
             for name, value in changes.items():
                 setattr(exchange, name, value)
-
-
-def _values(text: str) -> set[Decimal]:
-    try:
-        return set(values_in(json.loads(text)))
-    except ValueError:
-        return set(values_in(text))
