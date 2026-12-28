@@ -12,7 +12,7 @@ from typing import NamedTuple
 from boligradar.app.database import Database
 from boligradar.extraction.photos import PROMPT_VERSION
 from boligradar.facts import PHOTO_SCHEMA_VERSION
-from boligradar.model import Photo, PhotoFacts, Status
+from boligradar.model import Home, Photo, PhotoFacts, Status
 
 
 class Look(NamedTuple):
@@ -52,6 +52,11 @@ class PhotoStore:
                 Photo(url=row["url"], caption=row["caption"], is_floor_plan=bool(row["is_floor_plan"]))
             )
         return dict(found)
+
+    def of_home(self, home: Home) -> list[Photo]:
+        """The photos of the best listing that has any."""
+        photos = self.of_listings(one.id for one in home.ranked)
+        return next((photos[one.id] for one in home.ranked if one.id in photos), [])
 
     def last_looks(self, listing_ids: Iterable[int]) -> dict[int, Look]:
         """The last time that a model looked at the photos of each listing, if one has."""

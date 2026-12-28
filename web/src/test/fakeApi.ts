@@ -191,6 +191,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     corrections: [],
     questions: [],
   },
+  photos: [],
   score_groups: [],
   covered_parking: [],
   listing: {

@@ -63,16 +63,18 @@ from boligradar.app.viewing_api import viewing_routes
 from boligradar.app.viewing_desk import ViewingDesk
 from boligradar.sources import local_plans
 from boligradar.sources.local_plans import LocalPlanClient
+from boligradar.sources.photos import SERVERS as PHOTO_SERVERS
 from boligradar.sources.polite import PoliteClient
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
-# The page is local: it loads everything from this server. With this policy, the browser refuses anything
-# else, so a library that needs the internet fails at once. A link that the user follows still works.
+# The page is local: it loads everything from this server, except the photos of the listings, which stay with
+# the agents. With this policy, the browser refuses anything else, so a library that needs the internet fails
+# at once. A link that the user follows still works.
 ONLY_THIS_COMPUTER = "; ".join(
     [
         "default-src 'self'",
-        "img-src 'self' data: blob:",
+        " ".join(["img-src 'self' data: blob:", *(f"https://{server}" for server in PHOTO_SERVERS)]),
         "worker-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",  # React and the map set styles on elements
         "object-src 'none'",

@@ -120,6 +120,7 @@ class HomeDesk:
             if isinstance(near, str)
             else NearPlaceView.all_of(near, self.travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
+            self.photos.store.of_home(home),
             ReadingView.of(home, read, progress, facts, PhotosView.of(home, self.photos, facts)),
             DocumentView.all_of(home, document_progress),
             is_calculating=journeys.follows,

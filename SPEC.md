@@ -606,7 +606,7 @@ The same home appears in many sources, so a home has many listings.
 5. Open only listings that are new or changed, and only in regions that a search uses.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
 7. A listing that disappears is "gone", not "sold", unless the page says "sold". A home is "gone" when no index that is switched on shows it any more. An index that is switched off has no say once another index has shown the home and then dropped it. A failed source, or one with far fewer homes than usual, never makes homes "gone".
-8. Link to photos and listings. Do not republish them.
+8. Link to photos and listings. Do not republish them. The page of a home shows the photos from the site of the agent: the browser gets them when the user opens the home, and the tool keeps no copy for this.
 9. Every source has an on/off switch in the settings. A source whose terms restrict automated use is off until the user switches it on. The first run after an index is switched on brings no news.
 
 ### Sources with restrictions

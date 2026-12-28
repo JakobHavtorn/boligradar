@@ -1315,6 +1315,44 @@ tbody tr.group-row:hover {
   gap: 8px;
 }
 
+.photos {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.photos li {
+  flex: none;
+}
+
+.photos button {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--soft);
+  cursor: zoom-in;
+}
+
+.photos img {
+  display: block;
+  width: 225px;
+  height: 150px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.large-photo img {
+  display: block;
+  max-width: 100%;
+  height: 78vh;
+  margin: 0 auto 10px;
+  object-fit: contain;
+}
+
 .columns > div {
   gap: 24px;
 }

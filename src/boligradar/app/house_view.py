@@ -18,7 +18,7 @@ from boligradar.app.travel_view import TravelView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
-from boligradar.model import Home, HomeType, Listing, ParkingKind, PlaceKind, Position, Sale, Status
+from boligradar.model import Home, HomeType, Listing, ParkingKind, Photo, PlaceKind, Position, Sale, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.noise import NoiseRegister
@@ -498,6 +498,7 @@ class HouseView(HomeView):
     surroundings: SurroundingsView
     near: list[NearPlaceView]
     travel: TravelView | None  # None without trips, or when we do not know them yet
+    photos: list[Photo]  # of the first listing that has any. The browser gets them from their site.
     reading: ReadingView  # what a model read in the listing texts
     documents: list[DocumentView]
     is_calculating: bool  # Some distances follow. So ask again.
@@ -525,6 +526,7 @@ class HouseView(HomeView):
         related: list[RelatedView],
         near: list[NearPlaceView],
         travel: TravelView | None,
+        photos: list[Photo],
         reading: ReadingView,
         documents: list[DocumentView],
         *,
@@ -546,6 +548,7 @@ class HouseView(HomeView):
             surroundings=SurroundingsView.of(home),
             near=near,
             travel=travel,
+            photos=photos,
             reading=reading,
             documents=documents,
             is_calculating=is_calculating,
