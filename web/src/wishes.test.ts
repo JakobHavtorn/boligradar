@@ -20,6 +20,8 @@ const field = (changes: Partial<Field>): Field => ({
   note: "",
   register_part: null,
   only_in_text: false,
+  accuracy: [],
+  is_uncertain: false,
   is_estimate: false,
   needs: [],
   ...changes,

@@ -75,6 +75,11 @@ class ModelDesk:
     def harness_name(self) -> str:
         return self._harness.name
 
+    @property
+    def reading_model(self) -> str:
+        """The model that reads homes, from the settings."""
+        return self._settings.reading
+
     def account(self) -> Account:
         """The account that would get the data now. Raises HarnessError."""
         with self._lock:
@@ -111,8 +116,12 @@ class ModelDesk:
         versions: Versions,
         timeout: float = 120,
         report: Report = ignore,
+        model: str | None = None,
     ) -> Reply:
-        """Raises ModelOff, HarnessError, and what `report` raises."""
+        """Without a `model`, the settings name it.
+
+        Raises ModelOff, HarnessError, and what `report` raises.
+        """
         if not self.is_on():
             raise ModelOff
         name = self.account().name.casefold()
@@ -122,7 +131,8 @@ class ModelDesk:
                 raise _names_account()
             report(event)
 
-        model = self._settings.assistant if purpose is Purpose.ASSISTANT else self._settings.reading
+        usual = self._settings.assistant if purpose is Purpose.ASSISTANT else self.reading_model
+        model = model or usual
         started, cost = time.monotonic(), None
         fault: str | None = "stopped"
         try:

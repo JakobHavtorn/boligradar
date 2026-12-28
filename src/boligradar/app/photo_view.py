@@ -51,7 +51,6 @@ class PhotosView(BaseModel):
             if not one:
                 not_seen.append(fact.label)
                 continue
-            name = desk.files.name(one.photo)
             counted = home.facts.get(key)
             seen.append(
                 SeenView(
@@ -59,7 +58,7 @@ class PhotosView(BaseModel):
                     label=fact.label,
                     value=one.value,
                     confidence=one.confidence,
-                    photo=f"/api/photos/{name}" if desk.files.find(name) else None,
+                    photo=desk.files.path_of(one.photo),
                     caption=captions.get(one.photo),
                     counts=counted is not None and counted.photo == one.photo,
                 )

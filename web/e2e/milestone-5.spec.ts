@@ -62,6 +62,15 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   await fact.getByRole("button", { name: "Correct State of the kitchen" }).press("Enter");
   await fact.getByRole("button", { name: "Worn" }).press("Enter");
   await expect(section.getByRole("table").last()).toContainText("Worn");
+
+  await section.getByRole("button", { name: /^Label this home/ }).press("Enter");
+  const photos = page.getByRole("region", { name: "The photos" });
+  await expect(photos.getByRole("img").first()).toBeVisible();
+  await photos.getByRole("combobox", { name: "State of the kitchen" }).selectOption({ index: 3 });
+  await photos.getByRole("button", { name: "Save this label" }).press("Enter");
+  await expect(photos.getByRole("row", { name: /State of the kitchen/ })).toContainText("Different");
+  await page.keyboard.press("Escape");
+  await expect(section).toBeVisible();
 });
 
 /** One page with this text, as a small PDF file. */

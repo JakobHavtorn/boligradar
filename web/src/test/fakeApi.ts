@@ -44,6 +44,8 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   note: "",
   register_part: null,
   only_in_text: false,
+  accuracy: [],
+  is_uncertain: false,
   ...changes,
 });
 
@@ -66,6 +68,8 @@ export const CATALOGUE: Catalogue = {
       note: "The same type.",
       register_part: null,
       only_in_text: false,
+      accuracy: [],
+      is_uncertain: false,
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
     number("living_area", "Living area"),

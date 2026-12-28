@@ -40,11 +40,12 @@ interface Props {
   picks: Picks;
   onBack: () => void;
   onMove: (home: number, index: number) => void;
+  onLabel: () => void;
   /** Opens a home that may not be in the list. */
   onOpen: (home: number) => void;
 }
 
-export function HomePage({ search, id, fields, place, picks, onBack, onMove, onOpen }: Props) {
+export function HomePage({ search, id, fields, place, picks, onBack, onMove, onLabel, onOpen }: Props) {
   const { data: home, error } = useHouse(search.id, id);
   const { data: evaluation } = useEvaluation(search.id, search.search, place.rows, place.show);
   const order = evaluation?.order ?? [];
@@ -88,14 +89,14 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
         </button>
       </div>
       {error && <p role="alert">Cannot open this home. {error.message}</p>}
-      {home && <Sections search={search} house={home} fields={fields} onOpen={onOpen} />}
+      {home && <Sections search={search} house={home} fields={fields} onLabel={onLabel} onOpen={onOpen} />}
     </main>
   );
 }
 
-type SectionsProps = Pick<Props, "search" | "fields" | "onOpen"> & { house: House };
+type SectionsProps = Pick<Props, "search" | "fields" | "onLabel" | "onOpen"> & { house: House };
 
-function Sections({ search, house, fields, onOpen }: SectionsProps) {
+function Sections({ search, house, fields, onLabel, onOpen }: SectionsProps) {
   const notes = useNoteBook(house);
   return (
     <>
@@ -112,7 +113,7 @@ function Sections({ search, house, fields, onOpen }: SectionsProps) {
           <ViewingSection key={`viewing ${house.id}`} search={search.id} house={house} notes={notes} />
           <CostSection home={house} fields={fields} />
           <ComparisonSection house={house} fields={fields} onOpen={onOpen} />
-          <ReadingSection house={house} fields={fields} />
+          <ReadingSection house={house} fields={fields} onLabel={onLabel} />
           <DocumentSection key={`documents ${house.id}`} house={house} />
           <ParkingSection house={house} />
           <NoteSection key={`notes ${house.id}`} house={house} book={notes} />

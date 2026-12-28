@@ -10,8 +10,10 @@ from typing import Literal
 from pydantic import BaseModel
 
 from boligradar.app.history import Change, ChangeKind
+from boligradar.app.label_store import Medium
 from boligradar.app.travel_desk import Progress
 from boligradar.costs.financing import LoanTerms
+from boligradar.extraction.accuracy import Accuracy
 from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
@@ -33,6 +35,11 @@ def plain(answer: Answer) -> PlainValue:
     return plain_number(answer) if isinstance(answer, Decimal) else answer
 
 
+# For each fact that a model can find there. All zero when nobody has measured it.
+type Measurements = Mapping[Medium, Mapping[str, Accuracy]]
+_STATES = {Medium.TEXT: "the text states", Medium.PHOTOS: "the photos show"}
+
+
 class FieldView(BaseModel):
     key: str
     label: str
@@ -51,9 +58,12 @@ class FieldView(BaseModel):
     note: str
     only_in_text: bool  # whether only a model that reads a text can give the value
     register_part: str | None  # For a value that only a public register gives: which one, as in `checked`.
+    accuracy: list[str]  # For a value from a model: how often it is right, or that nobody has measured it.
+    is_uncertain: bool  # whether a limit can easily hide a home by mistake
 
     @classmethod
-    def of(cls, field: Field) -> FieldView:
+    def of(cls, field: Field, measured: Measurements) -> FieldView:
+        media = [one for one in Medium if field.key in measured[one]]
         return cls(
             key=field.key,
             label=field.label,
@@ -72,6 +82,8 @@ class FieldView(BaseModel):
             note=field.note,
             only_in_text=field.is_fact and field.stated is None,
             register_part=field.register,
+            accuracy=[measured[one][field.key].in_words(_STATES[one]) for one in media],
+            is_uncertain=not all(measured[one][field.key].is_good for one in media),
         )
 
 
@@ -106,9 +118,15 @@ class CatalogueView(BaseModel):
     people: list[str]  # the household, from the settings
 
     @classmethod
-    def current(cls, fields: Mapping[str, Field], loan: LoanTerms, people: Collection[str]) -> CatalogueView:
+    def current(
+        cls,
+        fields: Mapping[str, Field],
+        loan: LoanTerms,
+        people: Collection[str],
+        measured: Measurements,
+    ) -> CatalogueView:
         return cls(
-            fields=[FieldView.of(field) for field in fields.values()],
+            fields=[FieldView.of(field, measured) for field in fields.values()],
             municipalities=MUNICIPALITIES,
             loan=LoanView.of(loan),
             people=list(people),

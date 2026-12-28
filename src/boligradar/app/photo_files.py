@@ -56,6 +56,11 @@ class PhotoFiles:
         """The name of the file with the photo from this address."""
         return f"{hashlib.sha256(url.encode()).hexdigest()[:32]}.jpg"
 
+    def path_of(self, url: str) -> str | None:
+        """Where the page finds the photo from this address, if we have it."""
+        name = self.name(url)
+        return f"/api/photos/{name}" if self.find(name) else None
+
     def find(self, name: str) -> Path | None:
         """The file with this name, if we have it. The name can come from anywhere."""
         return next((one for one in self._files() if one.name == name), None)

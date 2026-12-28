@@ -34,6 +34,10 @@ export interface Field {
   register_part: string | null;
   /** Whether only a model that reads a text can give the value. */
   only_in_text: boolean;
+  /** For a value from a model: how often it is right, or that nobody has measured it. */
+  accuracy: string[];
+  /** Whether a limit on it can easily hide a home by mistake. */
+  is_uncertain: boolean;
 }
 
 export interface Catalogue {

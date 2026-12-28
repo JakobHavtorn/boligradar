@@ -12,7 +12,7 @@ interface Props {
 }
 
 /** What a model read in the text and saw in the photos. Each fact shows the words or the photo behind it. */
-export function ReadingSection({ house, fields }: Props) {
+export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: () => void }) {
   const { reading } = house;
   const { data: model } = useModel();
   const { mutate, isPending, error } = useReading(house.id);
@@ -66,6 +66,11 @@ export function ReadingSection({ house, fields }: Props) {
           A model read this, and it can be wrong. Boligradar checked that each quote is real. Nothing checks
           what a model sees in a photo, so look at the photo too.
         </small>
+      )}
+      {isRead && (
+        <p>
+          <button onClick={onLabel}>Label this home</button>
+        </p>
       )}
     </section>
   );

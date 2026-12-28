@@ -12,6 +12,7 @@ from pydantic import Field
 from boligradar.app.assess import Assessor
 from boligradar.app.collector import Collector
 from boligradar.app.home_store import HomeStore
+from boligradar.app.measure_desk import MeasureDesk
 from boligradar.app.news import NewsDesk
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.search_store import SearchStore
@@ -41,6 +42,7 @@ def search_routes(
     collector: Collector,
     travel: TravelDesk,
     questions: OwnQuestionStore,
+    measuring: MeasureDesk,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
@@ -55,7 +57,9 @@ def search_routes(
 
     @routes.get("/catalogue")
     def catalogue() -> CatalogueView:
-        return CatalogueView.current(questions.fields(), settings.loan, settings.people)
+        return CatalogueView.current(
+            questions.fields(), settings.loan, settings.people, measuring.of_reading()
+        )
 
     @routes.get("/searches")
     def list_searches() -> list[SearchView]:

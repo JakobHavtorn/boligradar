@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import type { Field, House, ReadText } from "./api";
 import { ReadingSection } from "./ReadingSection";
@@ -41,7 +41,11 @@ function show(reading: Partial<House["reading"]>, isOn = true) {
   const home = house(row(1));
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReadingSection house={{ ...home, reading: { ...home.reading, ...reading } }} fields={FIELDS} />
+      <ReadingSection
+        house={{ ...home, reading: { ...home.reading, ...reading } }}
+        fields={FIELDS}
+        onLabel={vi.fn()}
+      />
     </QueryClientProvider>,
   );
   return userEvent.setup();

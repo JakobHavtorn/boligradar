@@ -9,6 +9,8 @@ export type Route =
   | { view: "list"; search: number; groupBy?: GroupBy | null; only?: string | null }
   | { view: "edit"; search: number }
   | { view: "home"; search: number; home: number }
+  /** Where a person says what the text and the photos state. */
+  | { view: "label"; search: number; home: number }
   /** Groups beside each other. `null` leaves it to the page what to compare by. */
   | { view: "groups"; search: number; groupBy: GroupBy | null }
   | { view: "homes"; search: number; homes: number[] };
@@ -24,10 +26,11 @@ export const parseNumbers = (text: string | null): number[] =>
 /** `address` is the path with what follows the question mark. */
 export function parseRoute(address: string): Route {
   const { pathname, searchParams } = new URL(address, "http://localhost");
-  const [, id, rest, home] = /^\/searches\/(\d+)(?:\/(edit|compare|homes\/(\d+)))?$/.exec(pathname) ?? [];
+  const [, id, rest, home, label] =
+    /^\/searches\/(\d+)(?:\/(edit|compare|homes\/(\d+)(\/label)?))?$/.exec(pathname) ?? [];
   if (id === undefined) return { view: "start" };
   const search = Number(id);
-  if (home !== undefined) return { view: "home", search, home: Number(home) };
+  if (home !== undefined) return { view: label ? "label" : "home", search, home: Number(home) };
   if (rest === "edit") return { view: "edit", search };
   const by = searchParams.get("by");
   const groupBy = by === null ? null : { by, borders: parseNumbers(searchParams.get("borders")) };
@@ -46,6 +49,8 @@ export function pathOf(route: Route): string {
       return `/searches/${route.search}/edit`;
     case "home":
       return `/searches/${route.search}/homes/${route.home}`;
+    case "label":
+      return `/searches/${route.search}/homes/${route.home}/label`;
     case "groups":
       return `/searches/${route.search}/compare${queryOf(route.groupBy)}`;
     case "homes":
