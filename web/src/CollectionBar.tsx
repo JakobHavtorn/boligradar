@@ -1,7 +1,8 @@
 import type { Search } from "./api";
-import { areasOf, useCollection, type Area, type Collection } from "./collection";
+import { areasOf, useCollection, type Area, type AreaState, type Collection } from "./collection";
 import { Coverage } from "./Coverage";
 import { formatMoment, sourceName } from "./format";
+import { LongList } from "./LongList";
 import { useKeys } from "./keys";
 import { PlanProgress } from "./LocalPlans";
 import { useShortcuts } from "./shortcuts";
@@ -31,7 +32,6 @@ export function CollectionBar({ id, search, municipalities }: Props) {
 
   const nameOf = ({ kind, code }: Area) => (kind === "postcode" ? code : (municipalities[code] ?? code));
   const areas = areasOf(search, state.areas);
-  const messages = areas.filter((one) => one.message !== null);
   return (
     <div className="collection">
       <div className="row">
@@ -59,10 +59,17 @@ export function CollectionBar({ id, search, municipalities }: Props) {
       )}
       <PlanProgress />
       <Coverage search={id} />
-      {messages.map(({ source, area, message, failed }) => (
-        <p role={failed ? "alert" : "status"} key={`${source} ${area.kind} ${area.code}`}>
-          {sourceName(source)}, {nameOf(area)}: {message}
-        </p>
+      {byMessage(areas).map(({ source, message, failed, areas: same }) => (
+        <div role={failed ? "alert" : "status"} key={`${source} ${message}`}>
+          {sourceName(source)}
+          {same.length === 1 ? (
+            `, ${same.map(nameOf).join()}: ${message}`
+          ) : (
+            <>
+              : {message}. This holds for <LongList names={same.map(nameOf)} many="regions" />
+            </>
+          )}
+        </div>
       ))}
       {[state.problem, error?.message].map(
         (text) =>
@@ -77,6 +84,19 @@ export function CollectionBar({ id, search, municipalities }: Props) {
       )}
     </div>
   );
+}
+
+/** One entry for each message of a source, with all the areas that have it. */
+function byMessage(states: AreaState[]) {
+  const found = new Map<string, { source: string; message: string; failed: boolean; areas: Area[] }>();
+  for (const { source, area, message, failed } of states) {
+    if (message === null) continue;
+    const key = `${source} ${String(failed)} ${message}`;
+    const same = found.get(key) ?? { source, message, failed, areas: [] };
+    same.areas.push(area);
+    found.set(key, same);
+  }
+  return [...found.values()];
 }
 
 function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) => string }) {

@@ -255,7 +255,7 @@ def test_a_town_without_homes_is_empty():
 
 
 def test_a_postcode_that_we_cannot_ask_for_is_not_an_empty_one():
-    with pytest.raises(AreaNotCovered, match="5970"):
+    with pytest.raises(AreaNotCovered, match="no page for this postcode"):
         search(town_site(), Area.parse("postcode:5970"))
 
 

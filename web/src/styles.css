@@ -299,6 +299,17 @@ tbody tr:focus-visible {
   color: var(--mute);
 }
 
+.long-list {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+
+.long-list > summary {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
 /* one box for each region, limit or wish, and one column count for all sections */
 .work {
   display: grid;
@@ -394,7 +405,7 @@ tbody tr:focus-visible {
   padding-inline: 4px;
 }
 
-.box > .row > small {
+.box > .row:first-child > small {
   flex: none;
   white-space: nowrap;
 }

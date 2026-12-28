@@ -191,8 +191,7 @@ class HomeAgent:
         paths = {path for town in towns for path in self._town_paths().get(town, ())}
         if not paths:
             raise AreaNotCovered(
-                f"home has no page for the postcode {area.code} that we can find. "
-                "Its municipality can be used instead"
+                "home has no page for this postcode that we can find. Its municipality can be used instead"
             )
         return sorted(paths)
 
