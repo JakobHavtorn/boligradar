@@ -15,7 +15,7 @@ from boligradar.extraction.harness import Fault, HarnessError, Json, Question
 from boligradar.extraction.numbers import values_in
 from boligradar.extraction.quotes import find_quote, holds_number, tidy
 from boligradar.search.evaluate import BUDGET_FIELDS
-from boligradar.search.fields import LONGEST_TRIP, WEEKLY_TRAVEL, Field, Kind
+from boligradar.search.fields import LONGEST_TRIP, WEEKLY_TRAVEL, Field, explain
 from boligradar.search.search import NORMAL_WEIGHT, OPERATORS, Limit, Op, Search, Weight, Wish, problems
 
 _VERSIONS = Versions("1", "1")
@@ -145,24 +145,12 @@ def _question(text: str, search: Search, fields: Mapping[str, Field]) -> Questio
     wishes = [one.model_dump_json(exclude_none=True) for one in search.wishes if one.field in fields]
     prompt = "\n\n".join(
         [
-            "The fields:\n" + "\n".join(map(_described, fields.values())),
+            "The fields:\n" + "\n".join(map(explain, fields.values())),
             "The search has these limits and wishes now:\n" + ("\n".join([*limits, *wishes]) or "none"),
             f"The description:\n{text}",
         ]
     )
     return Question(_SYSTEM, prompt, schema)
-
-
-def _described(field: Field) -> str:
-    match field.kind:
-        case Kind.YES_NO:
-            values = "yes/no"
-        case Kind.CATEGORY:
-            values = f"one of {', '.join(field.options)}"
-        case Kind.NUMBER:
-            low, high = field.typical
-            values = f"a number in {field.unit or 'units'}, normally {low} to {high}"
-    return f"- {field.key}: {field.label}, {values}. {field.note}".strip()
 
 
 def _checked(claim: _LimitClaim | _WishClaim, source: str, fields: Mapping[str, Field]) -> Suggestion | None:

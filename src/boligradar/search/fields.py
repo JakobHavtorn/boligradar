@@ -569,3 +569,16 @@ FIELDS: dict[str, Field] = {
 def fields_with(own: Iterable[FactType]) -> Mapping[str, Field]:
     """All fields, with those of the household last."""
     return FIELDS | {fact.key: _of_fact(fact) for fact in own}
+
+
+def explain(field: Field) -> str:
+    """One line about a field for a model."""
+    match field.kind:
+        case Kind.YES_NO:
+            values = "yes/no"
+        case Kind.CATEGORY:
+            values = f"one of {', '.join(field.options)}"
+        case Kind.NUMBER:
+            low, high = field.typical
+            values = f"a number in {field.unit or 'units'}, normally {low} to {high}"
+    return f"- {field.key}: {field.label}, {values}. {field.note}".strip()

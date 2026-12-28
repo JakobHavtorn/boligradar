@@ -1,14 +1,16 @@
-"""What the model can look up about one home. It all comes from the page of the home."""
+"""The tools of a model, and what it can look up about one home. It all comes from the page of the home."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Iterable
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
 from functools import cached_property
+from typing import ClassVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, validate_call
 
 from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
@@ -16,7 +18,7 @@ from boligradar.app.house_view import AmountView, CostsView, HouseView
 from boligradar.app.reading_desk import texts_of
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, LoanType
-from boligradar.search.fields import fields_with
+from boligradar.search.fields import Field, fields_with
 from boligradar.search.search import Search
 
 _MOST_NEIGHBOURS = 15
@@ -26,8 +28,35 @@ class Refused(Exception):
     """The model may not have this. The text tells it why."""
 
 
-class HomeTools:
+class Tools(ABC):
+    """Functions that a model can call. Their docstrings tell it how."""
+
+    SCOPE: ClassVar[str]  # what the tools are about, for a model that asks for more
+
+    @abstractmethod
+    def all(self) -> dict[str, Callable[..., Json]]: ...
+
+    @abstractmethod
+    def _stable(self, answer: Json) -> object:
+        """An answer without what changes only because a day passed."""
+
+    def fingerprint(self, look_ups: Iterable[LookUp]) -> str:
+        """Changes when these tools give another answer."""
+        answers, tools = [], self.all()
+        for one in look_ups:
+            try:
+                answer = validate_call(tools[one.tool])(**one.arguments)
+            except (Refused, ValueError, TypeError, LookupError) as error:
+                answers.append(type(error).__name__)
+                continue
+            answers.append(json.dumps(self._stable(answer)))
+        return hashlib.sha256("\n".join(answers).encode()).hexdigest()
+
+
+class HomeTools(Tools):
     """The home, the search and the privacy are fixed, so no question can reach another home."""
+
+    SCOPE = "It is about one home only."
 
     def __init__(self, desk: HomeDesk, home_id: int, search_id: int, *, is_private_open: bool) -> None:
         """Without `is_private_open`, the model gets no budget, places, limits, wishes, notes or ratings."""
@@ -60,20 +89,11 @@ class HomeTools:
             "household": self.household,
         }
 
-    def fingerprint(self, look_ups: Iterable[LookUp]) -> str:
-        """Changes when these tools give another answer, but not only because a day passed."""
-        answers, tools = [], self.all()
-        for one in look_ups:
-            try:
-                answer = tools[one.tool](**one.arguments)
-            except (Refused, ValueError, TypeError, LookupError) as error:
-                answers.append(type(error).__name__)
-                continue
-            if one.tool == "home":
-                del answer["since_the_last_sale"]
-                answer["known"].pop(self._named("days_on_market"), None)
-            answers.append(json.dumps(answer))
-        return hashlib.sha256("\n".join(answers).encode()).hexdigest()
+    def _stable(self, answer: Json) -> object:
+        answer.pop("since_the_last_sale", None)
+        if isinstance(known := answer.get("known"), dict):
+            known.pop(self._named("days_on_market"), None)
+        return answer
 
     def _named(self, key: str) -> str:
         field = self._fields[key]
@@ -98,7 +118,7 @@ class HomeTools:
                 unknown[self._named(key)] = view.reasons.get(key, "nobody states it")
             else:
                 known[self._named(key)] = value
-        return _tidy(
+        return tidy(
             {
                 "address": f"{view.street}, {view.postcode} {view.city}",
                 "type": view.home_type,
@@ -178,7 +198,7 @@ class HomeTools:
                 "monthly": _difference(view.monthly_known, now.monthly_known),
                 "loan": _difference(view.loan, now.loan),
             }
-        return _tidy(answer)
+        return tidy(answer)
 
     def registers(self) -> Json:
         """What public registers say: buildings, land, local plans, water, soil, noise, protection, valuation.
@@ -199,7 +219,7 @@ class HomeTools:
                 parts[name] = "the register has nothing about this place"
             else:
                 parts[name] = part.found
-        return _tidy(parts)
+        return tidy(parts)
 
     def distances(self) -> Json:
         """The way to the nearest shop, school, daycare, station, park and forest, and the trips.
@@ -213,7 +233,7 @@ class HomeTools:
         answer: Json = {"nearest": places}
         if self._is_private_open:
             answer["trips"] = view.travel.trips if view.travel else "none, or not calculated"
-        return _tidy(answer)
+        return tidy(answer)
 
     def similar_homes(self) -> Json:
         """Homes for sale that the price is compared with, and how far the price is above or below them."""
@@ -227,33 +247,41 @@ class HomeTools:
                     one.model_dump(exclude={"id"}) for one in neighbours[:_MOST_NEIGHBOURS]
                 ],
             }
-        return _tidy(answer)
+        return tidy(answer)
 
     def household(self) -> Json:
         """What the household wants: budget, limits, wishes, the score of the home, ratings and notes."""
         if not self._is_private_open:
             raise Refused("The household keeps its budget, places, notes and ratings private.")
-        view, search = self._view, self._search
-        return _tidy(
+        view = self._view
+        return wanted(self._search, self._fields) | tidy(
             {
-                "budget": search.budget,
-                "limits": [
-                    {"about": self._fields[one.field].label}
-                    | one.model_dump(mode="json", exclude={"field", "if_unknown"})
-                    for one in search.must
-                ],
-                "wishes": [
-                    {"about": self._fields[one.field].label}
-                    | one.model_dump(mode="json", exclude={"field"}, exclude_none=True)
-                    for one in search.wishes
-                ],
                 "limits_that_the_home_breaks": view.failures,
                 "score_of_100": view.score,
                 "ratings_from_0_no_to_2_yes": view.ratings,
                 "notes": view.notes,
-                "places": [place.name for place in search.travel.places],
             }
         )
+
+
+def wanted(search: Search, fields: Mapping[str, Field]) -> Json:
+    """The private part of a search."""
+    return tidy(
+        {
+            "budget": search.budget,
+            "limits": [
+                {"about": fields[one.field].label}
+                | one.model_dump(mode="json", exclude={"field", "if_unknown"})
+                for one in search.must
+            ],
+            "wishes": [
+                {"about": fields[one.field].label}
+                | one.model_dump(mode="json", exclude={"field"}, exclude_none=True)
+                for one in search.wishes
+            ],
+            "places": [place.name for place in search.travel.places],
+        }
+    )
 
 
 def named_texts(home: Home) -> dict[str, str]:
@@ -288,7 +316,7 @@ def _in_percent(view: BaseModel) -> Json:
     }
 
 
-def _tidy(data: object) -> Json:
+def tidy(data: object) -> Json:
     """Plain JSON, with numbers rounded as on the page."""
     plain = json.loads(json.dumps(data, default=_plain))
     rounded = _rounded(plain)

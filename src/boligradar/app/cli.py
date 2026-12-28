@@ -26,12 +26,13 @@ from boligradar.app.demo import (
 )
 from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.demo_model import InventedModel
+from boligradar.app.exchange_store import About
 from boligradar.app.harness_list import harness_of
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
-from boligradar.app.home_tools import HomeTools
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
+from boligradar.app.question_topics import tools_about
 from boligradar.app.road_store import RoadStore
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
@@ -91,7 +92,7 @@ def _parser() -> argparse.ArgumentParser:
     network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
     # Only the program of the model starts this one, so it is not in the help.
     tools = commands.add_parser("tools")
-    tools.add_argument("--home", type=int, required=True)
+    tools.add_argument("--home", type=int)  # all homes of the search without it
     tools.add_argument("--search", type=int, required=True)
     tools.add_argument("--private", action="store_true")
     tools.add_argument("--demo", action="store_true")
@@ -184,7 +185,8 @@ def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) 
     database = Database(folder / DATABASE_FILE, read_only=True)
     roads = InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER)
     desk = HomeDesk.of(database, settings, roads)
-    serve_tools(HomeTools(desk, options.home, options.search, is_private_open=options.private))
+    about = About(options.search, options.home)
+    serve_tools(tools_about(desk, about, is_private_open=options.private))
     return 0
 
 

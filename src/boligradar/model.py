@@ -816,6 +816,11 @@ class Home(Frozen):
                 found[key] = Fact(value=correction.value, source=None, at=correction.at)
         return found
 
+    def is_read_for(self, key: str, *, is_own: bool = False) -> bool:
+        """Whether a model has looked for this fact in a text. The household can add a question later."""
+        readings = [listing.reading.found for listing in self.listings if listing.reading]
+        return any(not is_own or key in found.own_questions for found in readings)
+
     def why_no_fact(self, key: str, *, is_own: bool = False) -> str:
         """Why we do not know a fact, in words for the user.
 

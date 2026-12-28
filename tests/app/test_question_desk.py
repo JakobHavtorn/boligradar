@@ -9,18 +9,21 @@ from tests.app.fake_harness import FakeHarness
 from boligradar.app.cli import main
 from boligradar.app.database import Database
 from boligradar.app.demo import InventedRoads
-from boligradar.app.exchange_store import ExchangeStore, LookUp, State
+from boligradar.app.exchange_store import About, ExchangeStore, LookUp, State
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_store import HomeStore, now
+from boligradar.app.home_store import now
 from boligradar.app.home_tools import HomeTools
 from boligradar.app.model_desk import ModelDesk, ModelOff
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.question_desk import Busy, QuestionDesk
+from boligradar.app.question_topics import Topics
 from boligradar.app.settings import ModelSettings, Settings
-from boligradar.app.tool_server import TOOL_NAMES, command_for
-from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolServer, ToolUse
+from boligradar.app.tool_server import command_for
+from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
 
+TOOL_NAMES = ("home", "listing_texts", "costs", "registers", "distances", "similar_homes", "household")
+HOME = About(1, 1)
 EVERY_TOOL: list[tuple[str, dict[str, object]]] = [(name, {}) for name in TOOL_NAMES]
 BUDGET = {"cash": 600_000, "max_loan": 2_000_000}
 SEARCH = {
@@ -45,7 +48,9 @@ def home(client, save, database):
 
 def use(database, *calls, is_private_open=True):
     """Calls the tools of home 1 through the real command. Gives each text, and whether it is a refusal."""
-    command = command_for(database.folder, 1, 1, is_private_open=is_private_open, is_demo=True).command
+    command = command_for(
+        database.folder, HOME, TOOL_NAMES, is_private_open=is_private_open, is_demo=True
+    ).command
 
     async def run():
         async with Client(StdioServerParameters(command=command[0], args=list(command[1:]))) as one:
@@ -129,22 +134,16 @@ def asking(home, database):
     harness = FakeHarness()
     model = ModelDesk(database, harness, ModelSettings())
     model.switch_on(model.account())
-    desk = QuestionDesk(
-        ExchangeStore(database),
-        OwnQuestionStore(database),
-        model,
-        lambda *_: ToolServer("x", ("run",), TOOL_NAMES),
-        lambda *_: harness.name,
-    )
-    return desk, harness, HomeStore(database).get(1), model
+    topics = Topics(HomeDesk.of(database, Settings(), InventedRoads()), database.folder)
+    return QuestionDesk(ExchangeStore(database), model, topics.of, lambda *_: harness.name), harness, model
 
 
 def latest(desk):
-    return desk.conversation(1, 1)[-1]
+    return desk.conversation(HOME)[-1]
 
 
 def test_an_answer_shows_each_part_after_its_check(asking):
-    desk, harness, home, _ = asking
+    desk, harness, _ = asking
     seen = []
 
     def answer(_, report):
@@ -158,7 +157,7 @@ def test_an_answer_shows_each_part_after_its_check(asking):
         return ANSWER
 
     harness.answers = [answer]
-    desk.ask(home, 1, "What does it cost?", is_private_open=True)
+    desk.ask(HOME, "What does it cost?", is_private_open=True)
     desk.wait(5)
     assert [([use.tool for use in one.looked_up], len(one.parts)) for one in seen] == [
         (["costs"], 0),
@@ -169,11 +168,11 @@ def test_an_answer_shows_each_part_after_its_check(asking):
     assert (done.state, done.parts[0].doubts) == (State.DONE, ())
     assert done.question_for_agent == "Hvor gammelt er taget?"
     assert harness.models == ["claude-opus-5-5"]
-    assert desk.conversation(2, 1) == []
+    assert desk.conversation(About(2, 1)) == []
 
 
 def test_a_number_from_a_listing_text_needs_a_quote(asking):
-    desk, harness, home, _ = asking
+    desk, harness, _ = asking
 
     def answer(_, report):
         report(ToolAnswer("listing_texts", '{"fake": "Taget er fra 2015."}'))
@@ -182,13 +181,13 @@ def test_a_number_from_a_listing_text_needs_a_quote(asking):
         return {"parts": quoted, "question_for_agent": None}
 
     harness.answers = [answer]
-    desk.ask(home, 1, "How old is the roof?", is_private_open=True)
+    desk.ask(HOME, "How old is the roof?", is_private_open=True)
     desk.wait(5)
     assert [part.numbers for part in latest(desk).parts] == [("2015",), ()]
 
 
 def test_the_user_can_stop_an_answer_and_ask_one_question_at_a_time(asking):
-    desk, harness, home, model = asking
+    desk, harness, model = asking
     started, stopped = threading.Event(), threading.Event()
 
     def slowly(_, report):
@@ -198,21 +197,21 @@ def test_the_user_can_stop_an_answer_and_ask_one_question_at_a_time(asking):
         raise AssertionError("it went on")
 
     harness.answers = [slowly, HarnessError(Fault.LIMIT_REACHED, "The limit is reached."), ANSWER]
-    desk.ask(home, 1, "Why?", is_private_open=True)
+    desk.ask(HOME, "Why?", is_private_open=True)
     started.wait(5)
     with pytest.raises(Busy):
-        desk.ask(home, 1, "Why not?", is_private_open=True)
-    desk.stop(1, 1)
+        desk.ask(HOME, "Why not?", is_private_open=True)
+    desk.stop(HOME)
     stopped.set()
     desk.wait(5)
     assert latest(desk).state is State.STOPPED
 
-    desk.ask(home, 1, "Why?", is_private_open=True)
+    desk.ask(HOME, "Why?", is_private_open=True)
     desk.wait(5)
     assert (latest(desk).state, latest(desk).problem) == (State.FAILED, "The limit is reached.")
     model.switch_off()
     with pytest.raises(ModelOff):
-        desk.ask(home, 1, "Why?", is_private_open=True)
+        desk.ask(HOME, "Why?", is_private_open=True)
 
 
 def test_the_page_asks_a_question(home):
@@ -227,41 +226,41 @@ def test_the_page_asks_a_question(home):
 
 
 def test_a_question_goes_with_the_earlier_ones_that_the_switch_allows(asking):
-    desk, harness, home, _ = asking
+    desk, harness, _ = asking
     harness.answers = [ANSWER] * 3
     for text, is_open in (("The first?", True), ("The second?", False), ("The third?", True)):
-        desk.ask(home, 1, text, is_private_open=is_open)
+        desk.ask(HOME, text, is_private_open=is_open)
         desk.wait(5)
     prompts = [question.prompt for question in harness.questions]
     assert ["The first?" in prompt for prompt in prompts] == [True, False, True]
     assert "It costs 16.450 kr." in prompts[2]
-    assert [one.question for one in desk.conversation(1, 1)] == ["The first?", "The second?", "The third?"]
-    desk.delete(1, 1)
-    assert desk.conversation(1, 1) == []
+    assert [one.question for one in desk.conversation(HOME)] == ["The first?", "The second?", "The third?"]
+    desk.delete(HOME)
+    assert desk.conversation(HOME) == []
 
 
 def test_an_answer_says_when_its_data_has_changed(asking):
-    desk, harness, home, _ = asking
+    desk, harness, _ = asking
     harness.answers = [ANSWER]
-    desk.ask(home, 1, "Why?", is_private_open=True)
+    desk.ask(HOME, "Why?", is_private_open=True)
     desk.wait(5)
-    assert not desk.is_old(1, 1, latest(desk))
+    assert not desk.is_old(HOME, latest(desk))
     harness.name = "changed"  # It stands for the data of the home here.
-    assert desk.is_old(1, 1, latest(desk))
+    assert desk.is_old(HOME, latest(desk))
 
 
 def test_nobody_stores_an_answer_of_a_deleted_conversation(asking):
-    desk, harness, home, _ = asking
+    desk, harness, _ = asking
 
     def answer(*_):
-        desk.delete(1, 1)
+        desk.delete(HOME)
         return ANSWER
 
     harness.answers = [answer, ANSWER]
-    desk.ask(home, 1, "Why?", is_private_open=True)
+    desk.ask(HOME, "Why?", is_private_open=True)
     desk.wait(5)
-    assert desk.conversation(1, 1) == []
-    desk.ask(home, 1, "Why not?", is_private_open=True)
+    assert desk.conversation(HOME) == []
+    desk.ask(HOME, "Why not?", is_private_open=True)
     desk.wait(5)
     assert latest(desk).state is State.DONE
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useEvaluation, type Catalogue, type Field, type Region, type Search, type Show } from "./api";
+import { AskHomesSection } from "./AskHomesSection";
 import { CollectionBar } from "./CollectionBar";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
@@ -198,6 +199,7 @@ export function SearchPage(props: Props) {
         onOpen={onOpen}
       />
       <ReadingBar id={props.id} search={search} onChange={onChange} />
+      <AskHomesSection key={props.id} search={props.id} picks={picks} onOpen={onOpen} />
       {nothing}
     </>
   );

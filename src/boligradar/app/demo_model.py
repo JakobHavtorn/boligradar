@@ -141,6 +141,25 @@ async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], events: 
     return answers
 
 
+def answer_about_invented_homes(question: Question, report: Report) -> Json:
+    """Finds the three largest homes with the real tools."""
+    assert question.tools
+    wanted = {"fields": ["living_area", "roof_year"], "sort_by": "living_area", "descending": True, "most": 3}
+    events: list[Event] = []
+    [found] = anyio.run(_use_tools, question.tools, [("find_homes", wanted)], events)
+    for event in events:
+        report(event)
+    parts: list[Json] = [
+        {
+            "text": f"{home['address'].partition(',')[0]} has {home['values']['living_area']:,} m².",
+            "homes": [home["id"]],
+        }
+        for home in found["homes"]
+    ]
+    parts.append({"text": "Another one is larger.", "homes": [999_999]})
+    return {"parts": [{"quote": None, "tool": "find_homes"} | part for part in parts]}
+
+
 def suggest_for_invented_text(question: Question, _: Report) -> Json:
     """Knows a few English words of a description."""
     text = question.prompt.rpartition("The description:")[2]
@@ -192,6 +211,7 @@ class InventedModel:
         self._answerers = {
             "HomeFacts": read_invented_text,
             "HomeAnswer": answer_invented_question,
+            "HomesAnswer": answer_about_invented_homes,
             "ViewingNotes": prepare_invented_viewing,
             "SearchSuggestions": suggest_for_invented_text,
         } | dict(answerers or {})
