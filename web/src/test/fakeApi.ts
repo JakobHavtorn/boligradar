@@ -40,7 +40,6 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   is_whole: false,
   compared_with: null,
   note: "",
-  register_part: null,
   only_in_text: false,
   ...changes,
 });
@@ -62,7 +61,6 @@ export const CATALOGUE: Catalogue = {
       is_whole: true,
       compared_with: "similar",
       note: "The same type.",
-      register_part: null,
       only_in_text: false,
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
@@ -134,7 +132,6 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   home_type: "house",
   status: "for_sale",
   is_read: true,
-  unreadable: [],
   values: {
     price: 3_250_000,
     living_area: 142,
@@ -146,10 +143,9 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   estimated: [],
   from_model: [],
   not_applicable: [],
-  comparisons: { price_vs_similar: { others: 14, gap: null } },
+  comparisons: { price_vs_similar: { others: 14 } },
   reasons: {},
   red_flags: [],
-  checked: [],
   news: [],
   score: null,
   may_be_twice: false,
@@ -267,6 +263,7 @@ export function fakeApi(
   const chosen: [place: string, body: unknown][] = [];
   const autoReading: AutoReading = {
     waiting: 0,
+    skipped: 0,
     is_reading: false,
     read_today: 0,
     limit: 50,
@@ -451,6 +448,7 @@ export function fakeApi(
     autoReading,
     routes,
     mapFile,
+    roads,
     drawings,
     places,
     model,

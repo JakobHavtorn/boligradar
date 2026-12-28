@@ -28,8 +28,6 @@ export interface Field {
   compared_with: "similar" | "postcode" | null;
   /** What the user must know to read the value. */
   note: string;
-  /** For a value that only a public register gives: which one, as in `checked` of a home. */
-  register_part: string | null;
   /** Whether only a model that reads a text can give the value. */
   only_in_text: boolean;
 }
@@ -169,8 +167,6 @@ export interface Home {
   status: string;
   /** Whether we have read the listing's own page. Until then, an unknown value can still be on it. */
   is_read: boolean;
-  /** The unknown fields that stand in a part of that page that looks changed. */
-  unreadable: string[];
   values: Record<string, Value | null>;
   /** The fields that a listing normally states, and that we estimated for this home. */
   estimated: string[];
@@ -180,12 +176,10 @@ export interface Home {
   not_applicable: string[];
   /** For each field that compares the home with others. */
   comparisons: Record<string, Comparison>;
-  /** Warnings that a good score must not hide. */
-  /** Why a calculated value is unknown, by field, when the field cannot tell. */
+  /** Why each unknown value is unknown, by field. */
   reasons: Record<string, string>;
+  /** Warnings that a good score must not hide. */
   red_flags: RedFlag[];
-  /** The registers that have answered about this home. */
-  checked: string[];
 }
 
 export interface RedFlag {
@@ -197,8 +191,6 @@ export interface RedFlag {
 /** What a percentage above or below other homes is based on. */
 export interface Comparison {
   others: number;
-  /** Why there is no value. */
-  gap: "no_price" | "no_place" | "too_few" | null;
 }
 
 /** A home that a price is compared with. */
@@ -678,6 +670,8 @@ export interface NearPlace {
   /** In minutes. `null` when the distance is a straight line. */
   walk: number | null;
   bike: number | null;
+  /** Whether the way has a ferry. The minutes leave out the wait. */
+  ferry: boolean;
 }
 
 /** The homes for which distances are calculated now. While it is there, the page asks again. */

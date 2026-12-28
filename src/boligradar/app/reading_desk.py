@@ -41,7 +41,7 @@ class Supply(Protocol):
     def done(self, home_id: int, error: Exception | None) -> None: ...
 
 
-class _Stopped(Exception):
+class Stopped(Exception):
     """The user stopped the reading."""
 
 
@@ -129,7 +129,7 @@ class ReadingDesk:
             error = self._read(home_id)
             with self._lock:
                 self._current = None
-                if error:
+                if error and not isinstance(error, Stopped):
                     self._problems[home_id] = _in_words(error)
             if supplied is not None and self.supply:
                 self.supply.done(home_id, error)
@@ -143,7 +143,7 @@ class ReadingDesk:
             return None
 
     def _read(self, home_id: int) -> Exception | None:
-        """Read the texts of one home that need it. Gives the fault, if there is one."""
+        """Read the texts of one home that need it. Gives why it ended early, if it did."""
         home = self._homes.get(home_id)
         if home is None:
             return None
@@ -160,9 +160,7 @@ class ReadingDesk:
 
                 found = read_text(text, _known(home), facts, ask)
                 self._readings.add(listing.id, text, models[-1], found, self._clock())
-        except _Stopped:
-            return None
-        except (ModelOff, HarnessError) as error:
+        except (Stopped, ModelOff, HarnessError) as error:
             return error
         except Exception as error:
             # The thread must go on, or the page would show a reading that never ends.
@@ -172,7 +170,7 @@ class ReadingDesk:
 
     def _look(self, _: Event) -> None:
         if self._stop.is_set():
-            raise _Stopped
+            raise Stopped
 
 
 def _in_words(error: Exception) -> str:
