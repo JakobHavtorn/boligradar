@@ -45,6 +45,12 @@ A key lasts 2 years. You can renew it before it ends. When it no longer works, t
 
 The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. Datafordeler gets the postcodes and municipalities of your searches, the roads where the homes are, and the shapes that you draw. It gets no budget, limit or score.
 
+## Heating cost
+
+The monthly cost has heating and hot water in it. Boligradar takes the kind of heating from the building register, the living area, and what homes with the same energy label really use. Without a label it uses the build year, and the page says so. The prices are averages of the country, and `settings.toml` has them with their sources. Enter the price of your own district heating company there for a better estimate.
+
+A search can leave out heating: untick "Count heating" in its budget. A search from before heating existed starts without it, so that its budget still means the same.
+
 ## Buildings and land
 
 The same key gives the property number and the land of each home from the cadastre, and its buildings from the building register (BBR). Boligradar uses a fact from there when the listing does not state it, and the page says so. When the two differ, the listing counts, and the page shows both. Owners report the facts in BBR, so they can be old or wrong.

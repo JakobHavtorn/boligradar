@@ -55,7 +55,8 @@ class Maintenance(NamedTuple):
         return None if self.yearly is None else self.yearly / 12
 
 
-def _danish(number: Decimal) -> str:
+def danish(number: Decimal) -> str:
+    """A number with a decimal comma, for the reason of a line."""
     return str(number).replace(".", ",")
 
 
@@ -68,7 +69,7 @@ def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:
         HomeType.TERRACED_HOUSE: (rates.terraced_house_per_m2, "a terraced house"),
         HomeType.APARTMENT: (rates.apartment_per_m2, "the inside of an apartment"),
     }[home.home_type]
-    return Line("Upkeep", rate * area, f"{_danish(rate)} kr. per m² for {kind} of {_danish(area)} m²")
+    return Line("Upkeep", rate * area, f"{danish(rate)} kr. per m² for {kind} of {danish(area)} m²")
 
 
 def age(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing | None:

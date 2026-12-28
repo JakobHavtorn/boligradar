@@ -229,11 +229,11 @@ Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The
 | Loan payment after tax | `dk-mortgage-calculator` | Never missing when the price is known |
 | Property value tax, land tax, insurance, association fees | The listing's owner cost (ejerudgift) | Estimate the parts, see below |
 | Maintenance | Our model | Estimate |
-| Heating | Energy label, area and heating type | Unknown until milestone 3 |
+| Heating and hot water | Kind of heating from BBR, living area, and the use of homes with the same energy label | Without a label: the build year. Without the kind of heating: unknown |
 
 Limits, wishes and sorting use one **comparable total**:
 
-- A part that the tool cannot find for any home yet is left out, and the total names it: "without heating".
+- A search can leave heating out of the total, and the name of the total then says so: "without heating".
 - If any other part is unknown for a home, its total is unknown. The page shows the sum of the known parts and lists what is missing.
 - If the known parts alone are over the limit, the home is over the limit, whatever the unknown part is.
 

@@ -41,7 +41,7 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
 export const CATALOGUE: Catalogue = {
   fields: [
     number("price", "Price", { group: "costs", unit: "kr.", step: 50_000, high: 8_000_000 }),
-    number("monthly_cost", "Monthly cost without heating", {
+    number("monthly_cost", "Monthly cost", {
       group: "costs",
       unit: "kr./month",
       is_estimate: true,
@@ -105,6 +105,7 @@ export const search = (changes: Partial<Search> = {}): Search => ({
     cash: null,
     max_loan: null,
     max_monthly_cost: null,
+    counts_heating: true,
     if_unknown: "flag",
     loan: { type: null, term_years: null, interest_rate: null, interest_rate_entered: null, tax_rate: null },
   },
@@ -195,10 +196,11 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     monthly_total: null,
     monthly_known: 0,
     monthly_missing: [],
-    not_counted: [],
     remarks: [],
     maintenance: [],
     maintenance_missing: [],
+    heating: [],
+    heating_missing: [],
     loan: null,
     purchase: [],
     mortgage: null,

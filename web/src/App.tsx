@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
+import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
 import { HomesPage } from "./HomesPage";
@@ -20,10 +21,9 @@ export function App() {
   const changes = useSearchChanges();
   const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const fields = useMemo(() => new Map(catalogue?.fields.map((field) => [field.key, field])), [catalogue]);
-
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const chosenId = chosen?.id ?? 0;
+  const fields = useMemo(() => fieldsFor(catalogue?.fields ?? [], chosen?.search), [catalogue, chosen]);
   const picks = usePicks(chosenId);
   // The address holds the homes beside each other. So a bookmark also decides what is picked.
   useEffect(() => {

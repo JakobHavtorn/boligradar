@@ -15,8 +15,8 @@ def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     purchase = sum(cost["amount"] for cost in home["costs"]["purchase"])
     assert home["values"]["loan"] == pytest.approx(3_000_000 + purchase - 600_000)
-    assert home["costs"]["monthly_missing"] == ["Owner cost (ejerudgift)"]
-    assert home["costs"]["not_counted"] == ["heating"]
+    assert home["costs"]["monthly_missing"] == ["Owner cost (ejerudgift)", "Heating"]
+    assert home["costs"]["heating_missing"] == ["heating"]
     [failure] = home["failures"]
     assert failure["value"] == home["values"]["loan"]
     assert client.get(f"/api/searches/{search_id}/homes/99").status_code == 404

@@ -81,3 +81,21 @@ def test_a_stored_history_knows_whether_the_page_was_read(tmp_path):
     db.close()
     snapshots = HomeStore(Database(file)).snapshots(1)
     assert {key: one.is_read for key, [one] in snapshots.items()} == {0: False, 1: True}
+
+
+def test_a_search_from_before_heating_keeps_the_meaning_of_its_budget(tmp_path):
+    file = tmp_path / "homes.sqlite3"
+    bodies = {
+        1: '{"name": "A", "budget": {"max_monthly_cost": "20000"}}',
+        2: '{"name": "B", "wishes": [{"field": "monthly_cost"}], "budget": {"max_monthly_cost": null}}',
+        3: '{"name": "C", "budget": {"max_monthly_cost": null}}',
+    }
+    with sqlite3.connect(file) as db:
+        for version, sql in migrations()[:15]:
+            db.executescript(f"{sql}; PRAGMA user_version = {version};")
+        db.executemany("INSERT INTO searches VALUES (?, ?)", bodies.items())
+    db.close()
+    with Database(file).connect() as db:
+        rows = db.execute("SELECT id, body FROM searches").fetchall()
+    stored = {number: json.loads(body)["budget"].get("counts_heating", True) for number, body in rows}
+    assert stored == {1: False, 2: False, 3: True}

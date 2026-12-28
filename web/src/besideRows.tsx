@@ -5,7 +5,7 @@ import { FieldValue } from "./FieldValue";
 import { formatNumber, formatValue } from "./format";
 import { RATING_NAMES } from "./Ratings";
 import { PointsBar, ScoreBar } from "./ScoreBar";
-import { readState } from "./unknown";
+import { whyNoAmount } from "./unknown";
 import { GROUP_NAMES } from "./wishes";
 
 /** What one home has in a row. `value` is what the user sees, to tell whether homes differ. */
@@ -54,7 +54,7 @@ export function likeness({ cells }: BesideRow): "equal" | "different" | "unknown
 export const sectionsOf = (houses: House[], fields: Map<string, Field>): RowSection[] =>
   [
     scoreSection(houses),
-    costSection(houses),
+    costSection(houses, fields),
     fieldSection(houses, fields),
     ratingSection(houses),
     noteSection(houses),
@@ -98,7 +98,7 @@ function scoreSection(houses: House[]): RowSection {
 /** The labels of all homes together, in the order in which they come. */
 const labelsOf = (lists: { label: string }[][]) => [...new Set(lists.flat().map(({ label }) => label))];
 
-function costSection(houses: House[]): RowSection {
+function costSection(houses: House[], fields: Map<string, Field>): RowSection {
   const total = houses.map(({ costs }): Cell =>
     costs.monthly_total === null
       ? unknown(`at least ${kr(costs.monthly_known)}`)
@@ -109,7 +109,7 @@ function costSection(houses: House[]): RowSection {
     cells: houses.map((house) => {
       const part = house.costs.monthly.find((one) => one.label === label);
       if (!part) return NOT_APPLICABLE;
-      if (part.amount === null) return unknown(readState(house, part.needs ?? ""));
+      if (part.amount === null) return unknown(whyNoAmount(part.needs, house, fields));
       return part.is_estimate ? estimate(kr(part.amount)) : known(kr(part.amount));
     }),
   }));
@@ -131,8 +131,7 @@ function costSection(houses: House[]): RowSection {
       return remark.is_known ? known(remark.text, content) : { state: "unknown", content };
     }),
   }));
-  const left = houses[0]?.costs.not_counted ?? [];
-  const title = `Costs per month${left.length > 0 ? `, without ${left.join(" and ")}` : ""}`;
+  const title = fields.get("monthly_cost")?.label ?? "Monthly cost";
   return { title, rows: [{ label: "Total", cells: total }, ...parts, ...remarks] };
 }
 

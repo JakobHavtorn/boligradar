@@ -1,17 +1,18 @@
-import type { Field, House } from "./api";
+import type { EstimateLine, Field, House } from "./api";
 import { formatNumber } from "./format";
-import { missingFields, readState, upperFirst } from "./unknown";
+import { missingFields, upperFirst, whyNoAmount } from "./unknown";
 
 /** The monthly cost by part, and what is behind the loan and the maintenance. */
 export function CostSection({ home, fields }: { home: House; fields: Map<string, Field> }) {
   const { costs } = home;
   const missing = costs.monthly_missing.length > 0;
+  const isWithoutHeating = !costs.monthly.some(({ needs }) => needs === "heating_cost");
   const known = `${kr(costs.monthly_known)} a month`;
   return (
     <section>
       <h2>
         {missing ? `At least ${known}` : known}
-        {costs.not_counted.length > 0 && `, without ${costs.not_counted.join(" and ")}`}
+        {isWithoutHeating && ", without heating"}
       </h2>
       <div className="stack" aria-hidden="true">
         {costs.monthly.map(({ label, amount }) => (
@@ -29,7 +30,7 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
               <th scope="row">{label}</th>
               <td>
                 {amount === null ? (
-                  <span className="unknown">{readState(home, needs ?? "")}</span>
+                  <span className="unknown">{whyNoAmount(needs, home, fields)}</span>
                 ) : (
                   <span className={is_estimate ? "estimate" : undefined}>{kr(amount)}</span>
                 )}
@@ -70,31 +71,43 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
           <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
         </details>
       )}
-      <details open>
-        <summary>Maintenance, an estimate per year</summary>
-        {costs.maintenance.length === 0 && <p>We cannot estimate it.</p>}
-        <table className="lines">
-          <tbody>
-            {costs.maintenance.map(({ label, yearly, reason }) => (
-              <tr key={label}>
-                <th scope="row">
-                  {label}
-                  <small>{reason}</small>
-                </th>
-                <td>
-                  <span className="estimate">{kr(yearly)}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {costs.maintenance_missing.length > 0 && (
-          <p>{upperFirst(missingFields(costs.maintenance_missing, home, fields))}.</p>
-        )}
-      </details>
+      <Estimate
+        name="Maintenance"
+        lines={costs.maintenance}
+        missing={missingFields(costs.maintenance_missing, home, fields)}
+      />
+      <Estimate
+        name="Heating and hot water"
+        lines={costs.heating}
+        missing={missingFields(costs.heating_missing, home, fields)}
+      />
     </section>
   );
 }
+
+/** How we got to an estimate. `missing` names what we did not know, and it can be empty. */
+const Estimate = ({ name, lines, missing }: { name: string; lines: EstimateLine[]; missing: string }) => (
+  <details open>
+    <summary>{name}, an estimate per year</summary>
+    {lines.length === 0 && <p>We cannot estimate it.</p>}
+    <table className="lines">
+      <tbody>
+        {lines.map(({ label, yearly, reason }) => (
+          <tr key={label}>
+            <th scope="row">
+              {label}
+              <small>{reason}</small>
+            </th>
+            <td>
+              <span className="estimate">{kr(yearly)}</span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {missing && <p>{upperFirst(missing)}.</p>}
+  </details>
+);
 
 const Lines = ({ lines }: { lines: [label: string, amount: number | null][] }) => (
   <table className="lines">

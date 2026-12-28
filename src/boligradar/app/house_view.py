@@ -13,7 +13,7 @@ from boligradar.app.history import Change, PricePoint, Snapshot, price_history, 
 from boligradar.app.note_store import Notes
 from boligradar.app.surroundings_view import SurroundingsView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
-from boligradar.costs.monthly import NOT_COUNTED
+from boligradar.costs.maintenance import Line
 from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
@@ -71,10 +71,16 @@ class AmountView(BaseModel):
     is_estimate: bool = False
 
 
-class MaintenanceLineView(BaseModel):
+class EstimateLineView(BaseModel):
+    """One part of an estimate, in kr. per year, with the way that we calculated it."""
+
     label: str
     yearly: float
     reason: str
+
+    @classmethod
+    def all_of(cls, lines: list[Line]) -> list[EstimateLineView]:
+        return [cls(label=line.label, yearly=float(line.yearly), reason=line.reason) for line in lines]
 
 
 class RemarkView(BaseModel):
@@ -93,10 +99,11 @@ class CostsView(BaseModel):
     monthly_total: float | None
     monthly_known: float
     monthly_missing: list[str]
-    not_counted: list[str]
     remarks: list[RemarkView]
-    maintenance: list[MaintenanceLineView]
+    maintenance: list[EstimateLineView]
     maintenance_missing: list[str]  # the fields that we did not know
+    heating: list[EstimateLineView]
+    heating_missing: list[str]
     loan: float | None
     purchase: list[AmountView]
     mortgage: float | None
@@ -118,16 +125,14 @@ class CostsView(BaseModel):
             monthly_total=None if monthly.total is None else float(monthly.total),
             monthly_known=float(monthly.known),
             monthly_missing=monthly.missing,
-            not_counted=list(NOT_COUNTED),
             remarks=[
                 RemarkView(label=one.label, text=one.text, quotes=list(one.quotes), is_known=one.is_known)
                 for one in costs.remarks
             ],
-            maintenance=[
-                MaintenanceLineView(label=line.label, yearly=float(line.yearly), reason=line.reason)
-                for line in costs.maintenance.lines
-            ],
+            maintenance=EstimateLineView.all_of(costs.maintenance.lines),
             maintenance_missing=costs.maintenance.missing,
+            heating=EstimateLineView.all_of(costs.heating.lines),
+            heating_missing=costs.heating.missing,
             loan=float(financing.loan) if financing else None,
             purchase=[
                 AmountView(label=cost.label, amount=float(cost.amount), is_estimate=True)

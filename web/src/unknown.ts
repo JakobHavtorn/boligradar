@@ -29,9 +29,16 @@ export function whyUnknown(field: Field, home: Home, fields: Map<string, Field>)
   const notCompared = whyNotCompared(field, home);
   if (notCompared) return notCompared;
   const missing = field.needs.filter((key) => (home.values[key] ?? null) === null);
+  if (missing.length === 0 && field.is_estimate) return "we cannot estimate it";
   return missing.length === 0
     ? readState(home, field.key, field)
     : `needs ${missingFields(missing, home, fields)}`;
+}
+
+/** Why a part of the monthly cost has no amount. `needs` is the field that the amount comes from. */
+export function whyNoAmount(needs: string | null, home: Home, fields: Map<string, Field>): string {
+  const field = fields.get(needs ?? "");
+  return field ? whyUnknown(field, home, fields) : readState(home, needs ?? "");
 }
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
