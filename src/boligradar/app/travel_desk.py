@@ -6,6 +6,7 @@ import contextlib
 import logging
 import threading
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from boligradar.app.road_store import OpenNetwork, Roads
@@ -51,6 +52,18 @@ class _Task(NamedTuple):
     travel: Travel | None  # None when only the nearest places are missing
 
 
+@dataclass
+class _InUse:
+    """One network, with what we know beside its file.
+
+    A calculation keeps the one that it began with. So a late result of an old network goes away with it.
+    """
+
+    network: OpenNetwork
+    failed: set[_Task] = field(default_factory=set)
+    weeks: dict[_Task, Week | str] = field(default_factory=dict)
+
+
 class TravelDesk:
     def __init__(self, roads: Roads) -> None:
         self._roads = roads
@@ -60,10 +73,7 @@ class TravelDesk:
         self._done = 0  # since the last time that nothing waited
         self._answered = 0  # since the program started
         self._thread: threading.Thread | None = None
-        # What we know with one network, beside what is in its file.
-        self._network: OpenNetwork | None = None
-        self._failed: set[_Task] = set()
-        self._weeks: dict[_Task, Week | str] = {}
+        self._used: _InUse | None = None
 
     @property
     def progress(self) -> Progress | None:
@@ -91,16 +101,16 @@ class TravelDesk:
         self, homes: Iterable[Home], travel: Travel, search_id: int | None = None
     ) -> dict[int, Journeys]:
         """What we know for each home. What is missing is then calculated."""
-        network, has_trips = self._open(), bool(travel.trips)
+        used, has_trips = self._open(), bool(travel.trips)
         found: dict[int, Journeys] = {}
         missing: list[_Task] = []
         for home in homes:
             start = start_of(home)
-            if network is None or start is None:
-                why = NO_NETWORK if network is None else NO_POSITION
+            if used is None or start is None:
+                why = NO_NETWORK if used is None else NO_POSITION
                 found[home.id] = Journeys(why, why if has_trips else None)
                 continue
-            found[home.id], task = self._know(network, start, travel if has_trips else None)
+            found[home.id], task = self._know(used, start, travel if has_trips else None)
             if task:
                 missing.append(task)
         self._calculate(missing, search_id)
@@ -108,12 +118,12 @@ class TravelDesk:
 
     def by_bike(self, home: Home, places: Nearest, travel: Travel) -> dict[PlaceKind, float]:
         """The minutes by bike to these places. Only for one home, because it calculates them now."""
-        network, start = self._open(), start_of(home)
+        used, start = self._open(), start_of(home)
         walked = [(kind, place.point) for kind, place in places.items() if place and place.point]
-        if network is None or start is None:
+        if used is None or start is None:
             return {}
         speed = float(travel.bike_speed)
-        legs = network.router.legs([(start, point) for _, point in walked], Mode.BIKE, speed)
+        legs = used.network.router.legs([(start, point) for _, point in walked], Mode.BIKE, speed)
         return {kind: leg.minutes for (kind, _), leg in zip(walked, legs, strict=True) if leg}
 
     def wait(self, timeout: float) -> None:
@@ -121,32 +131,30 @@ class TravelDesk:
         if thread := self._thread:
             thread.join(timeout)
 
-    def _open(self) -> OpenNetwork | None:
+    def _open(self) -> _InUse | None:
         network = self._roads.network()
         with self._lock:
-            if network is not self._network:
-                self._network, self._failed, self._weeks = network, set(), {}
-        return network
+            if network is not (self._used and self._used.network):
+                self._used = network and _InUse(network)
+            return self._used
 
-    def _know(
-        self, network: OpenNetwork, start: Point, travel: Travel | None
-    ) -> tuple[Journeys, _Task | None]:
+    def _know(self, used: _InUse, start: Point, travel: Travel | None) -> tuple[Journeys, _Task | None]:
         """What we have for this home, and what is missing."""
-        task, near = _Task(start, travel), network.answers.nearest(start)
+        task, near = _Task(start, travel), used.network.answers.nearest(start)
         if near is None:
-            state = FAILED if _Task(start, None) in self._failed else WAITS
+            state = FAILED if _Task(start, None) in used.failed else WAITS
             return Journeys(state, state if travel else None), task if state is WAITS else None
         if travel is None:
             return Journeys(near, None), None
-        if task in self._failed:
+        if task in used.failed:
             return Journeys(near, FAILED), None
-        if week := self._week(network, task, near):
+        if week := self._week(used, task, near):
             return Journeys(near, week), None
         return Journeys(near, WAITS), task
 
-    def _week(self, network: OpenNetwork, task: _Task, near: Nearest) -> Week | str | None:
+    def _week(self, used: _InUse, task: _Task, near: Nearest) -> Week | str | None:
         """None when a leg is missing."""
-        week = self._weeks.get(task)
+        week, network = used.weeks.get(task), used.network
         if week is None and task.travel:
             try:
                 planner = Planner(task.travel, task.start, near, network.places)
@@ -155,9 +163,9 @@ class TravelDesk:
                 week = planner.week(network.answers.legs)
             except NoPlace as problem:
                 week = str(problem)
-            if len(self._weeks) >= _MOST_WEEKS:
-                self._weeks = {}
-            self._weeks[task] = week
+            if len(used.weeks) >= _MOST_WEEKS:
+                used.weeks = {}
+            used.weeks[task] = week
         return week
 
     def _calculate(self, tasks: list[_Task], search_id: int | None) -> None:
@@ -169,14 +177,14 @@ class TravelDesk:
 
     def _work(self) -> None:
         while True:
-            network = self._open()
+            used = self._open()
             with self._lock:
                 batch = dict(list(self._waiting.items())[:_AT_ONCE])
-                if network is None or not batch:
+                if used is None or not batch:
                     self._waiting.clear()
                     self._done, self._thread = 0, None
                     return
-            self._answer(network, list(batch.values()))
+            self._answer(used, list(batch.values()))
             with self._lock:
                 for key, task in batch.items():
                     if self._waiting.get(key) == task:  # The search can have changed meanwhile.
@@ -184,27 +192,27 @@ class TravelDesk:
                         self._done += 1
                 self._answered += len(batch)
 
-    def _answer(self, network: OpenNetwork, tasks: list[_Task]) -> None:
+    def _answer(self, used: _InUse, tasks: list[_Task]) -> None:
         """Calculate for these homes. One that causes a fault does not take the others with it."""
         try:
-            _find_nearest(network, tasks)
+            _find_nearest(used.network, tasks)
         except Exception:
-            self._split(network, tasks, _Task(tasks[0].start, None))
+            self._split(used, tasks, _Task(tasks[0].start, None))
             return
         try:
-            _find_legs(network, tasks)
+            _find_legs(used.network, tasks)
         except Exception:
-            self._split(network, tasks, tasks[0])
+            self._split(used, tasks, tasks[0])
 
-    def _split(self, network: OpenNetwork, tasks: list[_Task], faulty: _Task) -> None:
+    def _split(self, used: _InUse, tasks: list[_Task], faulty: _Task) -> None:
         if len(tasks) > 1:
             middle = len(tasks) // 2
-            self._answer(network, tasks[:middle])
-            self._answer(network, tasks[middle:])
+            self._answer(used, tasks[:middle])
+            self._answer(used, tasks[middle:])
             return
         # The files of a network go away when a newer one comes. The page then asks again.
         logging.getLogger(__name__).exception("cannot calculate distances")
-        self._failed.add(faulty)
+        used.failed.add(faulty)
 
 
 def _find_nearest(network: OpenNetwork, tasks: Iterable[_Task]) -> None:

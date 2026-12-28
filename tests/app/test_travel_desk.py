@@ -1,3 +1,4 @@
+import threading
 import time
 from decimal import Decimal
 
@@ -77,11 +78,33 @@ def test_a_new_network_calculates_again():
     assert near(desk, [place]) != {1: WAITS}
 
 
+def test_a_late_fault_of_an_old_network_does_not_count_for_the_new_one():
+    asked, replaced = threading.Event(), threading.Event()
+
+    class Replaced(InventedRouter):
+        def legs(self, pairs, *how):
+            asked.set()
+            replaced.wait(10)
+            raise RuntimeError("the files are gone")
+
+    roads = Roads(Replaced())
+    desk, place = TravelDesk(roads), home(1, **AARHUS)
+    near(desk, [place])
+    asked.wait(10)
+    roads.opened = InventedRoads().network()
+    assert near(desk, [place]) == {1: WAITS}
+    replaced.set()
+    desk.wait(10)
+    assert near(desk, [place]) != {1: FAILED}
+    desk.wait(10)
+    assert not isinstance(near(desk, [place])[1], str)
+
+
 def test_an_answer_that_comes_after_the_look_asks_for_another_look():
     """The rows then say "being calculated", although nothing waits any more."""
     desk = TravelDesk(InventedRoads())
     before = desk.answered
-    assert desk.nearest([home(1, **AARHUS)]) == {1: WAITS}
+    assert desk.look([home(1, **AARHUS)], Travel())[1].near == WAITS
     desk.wait(10)
     assert desk.progress is None
     assert desk.progress_since(before) == (1, 1)
