@@ -381,6 +381,7 @@ export function fakeApi(
     chosen,
     routes,
     mapFile,
+    roads,
     drawings,
     places,
     key,

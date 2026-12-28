@@ -15,8 +15,8 @@ def shop(name, point):
 class Roads:
     """Each way is as long as the test says, and otherwise a straight kilometre for each 0.01 degrees."""
 
-    def __init__(self, ways):
-        self.ways = ways
+    def __init__(self, ways, ferries=()):
+        self.ways, self.ferries = ways, ferries
         self.asked = []
 
     def line(self, start, end, mode, bike_speed):
@@ -25,16 +25,16 @@ class Roads:
     def legs(self, pairs, mode, bike_speed):
         ends = [end for _, end in pairs]
         self.asked += ends
-        return [km and Leg(km * 12, km) for km in (self.ways[end] for end in ends)]
+        return [(km := self.ways[end]) and Leg(km * 12, km, end in self.ferries) for end in ends]
 
 
 HOME = (10.0, 56.0)  # Here, 0.01 degrees of longitude are 624 m.
 NEAR, MIDDLE, FAR, FARTHEST = ((10.0 + step / 100, 56.0) for step in (1, 2, 4, 8))
 
 
-def hunt(ways):
+def hunt(ways, ferries=()):
     places = Places([shop(f"shop {place[0]}", place) for place in ways])
-    roads = Roads(ways)
+    roads = Roads(ways, ferries)
     return nearest([HOME], places, roads)[0][PlaceKind.SHOP], roads.asked
 
 
@@ -49,6 +49,14 @@ def test_a_place_without_a_way_is_passed_over():
     best, asked = hunt({NEAR: None, MIDDLE: None, FAR: 3.0, FARTHEST: 6.0})
     assert best.point == FAR
     assert asked == [NEAR, MIDDLE, FAR]
+
+
+def test_a_place_across_the_water_counts_only_when_there_is_no_other():
+    ways = {NEAR: 1.0, MIDDLE: 2.0, FAR: 5.0}
+    best, _ = hunt(ways, ferries=[NEAR, MIDDLE])
+    assert (best.point, best.ferry) == (FAR, False)
+    best, _ = hunt(ways, ferries=ways)
+    assert (best.point, best.ferry) == (NEAR, True)
 
 
 def test_it_gives_up_after_many_places():
@@ -107,7 +115,7 @@ def test_it_works_with_the_real_route_planner(network, tmp_path):
 
 
 def test_answers_are_kept_beside_their_network(tmp_path):
-    [found] = nearest([HOME], Places([shop("Prøvekøb", NEAR)]), Roads({NEAR: 1.2}))
+    [found] = nearest([HOME], Places([shop("Prøvekøb", NEAR)]), Roads({NEAR: 1.2}, ferries=[NEAR]))
     Answers(tmp_path / "answers.sqlite3").add_nearest({HOME: found})
     kept = Answers(tmp_path / "answers.sqlite3")
     assert kept.nearest(HOME) == found

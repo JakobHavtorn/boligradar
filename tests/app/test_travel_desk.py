@@ -1,3 +1,4 @@
+import threading
 import time
 from decimal import Decimal
 
@@ -78,6 +79,39 @@ def test_a_new_network_calculates_again():
     assert near(desk, [place]) != {1: WAITS}
 
 
+def test_a_late_fault_of_an_old_network_does_not_count_for_the_new_one():
+    asked, replaced = threading.Event(), threading.Event()
+
+    class Replaced(InventedRouter):
+        def legs(self, pairs, *how):
+            asked.set()
+            replaced.wait(10)
+            raise RuntimeError("the files are gone")
+
+    roads = Roads(Replaced())
+    desk, place = TravelDesk(roads), home(1, **AARHUS)
+    near(desk, [place])
+    asked.wait(10)
+    roads.opened = InventedRoads().network()
+    assert near(desk, [place]) == {1: WAITS}
+    replaced.set()
+    desk.wait(10)
+    assert near(desk, [place]) != {1: FAILED}
+    desk.wait(10)
+    assert not isinstance(near(desk, [place])[1], str)
+
+
+def test_an_answer_that_comes_after_the_look_asks_for_another_look():
+    """The rows then say "being calculated", although nothing waits any more."""
+    desk = TravelDesk(InventedRoads())
+    before = desk.answered
+    assert desk.look([home(1, **AARHUS)], Travel())[1].near == WAITS
+    desk.wait(10)
+    assert desk.progress is None
+    assert desk.progress_since(before) == (1, 1)
+    assert desk.progress_since(desk.answered) is None
+
+
 def test_a_search_can_have_a_limit_on_a_distance(client, database, save):
     save(1, fields=ListingFields(price=Decimal(3_000_000), **AARHUS))
     search = {"name": "Test", "must": [{"field": "shop_distance", "op": "<=", "value": 50}]}
@@ -127,6 +161,35 @@ def test_a_change_without_a_new_route_has_its_answer_at_once():
     assert Counting.asked == asked
     assert desk.look(homes, travel(bike_speed=Decimal(25)), 1)[1].week == WAITS
     desk.wait(10)
+
+
+def test_a_fault_of_the_route_planner_leaves_the_rest_of_a_home_alone():
+    class Breaks(InventedRouter):
+        broken = False
+
+        def legs(self, pairs, *how):
+            if self.broken:
+                raise RuntimeError("broken")
+            return super().legs(pairs, *how)
+
+        def line(self, start, *how):
+            if start != (10.2, 56.15):
+                raise RuntimeError("broken")
+            return super().line(start, *how)
+
+    router = Breaks()
+    desk, place = TravelDesk(Roads(router)), home(1, **AARHUS)
+    desk.look([place], travel(), 1)
+    desk.wait(10)
+    [found] = desk.look([place], travel(), 1).values()
+    assert desk.explain(place, travel(), {}) is not None
+    assert len(desk.lines(place, travel(), {})) == 1  # of two
+    router.broken = True
+    # The user looks at another version of the search, so the answers need new routes.
+    faster = travel(bike_speed=Decimal(25))
+    assert desk.explain(place, faster, {}) is None
+    assert desk.lines(place, faster, {}) == []
+    assert desk.by_bike(place, found.near, faster) == {}
 
 
 def test_a_newer_version_of_a_search_takes_the_place_of_the_old_one(monkeypatch):
