@@ -32,7 +32,7 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   const search = { name: "By itself", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
-  await request.post("/api/collection", { data: {} });
+  await collect(request);
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
