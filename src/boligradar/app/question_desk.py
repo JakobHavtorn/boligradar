@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections.abc import Callable, Iterable
@@ -21,9 +20,9 @@ from boligradar.extraction.answering import (
     question_about,
     read_answer,
     read_draft,
+    values_of,
 )
 from boligradar.extraction.harness import Draft, Event, HarnessError, ToolAnswer, ToolServer, ToolUse
-from boligradar.extraction.numbers import values_in
 from boligradar.facts import facts_for
 from boligradar.model import Home
 
@@ -98,7 +97,7 @@ class QuestionDesk:
         if exchange.state is not State.DONE:
             return False
         about = (home_id, search_id, exchange.is_private_open)
-        return self._fingerprint(*about, exchange.looked_up) != exchange.fingerprint
+        return any(self._fingerprint(*about, (one,)) != one.fingerprint for one in exchange.looked_up)
 
     def stop(self, search_id: int, home_id: int) -> None:
         with self._lock:
@@ -132,6 +131,7 @@ class QuestionDesk:
         texts = named_texts(home)
         tools: set[str] = set()
         values: set[Decimal] = set()
+        looked_up: list[LookUp] = []
         drafted = 0  # parts of the draft that the page has
 
         def evidence() -> Evidence:
@@ -144,13 +144,15 @@ class QuestionDesk:
             match event:
                 case ToolUse(tool, arguments):
                     look_up = LookUp(tool=tool, arguments=arguments)
-                    current = self._current.get(key)
-                    if current and look_up not in current.looked_up:
-                        self._change(key, looked_up=(*current.looked_up, look_up))
+                    if all((one.tool, one.arguments) != (tool, arguments) for one in looked_up):
+                        # Data can change while the model writes, so the end of the answer is too late.
+                        now = self._fingerprint(home_id, search_id, is_open, (look_up,))
+                        looked_up.append(look_up.model_copy(update={"fingerprint": now}))
+                        self._change(key, looked_up=tuple(looked_up))
                 case ToolAnswer(tool, text):
                     tools.add(tool)
                     if tool != _TEXTS:
-                        values.update(_values(text))
+                        values.update(values_of(text))
                 case Draft(text):
                     parts = read_draft(text, evidence())
                     if len(parts) != drafted:
@@ -174,11 +176,10 @@ class QuestionDesk:
                     "state": State.DONE,
                 }
             )
-            rests_on = self._fingerprint(home_id, search_id, is_open, done.looked_up)
             with self._lock:
                 if stop.is_set():
                     raise _Stopped
-                self._exchanges.add(search_id, home_id, done.model_copy(update={"fingerprint": rests_on}))
+                self._exchanges.add(search_id, home_id, done)
                 del self._current[key]
         except _Stopped:
             self._change(key, state=State.STOPPED)
@@ -197,10 +198,3 @@ class QuestionDesk:
         with self._lock:
             if current := self._current.get(key):  # The user can have deleted the conversation.
                 self._current[key] = current.model_copy(update=changes)
-
-
-def _values(text: str) -> set[Decimal]:
-    try:
-        return set(values_in(json.loads(text)))
-    except ValueError:
-        return set(values_in(text))

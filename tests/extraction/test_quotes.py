@@ -41,7 +41,12 @@ def test_the_closest_passages_are_copied_from_the_source():
         ("fra 2019-2020", 2020, True),
         ("4,5 meter", 4, False),
         ("mange værelser", 4, False),
+        ("soveværelser på 40 m²", 2, False),
+        ("et stort soveværelse", 1, True),
+        ("en stor villa med 4 soveværelser", 1, False),
+        ("en af soveværelserne", 1, False),
+        ("1 soveværelse", 1, True),
     ],
 )
 def test_a_number_must_stand_in_its_quote(quote, number, holds):
-    assert holds_number(quote, number) is holds
+    assert holds_number(quote, number, "sove") is holds

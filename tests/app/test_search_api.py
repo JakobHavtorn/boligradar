@@ -123,7 +123,7 @@ def test_a_comparison_follows_a_change_of_another_home(client, save):
     result = client.post("/api/evaluate", json=BELOW).json()
     assert result["order"] == [1]
     assert result["rows"][0]["values"]["price_vs_postcode"] == -10
-    assert result["rows"][0]["comparisons"]["price_vs_postcode"] == {"others": 5, "gap": None}
+    assert result["rows"][0]["comparisons"]["price_vs_postcode"] == {"others": 5}
     for number in range(2, 7):
         save(number, price=2_700_000)
     assert client.post("/api/evaluate", json=BELOW).json()["order"] == []
@@ -139,9 +139,9 @@ def test_a_comparison_leaves_out_homes_that_no_search_asks_for_any_more(client, 
         rows = client.post("/api/evaluate", json={"name": "All"}).json()["rows"]
         return next(row["comparisons"]["price_vs_postcode"] for row in rows if row["id"] == 1)
 
-    assert comparison() == {"others": 5, "gap": None}
+    assert comparison() == {"others": 5}
     client.put(f"/api/searches/{search_id}", json=HERE | {"home_types": ["house"]})
-    assert comparison() == {"others": 4, "gap": "too_few"}
+    assert comparison() == {"others": 4}
     elsewhere = {"regions": [{"name": "Town", "postcodes": ["8700"]}]}
     client.put(f"/api/searches/{search_id}", json=HERE | elsewhere)
-    assert comparison() == {"others": 0, "gap": "too_few"}
+    assert comparison() == {"others": 0}

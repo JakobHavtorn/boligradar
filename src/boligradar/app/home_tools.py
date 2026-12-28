@@ -14,8 +14,9 @@ from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.house_view import AmountView, CostsView, HouseView
 from boligradar.app.reading_desk import texts_of
+from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
-from boligradar.model import Home, LoanType
+from boligradar.model import Home, LoanType, Sale
 from boligradar.search.fields import FIELDS
 from boligradar.search.search import Search
 
@@ -84,7 +85,7 @@ class HomeTools:
                 continue
             value = view.values[key]
             if value is None:
-                unknown[_named(key)] = view.reasons.get(key, "nobody states it")
+                unknown[_named(key)] = view.reasons[key]
             else:
                 known[_named(key)] = value
         return _tidy(
@@ -102,10 +103,13 @@ class HomeTools:
                 "garages_and_carports": view.covered_parking,
                 "warnings": [f"{flag.label}: {flag.reason}" for flag in view.red_flags],
                 "asking_prices": view.prices,
-                "earlier_sales": view.sales,
+                "earlier_sales": [self._sale(sale) for sale in view.sales],
                 "since_the_last_sale": view.since_last_sale and _in_percent(view.since_last_sale),
             }
         )
+
+    def _sale(self, sale: Sale) -> Json:
+        return sale.model_dump(mode="json", exclude=None if self._is_private_open else {"note"})
 
     def listing_texts(self) -> Json:
         """What the estate agents write about the home, usually in Danish. Quote from here."""
@@ -146,8 +150,7 @@ class HomeTools:
             )
         )
         answer: Json = {
-            "cash_that_the_household_puts_in": float(cash),
-            "with_your_changes": {key: value for key, value in given.items() if value is not None},
+            ECHO: {key: value for key, value in given.items() if value is not None},
             "monthly": _amounts(view.monthly),
             "monthly_total": view.monthly_total,
             "monthly_total_of_the_known_parts": view.monthly_known,
@@ -162,6 +165,10 @@ class HomeTools:
         }
         if not self._is_private_open:
             answer["note"] = "The household keeps its budget private. So this counts with no cash of its own."
+        if extra_cash is None:
+            answer["cash_that_the_household_puts_in"] = float(cash)
+        else:
+            answer[ECHO]["cash_with_that"] = float(cash)
         if is_changed:
             answer["change_from_now"] = {
                 "monthly": _difference(view.monthly_known, now.monthly_known),

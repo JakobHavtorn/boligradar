@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, Reply
 from boligradar.extraction.quotes import closest_passages, find_quote, holds_number, normalise, tidy
 from boligradar.facts import FactKind, FactType, Option, fits
-from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking
+from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking, TextFacts
 
 # Change it with each change to a prompt, so that results stay comparable.
 PROMPT_VERSION = "1"
@@ -59,6 +59,7 @@ class Reason(StrEnum):
     NO_SUCH_QUOTE = "no_such_quote"
     NO_SUCH_NUMBER = "no_such_number"  # the quote does not hold it
     OTHER_THING = "other_thing"  # the quote does not name what the fact is about
+    NO_DENIAL = "no_denial"  # The claim is "no", but the quote denies nothing.
 
 
 class Attempt(NamedTuple):
@@ -86,6 +87,7 @@ class _Rule(NamedTuple):
     description: str
     words: str = ""
     options: tuple[Option, ...] = ()
+    denied_by: str = ""
 
 
 class _Rejected(NamedTuple):
@@ -100,7 +102,8 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
     """Ask for the facts, check each claim, and ask again for what we reject.
 
     `known` is what the fields of the home say. Raises what `ask` raises, and HarnessError when an answer does
-    not have the right form.
+    not have the right form. But a HarnessError after the first answer only ends the tries, because that
+    answer can have good facts.
     """
     source = tidy(text)
     rules = {key: _rule(fact) for key, fact in facts.items()}
@@ -133,7 +136,10 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
             break
         names = {f"fact_{index}": key for index, key in enumerate(rejected)}
         form = _form("CorrectedFacts", {name: rules[key] for name, key in names.items()})
-        again = _answer(ask, form, shown + "\n\n" + _complaint(names, rejected, source))
+        try:
+            again = _answer(ask, form, shown + "\n\n" + _complaint(names, rejected, source))
+        except HarnessError:
+            break
         claims = {key: claim for name, key in names.items() if (claim := getattr(again, name)) is not None}
     parking = tuple(_parking(good, index) for index in range(len(garages)) if f"parking.{index}.kind" in good)
     found = {key: one for key, one in good.items() if key in facts}
@@ -149,6 +155,21 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
     )
 
 
+def still_said(found: TextFacts, text: str) -> TextFacts:
+    """What a reading of an earlier text proves about the text of now: only the facts whose quote is in it."""
+
+    def is_in(fact: Quoted | None) -> bool:
+        return fact is not None and find_quote(fact.quote, text) is not None
+
+    garages = [
+        one.model_copy(update={part: None for part in _PARKING_RULES if not is_in(getattr(one, part))})
+        for one in found.parking
+        if is_in(one.kind)
+    ]
+    facts = {key: fact for key, fact in found.facts.items() if is_in(fact)}
+    return found.model_copy(update={"facts": facts, "parking": tuple(garages)})
+
+
 def _rule(fact: FactType) -> _Rule:
     match fact.kind:
         case FactKind.YES_NO:
@@ -158,15 +179,29 @@ def _rule(fact: FactType) -> _Rule:
         case _:
             type_ = int
     meanings = "; ".join(f"{one.value}: {one.meaning}" for one in fact.options if one.meaning)
-    return _Rule(type_, f"{fact.ask} {meanings}".strip(), fact.words, fact.options)
+    return _Rule(type_, f"{fact.ask} {meanings}".strip(), fact.words, fact.options, fact.denied_by)
 
 
 _GARAGE = r"garage|carport|overdækket"
+_CARS = r"\bbil(er|en|erne)?\b|\bcars?\b|plads"
+_PLACEMENTS = (
+    Option("integrated", words=r"integrer|indbyg|inde i huset|integrated|built-in"),
+    Option("attached", words=r"tilbyg|sammenbyg|forlængelse|forbindelse|\battached"),
+    Option(
+        "freestanding",
+        words=r"frit ?stående|frit ?liggende|separat|selvstændig|detached|free-?standing",
+    ),
+)
 _PARKING_RULES = {
     "kind": _Rule(Parking, "closed is a garage, open is a carport", _GARAGE),
-    "cars": _Rule(int, "how many cars have room in this garage or carport"),
-    "placement": _Rule(ParkingPlacement, "where this garage or carport stands"),
-    "ev_charger": _Rule(bool, "whether it has a charger for an electric car", r"lad|charg|elbil"),
+    "cars": _Rule(int, "how many cars have room in this garage or carport", _CARS),
+    "placement": _Rule(ParkingPlacement, "where this garage or carport stands", options=_PLACEMENTS),
+    "ev_charger": _Rule(
+        bool,
+        "whether it has a charger for an electric car",
+        r"lad|charg|elbil",
+        denied_by=r"forberedt|mulighed|prepared|possible",
+    ),
 }
 
 
@@ -219,17 +254,26 @@ def is_proven(fact: FactType, value: object, quote: str, source: str) -> bool:
     return fits(fact, value) and _check(value, quote, _rule(fact), source)[1] is None
 
 
+_DENIAL = r"\b(?:ikke|ingen|intet|uden|hverken|ej|mangler|no|not|none|without|lacks)\b|n't\b"
+
+
 def _check(value: object, quote: str, rule: _Rule, source: str) -> tuple[str, Reason | None]:
     """The passage that the quote repeats, and why we reject the claim."""
     passage = find_quote(quote, source)
     if passage is None:
         return "", Reason.NO_SUCH_QUOTE
-    if isinstance(value, int) and not isinstance(value, bool) and not holds_number(passage, value):
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and not holds_number(passage, value, rule.words)
+    ):
         return passage, Reason.NO_SUCH_NUMBER
     needed = [rule.words, *(option.words for option in rule.options if option.value == value)]
     text = normalise(passage)
     if any(pattern and not re.search(pattern, text) for pattern in needed):
         return passage, Reason.OTHER_THING
+    if value is False and not re.search(f"{_DENIAL}|{rule.denied_by or _DENIAL}", text):
+        return passage, Reason.NO_DENIAL
     return passage, None
 
 
@@ -237,6 +281,7 @@ _PROBLEMS = {
     Reason.NO_SUCH_QUOTE: "the quote is not in the text",
     Reason.NO_SUCH_NUMBER: "the quote does not hold the number",
     Reason.OTHER_THING: "the quote does not name what the fact is about",
+    Reason.NO_DENIAL: "the quote does not say that there is none. What the text leaves out is null, not no",
 }
 
 

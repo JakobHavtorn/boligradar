@@ -16,8 +16,18 @@ _WORDS = "|".join(re.escape(word) for word in sorted(_SCALES, key=len, reverse=T
 _NUMBER = re.compile(
     rf"(?P<about>\b(?:about|around|roughly|approximately|nearly|almost|cirka|ca\.|omkring|omtrent|knap|godt)"
     rf"\s+(?:kr\.?\s*|DKK\s*)?|~\s*)?"
-    rf"(?<![\w.,])(?P<digits>\d{{1,3}}(?:[.,\u00a0\u202f ]\d{{3}})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(?!\d)"
+    rf"(?:(?<![\w.,])|(?<=\bkr\.)|(?<=\bkr)|(?<=\bDKK))"
+    rf"(?P<digits>\d{{1,3}}(?:[.,\u00a0\u202f ]\d{{3}})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(?!\d)"
     rf"(?:\s*(?P<scale>{_WORDS})(?!\w))?",
+    re.IGNORECASE,
+)
+# What _NUMBER leaves out must not pass in silence. A short one is a name, such as "m2", "K3" or "BR18".
+_OTHER_DIGITS = re.compile(r"\d{3,}")
+# Without "tres" and "firs", which are words in other languages too.
+_IN_WORDS = re.compile(
+    r"\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million"
+    r"|tyve|tredive|fyrre|halvtreds|halvfjerds|halvfems|hundrede?|tusinde?|million(?:er)?)(?:[ -]"
+    r"(?:hundred|thousand|million|hundrede?|tusinde?|million(?:er)?))*\b",
     re.IGNORECASE,
 )
 _NEAR = Decimal("0.03")  # how far a rounded number can be from the value: 3%
@@ -28,15 +38,22 @@ class Written(NamedTuple):
     """A number as someone wrote it."""
 
     text: str
-    readings: tuple[Decimal, ...]  # "2.500" can be 2500 and 2.5
+    readings: tuple[Decimal, ...]  # "2.500" can be 2500 and 2.5. Empty for "twenty thousand".
     scale: int  # 1,000,000 for "2.5 million"
     is_about: bool
 
 
 def numbers_in(text: str) -> Iterator[Written]:
+    """Each number in digits, and then those that we can only see, but not read."""
+    rest = list(text)
     for found in _NUMBER.finditer(text):
         scale = _SCALES[found["scale"].lower()] if found["scale"] else 1
         yield Written(found[0].strip(), _readings(found["digits"]), scale, bool(found["about"]))
+        rest[found.start() : found.end()] = "\n" * len(found[0])
+    for found in _OTHER_DIGITS.finditer("".join(rest)):
+        yield Written(found[0], (Decimal(found[0]),), 1, is_about=False)
+    for found in _IN_WORDS.finditer("".join(rest)):
+        yield Written(found[0], (), 1, is_about=False)
 
 
 def _readings(digits: str) -> tuple[Decimal, ...]:
