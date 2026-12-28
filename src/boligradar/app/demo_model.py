@@ -100,7 +100,7 @@ def look_at_invented_photos(question: Question, _: Report) -> Json:
 
 
 def read_invented_report(question: Question, _: Report) -> Json:
-    """Takes the lines of an invented report that look like "Tag. K3. Taget er utæt." """
+    """Takes lines like "Tag. K3. Taget er utæt.", and lines like "Roof: Taget skal være rødt." """
     findings, page = [], 0
     for line in question.prompt.splitlines():
         if number := re.fullmatch(r"\[page (\d+)\]", line):
@@ -108,6 +108,12 @@ def read_invented_report(question: Question, _: Report) -> Json:
         elif page and (remark := re.match(r"([A-ZÆØÅ]\w+)\. (K[0-3]|UN)\. .+", line)):
             grade = {"grade": remark[2], "grade_quote": remark[2]}
             findings.append({"about": remark[1], "quote": line, "page": page} | grade)
+        elif (
+            page
+            and (rule := re.match(r"([A-Z][\w ,']+): (.+)", line))
+            and f"- {rule[1]}: " in question.system
+        ):
+            findings.append({"about": rule[1], "quote": rule[2], "page": page})
     return {"findings": findings}
 
 

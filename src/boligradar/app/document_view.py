@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from boligradar.app.document_desk import DocumentProgress
 from boligradar.documents import DOCUMENT_TYPES
-from boligradar.model import DocumentKind, Home, HomeDocument, Unread
+from boligradar.model import DocumentKind, Finding, Home, HomeDocument, Unread
 
 
 class GradeView(BaseModel):
@@ -35,7 +35,7 @@ class DocumentReadingView(BaseModel):
     at: datetime
     model: str
     has_pictures: bool
-    # In the order of the grades, when the document has them. The most serious comes first.
+    # In the order of the grades with the most serious first, or else of the topics.
     findings: list[FindingView]
     unread: list[UnreadView]
     unproven: list[int]  # the pages with a finding that had no real quote
@@ -49,6 +49,7 @@ class DocumentView(BaseModel):
     added: datetime
     pages: int
     has_grades: bool
+    advice: str  # the kind of advice that the findings are not
     is_reading: bool
     pages_read: int  # by now
     problem: str | None
@@ -69,6 +70,7 @@ class DocumentView(BaseModel):
             added=document.added,
             pages=document.pages,
             has_grades=bool(type_.grades),
+            advice=type_.advice,
             is_reading=progress.is_reading,
             pages_read=progress.pages,
             problem=progress.problem,
@@ -91,10 +93,15 @@ class DocumentView(BaseModel):
 
 def _findings(document: HomeDocument) -> list[FindingView]:
     type_ = DOCUMENT_TYPES[document.kind]
-    order = {one.value: place for place, one in enumerate(type_.grades)}
+    names = [one.value for one in type_.grades] or [one.label for one in type_.topics]
     found = document.reading.findings if document.reading else ()
-    # A grade that we do not know can be the most serious one, so it comes first.
-    ranked = sorted(found, key=lambda one: (order.get(one.grade or "", -1), one.page))
+
+    def place(one: Finding) -> tuple[int, int]:
+        name = one.grade if type_.grades else one.about
+        # A grade that we do not know can be the most serious one, so it comes first.
+        return names.index(name) if name in names else -1, one.page
+
+    ranked = sorted(found, key=place)
     return [
         FindingView(
             about=one.about,

@@ -205,7 +205,7 @@ class HomeTools(Tools):
         return tidy(answer)
 
     def documents(self) -> Json:
-        """What a model found in the documents that the household added, such as the condition report.
+        """What a model found in the documents of the household, such as a condition report or a plan.
 
         Each finding has its grade, in the scale of the report, and its page. Quote from here. A report
         that is "not added", and a page that is not read, is unknown. That is never "no remarks".

@@ -13,7 +13,7 @@ from boligradar.app.document_store import DocumentStore
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
 from boligradar.app.reading_desk import known_fields
-from boligradar.documents import DOCUMENT_TYPES
+from boligradar.documents import DOCUMENT_TYPES, DocumentType
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
 from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
 from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument
@@ -147,8 +147,8 @@ class DocumentDesk:
                 self._progress[document.id] = DocumentProgress(is_reading=True, pages=pages)
 
         pages = self.files.pages(document.id)
-        type_ = DOCUMENT_TYPES[document.kind]
-        found = read_document(type_, pages, known_fields(home), ask, draw if has_pictures else None, report)
+        type_, known = _asked(home, document.kind)
+        found = read_document(type_, pages, known, ask, draw if has_pictures else None, report)
         look()
         self._store.add_reading(
             document.id,
@@ -161,3 +161,26 @@ class DocumentDesk:
                 unproven=found.unproven,
             ),
         )
+
+
+def _asked(home: Home, kind: DocumentKind) -> tuple[DocumentType, str]:
+    """What to look for in a document of this home, and what helps the model to understand it."""
+    type_, known = DOCUMENT_TYPES[kind], known_fields(home)
+    plans = home.surroundings.plans
+    adopted = plans.found.adopted if plans and plans.found else ()
+    if kind is not DocumentKind.PLAN or not adopted:
+        return type_, known
+    lines = [known]
+    lines += [
+        f"it lies in part {plan.rules.part} of plan {plan.number}, so the rules of other parts do not count"
+        for plan in adopted
+        if plan.rules and plan.rules.part
+    ]
+    # The page shows these numbers from the register, which has them for the part with the home.
+    known_numbers = {
+        topic
+        for topic, name in (("Share of the plot", "share"), ("Floors", "floors"), ("Height", "height"))
+        if all(plan.rules and getattr(plan.rules, name) is not None for plan in adopted)
+    }
+    topics = tuple(one for one in type_.topics if one.label not in known_numbers)
+    return type_._replace(topics=topics), "\n".join(lines)

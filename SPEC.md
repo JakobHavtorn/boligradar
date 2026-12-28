@@ -176,6 +176,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
+- The user can also add the local plan, the energy label report and the papers of the association or the sale. An amount in them shows as a quote and changes no cost.
 
 ### Grouping and comparing
 

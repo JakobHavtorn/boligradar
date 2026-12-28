@@ -155,3 +155,16 @@ def test_a_failed_picture_keeps_what_the_text_gave():
 def test_a_limit_of_the_subscription_stops_the_reading():
     with pytest.raises(HarnessError, match="limit"):
         Asked(HarnessError(Fault.LIMIT_REACHED, "The limit is reached.")).read(CELLAR)
+
+
+def test_a_document_with_topics_gives_findings_about_only_those():
+    plan = DOCUMENT_TYPES[DocumentKind.PLAN]
+    rule = "§ 6.2 Hegn mod vej skal være levende hegn i en højde af højst 1,8 m."
+    asked = Asked([{"about": "Fences and hedges", "quote": rule, "page": 1}])
+    [one] = asked.read(rule, type_=plan).findings
+    assert (one.about, one.quote, one.grade) == ("Fences and hedges", rule, None)
+    [question] = asked.questions
+    assert "- Roof: " in question.system
+    assert "grade" not in str(question.schema)
+    with_other = Asked([{"about": "Weather", "quote": rule, "page": 1}])
+    assert with_other.read(rule, type_=plan).unread == {1: Unread.BAD_REPLY}

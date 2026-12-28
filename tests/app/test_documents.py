@@ -5,15 +5,15 @@ from tests.app.fake_harness import FakeHarness
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 from tests.app.pdf import pdf
 
-from boligradar.app.document_desk import DocumentDesk
+from boligradar.app.document_desk import DocumentDesk, _asked
 from boligradar.app.document_files import DocumentFiles, NotReadable
 from boligradar.app.document_store import DocumentStore
-from boligradar.app.home_store import HomeStore
+from boligradar.app.home_store import HomeStore, now
 from boligradar.app.home_tools import document_texts
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.settings import ModelSettings
 from boligradar.extraction.harness import Fault, HarnessError
-from boligradar.model import DocumentKind
+from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings
 from boligradar.search.red_flags import red_flags
 
 ROOF = "Tagdækning. K3. Der er huller i undertaget mod syd."
@@ -149,3 +149,37 @@ def test_the_page_adds_shows_and_removes_a_document(client, save):
     assert client.post(path.replace("/1/", "/9/"), content=REPORT).status_code == 404
     client.delete(f"/api/documents/{document}")
     assert client.get(f"/api/documents/{document}/file").status_code == 404
+
+
+def plans(**numbers):
+    rules = {"share": None, "floors": None, "height": None, "zone": None} | numbers
+    plan = LocalPlan(
+        number="123", name="Plan", use=None, since=None, until=None, url=None, rules=PlanRules(**rules)
+    )
+    found = Checked[Plans](looked_up=now(), found=Plans(adopted=(plan,), proposed=(), nearby=(), near=500))
+    return Surroundings(plans=found)
+
+
+def test_a_plan_is_asked_for_what_the_register_leaves_out(setup):
+    home = setup.home.model_copy(update={"surroundings": plans(share=30, part="II")})
+    type_, known = _asked(home, DocumentKind.PLAN)
+    topics = [one.label for one in type_.topics]
+    assert "Share of the plot" not in topics
+    assert {"Floors", "Height", "Living all year", "Fences and hedges"} <= set(topics)
+    assert "part II of plan 123" in known
+    assert "part II" not in _asked(home, DocumentKind.ENERGY)[1]
+
+
+def test_an_amount_in_a_document_changes_no_cost(setup, client):
+    search = client.post("/api/searches", json={"name": "One"}).json()["id"]
+    path = f"/api/searches/{search}/homes/1"
+    before = client.get(path).json()["costs"]
+    quote = "Fællesudgiften stiger med 1.250 kr. om måneden fra 1. juli."
+    document = setup.add(pdf(quote), DocumentKind.ASSOCIATION)
+    setup.harness.answers = [{"findings": [{"about": "Rise in the fees", "quote": quote, "page": 1}]}]
+    setup.read(document)
+    after = client.get(path).json()
+    assert after["costs"] == before
+    [shown] = after["documents"]
+    assert (shown["advice"], shown["reading"]["findings"][0]["quote"]) == ("legal", quote)
+    assert after["red_flags"] == []
