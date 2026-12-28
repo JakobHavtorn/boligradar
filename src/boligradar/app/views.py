@@ -414,3 +414,10 @@ class GroupingView(BaseModel):
                 for group in grouping.groups
             ],
         )
+
+
+class DownloadView(BaseModel):
+    """A download that runs."""
+
+    done: int  # bytes
+    total: int  # 0 until it is known

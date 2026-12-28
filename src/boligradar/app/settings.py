@@ -25,6 +25,7 @@ DATA_FOLDER_VARIABLE = "BOLIGRADAR_DATA"
 SETTINGS_FILE = "settings.toml"
 DATABASE_FILE = "boligradar.sqlite3"
 MAP_FILE = "denmark.pmtiles"
+ROADS_FOLDER = "roads"
 REGISTER_KEY_FILE = "datafordeler-key"
 
 TEMPLATE = """\

@@ -20,6 +20,7 @@ from boligradar.app.demo import (
     InventedKey,
     InventedPostcodes,
     InventedRegister,
+    InventedRoads,
     InventedSource,
     invented_site_checks,
 )
@@ -27,10 +28,12 @@ from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.home_store import now
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
+from boligradar.app.road_store import RoadStore
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
     MAP_FILE,
+    ROADS_FOLDER,
     data_folder,
     load_settings,
     read_register_key,
@@ -45,6 +48,8 @@ from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
+from boligradar.travel.geofabrik import download_network
+from boligradar.travel.network import NetworkError
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -75,6 +80,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     background = commands.add_parser("map", help="the background map on this computer")
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
+    network = commands.add_parser("roads", help="the roads on this computer, to calculate travel times")
+    network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
     demo = commands.add_parser("demo", help="fill the database with invented homes, for development")
     demo.add_argument("--count", type=int, default=60)
     return parser
@@ -144,6 +151,16 @@ def _download_map(file: Path) -> int:
     return 0
 
 
+def _download_roads(folder: Path) -> int:
+    try:
+        download_network(folder, _show_download)
+    except NetworkError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"\nThe roads of Denmark are in {folder}")
+    return 0
+
+
 def _show_download(done: int, total: int) -> None:
     if sys.stdout.isatty():
         print(f"\r{done / 1e6:.0f} of {total / 1e6:.0f} MB   ", end="", flush=True)
@@ -165,6 +182,8 @@ def main(arguments: list[str] | None = None) -> int:
     settings = load_settings(folder)
     if options.command == "map":
         return _download_map(folder / MAP_FILE)
+    if options.command == "roads":
+        return _download_roads(folder / ROADS_FOLDER)
     database = Database(folder / DATABASE_FILE)
     service = Datafordeler(lambda: read_register_key(folder))
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
@@ -189,6 +208,7 @@ def main(arguments: list[str] | None = None) -> int:
                 settings,
                 collector,
                 maps,
+                InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER),
                 InventedPostcodes() if options.demo else PostcodeRegister(service),
                 InventedKey() if options.demo else service,
             )

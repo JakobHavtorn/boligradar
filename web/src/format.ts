@@ -89,3 +89,6 @@ export const IF_UNKNOWN_NAMES: Record<IfUnknown, string> = {
   keep: "show",
   exclude: "hide",
 };
+
+/** The size of a file. */
+export const formatSize = (bytes: number) => `${formatNumber(Math.round(bytes / 1e6))} MB`;

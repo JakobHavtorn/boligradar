@@ -4,6 +4,7 @@ import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } fr
 import { FieldOptions } from "../FieldOptions";
 import { HOME_TYPE_NAMES, HOME_TYPES } from "../format";
 import { freeName, isNameFree } from "../regions";
+import { RoadBar } from "../RoadBar";
 import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
 import { downloadSearch } from "./download";
@@ -156,6 +157,10 @@ export function SearchEditor(props: Props) {
           onChange({ ...search, budget });
         }}
       />
+
+      <Section title="Places and trips" text="The time that the household needs to get around.">
+        <RoadBar />
+      </Section>
 
       <Section
         title="Must have"

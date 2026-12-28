@@ -3,7 +3,7 @@ from tests.app.fake_source import AREA, listing
 
 from boligradar.app.api import create_api
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders, InventedPostcodes, InventedRegister
+from boligradar.app.demo import InventedBorders, InventedPostcodes, InventedRegister, InventedRoads
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
@@ -22,7 +22,16 @@ class Key:
 def test_a_key_that_works_again_looks_up_what_had_to_wait(database, tmp_path):
     collector = Collector(database, Sources({}), registers=Registers(InventedRegister(), InventedBorders()))
     maps = MapStore(tmp_path / "map")
-    api = create_api(database, Settings(), collector, maps, InventedPostcodes(), Key(), tmp_path / "no-page")
+    api = create_api(
+        database,
+        Settings(),
+        collector,
+        maps,
+        InventedRoads(),
+        InventedPostcodes(),
+        Key(),
+        tmp_path / "no-page",
+    )
     client = TestClient(api, base_url="http://localhost:8765")
     HomeStore(database).save_ref(listing(1), AREA, now())
     first = client.get("/api/register-key").json()

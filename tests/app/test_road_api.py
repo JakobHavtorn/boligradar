@@ -1,0 +1,64 @@
+import httpx2
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from tests.travel.invented_provider import provider
+from tests.travel.invented_roads import EAST, WEST, write_roads
+
+from boligradar.app import cli
+from boligradar.app.road_api import road_routes
+from boligradar.app.road_store import RoadStore
+from boligradar.travel.network import NetworkError
+from boligradar.travel.router import Mode
+
+
+@pytest.fixture
+def open_client(tmp_path):
+    def open_client(transport):
+        roads, api = RoadStore(tmp_path / "roads", transport), FastAPI()
+        api.include_router(road_routes(roads))
+        return roads, TestClient(api)
+
+    return open_client
+
+
+def test_the_page_downloads_the_roads(open_client, tmp_path):
+    write_roads(tmp_path / "town.osm.pbf")
+    roads, client = open_client(provider((tmp_path / "town.osm.pbf").read_bytes()))
+    assert client.get("/api/roads").json()["installed"] is None
+    assert roads.router() is None
+    assert client.post("/api/roads/download").json()["download"] == {"done": 0, "total": 0}
+    roads.download.wait(60)
+    state = client.get("/api/roads").json()
+    assert (state["installed"]["day"], state["download"], state["problem"]) == ("2026-01-02", None, None)
+    assert "OpenStreetMap" in state["credit"]
+    assert roads.router() is roads.router()
+    assert roads.router().legs([(WEST, EAST)], Mode.CAR, 18)[0].km == pytest.approx(2, abs=0.05)
+
+
+def test_a_failed_download_says_why(open_client):
+    roads, client = open_client(httpx2.MockTransport(lambda _: httpx2.Response(404)))
+    client.post("/api/roads/download")
+    roads.download.wait(30)
+    assert "404" in client.get("/api/roads").json()["problem"]
+
+
+def test_a_network_that_cannot_be_read_counts_as_none(open_client, tmp_path):
+    (tmp_path / "roads" / "2026-01-02").mkdir(parents=True)
+    (tmp_path / "roads" / "2026-01-02" / "info.json").write_text("half")
+    roads, client = open_client(None)
+    assert client.get("/api/roads").json()["installed"] is None
+    assert roads.router() is None
+
+
+def test_the_roads_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "download_network", lambda folder, report: folder.mkdir())
+    assert cli.main(["--data", str(tmp_path), "roads", "download"]) == 0
+    assert (tmp_path / "roads").is_dir()
+
+    def fail(folder, report):
+        raise NetworkError("It answered 500.")
+
+    monkeypatch.setattr(cli, "download_network", fail)
+    assert cli.main(["--data", str(tmp_path), "roads", "download"]) == 1
+    assert "answered 500" in capsys.readouterr().err

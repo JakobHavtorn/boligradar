@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from boligradar.app.api import create_api
 from boligradar.app.border_store import look_up_borders
 from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders, InventedKey, InventedPostcodes
+from boligradar.app.demo import InventedBorders, InventedKey, InventedPostcodes, InventedRoads
 from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
@@ -35,6 +35,7 @@ def open_client(database, tmp_path):
             Settings(),
             Collector(database, Sources({})),
             maps,
+            InventedRoads(),
             InventedPostcodes(),
             InventedKey(),
             tmp_path / "no-page",
@@ -50,7 +51,7 @@ def test_the_page_downloads_the_map_and_reads_its_tiles(open_client, tmp_path):
     assert client.get("/api/map").json() == {"installed": None, "download": None, "problem": None}
     assert client.get("/api/map/tiles/20260102/0/0/0").status_code == 404
     assert client.post("/api/map/download").json()["download"] == {"done": 0, "total": 0}
-    maps.wait(30)
+    maps.download.wait(30)
     state = client.get("/api/map").json()
     assert state["installed"]["day"] == "2026-01-02"
     assert state["download"] is None
@@ -71,7 +72,7 @@ def test_a_failed_download_says_why(open_client, tmp_path):
     maps = MapStore(tmp_path / "map", httpx2.MockTransport(lambda request: httpx2.Response(500)))
     client = open_client(maps)
     client.post("/api/map/download")
-    maps.wait(30)
+    maps.download.wait(30)
     state = client.get("/api/map").json()
     assert state["download"] is None
     assert "no list of maps" in state["problem"]
@@ -92,7 +93,7 @@ def test_the_user_can_stop_a_download(open_client, tmp_path):
     asked.wait(10)
     client.delete("/api/map/download")
     may_go_on.set()
-    maps.wait(30)
+    maps.download.wait(30)
     assert client.get("/api/map").json() == {"installed": None, "download": None, "problem": None}
     assert not list(tmp_path.glob("map*"))
 

@@ -1,18 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { send, type Region } from "../api";
+import { useDownload, type DownloadState } from "../downloads";
 
 /** Longitude and latitude. */
 export type Point = [number, number];
 
 /** The map file on this computer, and its download. */
-export interface MapState {
-  installed: { build: string; day: string; size: number } | null;
-  /** In bytes. `total` is 0 until it is known. `null` when no download runs. */
-  download: { done: number; total: number } | null;
-  /** Why the last download failed. */
-  problem: string | null;
-}
+export type MapState = DownloadState<{ build: string; day: string; size: number }>;
 
 /** A region of a search, as it stands on the map. */
 export interface RegionBorders {
@@ -29,34 +24,7 @@ export interface Regions {
   credit: string;
 }
 
-const MAP = ["map"];
-const POLL_EVERY = 500;
-
-/** The state of the map file. While a download runs, it asks again. */
-export function useMapFile() {
-  const client = useQueryClient();
-  const query = useQuery({
-    queryKey: MAP,
-    queryFn: () => send<MapState>("/api/map"),
-    refetchInterval: ({ state }) => (state.data?.download ? POLL_EVERY : false),
-  });
-  const change = useMutation({
-    mutationFn: (method: "POST" | "DELETE") => send<MapState>("/api/map/download", method),
-    onSuccess: (state) => {
-      client.setQueryData(MAP, state);
-    },
-  });
-  return {
-    state: query.data,
-    error: query.error ?? change.error,
-    download: () => {
-      change.mutate("POST");
-    },
-    stop: () => {
-      change.mutate("DELETE");
-    },
-  };
-}
+export const useMapFile = () => useDownload<MapState>("map");
 
 /** The borders of regions, also of one that is not stored yet. They follow each step of a collection. */
 export const useRegions = (regions: Region[]) =>

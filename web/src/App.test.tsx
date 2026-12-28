@@ -850,6 +850,16 @@ describe("searches", () => {
 });
 
 describe("the editor", () => {
+  it("downloads the roads that travel times need, with its progress", async () => {
+    fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.click(await screen.findByRole("button", { name: "Download the road network" }));
+    expect(await screen.findByRole("progressbar", { name: "Download of the road network" })).toBeTruthy();
+    expect(screen.getByText(/Builds the network/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByRole("button", { name: "Download the road network" })).toBeTruthy();
+  });
+
   it("adds a limit, puts the focus in its field, and stores the value", async () => {
     const { stored } = fakeApi([search()]);
     const user = show("/searches/1/edit");
