@@ -192,7 +192,7 @@ Two fields say how far the price per m² of a home is above or below the median 
 | Field | The other homes |
 |---|---|
 | Price beside similar homes | The same type, a living area within 25%, and within 2 km |
-| Price beside the postcode | All in the postcode: apartments with apartments, and houses and terraced houses with each other |
+| Price beside the postcode | All of the same type in the postcode. Houses and terraced houses count as one type |
 
 - With fewer than 5 other homes, the value is unknown, and the page says how many there are.
 - The other homes are all homes for sale that a search asks for now, by type and area. They do not need to fit the search on the page. A stored home that no search asks for any more is never checked again, so it is left out. A home that may be the same one is left out too.
@@ -220,7 +220,7 @@ loan = price + purchase costs - cash
 
 A price limit is a hard limit under `must`, not part of the budget, so it exists in one place only.
 
-Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The settings file holds the rates and names their sources. The loan costs depend on the loan, so the tool solves for the loan. A mortgage covers at most 80% of the price, and a bank loan covers the rest. The house page names the limit that rules out a home, and by how much.
+Purchase costs are deed registration, loan costs, lawyer and buyer's survey. The settings file holds the rates and names their sources. The loan costs depend on the loan, so the tool solves for the loan. A mortgage covers a part of the price that depends on the type, 80% for most homes, and a bank loan covers the rest. The house page names the limit that rules out a home, and by how much.
 
 ### Monthly cost
 
@@ -272,7 +272,26 @@ base rate per m² for the home type
 - The limit is 100,000 kr. for a couple and 50,000 kr. for one person. The settings choose, and "couple" is the default.
 - Loan logic and live rates belong in the calculator. Its live rates are planned but not built, so until then the user enters the rates in the settings.
 - Ownership costs and purchase costs belong in Boligradar.
-- The calculator limits mortgage lending to 80% for homes and 75% for holiday homes. Verify the limit for plots, and how cooperative homes are financed, before those types are added.
+- A mortgage covers at most 80% of the price of a home, 75% of a holiday home for own use, and 40% of a plot without a building ([Finans Danmark](https://finansdanmark.dk/gode-raad/forstaa-dit-realkreditlaan/laanegraenser-loebetider-og-afdragsfrihed), read on 28 December 2026). The calculator knows the first two. Boligradar holds the third until the calculator has it.
+- A share in a cooperative association (andelsbolig) cannot carry a mortgage of the buyer. The buyer takes a bank loan for all of it. "Holiday homes, cooperative homes and plots" has the rest.
+
+### Holiday homes, cooperative homes and plots
+
+| | Holiday home | Cooperative home | Plot |
+|---|---|---|---|
+| Loan | Mortgage up to 75%, then a bank loan | Bank loan only | Mortgage up to 40%, then a bank loan |
+| Tax on the deed | As a house | None, because the buyer gets no deed. We found no source that says so in words, so the page asks the user to check it | As a house |
+| Tax on the loan | As a house | [As a house: 1,825 kr. and 1.25%](https://skat.dk/erhverv/afgifter-paa-varer-og-ydelser-punktafgifter/nyhedsbrev-afgifter/tinglysningsafgift-ny-afgiftssats-pr-1-januar-2026) | As a house |
+| Fixed cost per month | Owner cost | The fee to the association (boligydelse). It also pays the loans, the land tax and the outside upkeep of the association, and sometimes TV and internet | Owner cost |
+| Property value tax | As a house | None | None, as there is no building |
+| Maintenance estimate | As a house | The inside only, as an apartment | Does not apply |
+| Heating estimate | Unknown, because it depends on how much the household uses the home | As an apartment | Does not apply |
+| Fair price per m² | Price by living area | Technical price by living area | Price by the size of the plot, beside plots for the same use |
+
+- **Technical price (teknisk pris):** the price of the share, plus its part of the association's debt, minus its part of the current assets ([BEK 1413](https://www.retsinformation.dk/api/pdf/240540), § 34). So the difference from the price is the net debt. The pages of home, Nybolig, EDC and LokalBolig state it. The loan covers the price only, because the fee pays for the debt.
+- **A plot is not a home yet.** Its monthly cost has an unknown part, the house to build. So the total is "at least", and never looks cheaper than a finished home. The page also says that the price holds no soil test and no connection to water, sewer and power.
+- **A cooperative home has a highest legal price**, and the buyer can be liable for a part of the debt of the association. The page lists both as questions for the agent.
+- **All year:** a holiday home may be used freely from March to October, and only for weekends and short stays in winter ([Ældre Sagen](https://www.aeldresagen.dk/viden-og-raadgivning/vaerd-at-vide/b/bolig/ejerboliger/sommerhus)). Pensioners who have owned it for one year can normally live there all year. The page says so on each holiday home. A plot is for a holiday home or for a home all year, and each site marks which.
 
 ## Places and travel time
 
@@ -492,15 +511,15 @@ What we saw:
 - **RealMæglerne** has no homes in its sitemap. The link of a page is the case number and the address, and the site answers 404 to any other link. So we make the link ourselves. The number is in the indexes: `12345678(123)` is `12345678`. Its page has one table with the facts and one with the costs. It does not state bathrooms, coordinates or a date, and we have not seen a page of a sold home.
 - **Byens Bolig** has a sitemap with the address in each link, but its links do not have the case number of the indexes. So we find its homes by address. Its pages hold the facts as JSON, without bathrooms.
 - **Rebuilt or extended:** danbolig, home, Nybolig, Estate, EDC and the agents on the system of Mindworking state one year for both, and LokalBolig states none. It does not say what was done, so it never lowers the maintenance estimate. A home without a year can still have been rebuilt.
-- **Apartments:** each site marks an ownership apartment and a cooperative home (andelsbolig) as different types. An apartment in a villa is a type of its own on most sites, and counts as an apartment here.
+- **Home types:** each site marks an ownership apartment and a cooperative home (andelsbolig) as different types. An apartment in a villa is a type of its own on most sites, and counts as an apartment here.
 
-  | Site | Apartment | Cooperative home | Floor and door | Lift |
-  |---|---|---|---|---|
-  | danbolig | `Lejlighed`, `Villalejlighed` | `Andelsbolig` | In the address, and a row "Etage" | Named under "Faciliteter" |
-  | home | `Condo`, `VillaApartment` | `HousingCooperative` | In `address.full` only: `address.floor` is empty for the ground floor | `hasElevator` |
-  | Nybolig, Estate | `cases-condo.xml`, `cases-villaapartment.xml` | `cases-housingcooperative.xml` | In the `name` of the data, and a row "Etage" | Not stated |
-  | EDC | `ejerlejlighed`, `villalejlighed` | `andelsbolig` | In the address | "Elevator": yes or no |
-  | LokalBolig | `Ejerlejlighed` | `Andelsbolig` | `floor` and `doorLocation` | A row "Elevator" when there is one |
+  | Site | Apartment | Cooperative home | Holiday home | Plot: all year, holiday | Floor and door | Lift |
+  |---|---|---|---|---|---|---|
+  | danbolig | `Lejlighed`, `Villalejlighed` | `Andelsbolig` | `Fritidsbolig` | `Helårsgrund`, `Fritidsgrund` | In the address, and a row "Etage" | Named under "Faciliteter" |
+  | home | `Condo`, `VillaApartment` | `HousingCooperative`, in links `andelsbolig` | `AllotmentHut`, in links `fritidsbolig` | `AllYearRoundPlot`, `AllotmentPlot`, in links `helaarsgrund`, `fritidsgrund` | In `address.full` only: `address.floor` is empty for the ground floor | `hasElevator` |
+  | Nybolig, Estate | `cases-condo.xml`, `cases-villaapartment.xml` | `cases-housingcooperative.xml` | `cases-vacationhousing.xml` | `cases-allyearroundplot.xml`, `cases-vacationplot.xml` | In the `name` of the data, and a row "Etage" | Not stated |
+  | EDC | `ejerlejlighed`, `villalejlighed` | `andelsbolig` | `sommerhus` | `helaarsgrund`, `fritidsgrund` | In the address | "Elevator": yes or no |
+  | LokalBolig | `Ejerlejlighed` | `Andelsbolig` | `Fritidshus` | `Helårsgrund`, `Fritidsgrund` | `floor` and `doorLocation` | A row "Elevator" when there is one |
 
 - **Homes for rent:** danbolig's search also gives homes for rent, with the monthly rent as "MonthlyPayment" and no price. We leave them out.
 - **A shared plot:** the sites give the plot of the whole building for an apartment. LokalBolig's page can also show that the plot of a terraced house belongs to an association. Then the plot does not apply to that home, whatever an index says.
@@ -550,8 +569,9 @@ The same home appears in many sources, so a home has many listings.
 
 1. An index can name the seller's own listing, as danbolig does with its case numbers. Then the two are one home, without comparing addresses. The page must still show the right address, but one of the two can leave out the floor or the door.
    - The indexes write the case number of a selling agent in the same way. So two entries with one case number are one home, when their addresses can be the same. One index can leave out the floor that the other one gives.
-2. Match on address ID when we have it. Plots without an address match on parcel number.
+2. Match on address ID when we have it. A plot without a house number matches on the case number only. Its street alone can name many plots, so an equal street is uncertain.
 3. Until then, match on the normalised address: street, number, floor, door and postcode.
+   - **A plot and a building never match**, also at one address. Some houses are for sale as a home and as a plot. Then the page flags them as a possible duplicate.
 4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys. A match is uncertain when one address only says less, such as no floor, and the living areas can agree. It is also uncertain when one index shows two homes for sale at one address.
    - **An apartment needs floor and door.** Without them its address is uncertain, also when both sources write the same. With a floor and no door, the address register decides whether that is one dwelling. A register ID that belongs to the house number never matches two apartments.
    - **The building is enough for the map.** When the register does not have the dwelling, the tool asks for the house number. The page then says that it knows the building only.
@@ -680,7 +700,7 @@ Found while researching, to be confirmed against the official documentation befo
 
 ## Alerts
 
-Users can set up alerts for homes that come up for sale. There are no phone (push) alerts. Alerts arrive in milestone 6, because a computer that sleeps cannot send them reliably. Until then, the page marks what is new since the last visit.
+Users can set up alerts for homes that come up for sale. There are no phone (push) alerts. Alerts arrive in milestone 7, because a computer that sleeps cannot send them reliably. Until then, the page marks what is new since the last visit.
 
 An alert belongs to a search and uses its criteria, so there is nothing to define twice. A search can have several alerts, for example an instant one for the best matches and a daily summary of the rest.
 
@@ -787,7 +807,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Ratings:** each person in the household rates homes separately.
-- **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 6.
+- **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 7.
 
 ### Design rules
 
@@ -855,7 +875,8 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 3 | **Public registers** | Buildings, heating estimate, plans, flood risk, soil, noise, valuations, tax estimate, earlier sales | |
 | 4 | **Travel and region comparison** | Routes on this computer, distances to shops, stations and nature, places and trips with their editor, weekly time, schools and daycare, regions side by side | |
 | 5 | **Reading and assistant** | Claude Code and opencode, quote check, photos, condition reports and local plans, one combined list of garages and carports, an assistant for one home and for a search, a search in own words, help before a viewing, and about 30 labelled listings with accuracy per field | |
-| 6 | **Alerts and the remaining types** | Email alerts, followed homes, small agents | + holiday homes, cooperative homes, plots |
+| 6 | **The remaining home types** | Loan, costs and fair price of each type, and what does not apply to it | + holiday homes, cooperative homes, plots |
+| 7 | **Alerts** | Email alerts, followed homes, small agents | |
 
 Milestones 1 to 4 need no model. Not now: price prediction, hosting, direct model APIs, and an MCP server for use outside the page.
 
@@ -878,6 +899,6 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 | Question | Needed for |
 |---|---|
 | Do we get access to Rejseplanen, for public transport? Only the user can ask. | Milestone 4, ticket 10 |
-| Which mail service sends alerts, and which computer stays on? | Milestone 6 |
+| Which mail service sends alerts, and which computer stays on? | Milestone 7 |
 | How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |
 | Can we get sold prices for nearby homes? The ownership register has them, and needs MitID Erhverv. | Milestone 3, ticket 10 |
