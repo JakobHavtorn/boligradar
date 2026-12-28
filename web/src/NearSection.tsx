@@ -24,6 +24,7 @@ export function NearSection({ house, fields }: { house: House; fields: Map<strin
                     <>
                       {formatNumber(place.km)} km
                       <small>{describeWay(place)}</small>
+                      {place.ferry && <small>With a ferry. The wait is not counted.</small>}
                     </>
                   ) : (
                     <span className="unknown">{upperFirst(whyUnknown(field, house, fields))}</span>

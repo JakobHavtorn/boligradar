@@ -58,6 +58,7 @@ class TravelDesk:
         # By the search that asks and the home. So a newer version of a search takes the place of the old one.
         self._waiting: dict[tuple[int | None, Point], _Task] = {}
         self._done = 0  # since the last time that nothing waited
+        self._answered = 0  # since the program started
         self._thread: threading.Thread | None = None
         # What we know with one network, beside what is in its file.
         self._network: OpenNetwork | None = None
@@ -71,6 +72,20 @@ class TravelDesk:
             if not self._waiting:
                 return None
             return Progress(self._done, self._done + len(self._waiting))
+
+    @property
+    def answered(self) -> int:
+        """How many homes have got their answer. Take it before you look, for `progress_since`."""
+        with self._lock:
+            return self._answered
+
+    def progress_since(self, answered: int) -> Progress | None:
+        """None when nothing waits, and nothing got its answer since `answered`.
+
+        A look can say "being calculated" just before the last answer comes. Then somebody must look again.
+        """
+        news = self.answered - answered
+        return self.progress or (Progress(news, news) if news else None)
 
     def look(
         self, homes: Iterable[Home], travel: Travel, search_id: int | None = None
@@ -167,6 +182,7 @@ class TravelDesk:
                     if self._waiting.get(key) == task:  # The search can have changed meanwhile.
                         del self._waiting[key]
                         self._done += 1
+                self._answered += len(batch)
 
     def _answer(self, network: OpenNetwork, tasks: list[_Task]) -> None:
         """Calculate for these homes. One that causes a fault does not take the others with it."""

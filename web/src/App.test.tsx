@@ -659,7 +659,7 @@ describe("a home", () => {
 
   it("names the nearest places, and says why one is unknown", async () => {
     const home = row(1, { reasons: { park_distance: "being calculated" } });
-    const shop = { field: "shop_distance", name: "Prøvekøb", km: 0.85, walk: 10.2, bike: 3.4 };
+    const shop = { field: "shop_distance", name: "Prøvekøb", km: 0.85, walk: 10.2, bike: 3.4, ferry: false };
     fakeApi([search()], [home], { near: [shop] });
     show("/searches/1/homes/1");
     const near = within(await screen.findByRole("region", { name: "Places nearby" }));
@@ -870,6 +870,18 @@ describe("the editor", () => {
     expect(screen.getByText(/Builds the network/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Stop" }));
     expect(await screen.findByRole("button", { name: "Download the road network" })).toBeTruthy();
+  });
+
+  it("asks for the homes again when the road network has arrived", async () => {
+    const { roads, evaluated } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.click(await screen.findByRole("button", { name: "Download the road network" }));
+    await screen.findByRole("progressbar", { name: "Download of the road network" });
+    const before = evaluated.length;
+    Object.assign(roads, { download: null, installed: { day: "2026-01-02", size: 1, all_daycares: true } });
+    await waitFor(() => {
+      expect(evaluated.length).toBeGreaterThan(before);
+    });
   });
 
   it("adds a limit, puts the focus in its field, and stores the value", async () => {
