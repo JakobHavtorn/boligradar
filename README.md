@@ -93,6 +93,12 @@ uv run boligradar roads download
 
 This gets the roads of Denmark, about 500 MB, and builds a network of about 560 MB in less than a minute. The roads come from [Geofabrik](https://download.geofabrik.de), with data from OpenStreetMap. No place of yours leaves the computer.
 
+## Model
+
+A language model can read what no field and no register says. It is off until you switch it on, under "Model" on the page. That page names the provider, the account and the data that goes there. With another account, the model is off until you allow that one too.
+
+It needs [Claude Code](https://code.claude.com), signed in. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
+
 ## Compare
 
 Press "Compare" or the key `s` to see groups of homes side by side: regions, or groups by any field, such as build year. To see single homes side by side, pick 2 to 4 of them with the box on each home or the key `x`, and press `v`.

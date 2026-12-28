@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from boligradar.app.api import Services, create_api
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRoads
+from boligradar.app.demo_model import InventedModel
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
@@ -31,6 +32,7 @@ def find(database, tmp_path):
             MapStore(tmp_path / "map"),
             InventedRoads(),
             Services(Register(), InventedPostcodes(), InventedKey()),
+            InventedModel(),
             tmp_path / "no-page",
         )
         client = TestClient(api, base_url="http://localhost:8765")

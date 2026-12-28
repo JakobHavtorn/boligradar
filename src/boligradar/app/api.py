@@ -25,6 +25,8 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.key_api import KeyCheck, key_routes
 from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
+from boligradar.app.model_api import model_routes
+from boligradar.app.model_desk import ModelDesk
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
 from boligradar.app.place_api import place_routes
@@ -38,6 +40,7 @@ from boligradar.app.search_api import search_routes
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.travel_desk import TravelDesk
+from boligradar.extraction.harness import Harness
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -83,6 +86,7 @@ def create_api(
     maps: MapStore,
     roads: Roads,
     services: Services,
+    harness: Harness,
     page_folder: Path = PAGE_FOLDER,
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
@@ -136,6 +140,8 @@ def create_api(
     api.include_router(map_routes(BorderStore(database), maps))
     api.include_router(road_routes(roads))
     api.include_router(place_routes(services.addresses))
+    model = ModelDesk(database, harness, settings.model)
+    api.include_router(model_routes(model, settings.model))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

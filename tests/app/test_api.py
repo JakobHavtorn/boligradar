@@ -5,6 +5,7 @@ from tests.app.fake_source import AREA, listing
 from boligradar.app.api import Services, create_api
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
+from boligradar.app.demo_model import InventedModel
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
@@ -28,6 +29,7 @@ def client(database, tmp_path):
             MapStore(page / "map"),
             InventedRoads(),
             Services(InventedRegister(), InventedPostcodes(), InventedKey()),
+            InventedModel(),
             page,
         ),
         base_url=ADDRESS,

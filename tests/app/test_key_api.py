@@ -4,6 +4,7 @@ from tests.app.fake_source import AREA, listing
 from boligradar.app.api import Services, create_api
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedBorders, InventedPostcodes, InventedRegister, InventedRoads
+from boligradar.app.demo_model import InventedModel
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
@@ -29,6 +30,7 @@ def test_a_key_that_works_again_looks_up_what_had_to_wait(database, tmp_path):
         maps,
         InventedRoads(),
         Services(InventedRegister(), InventedPostcodes(), Key()),
+        InventedModel(),
         tmp_path / "no-page",
     )
     client = TestClient(api, base_url="http://localhost:8765")

@@ -25,6 +25,8 @@ from boligradar.app.demo import (
     invented_site_checks,
 )
 from boligradar.app.demo_map import invented_map_provider
+from boligradar.app.demo_model import InventedModel
+from boligradar.app.harness_list import harness_of
 from boligradar.app.home_store import now
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
@@ -215,6 +217,7 @@ def main(arguments: list[str] | None = None) -> int:
                 Services(InventedRegister(), InventedPostcodes(), InventedKey())
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), service),
+                InventedModel() if options.demo else harness_of(settings.model),
             )
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":

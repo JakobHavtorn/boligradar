@@ -5,6 +5,7 @@ import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
 import { HomesPage } from "./HomesPage";
+import { ModelDialog } from "./ModelDialog";
 import { PickBar } from "./PickControls";
 import { moveTo, TOP } from "./place";
 import { storePicks, usePicks } from "./picks";
@@ -21,6 +22,7 @@ export function App() {
   const changes = useSearchChanges();
   const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showModel, setShowModel] = useState(false);
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const chosenId = chosen?.id ?? 0;
   const fields = useMemo(() => fieldsFor(catalogue?.fields ?? [], chosen?.search), [catalogue, chosen]);
@@ -97,6 +99,14 @@ export function App() {
         {searches && searches.length > 0 && <div className="row start">{start}</div>}
         <button
           className="link last"
+          onClick={() => {
+            setShowModel(true);
+          }}
+        >
+          Model
+        </button>
+        <button
+          className="link"
           onClick={() => {
             setShowShortcuts(true);
           }}
@@ -181,6 +191,13 @@ export function App() {
       )}
       {chosen && route.view !== "edit" && route.view !== "homes" && (
         <PickBar picks={picks} onCompare={compare} />
+      )}
+      {showModel && (
+        <ModelDialog
+          onClose={() => {
+            setShowModel(false);
+          }}
+        />
       )}
       {showShortcuts && (
         <ShortcutDialog
