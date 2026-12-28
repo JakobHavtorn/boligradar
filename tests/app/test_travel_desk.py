@@ -182,6 +182,7 @@ def test_a_fault_of_the_route_planner_leaves_the_rest_of_a_home_alone():
     desk.look([place], travel(), 1)
     desk.wait(10)
     [found] = desk.look([place], travel(), 1).values()
+    assert not isinstance(found.near, str)
     assert desk.explain(place, travel(), {}) is not None
     assert len(desk.lines(place, travel(), {})) == 1  # of two
     router.broken = True
