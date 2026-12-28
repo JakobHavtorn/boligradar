@@ -46,6 +46,8 @@ export function useModelSwitch() {
 /** How far the readings without a press are, for one search. */
 export interface AutoReading {
   waiting: number;
+  /** Homes whose reading failed, or that the user stopped. They do not count as waiting. */
+  skipped: number;
   is_reading: boolean;
   /** For all searches together. */
   read_today: number;
