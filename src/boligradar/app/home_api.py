@@ -16,6 +16,7 @@ from boligradar.app.house_view import HouseView, RelatedView
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
+from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_store import SearchStore
 
 
@@ -29,6 +30,7 @@ def home_routes(
     homes: HomeStore,
     ratings: RatingStore,
     notes: NoteStore,
+    sales: SaleStore,
     assessor: Assessor,
     news: NewsDesk,
     people: Collection[str],
@@ -54,6 +56,7 @@ def home_routes(
             ratings.of_home(search_id, home.id),
             homes.snapshots(home.id),
             notes.get(home.id),
+            sales.of_home(home.id),
             news.of(search_id).get(home.id, []),
             list(related.values()),
         )

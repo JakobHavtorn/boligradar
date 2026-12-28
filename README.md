@@ -59,6 +59,10 @@ The same key gives the property number and the land of each home from the cadast
 
 The page of a home shows its public valuation. When no listing states the owner cost (ejerudgift) of a house, Boligradar estimates it from the taxes, the insurance and other fixed costs. The page and the lists mark it as an estimate. When a listing states an owner cost that is far from the estimate, the page says so. An apartment gets no estimate, because the fee of its association is unknown.
 
+## Earlier sales
+
+OIS shows the earlier sales of a home, and allows only lookups by hand. So the page of a home copies the property number and opens OIS. You copy the page with the sales and paste it, and Boligradar reads the sales from the text. You can also type a sale. The page then compares the asking price with the last normal sale, and with how prices in that part of the country rose. The sales stay on your computer.
+
 ## Plans and risks
 
 After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "The key for public registers".

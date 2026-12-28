@@ -293,6 +293,24 @@ class Valuation(Frozen):
     tax_year: int  # the year of that rate
 
 
+class PriceIndex(Frozen):
+    """The price level around a home by quarter, such as "2015K3". Only a ratio of two has a meaning."""
+
+    houses: dict[str, Number]  # terraced houses too
+    apartments: dict[str, Number]
+
+
+class Sale(Frozen):
+    """An earlier sale of a home."""
+
+    date: date
+    price: Annotated[Number, Field(gt=0)]
+    # False for a sale that says little about the value, such as one in the family, or of several properties
+    # together. It is shown, and no calculation uses it.
+    is_normal: bool = True
+    note: str = ""
+
+
 class LocalPlan(Frozen):
     """A local plan (lokalplan), adopted or proposed."""
 
@@ -351,6 +369,7 @@ class Surroundings(Frozen):
     soil: Checked[Soil] | None = None
     noise: Checked[Noise] | None = None
     valuation: Checked[Valuation] | None = None
+    price_index: Checked[PriceIndex] | None = None
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None

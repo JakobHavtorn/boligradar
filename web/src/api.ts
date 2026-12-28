@@ -269,6 +269,15 @@ export interface Costs {
   bank_loan: number | null;
 }
 
+/** An earlier sale of a home. */
+export interface Sale {
+  date: string;
+  price: number;
+  /** False for a sale that says little about the value. No calculation uses it. */
+  is_normal: boolean;
+  note: string;
+}
+
 export interface Notes {
   text: string;
   /** For the agent. */
@@ -460,6 +469,22 @@ export interface House extends Home {
     /** How much the asking price went up. `null` also when only the source of the price is another one. */
     change: number | null;
   }[];
+  /** The earlier ones, with the newest first. */
+  sales: Sale[];
+  /** The asking price beside the last normal sale. A share of 0.5 is 50% more than then. */
+  since_last_sale: {
+    date: string;
+    price: number;
+    difference: number;
+    change: number;
+    /** `null` for less than a year. */
+    yearly: number | null;
+    /** How much prices around the home rose in the same time. */
+    market: number | null;
+    /** The last quarter that counts, such as "2026K2". */
+    market_until: string | null;
+    market_credit: string;
+  } | null;
   notes: Notes;
   score: Score | null;
   score_groups: GroupScore[];
@@ -649,6 +674,19 @@ export function useNotes(home: number) {
   };
   return { keep, store: store.mutate, error: store.error };
 }
+
+/** Stores all earlier sales of a home. The page then reads the home again, because they change what it compares. */
+export function useSales(home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (sales: Sale[]) => send(`/api/homes/${home}/sales`, "PUT", sales),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["house"] }),
+  });
+}
+
+/** Reads the sales in text that the user copied. It stores nothing. */
+export const useReadSales = () =>
+  useMutation({ mutationFn: (text: string) => send<Sale[]>("/api/sales/read", "POST", { text }) });
 
 /** The user has seen the news of a search. */
 export function useMarkSeen(search: number) {

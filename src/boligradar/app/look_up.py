@@ -17,6 +17,7 @@ from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.plans import PlanRegister
+from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.registers.soil import SoilRegister
 from boligradar.registers.valuation import ValuationRegister
 from boligradar.registers.water import WaterRegister
@@ -43,6 +44,7 @@ def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
         SiteCheck("soil", SoilRegister(service), _FACTS_GOOD_FOR),
         SiteCheck("noise", NoiseRegister(), _FACTS_GOOD_FOR),
         SiteCheck("valuation", ValuationRegister(service), _FACTS_GOOD_FOR),
+        SiteCheck("price_index", PriceIndexRegister(), _FACTS_GOOD_FOR),
     ]
 
 

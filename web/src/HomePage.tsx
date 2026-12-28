@@ -17,6 +17,7 @@ import { OtherValues } from "./OtherValues";
 import { PriceHistory } from "./PriceHistory";
 import { Ratings } from "./Ratings";
 import { RedFlagList } from "./RedFlags";
+import { SalesSection } from "./SalesSection";
 import { ScoreBar } from "./ScoreBar";
 import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
@@ -90,6 +91,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
               <NoteSection key={home.id} house={home} />
               <ListingSection search={search.id} house={home} />
               <PriceHistory house={home} />
+              <SalesSection key={`sales ${home.id}`} house={home} />
               <PropertySection house={home} />
               <SurroundingsSection house={home} />
               <AddressSection house={home} />

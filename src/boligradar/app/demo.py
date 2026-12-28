@@ -34,6 +34,7 @@ from boligradar.model import (
     ParkingKind,
     Plans,
     Polygon,
+    PriceIndex,
     Property,
     RegisteredAddress,
     Roof,
@@ -192,6 +193,7 @@ def invented_site_checks() -> list[SiteCheck]:
         SiteCheck("soil", InventedPlaces(_soil), good_for),
         SiteCheck("noise", InventedPlaces(_noise), good_for),
         SiteCheck("valuation", InventedPlaces(_valuation), good_for),
+        SiteCheck("price_index", InventedPlaces(_price_index), good_for),
     ]
 
 
@@ -310,6 +312,13 @@ def _valuation(chance: random.Random) -> Valuation:
         land_tax_rate=Decimal("7.4"),
         tax_year=2026,
     )
+
+
+def _price_index(_: random.Random) -> PriceIndex:
+    """Prices that rise by one each quarter."""
+    quarters = [f"{year}K{quarter}" for year in range(1992, 2027) for quarter in range(1, 5)][:-2]
+    index = {quarter: Decimal(20 + number) for number, quarter in enumerate(quarters)}
+    return PriceIndex(houses=index, apartments=index)
 
 
 def _water(chance: random.Random) -> Water:

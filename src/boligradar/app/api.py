@@ -26,6 +26,8 @@ from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.run_store import RunStore
+from boligradar.app.sale_api import sale_routes
+from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_api import search_routes
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
@@ -92,10 +94,14 @@ def create_api(
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
+    sales = SaleStore(database)
     api.include_router(search_routes(searches, homes, settings, assessor, news, collector))
     api.include_router(
-        home_routes(database, searches, homes, ratings, NoteStore(database), assessor, news, settings.people)
+        home_routes(
+            database, searches, homes, ratings, NoteStore(database), sales, assessor, news, settings.people
+        )
     )
+    api.include_router(sale_routes(homes, sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
     api.include_router(drawing_routes(postcodes, homes, collector))
