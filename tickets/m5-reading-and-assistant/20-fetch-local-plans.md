@@ -4,14 +4,14 @@
 
 **Blocked by:** m5-09, m5-18
 
-**Status:** ready-for-agent
+**Status:** ready-for-agent, after the review comments on the open PRs of milestones 4 to 6 are handled. The user chose to wait, because the fixes can change the code below
 
 `robots.txt` of `dokument.plandata.dk` refuses all programs. The user reported on 28 December 2026 that the authorities allow a slow program. Ticket 18 has the reasons.
 
 The permission:
 
-- [ ] The user writes here who gave it, when, for what, and with which conditions, such as a pace or a time of day. No names or addresses of persons
-- [ ] The conditions decide the pace. Until they stand here: one request at a time, and at least 10 seconds between two
+- The user keeps the record of the permission outside this repository. It is not copied here
+- [ ] One request at a time, and at least 10 seconds between two, unless the user names another condition of the permission
 - [ ] It is not clear that the permission holds for other people who run this public tool. So the source is off by default, and the page says that each user needs a permission
 
 The exception:

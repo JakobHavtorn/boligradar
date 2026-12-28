@@ -12,7 +12,7 @@ The register gives the link to the document (m3-05) and some numbers of the plan
 
 Get the document from the link in the register, slowly, one plan for one home. Ticket 20 builds it.
 
-On 28 December 2026 the user reported that the authorities allow a slow program. This permission is the reason for an exception to "Rules for collecting", rule 2, for this one site. The words of the answer are not in this repository yet: ticket 20 asks for them.
+On 28 December 2026 the user reported that the authorities allow a slow program. This permission is the reason for an exception to "Rules for collecting", rule 2, for this one site. The user keeps the record of it outside this repository.
 
 ## What we found on 28 December 2026
 
