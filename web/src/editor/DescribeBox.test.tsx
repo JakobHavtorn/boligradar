@@ -23,6 +23,7 @@ const near = (changes: Partial<Wish>): Wish => ({
   worst: null,
   good: null,
   zero: null,
+  partly: {},
   ...changes,
 });
 

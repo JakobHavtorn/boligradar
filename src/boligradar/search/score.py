@@ -81,6 +81,8 @@ def score(search: Search, answers: Sequence[Answer], fields: Mapping[str, Field]
 def fulfilment(wish: Wish, value: Value) -> float:
     """How well a known value meets a wish, from 0 to 1."""
     if not isinstance(value, Decimal):
+        if isinstance(value, str) and value in wish.partly:
+            return wish.partly[value] / 100
         if isinstance(wish.value, tuple):
             holds = (value in wish.value) == (wish.op is not Op.NOT_IN)
         else:

@@ -55,6 +55,10 @@ def test_number_wishes(wish, value, expected):
         (Wish(field="energy_label", op=Op.IN, value=("A", "B")), "B", 1),
         (Wish(field="energy_label", op=Op.IN, value=("A", "B")), "C", 0),
         (Wish(field="energy_label", op=Op.NOT_IN, value=("G",)), "C", 1),
+        (Wish(field="energy_label", op=Op.IN, value=("A",), partly={"B": 60}), "A", 1),
+        (Wish(field="energy_label", op=Op.IN, value=("A",), partly={"B": 60}), "B", 0.6),
+        (Wish(field="energy_label", op=Op.IN, value=("A",), partly={"B": 60}), "C", 0),
+        (Wish(field="energy_label", op=Op.IN, value=(), partly={"B": 60}), "B", 0.6),
     ],
 )
 def test_yes_no_and_category_wishes(wish, value, expected):

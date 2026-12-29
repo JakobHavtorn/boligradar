@@ -66,7 +66,9 @@ def _wanted(field: Field, value: object) -> str:
 
 def _wish(field: Field, wish: Wish) -> str:
     if wish.value is not None:
-        return f"{_OPERATORS[wish.op]} {_wanted(field, wish.value)}".strip()
+        full = f"{_OPERATORS[wish.op]} {_wanted(field, wish.value)}".strip()
+        partly = " or ".join(f"{option} for {share}%" for option, share in wish.partly.items())
+        return ", or partly ".join(filter(None, [full, partly]))
     if wish.good:
         return f"from {_wanted(field, wish.good[0])} to {_wanted(field, wish.good[1])}"
     return f"best at {_wanted(field, wish.ideal)}, and of no use at {_wanted(field, wish.worst)}"

@@ -40,7 +40,11 @@ export function describeWish(wish: Wish, fields: Map<string, Field>): string | n
   if (!field) return null;
   const label = field.label.toLowerCase();
   const { value, ideal, worst, good } = wish;
-  if (Array.isArray(value)) return `${label} ${OP_NAMES[wish.op]} ${value.join(", ")}`;
+  if (Array.isArray(value)) {
+    const partly = Object.entries(wish.partly).map(([option, share]) => `${option} for ${share}%`);
+    const full = value.length > 0 ? [`${OP_NAMES[wish.op]} ${value.join(", ")}`] : [];
+    return `${label} ${[...full, ...partly].join(", ")}`;
+  }
   if (value !== null) return `${label}: ${formatValue(field, value).toLowerCase()}`;
   if (good) return `${label}: best from ${formatValue(field, good[0])} to ${formatValue(field, good[1])}`;
   if (ideal === null || worst === null) return null;

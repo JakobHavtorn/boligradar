@@ -562,7 +562,7 @@ describe("a home", () => {
       not_applicable: ["living_area", "garage_area"],
       score: { points: 100, best: 100 },
     });
-    const wish = { op: "=", weight: 3, value: null, good: null, zero: null } as const;
+    const wish = { op: "=", weight: 3, value: null, partly: {}, good: null, zero: null } as const;
     const wishes = [
       { ...wish, field: "garage_area", ideal: 40, worst: 0 },
       { ...wish, field: "price", ideal: 0, worst: 1 },
