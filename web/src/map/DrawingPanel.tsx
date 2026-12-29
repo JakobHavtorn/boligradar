@@ -1,3 +1,4 @@
+import { LongList } from "../LongList";
 import { useEffect, useRef, useState } from "react";
 
 import type { Region } from "../api";
@@ -93,7 +94,14 @@ function SaveForm({
         {unplaced > 0 &&
           ` For ${unplaced} more in these postcodes, we do not know the place. They show with a mark.`}
       </p>
-      <p>{fresh.length === 0 ? "We have collected all its postcodes." : describe(fresh, postcodes)}</p>
+      {fresh.length === 0 ? (
+        <p>We have collected all its postcodes.</p>
+      ) : (
+        <div>
+          It touches {postcodes.length === 1 ? "1 postcode" : `${postcodes.length} postcodes`}. More homes can
+          come, because we have not collected <LongList names={fresh} many="of them" />
+        </div>
+      )}
       {fresh.length > MANY && (
         <p role="alert">Collecting {fresh.length} postcodes takes long. A smaller drawing is faster.</p>
       )}
@@ -113,6 +121,3 @@ function SaveForm({
     </form>
   );
 }
-
-const describe = (fresh: string[], all: string[]) =>
-  `It touches ${all.length === 1 ? "1 postcode" : `${all.length} postcodes`}. We have not collected ${fresh.join(", ")} yet, so more homes can come.`;

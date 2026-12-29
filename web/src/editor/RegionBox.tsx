@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Region } from "../api";
+import { LongList } from "../LongList";
 import { AddMenu } from "./AddMenu";
 import { RemoveButton } from "./RemoveButton";
 import { TextField } from "./TextField";
@@ -37,7 +38,9 @@ export function RegionBox({ region, municipalities, homes, isNameFree, onChange,
       </div>
       {region.drawing ? (
         <div className="row spread">
-          <small>Drawn on the map. It touches {region.postcodes.join(", ")}.</small>
+          <small>
+            Drawn on the map. It touches <LongList names={region.postcodes} many="postcodes" />
+          </small>
           <button onClick={onDraw}>Draw again</button>
         </div>
       ) : (

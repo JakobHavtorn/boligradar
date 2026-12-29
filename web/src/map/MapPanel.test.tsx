@@ -189,7 +189,9 @@ describe("drawing a region", () => {
     const user = show();
     const name = await draw(user);
     expect(panel().getByText(/2 collected homes are inside.*1 more/)).toBeDefined();
-    expect(panel().getByText(/touches 2 postcodes. We have not collected 8200 yet/)).toBeDefined();
+    expect(
+      panel().getByText(/touches 2 postcodes. More homes can come, because we have not collected 8200/),
+    ).toBeDefined();
     expect(api.stored[0]?.search.regions).toHaveLength(1);
     // Nothing else may cover the map while the user draws.
     expect(screen.queryByText(/A square counts homes/)).toBeNull();

@@ -319,6 +319,23 @@ describe("collecting", () => {
     expect(screen.getByRole("button", { name: "Collect now" })).toBeTruthy();
   });
 
+  it("shows one warning for all the postcodes that have it", async () => {
+    const codes = Array.from({ length: 9 }, (_, at) => String(1050 + at));
+    const inner = { ...region, postcodes: codes };
+    const { collection } = fakeApi([search({ regions: [inner] })]);
+    const message = "home has no page for this postcode";
+    collection.areas = codes.map((code) => ({
+      ...state,
+      source: "home",
+      area: { ...area, code },
+      failed: true,
+      message,
+    }));
+    show();
+    const warning = await screen.findByText(/has no page for this postcode/);
+    expect(warning.textContent).toBe(`home: ${message}. This holds for 9 regions${codes.join(", ")}`);
+  });
+
   it("says what each index has, and what only one of them has", async () => {
     const { coverage } = fakeApi([search({ regions: [region] })]);
     const danbolig = { source: "danbolig", homes: 41, only_here: 2, is_complete: true };
