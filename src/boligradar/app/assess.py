@@ -128,6 +128,10 @@ def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:
     }
 
 
+# Such as the lakes, which an earlier version did not take from the map.
+_NOT_ON_MAP = 'your copy of the roads has none. Get them again under "Places and trips" in the search'
+
+
 def _distances(near: Nearest | str) -> dict[str, Decimal]:
     if isinstance(near, str):
         return {}
@@ -138,7 +142,11 @@ def _no_distances(near: Nearest | str) -> dict[str, str]:
     """Why each distance is unknown."""
     if isinstance(near, str):
         return {distance_key(kind): near for kind in PlaceKind}
-    return {distance_key(kind): "we found no way to one" for kind, place in near.items() if place is None}
+    return {
+        distance_key(kind): "we found no way to one" if kind in near else _NOT_ON_MAP
+        for kind in PlaceKind
+        if near.get(kind) is None
+    }
 
 
 def _times(week: Week | str | None) -> dict[str, Decimal]:

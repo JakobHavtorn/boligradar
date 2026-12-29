@@ -36,6 +36,7 @@ _WORDS: Mapping[str, str] = {
     "park_distance": r"\bpark\b|\bparken\b",
     "forest_distance": r"\bskov|forest|woods",
     "coast_distance": r"\bstrand|\bkyst|beach|coast",
+    "lake_distance": r"\bsø\b|\bsøen|\bsøer|\blakes?\b",
 }
 
 

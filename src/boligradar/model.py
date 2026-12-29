@@ -129,6 +129,7 @@ class PlaceKind(StrEnum):
     PARK = "park"
     FOREST = "forest"
     COAST = "coast"
+    LAKE = "lake"
 
 
 # The kinds that a household goes to. The others count for the place of a home only.

@@ -11,7 +11,8 @@ from boligradar.travel.router import ANY_BIKE, Mode, Router
 
 MOST_TRIES = 40  # places for each kind. It ends the search of a home on an island without a road.
 
-type Nearest = dict[PlaceKind, NearPlace | None]  # None when we found no way to any of them
+# None when we found no way to any of them. A kind that people do not go to is left out when the map has none.
+type Nearest = dict[PlaceKind, NearPlace | None]
 
 
 @dataclass
@@ -45,7 +46,8 @@ class _Hunt:
 def nearest(starts: Sequence[Point], places: Places, router: Router) -> list[Nearest]:
     """The nearest place of each kind for each start."""
     answers: list[Nearest] = [
-        {kind: None if kind in VISITED else places.edge(kind, start) for kind in PlaceKind}
+        dict.fromkeys(VISITED)
+        | {kind: edge for kind in PlaceKind if kind not in VISITED and (edge := places.edge(kind, start))}
         for start in starts
     ]
     hunts = [
