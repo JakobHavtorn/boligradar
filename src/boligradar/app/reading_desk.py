@@ -75,7 +75,10 @@ class ReadingDesk:
         self._thread: threading.Thread | None = None
 
     def read(self, home_id: int) -> None:
-        """Read this home next. Raises ModelOff and HarnessError when no model can be asked."""
+        """Read this home next: what is new, or all of it again when nothing is new.
+
+        Raises ModelOff and HarnessError when no model can be asked.
+        """
         if not self._model.is_on():
             raise ModelOff
         with self._lock:
@@ -137,7 +140,7 @@ class ReadingDesk:
                     return
             with self._lock:
                 self._current = home_id
-            error = self._read(home_id)
+            error = self._read(home_id, is_asked=asked is not None)
             with self._lock:
                 self._current = None
                 if error and not isinstance(error, Stopped):
@@ -153,15 +156,20 @@ class ReadingDesk:
             logging.getLogger(__name__).exception("cannot choose a home to read")
             return None
 
-    def _read(self, home_id: int) -> Exception | None:
-        """Read the texts of one home that need it, and then its photos. Gives why it ended early."""
+    def _read(self, home_id: int, *, is_asked: bool) -> Exception | None:
+        """Read the texts of one home that need it, and then its photos. Gives why it ended early.
+
+        When the user asked and nothing needs it, the model reads all of the home again.
+        """
         home = self._homes.get(home_id)
         if home is None:
             return None
         try:
             facts = text_facts(home.home_type, self._questions.facts())
             readings = self._readings.of_listings(one.id for one in home.listings)
-            for listing, text in to_read(home, readings, facts):
+            new = to_read(home, readings, facts)
+            again = is_asked and not new and not self._photos.unseen([home], self._questions.facts())
+            for listing, text in texts_of(home) if again else new:
                 models: list[str] = []
 
                 def ask(question: Question, models: list[str] = models) -> Reply:
@@ -171,7 +179,7 @@ class ReadingDesk:
 
                 found = read_text(text, known_fields(home), facts, ask)
                 self._readings.add(listing.id, text, models[-1], found, self._clock())
-            self._look_at_photos(home_id)
+            self._look_at_photos(home_id, again=again)
         except (Stopped, ModelOff, HarnessError, PhotosUnavailable) as error:
             return error
         except Exception as error:
@@ -180,12 +188,12 @@ class ReadingDesk:
             return error
         return None
 
-    def _look_at_photos(self, home_id: int) -> None:
+    def _look_at_photos(self, home_id: int, *, again: bool) -> None:
         """After the texts, because the photos need to show only what is still missing."""
         home = self._homes.get(home_id)
         if home is None:
             return
-        for unseen in self._photos.unseen([home], self._questions.facts()).values():
+        for unseen in self._photos.unseen([home], self._questions.facts(), again=again).values():
             self._photos.look(
                 unseen,
                 known_fields(home),

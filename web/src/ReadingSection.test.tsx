@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -145,4 +145,22 @@ it("shows each fact from a photo beside its photo, as less certain", () => {
 it("offers to read a home that has only new photos", () => {
   show({ photos: { ...photos, has_new: true } });
   screen.getByRole("button", { name: "Read this home again" });
+  screen.getByText(/There is more to see in the photos\. The model reads only what is new/);
+});
+
+it("always offers to read again, and says what is new or that nothing is", async () => {
+  const user = show({ texts: [{ ...text, is_old: false }], photos });
+  screen.getByText(/^Nothing is new since 2 Jan/);
+  const again = screen.getByRole("button", { name: "Read this home again" });
+  await waitFor(() => {
+    expect(again).toHaveProperty("disabled", false);
+  });
+  await user.click(again);
+  expect(screen.queryByRole("alert")).toBeNull();
+  cleanup();
+  show({ texts: [text], has_new_text: true });
+  screen.getByText(/A text is new or has changed/);
+  cleanup();
+  show({ texts: [{ ...text, is_old: false }], has_new_text: true });
+  screen.getByText(/Boligradar looks for more in the texts now/);
 });

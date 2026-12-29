@@ -178,6 +178,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
 - While the model is on, it reads the homes that fit the limits of the searches by itself. The home with the best possible score in any search comes first. It stops at a limit for each day, 50 homes at first, and a button allows as many again for that day. A search can leave its homes out.
+- A home can always be read again with a button. The page says what is new since the last reading, and the model then reads only that. When nothing is new, it reads all of the home again.
 - While the model is on, it reads each document by itself, from the text only: what the user added first, and then the fetched local plans of homes for sale. Pictures of pages wait for a press. Homes with the same plan share one reading, when the same rules count for them.
 - The user can also add the local plan, the energy label report and the papers of the association or the sale. An amount in them shows as a quote and changes no cost.
 

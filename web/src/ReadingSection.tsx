@@ -4,7 +4,7 @@ import { formatDate, formatNumber, formatValue, sourceName } from "./format";
 import { markedParts } from "./marks";
 import { useModel } from "./model";
 import { SeenFacts } from "./SeenFacts";
-import { lowerFirst } from "./unknown";
+import { lowerFirst, upperFirst } from "./unknown";
 
 interface Props {
   house: House;
@@ -18,7 +18,7 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
   const { mutate, isPending, error } = useReading(house.id);
   const isBusy = reading.state !== "idle";
   const isRead = reading.texts.some(({ read }) => read) || reading.photos.looked !== null;
-  const hasNew = reading.has_new_text || reading.photos.has_new;
+  const news = newsOf(reading);
   const problem = error?.message ?? reading.problem;
   return (
     <section aria-labelledby="reading">
@@ -55,7 +55,7 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
           </button>
         </p>
       )}
-      {!isBusy && hasNew && (
+      {!isBusy && (isRead || news.length > 0) && (
         <p className="row">
           <button
             disabled={isPending || !model?.is_on}
@@ -65,6 +65,18 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
           >
             {isRead ? "Read this home again" : "Read this home"}
           </button>
+          {isRead && (
+            <small>
+              {news.length > 0 ? (
+                <>
+                  <b className="tag">New</b> {upperFirst(news.join(", and "))}. The model reads only what is
+                  new.
+                </>
+              ) : (
+                `Nothing is new since ${formatDate(lastRead(reading))}. The model then reads all of it again, and its answers can differ.`
+              )}
+            </small>
+          )}
           {model && !model.is_on && <small>The model is off. Switch it on under Model, at the top.</small>}
         </p>
       )}
@@ -83,6 +95,24 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
     </section>
   );
 }
+
+/** What the model has not read or seen yet, in words. */
+function newsOf({ texts, has_new_text: hasNewText, photos }: House["reading"]): string[] {
+  const isTextNew = texts.some(({ read, is_old: isOld }) => !read || isOld);
+  return [
+    ...(hasNewText
+      ? [isTextNew ? "a text is new or has changed" : "Boligradar looks for more in the texts now"]
+      : []),
+    ...(photos.has_new ? ["there is more to see in the photos"] : []),
+  ];
+}
+
+/** When the model last read a text or looked at the photos. */
+const lastRead = ({ texts, photos }: House["reading"]): string =>
+  [...texts.map(({ read }) => read), photos.looked].reduce<string>(
+    (last, one) => (one && one > last ? one : last),
+    "",
+  );
 
 function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; isOnly: boolean }) {
   const { read, facts, not_stated: notStated, unverified, changes } = text;

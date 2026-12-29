@@ -49,9 +49,16 @@ def test_the_photos_come_after_the_text_and_only_for_what_is_missing(setup):
     ]
     assert "State of the bathroom" in view.not_seen
     assert (view.has_new, view.shown, view.offered) == (False, 3, 3)
-    # Nobody pays twice for the same photos.
-    setup.read()
-    assert len(setup.harness.questions) == 2
+
+
+def test_a_press_reads_only_what_is_new_and_without_that_all_again(setup):
+    setup.read({}, {})
+    setup.collect(KITCHEN, PLAN)
+    setup.read({"kitchen_state": seen("Dated", 1)})
+    assert len(setup.harness.questions) == 3
+    setup.read({}, {})
+    assert len(setup.harness.questions) == 5
+    assert "kitchen_state" not in setup.home.facts
 
 
 def test_a_text_wins_over_a_photo(setup):
