@@ -328,6 +328,11 @@ test("a question about all homes gives links, and picks homes to compare", async
   await homes.getByRole("button").nth(0).press("Enter");
   await homes.getByRole("button").nth(1).press("Enter");
   await expect(page.getByText("2 homes picked")).toBeVisible();
+  await box.getByRole("button", { name: "Show these homes on the map" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "3 homes" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Map of the homes" })).toHaveAttribute("data-ready", "true");
+  await page.getByRole("button", { name: "Show all homes" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "3 homes" })).toBeHidden();
 
   await box.getByRole("link").first().press("Enter");
   await expect(page).toHaveURL(new RegExp(`/searches/${id}/homes/\\d+$`));

@@ -32,6 +32,8 @@ export interface ConversationProps {
   showPart: (shown: ShownPart) => ReactNode;
   /** What stands below an answer. */
   showMore: (exchange: Exchange) => ReactNode;
+  /** What stands in the row of buttons of a finished answer, before the one to copy it. */
+  showActions?: (exchange: Exchange) => ReactNode;
   /** Opens the window that switches the model on. */
   onModel: () => void;
 }
@@ -48,6 +50,7 @@ export function Conversation(props: ConversationProps) {
     sourceOf,
     showPart,
     showMore,
+    showActions,
     onModel,
   } = props;
   const { data: model } = useModel();
@@ -83,6 +86,7 @@ export function Conversation(props: ConversationProps) {
       sourceOf={sourceOf}
       showPart={showPart}
       showMore={showMore}
+      showActions={showActions}
       onStop={() => {
         stop.mutate();
       }}
@@ -196,12 +200,24 @@ export function Conversation(props: ConversationProps) {
   );
 }
 
-type AnswerProps = Pick<ConversationProps, "fields" | "nameOf" | "sourceOf" | "showPart" | "showMore"> & {
+type AnswerProps = Pick<
+  ConversationProps,
+  "fields" | "nameOf" | "sourceOf" | "showPart" | "showMore" | "showActions"
+> & {
   exchange: Exchange;
   onStop: () => void;
 };
 
-function Answer({ exchange, fields, nameOf, sourceOf, showPart, showMore, onStop }: AnswerProps) {
+function Answer({
+  exchange,
+  fields,
+  nameOf,
+  sourceOf,
+  showPart,
+  showMore,
+  showActions,
+  onStop,
+}: AnswerProps) {
   const { question, state, parts, remarks, problem } = exchange;
   const sources = useSources(parts, sourceOf);
   const names = exchange.looked_up.map((tool) => nameOf(tool).toLowerCase());
@@ -234,6 +250,7 @@ function Answer({ exchange, fields, nameOf, sourceOf, showPart, showMore, onStop
       {showMore(exchange)}
       {state === "done" && (
         <div className="row answer-actions">
+          {showActions?.(exchange)}
           <CopyAnswer exchange={exchange} fields={fields} />
         </div>
       )}

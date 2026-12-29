@@ -19,6 +19,7 @@ vi.mock("./MapCanvas", () => ({
             chosen: props.chosen,
             pointed: props.pointed,
             build: props.build,
+            fits: props.fits,
             regions: props.regions.map((one) => one.name),
           })}
         </output>
@@ -53,6 +54,20 @@ beforeEach(() => {
 });
 
 describe("the map of a search", () => {
+  it("starts at the homes of an answer, and shows all homes again", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    fakeApi([search()], [row(1), row(2), row(3)]);
+    const user = show("/searches/1?homes=2,3,99");
+    await map();
+    expect(screen.queryByRole("button", { name: "pin 1" })).toBeNull();
+    expect(screen.getByRole("button", { name: "pin 2" })).toBeTruthy();
+    expect((await state()).fits).toBe("homes");
+    expect(screen.getByText(/1 of the 3 does not match the search now/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show all homes" }));
+    expect(await screen.findByRole("button", { name: "pin 1" })).toBeTruthy();
+    expect((await state()).fits).toBeUndefined();
+  });
+
   it("is the first view, and the choice of the table is remembered", async () => {
     fakeApi([search()]);
     const user = show();

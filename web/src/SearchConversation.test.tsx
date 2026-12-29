@@ -69,13 +69,21 @@ function show(answer = ANSWER) {
   model.is_on = true;
   asking.exchanges = [answer];
   const onOpen = vi.fn();
+  const onShowHomes = vi.fn();
   openChat({ search: 1, home: null });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SearchConversation search={1} name="Test search" fields={FIELDS} onOpen={onOpen} onModel={vi.fn()} />
+      <SearchConversation
+        search={1}
+        name="Test search"
+        fields={FIELDS}
+        onOpen={onOpen}
+        onShowHomes={onShowHomes}
+        onModel={vi.fn()}
+      />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup(), asking, onOpen };
+  return { user: userEvent.setup(), asking, onOpen, onShowHomes };
 }
 
 it("links each part to its homes, and says how many homes state a fact", async () => {
@@ -93,11 +101,13 @@ it("links each part to its homes, and says how many homes state a fact", async (
 });
 
 it("picks the homes of an answer to compare them", async () => {
-  const { user } = show();
+  const { user, onShowHomes } = show();
   const homes = within(await screen.findByRole("list", { name: "Homes in this answer" }));
   expect(homes.getAllByRole("listitem")).toHaveLength(2);
   await user.click(homes.getByRole("button", { name: "Pick Prøvevej 9 to compare" }));
   expect(localStorage.getItem("boligradar:picks:1")).toBe("9");
+  await user.click(screen.getByRole("button", { name: "Show these homes on the map" }));
+  expect(onShowHomes.mock.lastCall?.[0]).toHaveLength(2);
 });
 
 it("asks about the search", async () => {

@@ -21,6 +21,7 @@ import { SearchPage } from "./SearchPage";
 import { freeName, useSearchChanges, useSearches } from "./searches";
 import { ShortcutDialog } from "./ShortcutDialog";
 import { useShortcuts } from "./shortcuts";
+import { storeView } from "./view";
 
 export function App() {
   const route = useRoute();
@@ -248,6 +249,11 @@ export function App() {
           setShowModel(true);
         }}
         onOpenHome={openPart}
+        onShowHomes={(search, homes) => {
+          setPlace(TOP);
+          storeView("map");
+          goTo({ view: "list", search, homes });
+        }}
       >
         {chosen && route.view !== "edit" && route.view !== "label" && route.view !== "homes" && (
           <PickBar picks={picks} onCompare={compare} />

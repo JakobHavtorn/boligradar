@@ -6,6 +6,7 @@ it.each<Route>([
   { view: "start" },
   { view: "list", search: 1, groupBy: null, only: null },
   { view: "list", search: 1, groupBy: { by: "region", borders: [] }, only: "unknown" },
+  { view: "list", search: 1, homes: [3, 7] },
   { view: "edit", search: 1 },
   { view: "home", search: 1, home: 7 },
   { view: "label", search: 1, home: 7 },

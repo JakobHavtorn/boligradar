@@ -50,7 +50,7 @@ export interface CanvasProps {
   routes?: RouteLine[] | undefined;
   /** The place that stands out. */
   pointedSpot?: string | null;
-  /** A change moves the map. */
+  /** A change moves the map. With "homes" at the start, it opens at the homes and not at the regions. */
   fits?: Fit;
   /** The home that stands out. The map moves to it when it is out of sight. */
   chosen: number | null;
@@ -213,7 +213,7 @@ function toPoint(map: MapLibre, corner: Point): Point {
 }
 
 function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): MapLibre {
-  const { build, places, regions, spots = NO_SPOTS, credits, isInPage, memory } = props;
+  const { build, places, regions, spots = NO_SPOTS, fits, credits, isInPage, memory } = props;
   const colours = readColours();
   const camera = memory === undefined ? undefined : cameras.get(memory);
   const map = new MapLibre({
@@ -226,7 +226,7 @@ function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): M
     cooperativeGestures: isInPage ?? false,
     attributionControl: false,
     ...(camera ?? {
-      bounds: startBounds(regions, places.length > 0 ? places : spots),
+      bounds: startBounds(fits === "homes" ? [] : regions, places.length > 0 ? places : spots),
       fitBoundsOptions: FIT,
     }),
   });

@@ -20,6 +20,8 @@ interface Props {
   municipalities: Record<string, string>;
   /** The homes to show, or `undefined` until they are known. */
   places: Place[] | undefined;
+  /** When the places are a choice of the homes, their ids. The map then starts at them. */
+  only: number[] | undefined;
   chosen: number | null;
   /** The home under the mouse in the list. */
   pointed: number | null;
@@ -35,8 +37,19 @@ interface Props {
 
 /** The map of a search, with what the map itself cannot show. */
 export function MapPanel(props: Props) {
-  const { search, regions, homeTypes, municipalities, places, chosen, pointed, picks, onChoose, onOpen } =
-    props;
+  const {
+    search,
+    regions,
+    homeTypes,
+    municipalities,
+    places,
+    only,
+    chosen,
+    pointed,
+    picks,
+    onChoose,
+    onOpen,
+  } = props;
   const { drawing, onDraw, onDrawn } = props;
   const drawingProblem = useDrawingProblem(drawing !== null);
   const check = useDrawingCheck(homeTypes);
@@ -83,7 +96,8 @@ export function MapPanel(props: Props) {
           chosen={chosen}
           pointed={pointed}
           build={file.state?.installed?.build ?? null}
-          memory={`${search} ${JSON.stringify(regions)}`}
+          memory={`${search} ${only ? only.join() : JSON.stringify(regions)}`}
+          {...(only && { fits: "homes" })}
           credits={[ADDRESS_CREDIT, ...(borders ? [borders.credit] : [])]}
           onChoose={(home) => {
             setSameSpot([]);

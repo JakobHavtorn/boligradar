@@ -7,6 +7,8 @@ export type Route =
   | { view: "start" }
   /** With groups, the homes are in a table. `only` is the one group that shows all its homes. */
   | { view: "list"; search: number; groupBy?: GroupBy | null; only?: string | null }
+  /** Only these homes of the search, such as those of an answer. */
+  | { view: "list"; search: number; groupBy?: null; only?: null; homes: number[] }
   | { view: "edit"; search: number }
   | { view: "home"; search: number; home: number }
   /** Where a person says what the text and the photos state. */
@@ -34,9 +36,13 @@ export function parseRoute(address: string): Route {
   if (rest === "edit") return { view: "edit", search };
   const by = searchParams.get("by");
   const groupBy = by === null ? null : { by, borders: parseNumbers(searchParams.get("borders")) };
-  if (rest === undefined) return { view: "list", search, groupBy, only: searchParams.get("only") };
+  const homes = [...new Set(parseNumbers(searchParams.get("homes")))];
+  if (rest === undefined) {
+    if (homes.length > 0) return { view: "list", search, homes };
+    return { view: "list", search, groupBy, only: searchParams.get("only") };
+  }
   if (!searchParams.has("homes")) return { view: "groups", search, groupBy };
-  return { view: "homes", search, homes: [...new Set(parseNumbers(searchParams.get("homes")))] };
+  return { view: "homes", search, homes };
 }
 
 export function pathOf(route: Route): string {
@@ -44,6 +50,7 @@ export function pathOf(route: Route): string {
     case "start":
       return "/";
     case "list":
+      if ("homes" in route) return `/searches/${route.search}?homes=${route.homes.join(",")}`;
       return `/searches/${route.search}${queryOf(route.groupBy, route.only)}`;
     case "edit":
       return `/searches/${route.search}/edit`;

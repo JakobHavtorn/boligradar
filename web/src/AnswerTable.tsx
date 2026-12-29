@@ -75,7 +75,9 @@ export function ComparisonTable({ comparison: { columns, rows } }: { comparison:
       <tbody>
         {rows.map(([name, ...cells], line) => (
           <tr key={line}>
-            <th scope="row">{name}</th>
+            <th scope="row" className="row-name">
+              {name}
+            </th>
             {cells.map((cell, at) => (
               <td key={at} className={classOf(at + 1)}>
                 {cell}

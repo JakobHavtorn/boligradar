@@ -12,10 +12,11 @@ type Props = Pick<ConversationProps, "name" | "onModel"> & {
   search: number;
   fields: Map<string, Field>;
   onOpen: OpenHome;
+  onShowHomes: (homes: number[]) => void;
 };
 
 /** The questions about all homes of a search. */
-export function SearchConversation({ search, name, fields, onModel, onOpen }: Props) {
+export function SearchConversation({ search, name, fields, onModel, onOpen, onShowHomes }: Props) {
   return (
     <Conversation
       subject={{ search, home: null }}
@@ -26,6 +27,7 @@ export function SearchConversation({ search, name, fields, onModel, onOpen }: Pr
       sourceOf={sourceOf}
       showPart={(shown) => <PartAboutHomes {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={(exchange) => <HomesOfAnswer exchange={exchange} search={search} />}
+      showActions={(exchange) => <MapButton homes={homesOf(exchange)} onShowHomes={onShowHomes} />}
       onModel={onModel}
     />
   );
@@ -103,3 +105,16 @@ function HomesOfAnswer({ exchange, search }: { exchange: Exchange; search: numbe
     </div>
   );
 }
+
+type MapProps = Pick<Props, "onShowHomes"> & { homes: NamedHome[] };
+
+const MapButton = ({ homes, onShowHomes }: MapProps) =>
+  homes.length > 0 && (
+    <button
+      onClick={() => {
+        onShowHomes(homes.map(({ id }) => id));
+      }}
+    >
+      {homes.length === 1 ? "Show this home on the map" : "Show these homes on the map"}
+    </button>
+  );
