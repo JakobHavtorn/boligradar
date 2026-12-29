@@ -12,7 +12,7 @@ The register gives the link to the document (m3-05) and some numbers of the plan
 
 Get the document from the link in the register, slowly, one plan for one home. Ticket 20 builds it.
 
-On 28 December 2026 the user reported that the authorities allow a slow program. This permission is the reason for an exception to "Rules for collecting", rule 2, for this one site. The user keeps the record of it outside this repository.
+This needs an exception to "Rules for collecting", rule 2, for this one site. So the source is off by default, and each user needs a permission to switch it on.
 
 ## What we found on 28 December 2026
 
@@ -22,4 +22,4 @@ On 28 December 2026 the user reported that the authorities allow a slow program.
 - **Text in the files:** municipalities must now add one PDF file with text that a program can read ([regulation 508 of 2025](https://www.retsinformation.dk/eli/lta/2025/508/pdf), § 3). Older plans can still be pictures only.
 - **More data in the register:** the layer of adopted plans also has fields that we do not read: least and greatest plot size (`minuds`, `maxuds`), whether division is prohibited (`udsbefor`), preservation (`bevarbest`, `abestem2`), signs and facades (`abestem1`) and special conditions (`sforhold`). We have not counted how many plans fill them in. It has no field for roofs, fences, parking or all-year living. Ticket 20 leaves these fields out.
 
-Not looked at, because the permission makes them unnecessary: the sites of the municipalities, and fewer steps by hand. We did not open any document, so the first real test is in ticket 20.
+Not looked at: the sites of the municipalities, and fewer steps by hand. We did not open any document, so the first real test is in ticket 20.

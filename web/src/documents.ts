@@ -12,7 +12,7 @@ export interface Finding {
   grade: { label: string; is_most_serious: boolean; is_seen: boolean } | null;
 }
 
-/** A document that the user added to a home. */
+/** A document that the user added to a home, or that the tool fetched. */
 export interface HomeDocument {
   id: number;
   kind: string;
@@ -20,6 +20,8 @@ export interface HomeDocument {
   name: string;
   added: string;
   pages: number;
+  /** Where the tool fetched it. `null` when the user added it. */
+  url: string | null;
   has_grades: boolean;
   advice: "technical" | "legal";
   is_reading: boolean;

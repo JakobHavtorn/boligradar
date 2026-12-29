@@ -595,7 +595,7 @@ The same home appears in many sources, so a home has many listings.
 ### Rules for collecting
 
 1. Look for a source's terms and record what we found and when. If we find none, we collect.
-2. Read `robots.txt` on every run and follow it.
+2. Read `robots.txt` on every run and follow it. There is one exception, for `dokument.plandata.dk`, which has the documents of local plans. Its `robots.txt` refuses all programs, so the source is off by default, and each user needs a permission to switch it on. We ask it for one plan at a time, with at least 10 seconds between two. The exception stands by name in `sources/polite.py`. Another one needs a permission too.
 3. Send one request at a time per source, with a pause of a few seconds. Use a user agent with the repository URL.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
@@ -611,6 +611,7 @@ The same home appears in many sources, so a home has many listings.
 | EDC | Its [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. Read on 27 December 2026. | Read the listing pages of EDC's own homes. The source is off by default, and each user decides. The possible outcomes are a block or a complaint. |
 | Boligsiden | `robots.txt` on the API host disallows everything, the terms forbid automated collection, and a request met a bot check. | Not built. The indexes above replace it. Boligsiden sells a data feed. |
 | Boliga | The terms require written permission for automated access. | Not built. |
+| Documents of local plans (`dokument.plandata.dk`) | `robots.txt` refuses all programs. | Get the adopted plans at the homes that fit a search. The source is off by default, and each user needs a permission. |
 | Nybolig | `robots.txt` blocks search results with parameters. | Read the listing pages, and find them through the sitemaps. |
 
 The legal position on collecting listings is unsettled in Denmark. An appeal court lifted a temporary ban in a rental-listing case in May 2026, but that was not a final ruling. Keep the volume low and the data private.

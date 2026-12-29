@@ -1,4 +1,4 @@
-"""Writes small PDF files, so that the repository needs no real document."""
+"""Writes small PDF files for the demo and the tests, so that the repository needs no real document."""
 
 
 def pdf(*pages: str) -> bytes:

@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
 from boligradar.app.settings import Settings
+from boligradar.sources import local_plans
 from boligradar.sources.all_sources import INDEXES, READERS
 from boligradar.sources.base import ListingIndex, PageReader
 
@@ -21,7 +22,7 @@ class Sources(NamedTuple):
 
 
 def enabled_sources(settings: Settings) -> Sources:
-    unknown = settings.sources.keys() - INDEXES.keys() - READERS.keys()
+    unknown = settings.sources.keys() - INDEXES.keys() - READERS.keys() - {local_plans.NAME}
     if unknown:
         raise ValueError(f"settings.toml names unknown sources: {', '.join(sorted(unknown))}")
     return Sources(

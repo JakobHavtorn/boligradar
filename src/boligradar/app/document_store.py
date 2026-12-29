@@ -14,12 +14,15 @@ class DocumentStore:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def add(self, home_id: int, kind: DocumentKind, name: str, pages: int, at: datetime) -> int:
+    def add(
+        self, home_id: int, kind: DocumentKind, name: str, pages: int, at: datetime, url: str | None = None
+    ) -> int:
         """Its id. No document gets the same id later."""
         with self._database.connect() as db:
             made = db.execute(
-                "INSERT INTO home_documents (home_id, kind, name, added, pages) VALUES (?, ?, ?, ?, ?)",
-                (first_id(db, home_id), kind, name, at.isoformat(), pages),
+                """INSERT INTO home_documents (home_id, kind, name, added, pages, url)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (first_id(db, home_id), kind, name, at.isoformat(), pages, url),
             )
             assert made.lastrowid
             return made.lastrowid

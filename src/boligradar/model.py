@@ -796,13 +796,14 @@ class DocumentReading(Frozen):
 
 
 class HomeDocument(Frozen):
-    """A document about a home that the user added."""
+    """A document about a home, that the user added or the tool fetched."""
 
     id: int
     kind: DocumentKind
     name: str
     added: datetime
     pages: int
+    url: str | None = None  # where the tool fetched it. None when the user added it
     reading: DocumentReading | None = None  # the last one
 
 
@@ -861,7 +862,7 @@ class Home(Frozen):
     address_lookup: AddressLookup | None = None  # None until the address register has answered
     surroundings: Surroundings = Surroundings()
     corrections: Mapping[str, Correction] = {}  # what the user says about the facts, by their keys
-    documents: tuple[HomeDocument, ...] = ()  # that the user added
+    documents: tuple[HomeDocument, ...] = ()  # those that the user added come first
     possible_duplicates: tuple[int, ...] = ()  # other homes for sale that may be this one
     kept_apart: tuple[int, ...] = ()  # homes that the user says are not this one
 

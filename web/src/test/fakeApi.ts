@@ -2,6 +2,7 @@ import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { Backup } from "../backup";
 import type { Key } from "../keys";
+import type { LocalPlansState } from "../LocalPlans";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
 import type { Suggestions } from "../editor/DescribeBox";
@@ -348,6 +349,16 @@ export function fakeApi(
     second_problem: null,
     second_is_late: false,
   };
+  const localPlans: LocalPlansState = {
+    is_on: false,
+    waiting: 0,
+    is_fetching: false,
+    is_stopped: false,
+    problem: null,
+    fetched: 0,
+    without_text: 0,
+    failed: [],
+  };
   const mapFile: MapState = { installed: null, download: null, problem: null };
   const model: ModelState = {
     harness: "claude-code",
@@ -443,6 +454,10 @@ export function fakeApi(
       if (method === "PUT") model.is_on = true;
       if (method === "DELETE") model.is_on = false;
       return [200, { ...model }];
+    }
+    if (path === "/api/local-plans") {
+      if (method !== "GET") localPlans.is_stopped = method === "DELETE";
+      return [200, { ...localPlans }];
     }
     if (path === "/api/keys") return [200, [{ ...key }]];
     if (path.startsWith("/api/keys/")) {
@@ -540,6 +555,7 @@ export function fakeApi(
     model,
     key,
     keyService,
+    localPlans,
     asked: () => asked,
   };
 }

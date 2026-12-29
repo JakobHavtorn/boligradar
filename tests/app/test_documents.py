@@ -5,8 +5,8 @@ import pytest
 from PIL import Image
 from tests.app.fake_harness import FakeHarness
 from tests.app.fake_source import FakeAgent, FakeSource, listing
-from tests.app.pdf import pdf
 
+from boligradar.app.demo_pdf import pdf
 from boligradar.app.document_desk import DocumentDesk, _asked
 from boligradar.app.document_files import DocumentFiles, NotReadable
 from boligradar.app.document_store import DocumentStore

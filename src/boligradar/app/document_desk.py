@@ -6,6 +6,7 @@ import logging
 import threading
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import NamedTuple
 
 from boligradar.app.document_files import DocumentFiles, NotReadable, count_pages
@@ -51,9 +52,14 @@ class DocumentDesk:
         self._progress: dict[int, DocumentProgress] = {}
         self._threads: list[threading.Thread] = []
 
-    def add(self, home_id: int, kind: DocumentKind, name: str, data: bytes) -> int:
-        """Keep the file on this computer. Nobody gets it until `read`. Raises NotReadable."""
-        document_id = self._store.add(home_id, kind, name, count_pages(data), self._clock())
+    def add(
+        self, home_id: int, kind: DocumentKind, name: str, data: bytes | Path, url: str | None = None
+    ) -> int:
+        """Keep the file on this computer. Nobody gets it until `read`. Raises NotReadable.
+
+        `url` says where the tool fetched it, when the user did not add it.
+        """
+        document_id = self._store.add(home_id, kind, name, count_pages(data), self._clock(), url)
         try:
             self.files.save(document_id, data)
         except OSError:
