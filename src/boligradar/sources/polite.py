@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import random
 import time
 from collections.abc import Callable
 from urllib.parse import urljoin
@@ -13,13 +14,31 @@ import httpx2
 from boligradar.sources.base import FileRefused, PageMissing, SourceBlocked, SourceUnavailable
 
 USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
-PAUSE_SECONDS = 3.0
+PAUSE_SECONDS = 3.0  # the mean pause between two requests to one site
+_PAUSE_SPREAD = 0.5  # the standard deviation of the pause
+_PAUSE_LIMITS = (1.0, 5.0)  # a pause outside these seconds is drawn again; they lie evenly around the mean
 # The only sites whose robots.txt we do not ask. Such a site is off by default, and each user needs a
 # permission to switch it on. See "Rules for collecting" in SPEC.md.
 _WITHOUT_ROBOTS = {"https://dokument.plandata.dk"}
 _KEPT_HEADERS = {"content-type", "location"}  # The others can tell how the bytes were packed.
 _REDIRECTS = {301, 302, 303, 307, 308}
 _BOT_CHECK_MARKS = ("cf-challenge", "challenge-platform", "Just a moment...", "g-recaptcha-response")
+
+
+def varied_pause(numbers: random.Random | None = None) -> Callable[[], float]:
+    """Pauses from a normal distribution around PAUSE_SECONDS, drawn again until they fall within the limits.
+
+    The limits lie evenly around the mean, so the mean stays PAUSE_SECONDS.
+    """
+    numbers = numbers or random.Random()
+    low, high = _PAUSE_LIMITS
+
+    def pause() -> float:
+        while not low <= (seconds := numbers.gauss(PAUSE_SECONDS, _PAUSE_SPREAD)) <= high:
+            pass
+        return seconds
+
+    return pause
 
 
 class PoliteClient:
@@ -31,12 +50,13 @@ class PoliteClient:
     def __init__(
         self,
         site: str,
-        pause: float | Callable[[], float] = PAUSE_SECONDS,
+        pause: float | Callable[[], float] | None = None,
         transport: httpx2.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        """`pause` is fixed seconds, or a function that gives the next pause. None gives `varied_pause()`."""
         self._site = site
-        self._pause = pause
+        self._pause = varied_pause() if pause is None else pause
         self._sleep = sleep
         self._http = httpx2.Client(
             headers={"User-Agent": USER_AGENT}, timeout=30, follow_redirects=False, transport=transport

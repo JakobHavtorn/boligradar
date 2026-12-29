@@ -609,7 +609,7 @@ The same home appears in many sources, so a home has many listings.
 
 1. Look for a source's terms and record what we found and when. If we find none, we collect.
 2. Read `robots.txt` on every run and follow it. There is one exception, for `dokument.plandata.dk`, which has the documents of local plans. Its `robots.txt` refuses all programs, so the source is off by default, and each user needs a permission to switch it on. We ask it for one plan at a time, with at least 10 seconds between two. The exception stands by name in `sources/polite.py`. Another one needs a permission too.
-3. Send one request at a time per source, with a pause of a few seconds. Use a user agent with the repository URL.
+3. Send one request at a time per source, with a pause between them. The pause varies around 3 seconds: it comes from a normal distribution with a standard deviation of 0.5 seconds, between 1 and 5 seconds. Use a user agent with the repository URL.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
