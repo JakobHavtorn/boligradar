@@ -8,7 +8,7 @@ import tomllib
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import platformdirs
 from pydantic import BaseModel, ConfigDict, Field
@@ -170,6 +170,20 @@ survey = {purchase.survey}
 # The distance in metres within which a proposed local plan counts as nearby. After a change, the homes get
 # it as they are checked again, which takes up to a week.
 proposals_within = {surroundings.proposals_within}
+
+# The language model that reads listings and answers questions. It is off until you switch it on, on the page
+# under "Model". That page also shows which account gets the data.
+[model]
+# The program that runs the model. "claude-code" needs Claude Code on this computer.
+harness = "{model.harness}"
+# The folder with the sign-in of that program. Empty is its usual one. Set it when you have several accounts,
+# such as one of your own and one of your employer.
+config_folder = "{model.config_folder}"
+# The model that reads homes, and the one that answers your questions.
+reading = "{model.reading}"
+assistant = "{model.assistant}"
+# How many homes Boligradar may read by itself each day.
+readings_per_day = {model.readings_per_day}
 """
 
 
@@ -189,6 +203,16 @@ class SurroundingsSettings(BaseModel):
     proposals_within: Annotated[int, Field(ge=1, le=5_000)] = 500  # metres
 
 
+class ModelSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    harness: Literal["claude-code"] = "claude-code"
+    config_folder: str = ""
+    reading: str = "claude-haiku-5-5"
+    assistant: str = "claude-opus-5-5"
+    readings_per_day: Annotated[int, Field(ge=0, le=2_000)] = 50
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -200,6 +224,7 @@ class Settings(BaseModel):
     loan: LoanTerms = LoanTerms()
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
+    model: ModelSettings = ModelSettings()
 
     def is_enabled(self, source: str) -> bool:
         chosen = self.sources.get(source)
@@ -263,5 +288,6 @@ def _default_text() -> str:
         loan=defaults.loan,
         purchase=defaults.purchase,
         surroundings=defaults.surroundings,
+        model=defaults.model,
         today=date.today(),
     )

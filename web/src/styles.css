@@ -1606,3 +1606,7 @@ kbd {
     margin-block: 16px;
   }
 }
+
+.model form {
+  margin-top: 14px;
+}

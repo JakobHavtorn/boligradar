@@ -453,23 +453,24 @@ One interface hides the harness:
 ```python
 class Harness(Protocol):
     name: str
+    def account(self) -> Account: ...            # who gets the data
+
     def run(
         self,
-        system: str,
-        prompt: str,
-        images: list[Path],
-        schema: dict,
-        tools: ToolServer | None = None,     # the assistant only
+        question: Question,                      # system prompt, prompt, schema, pictures and tools
+        model: str,
         timeout: float = 120,
         report: Callable[[Event], None] = ignore,  # progress. It stops the run when it raises
-    ) -> HarnessReply: ...
+    ) -> Reply: ...
 ```
 
 - Start with Claude Code and opencode. Two harnesses prove that the interface is general. Direct model APIs come later, behind the same interface.
 - The schema check, quote check and retries are the same for every harness.
+- The user allows one account of one provider, which the page shows. When the program uses another account, the model is off again.
+- The program gets no keys and no addresses from the shell that starts Boligradar.
 - Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
 - Store harness, model, prompt version and schema version with each result.
-- Claude Code: `claude -p --output-format json --json-schema '...'`, with the prompt on standard input. Read `structured_output`, and check `is_error`. It accepts the nested schema that Pydantic generates. Images go in as base64 with `--input-format stream-json`. `--tools ""` takes away its own tools, and `--restricted` with `--strict-mcp-config` leaves only ours.
+- Claude Code: `claude -p --json-schema '...'`, with `stream-json` for input and output. The prompt and the images, as base64, go to standard input. Read `structured_output` of the last line, and check `is_error`. It accepts the nested schema that Pydantic generates. `--tools ""` takes away its own tools, and `--restricted` with `--strict-mcp-config` leaves only ours.
 - opencode: it has no option for a schema, so validate the reply and retry. It needs a rule that denies all tools, its own configuration folder and a title.
 
 ## Listing sources

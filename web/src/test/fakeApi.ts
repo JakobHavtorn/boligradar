@@ -2,6 +2,7 @@ import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
+import type { ModelState } from "../model";
 import type { RoadState } from "../roads";
 import { vi } from "vitest";
 
@@ -272,6 +273,18 @@ export function fakeApi(
   const places = { refusal: null as string | null };
   const key = { state: "works" as RegisterKey["state"], renewed: false };
   const mapFile: MapState = { installed: null, download: null, problem: null };
+  const model: ModelState = {
+    harness: "claude-code",
+    account: { provider: "Anthropic", name: "ea@example.com" },
+    is_on: false,
+    fault: null,
+    problem: null,
+    until: null,
+    reading: "small",
+    assistant: "large",
+    calls_today: 0,
+    cost_today: 0,
+  };
   const roads: RoadState = { installed: null, download: null, problem: null, credit: "© OpenStreetMap" };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
@@ -307,6 +320,11 @@ export function fakeApi(
     if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === (sameAs[id] ?? id));
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
+    }
+    if (path.startsWith("/api/model")) {
+      if (method === "PUT") model.is_on = true;
+      if (method === "DELETE") model.is_on = false;
+      return [200, { ...model }];
     }
     if (path.startsWith("/api/register-key")) {
       if (method === "POST" && key.renewed) key.state = "works";
@@ -384,6 +402,7 @@ export function fakeApi(
     roads,
     drawings,
     places,
+    model,
     key,
     asked: () => asked,
   };
