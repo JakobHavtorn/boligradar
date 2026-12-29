@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import re
+import time
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 
+import anyio
+from mcp import Client, StdioServerParameters
+from mcp.types import TextContent
+
 from boligradar.extraction.harness import (
     Account,
+    Draft,
     Fault,
     HarnessError,
     Json,
@@ -15,6 +22,9 @@ from boligradar.extraction.harness import (
     Reply,
     Report,
     StillWorking,
+    ToolAnswer,
+    ToolServer,
+    ToolUse,
     ignore,
 )
 
@@ -68,6 +78,44 @@ def read_invented_text(question: Question, _: Report) -> Json:
     return answer
 
 
+def answer_invented_question(question: Question, report: Report) -> Json:
+    """Looks up the costs and the texts with the real tools, and answers from them."""
+    assert question.tools
+    asked = question.prompt.rpartition("The question:")[2]
+    more = re.search(r"[\d.,]*\d", asked)
+    arguments = {"extra_cash": int(re.sub(r"[.,]", "", more[0]))} if more else {}
+    costs, texts = anyio.run(
+        _use_tools, question.tools, [("costs", arguments), ("listing_texts", {})], report
+    )
+    total = f"{costs['monthly_total_of_the_known_parts']:,}"
+    text = next(iter(texts.values()))
+    quote = re.split(r"(?<=[.!?])\s", text)[0]
+    parts = [
+        {"text": f"The monthly cost that we know is {total} kr.", "quote": None, "tool": "costs"},
+        {"text": "The agent starts with this.", "quote": quote, "tool": "listing_texts"},
+        {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "quote": None, "tool": "home"},
+    ]
+    answer: Json = {"parts": parts, "question_for_agent": "Hvor gammelt er vandrøret?"}
+    draft = json.dumps(answer, ensure_ascii=False)
+    for end in range(0, len(draft), 40):
+        report(Draft(draft[:end]))
+        time.sleep(0.05)
+    return answer
+
+
+async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], report: Report) -> list[Json]:
+    program, *arguments = server.command
+    answers = []
+    async with Client(StdioServerParameters(command=program, args=arguments)) as client:
+        for tool, given in calls:
+            report(ToolUse(tool, given))
+            [block] = (await client.call_tool(tool, given)).content
+            assert isinstance(block, TextContent)
+            report(ToolAnswer(tool, block.text))
+            answers.append(json.loads(block.text))
+    return answers
+
+
 type Answerer = Callable[[Question, Report], Json]
 
 
@@ -77,7 +125,10 @@ class InventedModel:
     name = "invented"
 
     def __init__(self, answerers: Mapping[str, Answerer] | None = None) -> None:
-        self._answerers = {"HomeFacts": read_invented_text} | dict(answerers or {})
+        self._answerers = {
+            "HomeFacts": read_invented_text,
+            "HomeAnswer": answer_invented_question,
+        } | dict(answerers or {})
 
     def account(self) -> Account:
         return Account("Nobody", "invented model, on this computer")

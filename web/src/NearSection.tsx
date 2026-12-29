@@ -40,7 +40,7 @@ export function NearSection({ search, house, fields }: Props) {
                       {place.ferry && <small>With a ferry. The wait is not counted.</small>}
                     </>
                   ) : (
-                    <span className="unknown">{upperFirst(whyUnknown(field, house, fields))}</span>
+                    <span className="unknown">{upperFirst(whyUnknown(field, house))}</span>
                   )}
                 </td>
               </tr>

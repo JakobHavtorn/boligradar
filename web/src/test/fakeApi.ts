@@ -1,3 +1,4 @@
+import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
@@ -38,7 +39,6 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   is_whole: false,
   compared_with: null,
   note: "",
-  register_part: null,
   only_in_text: false,
   ...changes,
 });
@@ -60,7 +60,6 @@ export const CATALOGUE: Catalogue = {
       is_whole: true,
       compared_with: "similar",
       note: "The same type.",
-      register_part: null,
       only_in_text: false,
     }),
     number("loan", "Loan", { group: "costs", unit: "kr.", is_estimate: true }),
@@ -132,7 +131,6 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   home_type: "house",
   status: "for_sale",
   is_read: true,
-  unreadable: [],
   values: {
     price: 3_250_000,
     living_area: 142,
@@ -144,10 +142,9 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   estimated: [],
   from_model: [],
   not_applicable: [],
-  comparisons: { price_vs_similar: { others: 14, gap: null } },
+  comparisons: { price_vs_similar: { others: 14 } },
   reasons: {},
   red_flags: [],
-  checked: [],
   news: [],
   score: null,
   may_be_twice: false,
@@ -272,6 +269,7 @@ export function fakeApi(
     problem: null,
     until: null,
   };
+  const asking = { exchange: null as Exchange | null, asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
   const drawings = {
@@ -335,6 +333,12 @@ export function fakeApi(
     if (path.endsWith("/reading")) {
       const before = details.reading ?? house(row(1)).reading;
       details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
+      return [method === "POST" ? 202 : 204];
+    }
+    if (path.endsWith("/question")) {
+      if (method === "GET") return [200, asking.exchange];
+      if (method === "POST") asking.asked.push(body as unknown as Asked);
+      if (method === "DELETE" && asking.exchange) asking.exchange = { ...asking.exchange, state: "stopped" };
       return [method === "POST" ? 202 : 204];
     }
     if (path.endsWith("/notes")) {
@@ -422,6 +426,7 @@ export function fakeApi(
     coverage,
     apart,
     chosen,
+    asking,
     corrections,
     autoReading,
     routes,

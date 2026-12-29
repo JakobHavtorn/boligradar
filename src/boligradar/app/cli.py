@@ -10,6 +10,8 @@ from pathlib import Path
 import uvicorn
 
 from boligradar.app.api import PAGE_FOLDER, Services, create_api
+from boligradar.app.assess import Assessor
+from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collector import Activity, Collector, collect_round
 from boligradar.app.combine import combine_homes
 from boligradar.app.database import AlreadyCollecting, Database
@@ -27,21 +29,31 @@ from boligradar.app.demo import (
 from boligradar.app.demo_map import invented_map_provider
 from boligradar.app.demo_model import InventedModel
 from boligradar.app.harness_list import harness_of
-from boligradar.app.home_store import now
+from boligradar.app.home_desk import HomeDesk
+from boligradar.app.home_store import HomeStore, now
+from boligradar.app.home_tools import HomeTools
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
+from boligradar.app.note_store import NoteStore
+from boligradar.app.rating_store import RatingStore
+from boligradar.app.reading_store import ReadingStore
 from boligradar.app.road_store import RoadStore, daycares_of
+from boligradar.app.sale_store import SaleStore
+from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
     MAP_FILE,
     ROADS_FOLDER,
+    Settings,
     data_folder,
     load_settings,
     read_register_key,
 )
 from boligradar.app.site_store import look_up_sites
 from boligradar.app.source_list import Sources, enabled_sources
+from boligradar.app.tool_server import serve_tools
+from boligradar.app.travel_desk import TravelDesk
 from boligradar.basemap.download import DownloadError, download_map
 from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
@@ -84,6 +96,12 @@ def _parser() -> argparse.ArgumentParser:
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
     network = commands.add_parser("roads", help="the roads on this computer, to calculate travel times")
     network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
+    # Only the program of the model starts this one, so it is not in the help.
+    tools = commands.add_parser("tools")
+    tools.add_argument("--home", type=int, required=True)
+    tools.add_argument("--search", type=int, required=True)
+    tools.add_argument("--private", action="store_true")
+    tools.add_argument("--demo", action="store_true")
     demo = commands.add_parser("demo", help="fill the database with invented homes, for development")
     demo.add_argument("--count", type=int, default=60)
     return parser
@@ -168,6 +186,26 @@ def _show_download(done: int, total: int) -> None:
         print(f"\r{done / 1e6:.0f} of {total / 1e6:.0f} MB   ", end="", flush=True)
 
 
+def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) -> int:
+    """Give a model what the page of one home shows. The database is open for reading only."""
+    database = Database(folder / DATABASE_FILE, read_only=True)
+    homes, searches = HomeStore(database), SearchStore(database)
+    ratings, choices = RatingStore(database, settings.people), ChoiceStore(database)
+    travel = TravelDesk(InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER))
+    desk = HomeDesk(
+        homes,
+        ratings,
+        NoteStore(database),
+        SaleStore(database),
+        choices,
+        ReadingStore(database),
+        travel,
+        Assessor(settings, ratings, homes, searches, travel, choices),
+    )
+    serve_tools(HomeTools(desk, searches, options.home, options.search, is_private_open=options.private))
+    return 0
+
+
 def _invented(count: int) -> Sources:
     return Sources(
         {
@@ -184,6 +222,8 @@ def main(arguments: list[str] | None = None) -> int:
     settings = load_settings(folder)
     if options.command == "map":
         return _download_map(folder / MAP_FILE)
+    if options.command == "tools":
+        return _serve_tools(options, folder, settings)
     service = Datafordeler(lambda: read_register_key(folder))
     if options.command == "roads":
         return _download_roads(folder / ROADS_FOLDER, service)
@@ -215,6 +255,7 @@ def main(arguments: list[str] | None = None) -> int:
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), service),
                 InventedModel() if options.demo else harness_of(settings.model),
+                is_demo=options.demo,
             )
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":
@@ -225,3 +266,7 @@ def main(arguments: list[str] | None = None) -> int:
             home_types = options.home_types or DEFAULT_HOME_TYPES
             return _collect(enabled_sources(settings), options.areas, home_types, database, registers)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

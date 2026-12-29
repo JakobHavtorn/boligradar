@@ -8,22 +8,16 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from boligradar.app.assess import Assessor
-from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.combine import allow_together, keep_apart
 from boligradar.app.database import Database
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
+from boligradar.app.home_desk import HomeDesk
+from boligradar.app.home_store import now
+from boligradar.app.house_view import HouseView
 from boligradar.app.news import NewsDesk
-from boligradar.app.note_store import Notes, NoteStore
-from boligradar.app.rating_store import RatingStore
+from boligradar.app.note_store import Notes
 from boligradar.app.reading_desk import ReadingDesk
-from boligradar.app.reading_store import ReadingStore
-from boligradar.app.reading_view import ReadingView
-from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.travel_desk import TravelDesk
-from boligradar.app.travel_view import RouteView, TravelView
+from boligradar.app.travel_view import RouteView
 from boligradar.model import Point
 from boligradar.travel.places import Place
 
@@ -44,19 +38,13 @@ class ChoiceBody(BaseModel):
 def home_routes(
     database: Database,
     searches: SearchStore,
-    homes: HomeStore,
-    ratings: RatingStore,
-    notes: NoteStore,
-    sales: SaleStore,
-    assessor: Assessor,
+    desk: HomeDesk,
     news: NewsDesk,
-    travel: TravelDesk,
-    choices: ChoiceStore,
-    readings: ReadingStore,
     reader: ReadingDesk,
     people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
+    homes, travel, choices = desk.homes, desk.travel, desk.choices
 
     @routes.get("/searches/{search_id}/homes/{home_id}")
     def get_home(search_id: int, home_id: int) -> HouseView:
@@ -64,34 +52,8 @@ def home_routes(
         search, home = searches.get(search_id), homes.get(home_id)
         if search is None or home is None:
             raise HTTPException(404, "There is no such home.")
-        related = {
-            other.id: RelatedView.of(other, is_kept_apart=other_id in home.kept_apart)
-            for other_id in (*home.possible_duplicates, *home.kept_apart)
-            if (other := homes.get(other_id))
-        }
-        choice = choices.all(search_id).get(home.id, {})
-        journeys = travel.look([home], search.travel, search_id, {home.id: choice})[home.id]
-        explained = travel.explain(home, search.travel, choice)
-        near = journeys.near
-        [subject] = assessor.assess([home], search, search_id)
-        read = readings.of_listings(one.id for one in home.listings)
-        return HouseView.build(
-            search,
-            subject,
-            assessor.costs(home, search),
-            ratings.of_home(search_id, home.id),
-            homes.snapshots(home.id),
-            notes.get(home.id),
-            sales.of_home(home.id),
-            news.of(search_id).get(home.id, []),
-            list(related.values()),
-            []
-            if isinstance(near, str)
-            else NearPlaceView.all_of(near, travel.by_bike(home, near, search.travel)),
-            explained and TravelView.of(search.travel, explained, choice),
-            ReadingView.of(home, read, reader.progress(home.id)),
-            is_calculating=journeys.follows,
-        )
+        changes = news.of(search_id).get(home.id, [])
+        return desk.view(home, search, search_id, changes, reader.progress(home.id))
 
     @routes.get("/searches/{search_id}/homes/{home_id}/routes")
     def get_routes(search_id: int, home_id: int) -> list[RouteView]:
@@ -117,13 +79,13 @@ def home_routes(
     def rate_home(search_id: int, home_id: int, person: str, body: RatingBody) -> None:
         if searches.get(search_id) is None or homes.get(home_id) is None or person not in people:
             raise HTTPException(404, "There is no such home or person.")
-        ratings.rate(search_id, home_id, person, body.rating)
+        desk.ratings.rate(search_id, home_id, person, body.rating)
 
     @routes.put("/homes/{home_id}/notes", status_code=204)
     def write_notes(home_id: int, body: Notes) -> None:
         if homes.get(home_id) is None:
             raise HTTPException(404, "There is no such home.")
-        notes.save(home_id, body)
+        desk.notes.save(home_id, body)
 
     @routes.put("/homes/{home_id}/apart", status_code=204)
     def separate_home(home_id: int) -> None:

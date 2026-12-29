@@ -23,6 +23,7 @@ from boligradar.extraction.harness import (
     Reply,
     Report,
     StillWorking,
+    ToolAnswer,
     ToolServer,
     ToolUse,
     ignore,
@@ -119,6 +120,7 @@ def _message(question: Question) -> str:
 def _follow(lines: Iterator[str | None], report: Report) -> Json:
     """The result that the program writes last. Raises HarnessError when it is a fault."""
     draft, is_answer, until, said = "", False, None, ""
+    calls: dict[str, str] = {}  # the tool of each call
     for line in lines:
         entry = _parse(line)
         if entry is None:
@@ -135,8 +137,13 @@ def _follow(lines: Iterator[str | None], report: Report) -> Json:
                     draft += delta.get("partial_json", "")
                     report(Draft(draft))
             case "assistant":
-                for tool, arguments in _tools_used(entry):
+                for call, tool, arguments in _tools_used(entry):
+                    calls[call] = tool
                     report(ToolUse(tool, arguments))
+            case "user":
+                for call, text in _tool_answers(entry):
+                    if call in calls:
+                        report(ToolAnswer(calls[call], text))
             case "rate_limit_event":
                 info = entry.get("rate_limit_info", {})
                 if info.get("status") == "rejected" and (at := info.get("resetsAt")):
@@ -159,10 +166,22 @@ def _parse(line: str | None) -> Json | None:
     return entry if isinstance(entry, dict) else None
 
 
-def _tools_used(entry: Json) -> Iterator[tuple[str, dict[str, Any]]]:
+def _tools_used(entry: Json) -> Iterator[tuple[str, str, dict[str, Any]]]:
+    """The id of each call, its tool and its arguments."""
     for block in entry.get("message", {}).get("content", []):
         if block.get("type") == "tool_use" and block.get("name") != _ANSWER:
-            yield str(block.get("name", "")).rpartition("__")[2], block.get("input") or {}
+            name = str(block.get("name", "")).rpartition("__")[2]
+            yield str(block.get("id")), name, block.get("input") or {}
+
+
+def _tool_answers(entry: Json) -> Iterator[tuple[str, str]]:
+    """The id of each call that worked, and the text of its answer."""
+    content = entry.get("message", {}).get("content", [])
+    for block in content if isinstance(content, list) else []:
+        if block.get("type") == "tool_result" and not block.get("is_error"):
+            given = block.get("content") or ""
+            texts = [given] if isinstance(given, str) else [one.get("text", "") for one in given]
+            yield str(block.get("tool_use_id")), "".join(texts)
 
 
 def _signed_out() -> HarnessError:

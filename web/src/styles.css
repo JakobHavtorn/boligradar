@@ -1653,3 +1653,24 @@ mark {
 .plans caption {
   text-align: left;
 }
+
+.answer .part {
+  margin: 0 0 10px;
+}
+
+.answer .part p {
+  margin: 0;
+}
+
+.answer small {
+  display: block;
+}
+
+.evidence {
+  display: block;
+  color: var(--mute);
+}
+
+.doubt {
+  color: var(--brick);
+}

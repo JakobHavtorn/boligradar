@@ -74,6 +74,13 @@ class ToolUse(NamedTuple):
     arguments: Json
 
 
+class ToolAnswer(NamedTuple):
+    """What a tool answered."""
+
+    tool: str
+    text: str
+
+
 class Draft(NamedTuple):
     """The answer so far, which is the start of a JSON text."""
 
@@ -84,7 +91,7 @@ class StillWorking(NamedTuple):
     """Nothing new. It comes several times a second, so that a report can stop the run."""
 
 
-type Event = ToolUse | Draft | StillWorking
+type Event = ToolUse | ToolAnswer | Draft | StillWorking
 type Report = Callable[[Event], None]
 
 

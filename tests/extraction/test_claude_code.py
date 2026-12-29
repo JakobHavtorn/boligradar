@@ -13,6 +13,7 @@ from boligradar.extraction.harness import (
     Picture,
     Question,
     StillWorking,
+    ToolAnswer,
     ToolServer,
     ToolUse,
 )
@@ -72,11 +73,18 @@ def test_it_reports_the_tools_and_the_answer_so_far(claude):
     def part(text):
         return stream(type="content_block_delta", delta={"type": "input_json_delta", "partial_json": text})
 
-    used = {"type": "tool_use", "name": "mcp__home__cost", "input": {"cash": 5}}
+    def answered(call, content, is_error=False):
+        block = {"type": "tool_result", "tool_use_id": call, "content": content, "is_error": is_error}
+        return {"type": "user", "message": {"content": [block]}}
+
+    used = {"type": "tool_use", "id": "1", "name": "mcp__home__cost", "input": {"cash": 5}}
     claude.says(
         block("mcp__home__cost"),
         part('{"cash": 5}'),
         {"type": "assistant", "message": {"content": [used]}},
+        answered("1", [{"type": "text", "text": "7 kr."}]),
+        answered("1", "no", is_error=True),
+        answered("another call", "8 kr."),
         block("StructuredOutput"),
         part('{"ro'),
         part('oms": 3}'),
@@ -86,6 +94,7 @@ def test_it_reports_the_tools_and_the_answer_so_far(claude):
     ClaudeCode(program=claude.program).run(QUESTION, "small", report=events.append)
     assert [event for event in events if event != StillWorking()] == [
         ToolUse("cost", {"cash": 5}),
+        ToolAnswer("cost", "7 kr."),
         Draft('{"ro'),
         Draft('{"rooms": 3}'),
     ]

@@ -10,7 +10,7 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
   const known = `${kr(costs.monthly_known)} a month`;
   return (
     <section>
-      <h2>
+      <h2 id="costs">
         {missing ? `At least ${known}` : known}
         {isWithoutHeating && ", without heating"}
       </h2>
@@ -30,7 +30,7 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
               <th scope="row">{label}</th>
               <td>
                 {amount === null ? (
-                  <span className="unknown">{whyNoAmount(needs, home, fields)}</span>
+                  <span className="unknown">{whyNoAmount(needs, home)}</span>
                 ) : (
                   <span className={is_estimate ? "estimate" : undefined}>{kr(amount)}</span>
                 )}
