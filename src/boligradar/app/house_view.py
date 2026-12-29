@@ -19,7 +19,18 @@ from boligradar.app.travel_view import TravelView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
-from boligradar.model import Home, HomeType, Listing, ParkingKind, Photo, PlaceKind, Position, Sale, Status
+from boligradar.model import (
+    Home,
+    HomeType,
+    Listing,
+    ParkingKind,
+    Photo,
+    PlaceKind,
+    Point,
+    Position,
+    Sale,
+    Status,
+)
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.noise import NoiseRegister
@@ -468,6 +479,7 @@ class NearPlaceView(BaseModel):
     walk: float | None  # minutes. None when the distance is a straight line.
     bike: float | None
     ferry: bool  # whether the way has one
+    point: Point | None  # For an area, the nearest spot of its edge. None when the home lies in it.
 
     @classmethod
     def all_of(cls, places: Nearest, by_bike: Mapping[PlaceKind, float]) -> list[NearPlaceView]:
@@ -479,6 +491,7 @@ class NearPlaceView(BaseModel):
                 walk=place.minutes,
                 bike=by_bike.get(kind),
                 ferry=place.ferry,
+                point=place.point,
             )
             for kind, place in places.items()
             if place

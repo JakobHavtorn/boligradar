@@ -21,7 +21,7 @@ export function RedFlagList({ flags }: { flags: RedFlag[] }) {
     <ul className="red-flags" aria-label="Warnings">
       {flags.map(({ key, label, reason }) => (
         <li key={key}>
-          <b>{label}.</b> {reason}
+          <b>{label.endsWith("?") ? label : `${label}.`}</b> {reason}
         </li>
       ))}
     </ul>

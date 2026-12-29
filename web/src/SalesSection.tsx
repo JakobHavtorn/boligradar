@@ -14,7 +14,7 @@ export function SalesSection({ house }: { house: House }) {
   };
   return (
     <section aria-labelledby="sales">
-      <h2 id="sales">Earlier sales</h2>
+      <h3 id="sales">Earlier sales</h3>
       {sales.length === 0 && <p>None entered yet.</p>}
       <SinceLastSale house={house} />
       {sales.length > 0 && (

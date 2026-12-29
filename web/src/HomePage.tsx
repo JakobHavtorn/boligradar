@@ -1,36 +1,18 @@
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
-import { AddressSection } from "./AddressSection";
-import { AssessmentSection } from "./AssessmentSection";
-import { AskSection } from "./AskSection";
-import { ComparisonSection } from "./ComparisonSection";
-import { CostSection } from "./CostSection";
 import { Failures } from "./Failures";
-import { DocumentSection } from "./DocumentSection";
-import { FieldTable } from "./FieldTable";
-import { FieldValue } from "./FieldValue";
 import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
-import { ListingSection } from "./ListingSection";
-import { HomeMap } from "./map/HomeMap";
-import { NearSection } from "./NearSection";
-import { NoteSection } from "./NoteSection";
 import { useNoteBook } from "./noteBook";
+import { homeParts } from "./homeParts";
+import { KeyFacts } from "./KeyFacts";
+import { PageParts } from "./PageContents";
 import { NewsTags } from "./NewsTags";
 import { PhotoSection } from "./PhotoSection";
 import { PickButton } from "./PickControls";
 import type { Picks } from "./picks";
 import type { ListPlace } from "./place";
-import { OtherValues } from "./OtherValues";
-import { PriceHistory } from "./PriceHistory";
-import { RedFlagList } from "./RedFlags";
-import { ParkingSection } from "./ParkingSection";
-import { ReadingSection } from "./ReadingSection";
-import { SalesSection } from "./SalesSection";
+import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
-import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
-import { PropertySection } from "./PropertySection";
-import { SurroundingsSection } from "./SurroundingsSection";
-import { ViewingSection } from "./ViewingSection";
 
 interface Props {
   /** The search that the user looks from. Its budget decides the loan, and its order the next home. */
@@ -71,7 +53,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
     },
   });
   return (
-    <main className="house">
+    <main className="house home-page">
       <div className="row tools">
         <button className="first" onClick={onBack}>
           Back
@@ -90,7 +72,16 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
         </button>
       </div>
       {error && <p role="alert">Cannot open this home. {error.message}</p>}
-      {home && <Sections search={search} house={home} fields={fields} onLabel={onLabel} onOpen={onOpen} />}
+      {home && (
+        <Sections
+          key={home.id}
+          search={search}
+          house={home}
+          fields={fields}
+          onLabel={onLabel}
+          onOpen={onOpen}
+        />
+      )}
     </main>
   );
 }
@@ -100,61 +91,31 @@ type SectionsProps = Pick<Props, "search" | "fields" | "onLabel" | "onOpen"> & {
 function Sections({ search, house, fields, onLabel, onOpen }: SectionsProps) {
   const notes = useNoteBook(house);
   return (
-    <>
-      <Head house={house} fields={fields} />
-      <PhotoSection key={`photos ${house.id}`} house={house} />
-      <div className="columns">
-        <div>
-          <AskSection
-            key={`ask ${house.id}`}
-            search={search.id}
-            house={house}
-            fields={fields}
-            notes={notes}
-          />
-          <ViewingSection key={`viewing ${house.id}`} search={search.id} house={house} notes={notes} />
-          <CostSection home={house} fields={fields} />
-          <ComparisonSection house={house} fields={fields} onOpen={onOpen} />
-          <ReadingSection house={house} fields={fields} onLabel={onLabel} />
-          <DocumentSection key={`documents ${house.id}`} house={house} />
-          <ParkingSection house={house} />
-          <NoteSection key={`notes ${house.id}`} house={house} book={notes} />
-          <ListingSection search={search.id} house={house} />
-          <PriceHistory house={house} />
-          <SalesSection key={`sales ${house.id}`} house={house} />
-          <PropertySection house={house} />
-          <NearSection search={search.id} house={house} fields={fields} />
-          <SurroundingsSection house={house} />
-          <AddressSection house={house} />
-          <HomeMap search={search.id} house={house} />
-        </div>
-        <div>
-          <AssessmentSection key={`assessment ${house.id}`} search={search.id} house={house} />
-          <ScoreDetails house={house} fields={fields} wishes={search.search.wishes} />
-          <FieldTable house={house} fields={fields} />
-        </div>
-      </div>
-    </>
+    <PageParts
+      head={
+        <>
+          <Head house={house} fields={fields} />
+          <PhotoSection house={house} />
+          <KeyFacts house={house} fields={fields} />
+        </>
+      }
+      parts={homeParts({ search, house, fields, notes, onLabel, onOpen })}
+    />
   );
 }
 
 function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
-  const price = fields.get("price");
   return (
     <div className="house-head">
       <div>
         <h1>{house.street}</h1>
         <p>
           {house.postcode} {house.city}, {HOME_TYPE_NAMES[house.home_type].toLowerCase()}
+          {house.status !== "for_sale" && `, ${STATUS_NAMES[house.status] ?? house.status}`}
         </p>
       </div>
-      <p className="asking-price">
-        {price && <FieldValue field={price} home={house} />}
-        {house.status !== "for_sale" && <small> {STATUS_NAMES[house.status] ?? house.status}</small>}
-        {price && <OtherValues field={price} house={house} />}
-      </p>
       {house.score && <ScoreBar score={house.score} />}
-      <RedFlagList flags={house.red_flags} />
+      <RedFlagMarks flags={house.red_flags} />
       <NewsTags news={house.news} />
       <Failures failures={house.failures} fields={fields} />
       <Seller house={house} />

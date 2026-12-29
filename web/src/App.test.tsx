@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -449,8 +449,9 @@ describe("a home", () => {
     });
     show("/searches/1/homes/1");
     const line = async (name: RegExp) => within(await screen.findByRole("row", { name }));
-    expect((await line(/^Price\s*danbolig/)).getByText("danbolig, read 2 Jun 2026")).toBeTruthy();
-    expect((await line(/^Energy label/)).getByText("not found")).toBeTruthy();
+    const price = await screen.findByRole("button", { name: "About Price" });
+    expect(price.nextElementSibling?.textContent).toBe("danbolig, read 2 Jun 2026");
+    expect(screen.getByText("Energy label").nextElementSibling?.textContent).toBe("not found");
     expect((await line(/^2 Jun 2026/)).getByText("Down 150.000 kr.")).toBeTruthy();
     expect((await line(/^1 May 2026/)).getByText("First seen")).toBeTruthy();
   });
@@ -473,10 +474,12 @@ describe("a home", () => {
     });
     show("/searches/1/homes/1");
     expect(await screen.findByText(/^home sells this home/)).toBeTruthy();
-    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    const links = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"))
+      .filter((href) => !href?.startsWith("#"));
     expect(links).toEqual([listing.url, "https://www.ois.dk"]);
-    const others = screen.getAllByText("danbolig says 3.400.000 kr., read 1 May 2026");
-    expect(others).toHaveLength(2);
+    expect(screen.getByText("danbolig says 3.400.000 kr., read 1 May 2026")).toBeTruthy(); // in one place
     expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");
   });
 
@@ -556,7 +559,7 @@ describe("a home", () => {
     const apartment = row(1, {
       home_type: "apartment",
       values: { price: 2_000_000 },
-      not_applicable: ["garage_area"],
+      not_applicable: ["living_area", "garage_area"],
       score: { points: 100, best: 100 },
     });
     const wish = { op: "=", weight: 3, value: null, good: null, zero: null } as const;
@@ -566,7 +569,9 @@ describe("a home", () => {
     ];
     fakeApi([search({ home_types: ["apartment"], wishes })], [apartment]);
     show("/searches/1/homes/1");
-    expect(await screen.findByText("Does not apply to this home: Garage.")).toBeTruthy();
+    expect(
+      await screen.findByText(/^Does not apply to this home: (Living area; Garage|Garage; Living area)\.$/),
+    ).toBeTruthy();
     expect(screen.queryByRole("row", { name: /^Garage/ })).toBeNull();
     expect(
       screen.getByText("Does not apply to this home: Garage. The other wishes share those points."),
@@ -580,7 +585,7 @@ describe("a home", () => {
     fakeApi([search()], undefined, { costs: { ...house(row(1)).costs, remarks } });
     show("/searches/1/homes/1");
     expect((await screen.findByText("Der er et fælleslån.")).tagName).toBe("Q");
-    expect(screen.getByRole("definition").textContent).toContain("Not counted here.");
+    expect(screen.getByText(/^Not counted here\./)).toBeTruthy();
   });
 
   it("shows a plot without anything of a house, and says why its total is unknown", async () => {
@@ -598,7 +603,7 @@ describe("a home", () => {
     };
     const costs = {
       ...house(plot).costs,
-      monthly: [{ ...part, label: "Loan after tax", amount: 2_000 }, house_to_build],
+      monthly: [{ ...part, needs: "price", label: "Loan after tax", amount: 2_000 }, house_to_build],
       monthly_known: 2_000,
       monthly_missing: ["The house to build"],
       loan: 400_000,
@@ -609,25 +614,69 @@ describe("a home", () => {
     fakeApi([search({ home_types: ["plot"] })], [plot], { costs, surroundings });
     show("/searches/1/homes/1");
     expect(await screen.findByRole("heading", { name: "At least 2.000 kr. a month" })).toBeTruthy();
-    expect(screen.getByRole("row", { name: "The house to build no house yet" })).toBeTruthy();
-    expect(screen.queryByText(/an estimate per year/)).toBeNull();
+    expect(screen.getByText("The house to build").nextElementSibling?.textContent).toBe("no house yet");
+    expect(screen.queryByText(/estimate per year/)).toBeNull();
     expect(
       screen.getByRole("row", { name: /^Mortgage, at most 40% of the price/, hidden: true }),
     ).toBeTruthy();
-    const section = within(screen.getByRole("region", { name: "Building and land" }));
-    expect(section.queryByRole("heading", { name: "Buildings" })).toBeNull();
-    expect(section.getByRole("heading", { name: "Property" })).toBeTruthy();
+    expect(screen.queryByText(/The building register/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Property and land" })).toBeTruthy();
   });
 
   it("shows no land and no valuation for a cooperative home, because the association has them", async () => {
     const surroundings = { ...house(row(1)).surroundings, can_check: true, has_own_property: false };
     fakeApi([search()], [row(1, { home_type: "cooperative_home" })], { surroundings });
     show("/searches/1/homes/1");
-    const section = within(await screen.findByRole("region", { name: "Building and land" }));
-    expect(section.getAllByRole("heading", { level: 3 }).map((one) => one.textContent)).toEqual([
-      "Buildings",
-    ]);
-    expect(section.getByText(/^The association owns the land/)).toBeTruthy();
+    expect(await screen.findByText("The building register is not checked yet.")).toBeTruthy();
+    expect(screen.getByText(/^The association owns the land/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Property and land" })).toBeNull();
+  });
+
+  it("has the same names beside the page as over its parts", async () => {
+    fakeApi([search()]);
+    show("/searches/1/homes/1");
+    const contents = within(await screen.findByRole("navigation", { name: "Parts of the page" }));
+    const links = contents.getAllByRole("link");
+    const names = links.map((link) => link.querySelector("b")?.textContent);
+    const own = (one: HTMLElement) => one.closest(".page-part") !== null;
+    const parts = screen.getAllByRole("heading", { level: 2 }).filter(own);
+    expect(names).toEqual(parts.map((part) => part.textContent));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(parts.map(({ id }) => `#${id}`));
+  });
+
+  it("explains a value by keyboard, and Escape closes the help and not the page", async () => {
+    fakeApi([search()], undefined, {
+      stated: {
+        price: [
+          { source: "danbolig", value: 3_250_000, since: "2026-06-02T12:00:00Z", model_found_it_in: null },
+        ],
+      },
+    });
+    const user = show("/searches/1/homes/1");
+    const sign = await screen.findByRole("button", { name: "About Price" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => {
+      sign.focus();
+    });
+    expect(screen.getByRole("tooltip").textContent).toBe("danbolig, read 2 Jun 2026");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(window.location.pathname).toBe("/searches/1/homes/1");
+    await user.keyboard("{Escape}");
+    expect(window.location.pathname).toBe("/searches/1");
+  });
+
+  it("draws the prices of similar homes, with this home and the median", async () => {
+    const neighbour = { postcode: "8000", city: "Aarhus C", home_type: "house", area: 120 } as const;
+    const prices = [21_000, 25_000, 26_000, 40_000];
+    const near = prices.map((price, id) => ({ ...neighbour, id, street: "Prøvevej", price_per_m2: price }));
+    fakeApi([search()], [row(1, { values: { price_per_m2: 30_000, price_vs_similar: 18 } })], {
+      neighbours: { price_vs_similar: near },
+    });
+    show("/searches/1/homes/1");
+    const plot = await screen.findByRole("img", { name: /^4 homes, from 21\.000/ });
+    expect(plot.getAttribute("aria-label")).toMatch(/The median is 25\.500.*This home is at 30\.000/);
+    expect(plot.textContent).toBe("This homeMedian");
   });
 
   it("shows the homes that its price is compared with, and opens one of them", async () => {
@@ -637,7 +686,8 @@ describe("a home", () => {
     };
     fakeApi([search()], undefined, { neighbours: neighbours as unknown as House["neighbours"] });
     const user = show("/searches/1/homes/1");
-    expect(await screen.findAllByText("9% below 14 similar homes nearby")).toHaveLength(2);
+    expect(await screen.findByText("9% below 14 similar homes nearby")).toBeTruthy();
+    expect(screen.queryByText(/homes in 8000/)).toBeNull(); // The postcode is for the comparison of homes.
     expect(screen.getByText(/not what homes were sold for/)).toBeTruthy();
     await user.click(screen.getByText("Show the home"));
     await user.click(screen.getByRole("button", { name: "Prøvevej 2" }));
@@ -672,7 +722,7 @@ describe("a home", () => {
       "We know the building, but not which home in it",
     );
     const unknown = { state: "not_looked_up", looked_up: null, position: null };
-    expect(await section(unknown)).toMatch(/Not looked up.*yet.*do not know where the home is/);
+    expect(await section(unknown)).toMatch(/Not looked up.*yet/);
   });
 
   it("never shows a place that was not checked as one without risk", async () => {
@@ -696,22 +746,22 @@ describe("a home", () => {
         },
       });
       show("/searches/1/homes/1");
-      const heading = await screen.findByRole("heading", { name: "Plans and risks" });
+      const heading = await screen.findByRole("heading", { name: "Risks and rules" });
       const text = heading.parentElement?.textContent;
       cleanup();
       return text;
     };
     expect(await section({ can_check: false })).toMatch(/Not checked, because the address register/);
-    expect((await section({}))?.match(/Not checked yet\./g)).toHaveLength(5);
+    expect((await section({}))?.match(/Not checked yet/g)).toHaveLength(5);
     expect(await section({ water: { ...checked, found: water } })).toMatch(
-      /has not marked this place.*Not in a hollow.*Read 28 Dec 2026\. Test credit/,
+      /^Risks and rules.*Not marked, and not in a hollow.*has not marked this place.*Read 28 Dec 2026\..*Test credit$/,
     );
     const unmarked = { ...water, municipality_has_marks: false };
     expect(await section({ water: { ...checked, found: unmarked } })).toContain(
       "has not marked any place for flooding or erosion, so this tells nothing about the home",
     );
     expect(await section({ heritage: { ...checked, found: null } })).toContain(
-      "The register has no building with this address",
+      "The register does not have this home",
     );
     const nothing = { cases: [], near: 100, in_classified_area: false, report_url: null };
     expect(await section({ soil: { ...checked, found: nothing } })).toContain("That does not mean clean");
@@ -742,10 +792,18 @@ describe("a home", () => {
 
   it("names the nearest places, and says why one is unknown", async () => {
     const home = row(1, { reasons: { park_distance: "being calculated" } });
-    const shop = { field: "shop_distance", name: "Prøvekøb", km: 0.85, walk: 10.2, bike: 3.4, ferry: false };
+    const shop = {
+      field: "shop_distance",
+      name: "Prøvekøb",
+      km: 0.85,
+      walk: 10.2,
+      bike: 3.4,
+      ferry: false,
+      point: null,
+    };
     fakeApi([search()], [home], { near: [shop] });
     show("/searches/1/homes/1");
-    const near = within(await screen.findByRole("region", { name: "Places and trips" }));
+    const near = within(await screen.findByRole("region", { name: "Neighbourhood" }));
     expect(
       near.getByRole("row", { name: /Supermarket.*Prøvekøb.*0,85 km.*10 min on foot, 3 min by bike/ }),
     ).toBeTruthy();
@@ -793,7 +851,7 @@ describe("a home", () => {
       },
     });
     const user = show("/searches/1/homes/1");
-    const near = within(await screen.findByRole("region", { name: "Places and trips" }));
+    const near = within(await screen.findByRole("region", { name: "Neighbourhood" }));
     const row = near.getByRole("row", { name: /^Out/ }).textContent;
     expect(row).toMatch(
       /The home, Daycare, Office.*14 min by car.*7,25 km, 5 times a week, 2 people: 140 min/,
@@ -858,7 +916,7 @@ describe("a home", () => {
       },
     });
     show("/searches/1/homes/1");
-    const section = within(await screen.findByRole("region", { name: "Plans and risks" }));
+    const section = within(await screen.findByRole("region", { name: "Risks and rules" }));
     expect(section.getByRole("link", { name: "12 Prøveplan" }).getAttribute("href")).toBe(plan.url);
     expect(section.getByText("Boligområde, from 23 Nov 2004")).toBeTruthy();
     const allowed = within(section.getByRole("table", { name: /^Part II of the plan/ }));
@@ -925,13 +983,13 @@ describe("a home", () => {
       },
     });
     show("/searches/1/homes/1");
-    const section = within(await screen.findByRole("region", { name: "Building and land" }));
-    expect(section.getByText("Property number (BFE) 7.")).toBeTruthy();
+    const section = within(await screen.findByRole("region", { name: "The home" }));
+    expect(screen.getByText("Property number (BFE) 7.")).toBeTruthy();
     expect(section.getByText("Other buildings: Garage, 40 m², from 1980.")).toBeTruthy();
     expect(section.getByText(/^Buildings cover 160 m² of the 640 m², or 25%/)).toBeTruthy();
-    expect(section.getByRole("row", { name: "Basement None registered" })).toBeTruthy();
+    expect(section.getByRole("row", { name: /^Attic in use.*40 m²$/ })).toBeTruthy();
     expect(section.queryByText("Rebuilt or extended")).toBeNull();
-    expect(section.getByText("Land (matrikel): 12a Prøveby, 640 m².")).toBeTruthy();
+    expect(screen.getByText("Land (matrikel): 12a Prøveby, 640 m².")).toBeTruthy();
     expect(screen.getByText(/^Matriklen says 140 m², read 28 Dec 2026/)).toBeTruthy();
   });
 

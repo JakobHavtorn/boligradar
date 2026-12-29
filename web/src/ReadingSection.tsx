@@ -22,19 +22,27 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
   const problem = error?.message ?? reading.problem;
   return (
     <section aria-labelledby="reading">
-      <h2 id="reading">What the text and the photos say</h2>
+      <h3 id="reading">What the text and the photos say</h3>
       {reading.texts.length === 0 && <p>No listing of this home has a text that we have read.</p>}
-      {reading.texts.map((text) => (
-        <TextFacts
-          key={text.listing_id}
-          house={house}
-          fields={fields}
-          text={text}
-          isOnly={reading.texts.length === 1}
-        />
-      ))}
-      <SeenFacts house={house} fields={fields} />
-      <Corrections house={house} fields={fields} />
+      {(reading.texts.length > 0 || reading.photos.looked !== null || reading.corrections.length > 0) && (
+        <details>
+          <summary>Each fact with the words or the photo behind it</summary>
+          {/* A link to the proof opens the details, because it points inside them. */}
+          <div id="proof" className="stacked">
+            {reading.texts.map((text) => (
+              <TextFacts
+                key={text.listing_id}
+                house={house}
+                fields={fields}
+                text={text}
+                isOnly={reading.texts.length === 1}
+              />
+            ))}
+            <SeenFacts house={house} fields={fields} />
+            <Corrections house={house} fields={fields} />
+          </div>
+        </details>
+      )}
       {isBusy && (
         <p className="row" role="status">
           {reading.state === "reading" ? "The model reads this home." : "This home waits for the model."}
@@ -80,7 +88,7 @@ function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; is
   const { read, facts, not_stated: notStated, unverified, changes } = text;
   return (
     <>
-      {!isOnly && <h3>{sourceName(text.source)}</h3>}
+      {!isOnly && <h4>{sourceName(text.source)}</h4>}
       {!read && !isOnly && <p>Not read yet.</p>}
       {read && facts.length === 0 && <p>The text states none of the facts that we look for.</p>}
       {facts.length > 0 && (
@@ -175,7 +183,7 @@ function Corrections({ house, fields }: Props) {
   if (corrections.length === 0) return null;
   return (
     <>
-      <h3>What you say</h3>
+      <h4>What you say</h4>
       <table className="lines facts">
         <tbody>
           {corrections.map(({ key, label, value }) => (

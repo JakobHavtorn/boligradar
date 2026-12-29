@@ -166,7 +166,7 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
       }),
     };
   });
-  return { title: "Places and trips", rows: [...times, ...trips, ...distances] };
+  return { title: "Neighbourhood", rows: [...times, ...trips, ...distances] };
 }
 
 /** The fields in the order and with the names of the page of a home. */

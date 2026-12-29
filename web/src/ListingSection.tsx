@@ -14,9 +14,9 @@ export function ListingSection({ search, house }: { search: number; house: House
   if (others.length === 0 && related.length === 0) return null;
   return (
     <section aria-labelledby="listings">
-      <h2 id="listings" ref={heading} tabIndex={-1}>
+      <h3 id="listings" ref={heading} tabIndex={-1}>
         Listings of this home
-      </h2>
+      </h3>
       {others.length > 0 && (
         <ul className="listings">
           {others.map(({ source, url, is_shown: isShown, combined_from: from }, index) => (

@@ -5,14 +5,27 @@ export const whyUnknown = (field: Pick<Field, "key">, home: Pick<Home, "reasons"
   home.reasons[field.key] ?? "not found";
 
 /** These fields by name, with the reason why they are unknown, such as "price and rooms, not found". */
-export function missingFields(keys: string[], home: Home, fields: Map<string, Field>): string {
+export const missingFields = (keys: string[], home: Home, fields: Map<string, Field>): string =>
+  [...unknownByReason(keys, home, fields)]
+    .map(([reason, labels]) => `${labels.join(" and ")}, ${reason}`)
+    .join("; ");
+
+/** The names of these fields for each reason why they are unknown. */
+export function unknownByReason(keys: string[], home: Home, fields: Map<string, Field>) {
   const names = new Map<string, string[]>();
   for (const key of keys) {
     const reason = whyUnknown({ key }, home);
     names.set(reason, [...(names.get(reason) ?? []), lowerFirst(fields.get(key)?.label ?? key)]);
   }
-  return [...names].map(([reason, labels]) => `${labels.join(" and ")}, ${reason}`).join("; ");
+  return names;
 }
+
+/** Why no register says anything about a home. */
+export const NOT_FOUND_IN_REGISTER = "Not checked, because the address register has not found this home.";
+
+/** Whether a field says how the home itself is. The ratings are what people think of it. */
+export const isFactOfHome = ({ key, group }: Pick<Field, "key" | "group">) =>
+  (group === "home" || group === "condition") && key !== "own_rating";
 
 /** Why a part of the monthly cost has no amount. A cost that is in no listing says so itself. */
 export const whyNoAmount = (

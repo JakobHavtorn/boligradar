@@ -9,6 +9,8 @@ interface Props {
   /** `null` for all homes of the search. */
   home: number | null;
   title: string;
+  /** The level of the title, for where it stands on the page. */
+  heading?: "h2" | "h3";
   /** A question to show in the empty box. */
   example: string;
   /** Says what a tool looks at. */
@@ -20,7 +22,7 @@ interface Props {
 
 /** The questions about one home or about all homes of a search, with the box for the next one. */
 export function Conversation(props: Props) {
-  const { search, home, title, example, nameOf, showPart, showMore } = props;
+  const { search, home, title, heading: Heading = "h2", example, nameOf, showPart, showMore } = props;
   const { data: model } = useModel();
   const { exchanges, ask, stop, forget } = useConversation(search, home);
   const [text, setText] = useState("");
@@ -43,7 +45,7 @@ export function Conversation(props: Props) {
   );
   return (
     <section aria-labelledby="ask">
-      <h2 id="ask">{title}</h2>
+      <Heading id="ask">{title}</Heading>
       {earlier.length > 0 && (
         <details>
           <summary>Earlier questions ({earlier.length})</summary>

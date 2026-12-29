@@ -9,7 +9,7 @@ export function SeenFacts({ house, fields }: { house: House; fields: Map<string,
   if (!looked) return null;
   return (
     <>
-      <h3>From the photos</h3>
+      <h4>From the photos</h4>
       <p>
         <small>Less certain than the text. Select a photo to see it larger.</small>
       </p>

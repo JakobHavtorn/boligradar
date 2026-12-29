@@ -147,6 +147,7 @@ def test_a_search_can_have_a_limit_on_a_distance(client, database, save):
     shop = next(one for one in page["near"] if one["field"] == "shop_distance")
     assert shop["name"].startswith("Prøvekøb")
     assert shop["bike"] < shop["walk"]
+    assert len(shop["point"]) == 2  # so that the map can show it
     assert not page["is_calculating"]
 
 

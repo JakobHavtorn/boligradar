@@ -12,7 +12,7 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
   const suggested = house.reading.questions.filter((text) => !questions.some((one) => one.text === text));
   return (
     <section aria-labelledby="notes">
-      <h2 id="notes">Your notes</h2>
+      <h3 id="notes">Your notes</h3>
       <textarea
         aria-label="Notes"
         placeholder="What did you notice at the viewing?"

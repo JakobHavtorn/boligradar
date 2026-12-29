@@ -15,7 +15,7 @@ export function ScoreDetails({ house, fields, wishes }: Props) {
   if (!score) return null;
   return (
     <section>
-      <h2>{score.points === null ? "No score yet" : `Why it scores ${Math.round(score.points)}`}</h2>
+      <h3>{score.points === null ? "No score yet" : `Why it scores ${Math.round(score.points)}`}</h3>
       {score.best - (score.points ?? 0) >= 0.5 && (
         <p>It can reach {Math.round(score.best)} when the unknown wishes hold.</p>
       )}
@@ -28,7 +28,7 @@ export function ScoreDetails({ house, fields, wishes }: Props) {
       {house.score_groups.map((group) => (
         <div key={group.group}>
           <div className="group-score">
-            <h3>{GROUP_NAMES[group.group]}</h3>
+            <h4>{GROUP_NAMES[group.group]}</h4>
             <PointsBar known={group.points} unknown={group.unknown} most={group.most} />
             <span>
               {points(group.points)} of {points(group.most)}

@@ -10,6 +10,7 @@ export type Placed = Place & { point: Point };
 
 /** A place with a name that is not a home. */
 export interface Spot {
+  id: string;
   name: string;
   point: Point;
 }
@@ -52,9 +53,9 @@ export const regionFeatures = (regions: RegionBorders[]) => ({
 
 export const spotFeatures = (spots: Spot[]) => ({
   type: "FeatureCollection" as const,
-  features: spots.map(({ name, point }) => ({
+  features: spots.map(({ id, name, point }) => ({
     type: "Feature" as const,
-    properties: { name },
+    properties: { id, name },
     geometry: { type: "Point" as const, coordinates: point },
   })),
 });

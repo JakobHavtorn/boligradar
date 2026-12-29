@@ -10,7 +10,9 @@ export function PhotoSection({ house }: { house: House }) {
   if (house.photos.length === 0) return null;
   return (
     <section aria-labelledby="photos">
-      <h2 id="photos">Photos</h2>
+      <h2 id="photos" className="visually-hidden">
+        Photos
+      </h2>
       {photos.length === 0 && <p>The site of the agent did not give the photos. The listing has them.</p>}
       <ul className="photos">
         {photos.map((photo, at) => (

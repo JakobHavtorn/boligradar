@@ -13,7 +13,7 @@ export function ParkingSection({ house: { covered_parking: all } }: { house: Hou
   const apart = all.some((one) => one.is_stated) && all.some((one) => !one.is_stated);
   return (
     <section aria-labelledby="parking">
-      <h2 id="parking">Garages and carports</h2>
+      <h3 id="parking">Garages and carports</h3>
       <table className="lines facts">
         <tbody>
           {all.map(({ kind, area, is_stated: isStated, facts }, index) => (
