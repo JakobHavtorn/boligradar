@@ -4,7 +4,7 @@
 
 **Blocked by:** m3-09, m3-12, and an approval that only the user can get
 
-**Status:** needs-detail
+**Status:** needs-detail. Blocked: nobody has applied for access. Checked again on 28 December 2026
 
 The register is Ejerfortegnelsen (EJF) on Datafordeler. Read on 28 December 2026:
 
@@ -26,3 +26,11 @@ What we build after the approval:
 - [ ] When the IP address has changed, the page says so and tells what to do
 - [ ] Everything works without this access. It is off for users who do not have it
 - [ ] Look at whether sold prices of similar homes nearby are possible, and write the answer in the spec
+
+What is ready, so that this ticket is small after the approval:
+
+- The table `sales` has the source of each sale. Entered sales have the source `by_hand`.
+- `Sale.is_normal` keeps a sale out of the calculations.
+- The property number of each home is stored.
+
+We do not write a client before the approval. We could not test it, and the form of the answers can change until then.
