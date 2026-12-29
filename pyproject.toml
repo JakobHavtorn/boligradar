@@ -23,6 +23,7 @@ dependencies = [
     "pyvalhalla>=3.9.3",
     "rapidfuzz>=3.10",
     "selectolax>=1.0.2",
+    "shapely>=2.1",
     "uvicorn>=0.32",
 ]
 
@@ -62,8 +63,8 @@ module = "boligregner.*"
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-# The route planner has no type hints.
-module = "valhalla.*"
+# The route planner and the library for shapes have no type hints.
+module = ["valhalla.*", "shapely.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

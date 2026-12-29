@@ -1,4 +1,5 @@
-"""Builds the road network that the route planner uses, from a file of OpenStreetMap."""
+"""Builds the road network that the route planner uses, and the list of places, from a file of
+OpenStreetMap."""
 
 from __future__ import annotations
 
@@ -15,8 +16,11 @@ import osmium
 import valhalla
 from valhalla.config import get_config
 
+from boligradar.travel.places import read_places, save_places
+
 CREDIT = "© OpenStreetMap contributors"
 _BUILDER = Path(valhalla.__file__).parent / "bin" / "valhalla_build_tiles"
+_PLACES = "places.sqlite3"
 _WAIT = 0.2  # seconds between two looks at the builder
 
 
@@ -34,6 +38,8 @@ class Network:
 
     def __init__(self, folder: Path) -> None:
         self.tiles = folder / "tiles"
+        self.places = folder / _PLACES
+        self.answers = folder / "answers.sqlite3"  # what we calculate with it
         stored = json.loads((folder / "info.json").read_text())
         self.info = NetworkInfo(date.fromisoformat(stored["day"]), stored["size"])
 
@@ -61,6 +67,7 @@ def build_network(
         get_roads(roads)
         day = _day_of(roads)
         _build(roads, unfinished / "tiles", still_wanted)
+        save_places(unfinished / _PLACES, read_places(roads, still_wanted))
         roads.unlink()
         size = sum(file.stat().st_size for file in unfinished.rglob("*") if file.is_file())
         (unfinished / "info.json").write_text(json.dumps({"day": day.isoformat(), "size": size}))

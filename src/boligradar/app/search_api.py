@@ -15,6 +15,7 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.news import NewsDesk
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
+from boligradar.app.travel_desk import TravelDesk
 from boligradar.app.views import CatalogueView, EvaluationView, GroupingView, SearchView, having_news
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
@@ -47,6 +48,7 @@ def search_routes(
     assessor: Assessor,
     news: NewsDesk,
     collector: Collector,
+    travel: TravelDesk,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
@@ -99,6 +101,7 @@ def search_routes(
 
         The ratings and the news belong to the stored search `search_id`.
         """
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale, gone = [], []
         for home in homes.all():
@@ -110,7 +113,15 @@ def search_routes(
             search, assessor.assess(for_sale, search, search_id), hidden=show is Show.HIDDEN
         )
         gone_matches = evaluate(search, assessor.assess(gone, search, search_id)).matches
-        return EvaluationView.of(search, evaluation, gone_matches, found, rows, only_news=show is Show.NEWS)
+        return EvaluationView.of(
+            search,
+            evaluation,
+            gone_matches,
+            found,
+            rows,
+            travel.progress_since(answered),
+            only_news=show is Show.NEWS,
+        )
 
     @routes.post("/groups")
     def group_search(
@@ -128,12 +139,14 @@ def search_routes(
         """
         if problem := problem_with(by, borders):
             raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
+        answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
         subjects = assessor.assess(for_sale, search, search_id)
         matches = evaluate(search, subjects, hidden=show is Show.HIDDEN).matches
         if show is Show.NEWS:
             matches = having_news(matches, found)
-        return GroupingView.of(search, group_homes(search, subjects, matches, by, borders), found, rows, only)
+        groups = group_homes(search, subjects, matches, by, borders)
+        return GroupingView.of(search, groups, found, rows, only, travel.progress_since(answered))
 
     return routes

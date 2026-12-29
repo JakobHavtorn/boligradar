@@ -50,3 +50,9 @@ it("does not blame the listing when every fact is known, but no estimate exists"
     "we cannot estimate it",
   );
 });
+
+it("gives the reason that comes with the home", () => {
+  const shop = field("shop_distance", "Distance to supermarket");
+  const reasons = { shop_distance: "the road network is not on this computer" };
+  expect(whyUnknown(shop, row(1, { reasons }), fields)).toBe("the road network is not on this computer");
+});

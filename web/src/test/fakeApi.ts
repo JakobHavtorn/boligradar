@@ -63,6 +63,8 @@ export const CATALOGUE: Catalogue = {
     number("living_area", "Living area"),
     number("garage_area", "Garage"),
     number("maintenance", "Maintenance", { group: "costs", unit: "kr./month", is_estimate: true }),
+    number("shop_distance", "Distance to supermarket", { group: "location", unit: "km" }),
+    number("park_distance", "Distance to park", { group: "location", unit: "km" }),
     number("build_year", "Build year", { group: "condition", unit: "year" }),
     number("energy_label", "Energy label", {
       kind: "category",
@@ -135,6 +137,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   estimated: [],
   not_applicable: [],
   comparisons: { price_vs_similar: { others: 14, gap: null } },
+  reasons: {},
   red_flags: [],
   checked: [],
   news: [],
@@ -192,6 +195,8 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     noise: null,
     valuation: null,
   },
+  near: [],
+  is_calculating: false,
   stated: {},
   neighbours: {},
   prices: [],
@@ -230,7 +235,7 @@ export function fakeApi(
   const evaluated: Search[] = [];
   /** The query of each question for groups. */
   const grouped: string[] = [];
-  const grouping: Grouping = { borders: [], groups: [] };
+  const grouping: Grouping = { borders: [], groups: [], calculates: null };
   let asked: string | null = null;
   const collection: Collection = {
     is_running: false,
@@ -358,6 +363,7 @@ export function fakeApi(
     coverage,
     apart,
     mapFile,
+    roads,
     drawings,
     key,
     asked: () => asked,
@@ -385,6 +391,7 @@ function evaluationOf(body: Search, rows: Row[]): Evaluation {
     news: rows.filter((one) => one.news.length > 0).length,
     regions: body.regions.map(() => 1),
     budget: { loan: { ruled_out: 1, unknown: 0 }, monthly_cost: { ruled_out: 5, unknown: 2 } },
+    calculates: null,
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
     distributions: Object.fromEntries([...body.must, ...body.wishes].map((one) => [one.field, spread])),
   };

@@ -30,9 +30,9 @@ def road_routes(roads: Roads) -> APIRouter:
 
     @routes.get("")
     def get_roads() -> RoadsView:
-        info, progress = roads.info(), roads.download.progress
+        network, progress = roads.network(), roads.download.progress
         return RoadsView(
-            installed=info and InstalledRoadsView(**info._asdict()),
+            installed=network and InstalledRoadsView(**network.info._asdict()),
             download=progress and DownloadView(**progress._asdict()),
             problem=roads.download.problem,
             credit=CREDIT,

@@ -104,7 +104,7 @@ wishes:
   - {field: living_area, ideal: 180, worst: 110, weight: 3}
   - {field: road_noise, ideal: 45, worst: 65, weight: 2}               # something to avoid
   - {field: plot_size, good: [600, 1000], weight: 2}                   # a good range
-  - {field: distance_shop, ideal: 0.5, worst: 4, weight: 2}            # km to the nearest
+  - {field: shop_distance, ideal: 0.5, worst: 4, weight: 2}            # km to the nearest
 ```
 
 - Fields come from one registry: listing data, register data, facts and calculated values. A new field becomes available for filters, scores, grouping and the page without special code.

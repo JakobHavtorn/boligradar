@@ -12,12 +12,13 @@ from boligradar.app.assess import Assessor
 from boligradar.app.combine import allow_together, keep_apart
 from boligradar.app.database import Database
 from boligradar.app.home_store import HomeStore, now
-from boligradar.app.house_view import HouseView, RelatedView
+from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_store import SearchStore
+from boligradar.app.travel_desk import WAITS, TravelDesk
 
 
 class RatingBody(BaseModel):
@@ -33,6 +34,7 @@ def home_routes(
     sales: SaleStore,
     assessor: Assessor,
     news: NewsDesk,
+    travel: TravelDesk,
     people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
@@ -48,6 +50,7 @@ def home_routes(
             for other_id in (*home.possible_duplicates, *home.kept_apart)
             if (other := homes.get(other_id))
         }
+        places = travel.nearest([home])[home.id]
         [subject] = assessor.assess([home], search, search_id)
         return HouseView.build(
             search,
@@ -59,6 +62,8 @@ def home_routes(
             sales.of_home(home.id),
             news.of(search_id).get(home.id, []),
             list(related.values()),
+            [] if isinstance(places, str) else NearPlaceView.all_of(places, travel.by_bike(home, places)),
+            is_calculating=places == WAITS,
         )
 
     @routes.put("/searches/{search_id}/homes/{home_id}/ratings/{person}", status_code=204)

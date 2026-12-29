@@ -7,7 +7,7 @@ def test_builds_a_network_and_removes_the_file(network):
     assert network.info.day.isoformat() == "2026-01-02"
     assert network.info.size > 0
     folder = network.tiles.parent
-    assert {file.name for file in folder.iterdir()} == {"tiles", "info.json"}
+    assert {file.name for file in folder.iterdir()} == {"tiles", "places.sqlite3", "info.json"}
     assert [one.name for one in folder.parent.iterdir()] == [folder.name]
 
 

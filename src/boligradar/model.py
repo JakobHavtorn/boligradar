@@ -102,6 +102,18 @@ type Polygon = tuple[tuple[Point, ...], ...]  # an outer ring, then the holes in
 type Border = tuple[Polygon, ...]  # several when the area has islands
 
 
+class PlaceKind(StrEnum):
+    """A kind of place that a home can be near."""
+
+    SHOP = "shop"
+    SCHOOL = "school"
+    DAYCARE = "daycare"
+    STATION = "station"
+    PARK = "park"
+    FOREST = "forest"
+    COAST = "coast"
+
+
 class Position(Frozen):
     """Where a home is."""
 
