@@ -20,12 +20,9 @@ it("names the account before the user allows it", async () => {
   const user = show();
   await user.click(await screen.findByRole("button", { name: "Model" }));
   const dialog = within(screen.getByRole("dialog"));
-  expect(await dialog.findByText("ea@example.com", { selector: "dd" })).toBeTruthy();
+  expect(await dialog.findByRole("radio", { name: /^ea@example.com/ })).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Allow this account, and switch the model on" }));
-  expect(await dialog.findByRole("status")).toHaveProperty(
-    "textContent",
-    "The model is on, with ea@example.com.",
-  );
+  expect(await dialog.findByText("The model is on, with ea@example.com.")).toBeTruthy();
   expect(model.is_on).toBe(true);
   await user.click(dialog.getByRole("button", { name: "Switch the model off" }));
   expect(await dialog.findByRole("button", { name: /^Allow/ })).toBeTruthy();
@@ -59,4 +56,16 @@ it("says why there is no model", async () => {
   const dialog = within(screen.getByRole("dialog"));
   expect((await dialog.findByRole("alert")).textContent).toContain("not on this computer");
   expect(dialog.queryByRole("button", { name: /model/ })).toBeNull();
+});
+
+it("lets the model read more homes once the limit of today is reached", async () => {
+  const { model, autoReading } = fakeApi([search()]);
+  model.is_on = true;
+  Object.assign(autoReading, { waiting: 6, read_today: 50, limit: 50, per_day: 50 });
+  const user = show();
+  await user.click(await screen.findByRole("button", { name: "Model" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.click(await dialog.findByRole("button", { name: "Read 50 more today" }));
+  expect(await dialog.findByText("50 of 100 homes read, 6 wait")).toBeTruthy();
+  expect(dialog.queryByRole("button", { name: "Read 50 more today" })).toBeNull();
 });

@@ -79,12 +79,13 @@ export interface AutoReading {
   until: string | null;
 }
 
+const READINGS = ["readings"];
 const READS_EVERY = 5_000;
 
 /** The readings of a search. While it is on, it asks again, and the homes follow. */
 export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean) {
   const client = useQueryClient();
-  const key = ["readings", search, isOn];
+  const key = [...READINGS, search, isOn];
   const { data: state } = useQuery({
     queryKey: key,
     queryFn: () => send<AutoReading>(`/api/searches/${search}/readings`),
@@ -100,9 +101,25 @@ export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean
     mutationFn: () => send(`/api/searches/${search}/readings`, "POST"),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
-  const { mutate: allowMore, isPending: isAllowing } = useMutation({
-    mutationFn: () => send("/api/readings/more", "POST"),
-    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  return { state, tryAgain: mutate };
+}
+
+/** What the model read today, for all searches together. */
+export type DayOfReading = Pick<AutoReading, "waiting" | "read_today" | "limit" | "per_day">;
+
+export const useDayOfReading = (isModelOn: boolean) =>
+  useQuery({
+    queryKey: [...READINGS, "today"],
+    queryFn: () => send<DayOfReading>("/api/readings"),
+    enabled: isModelOn,
+    refetchInterval: READS_EVERY,
   });
-  return { state, tryAgain: mutate, allowMore, isAllowing };
+
+/** Raises the limit of today by as many homes as a day has. */
+export function useMoreReadings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => send("/api/readings/more", "POST"),
+    onSettled: () => client.invalidateQueries({ queryKey: READINGS }),
+  });
 }

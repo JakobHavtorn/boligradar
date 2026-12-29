@@ -81,8 +81,26 @@ def auto_reading_routes(searches: SearchStore, auto: AutoReader, desk: ReadingDe
     return routes
 
 
-def more_reading_routes(auto: AutoReader) -> APIRouter:
+class DayOfReadingView(BaseModel):
+    """How many homes the model read today, for all searches together."""
+
+    waiting: int
+    read_today: int
+    limit: int
+    per_day: int
+
+
+def day_of_reading_routes(auto: AutoReader) -> APIRouter:
     routes = APIRouter(prefix="/api/readings")
+
+    @routes.get("")
+    def get_day() -> DayOfReadingView:
+        return DayOfReadingView(
+            waiting=auto.queue().waiting,
+            read_today=auto.read_today(),
+            limit=auto.limit,
+            per_day=auto.per_day,
+        )
 
     @routes.post("/more", status_code=204)
     def allow_more() -> None:
