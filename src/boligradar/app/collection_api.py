@@ -102,4 +102,10 @@ def collection_routes(
         collector.collect_all(searches.wanted())
         return get_collection()
 
+    @routes.post("/collection/due")
+    def collect_due() -> CollectionView:
+        """Collect the regions whose last run is old. The page asks this when it opens, or comes back."""
+        collector.collect_due(searches.wanted())
+        return get_collection()
+
     return routes

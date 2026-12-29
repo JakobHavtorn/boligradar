@@ -89,7 +89,7 @@ alerts: []                   # see "Alerts"
 - Changed limits, weights or budget re-rank the stored homes at once.
 - A new region needs new collection. It runs in the background, and the page shows its progress.
 - A drawn region keeps the drawing and the postcodes that it touches. The postcodes decide what to collect, and the drawing decides which homes are inside. A home whose place we do not know stays, with the mark "Place".
-- The tool collects at start when the data is more than a day old, and when the user presses a button.
+- The tool collects when the user presses a button. While it runs, it also collects each region whose last run is more than 6 hours old. It checks at three moments: when `serve` starts, when the page opens or its tab comes back, and about every 15 minutes by the clock of the wall, so that the first check after sleep comes soon. A check reads only the local database, and never starts a second collection beside one that runs. A source that failed waits for the user. A run that was not complete counts as a run, so it is tried again after 6 hours. An index that does not cover a region never makes it due.
 
 ### Limits and wishes
 

@@ -269,6 +269,8 @@ export function fakeApi(
   const evaluated: Search[] = [];
   /** The query of each question for groups. */
   const grouped: string[] = [];
+  /** How often the page asked to collect the regions that are due. */
+  const dueChecks = { count: 0 };
   const grouping: Grouping = { borders: [], groups: [], calculates: null };
   let asked: string | null = null;
   const collection: Collection = {
@@ -543,6 +545,10 @@ export function fakeApi(
       }));
       return [200, { credit: "Border credit", regions }];
     }
+    if (path === "/api/collection/due") {
+      dueChecks.count += 1;
+      return [200, collection];
+    }
     if (path === "/api/collection") {
       if (method === "POST") collection.is_running = true;
       return [method === "POST" ? 202 : 200, collection];
@@ -581,6 +587,7 @@ export function fakeApi(
     stored,
     evaluated,
     grouped,
+    dueChecks,
     grouping,
     collection,
     coverage,

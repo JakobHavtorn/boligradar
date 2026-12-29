@@ -7,6 +7,7 @@ import { HomePage } from "./HomePage";
 import { ActivityDialog } from "./ActivityDialog";
 import { BottomBar } from "./BottomBar";
 import { closeChatsOf } from "./chats";
+import { useCollectWhenDue } from "./collection";
 import { KeyNotice } from "./KeyNotice";
 import { KeysDialog } from "./KeysDialog";
 import { LabelPage } from "./LabelPage";
@@ -28,6 +29,7 @@ export function App() {
   const { data: searches, error: searchesError } = useSearches();
   const { data: catalogue, error: catalogueError } = useCatalogue();
   const changes = useSearchChanges();
+  useCollectWhenDue();
   const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showModel, setShowModel] = useState(false);
