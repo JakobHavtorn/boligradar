@@ -194,7 +194,8 @@ config_folder = "{model.config_folder}"
 # too, such as "openai/gpt-5". Both must have the same provider, because you allow one account.
 reading = "{model.reading}"
 assistant = "{model.assistant}"
-# How many homes Boligradar may read by itself each day.
+# How many homes the model may read by itself each day, while it is on: the best scores of all searches first.
+# When it reaches that, a button on the page allows as many again for the day.
 readings_per_day = {model.readings_per_day}
 # How many fetched local plans the model may read by itself each day, while it is on. Homes with the same plan
 # and the same rules share one reading. The documents that you add do not count: it reads all of them.

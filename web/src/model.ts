@@ -72,7 +72,9 @@ export interface AutoReading {
   is_reading: boolean;
   /** For all searches together. */
   read_today: number;
+  /** Of today, with what the user allowed above `per_day`. */
   limit: number;
+  per_day: number;
   problem: string | null;
   until: string | null;
 }
@@ -98,5 +100,9 @@ export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean
     mutationFn: () => send(`/api/searches/${search}/readings`, "POST"),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
-  return { state, tryAgain: mutate };
+  const { mutate: allowMore, isPending: isAllowing } = useMutation({
+    mutationFn: () => send("/api/readings/more", "POST"),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+  return { state, tryAgain: mutate, allowMore, isAllowing };
 }

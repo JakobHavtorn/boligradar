@@ -104,6 +104,8 @@ This gets the roads of Denmark, about 500 MB, and builds a network of about 560 
 
 A language model can read what no field and no register says. It is off until you switch it on, under "Model" on the page. That page names the provider, the account and the data that goes there. The page lists the accounts that it finds on this computer, so you can change to another one there. With another account, the model is off until you allow that one too.
 
+While the model is on, it reads the homes of your searches by itself: the listing text, and some photos for what no text states. The best scores of all searches come first. It stops after 50 homes a day, and then a button lets it read 50 more. `readings_per_day` in `settings.toml` changes that number, and each search has a switch.
+
 On the page of a home, you can also ask it a question, such as "what if we put in 200,000 kr. more?". It looks up what the page shows, and Boligradar checks each quote and each number of its answer. A switch leaves out your budget, places, wishes, notes and ratings.
 
 You can add papers of a home as PDF files: the condition report, the electrical report, the local plan, the energy label report, and the papers of the association or the sale. The model finds the remarks and the rules that matter, each with its page. The files stay on your computer, and while the model is on, it reads the text of each one by itself. A report can name people, so switch the model off before you add one that it must not get. Pictures of pages go only when you allow them, and a grade that is only a drawn sign needs them.

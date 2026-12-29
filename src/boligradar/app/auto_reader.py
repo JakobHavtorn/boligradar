@@ -61,7 +61,7 @@ class AutoReader:
         model: ModelDesk,
         desk: ReadingDesk,
         is_collecting: Callable[[], bool],
-        limit: int,  # homes each day
+        per_day: int,  # homes, until the user allows as many again
         clock: Callable[[], datetime] = now,
     ) -> None:
         self._homes = homes
@@ -73,7 +73,7 @@ class AutoReader:
         self._model = model
         self._desk = desk
         self._is_collecting = is_collecting
-        self.limit = limit
+        self.per_day = per_day
         self._clock = clock
         # The homes that we do not try again, with their texts of then. A home with a new text counts again.
         self._skipped: dict[int, _Texts] = {}
@@ -96,6 +96,18 @@ class AutoReader:
     def read_today(self) -> int:
         start = self._clock().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
         return self._readings.homes_since(start)
+
+    @property
+    def limit(self) -> int:
+        """How many homes the model may read today."""
+        return self.per_day + self._readings.more_on(self._clock().astimezone().date())
+
+    def allow_more(self) -> None:
+        """Raise the limit of today by one day more. Before the limit is reached, this adds nothing."""
+        if self.read_today() < self.limit:
+            return
+        self._readings.allow_more(self._clock().astimezone().date(), self.per_day)
+        self.wake()
 
     def unread(self, search_id: int, search: Search) -> Unread:
         homes = [home for _, home in self._ranked(search_id, search)]
@@ -127,8 +139,9 @@ class AutoReader:
             return Queue(waiting, self.pause.reason, self.pause.until)
         if self._is_collecting():
             return Queue(waiting, AFTER_COLLECTING)
-        reached = f"The limit of {self.limit} homes for today is reached"
-        return Queue(waiting, reached if self.read_today() >= self.limit else None)
+        limit = self.limit
+        reached = f"The limit of {limit} homes for today is reached"
+        return Queue(waiting, reached if self.read_today() >= limit else None)
 
     def next(self) -> int | None:
         """The home to read now. None while something else comes first, or the limit of today is reached."""
