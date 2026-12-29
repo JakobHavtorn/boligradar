@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { HomeDocument } from "./documents";
 
@@ -901,15 +901,21 @@ export const useRoutes = (search: number, house: House) =>
 export const useHouse = (search: number, home: number) => useQuery(houseQuery(search, home));
 
 /** The homes for a search. While a new answer is on its way, the old one stays. */
-export const useEvaluation = (id: number, search: Search, rows: number, show: Show) =>
-  useQuery({
-    queryKey: ["evaluation", id, search, rows, show],
-    queryFn: () =>
-      send<Evaluation>(`/api/evaluate?rows=${rows}&show=${show}&search_id=${id}`, "POST", search),
-    placeholderData: keepPreviousData,
+/** With `homes`, only those of them that match. The old answer stays only while it is about the same homes. */
+export function useEvaluation(id: number, search: Search, rows: number, show: Show, homes?: number[]) {
+  const chosen = homes?.join(",") ?? "";
+  return useQuery({
+    queryKey: ["evaluation", id, search, rows, show, chosen],
+    queryFn: () => {
+      const query = new URLSearchParams({ rows: String(rows), show, search_id: String(id) });
+      for (const home of homes ?? []) query.append("homes_only", String(home));
+      return send<Evaluation>(`/api/evaluate?${query}`, "POST", search);
+    },
+    placeholderData: (before, query) => (query?.queryKey[5] === chosen ? before : undefined),
     gcTime: 10_000,
     refetchInterval: ({ state }) => (state.data?.calculates ? CALCULATES_EVERY : false),
   });
+}
 
 interface GroupRequest extends GroupBy {
   /** In each group. With `only`, just that group has rows. */

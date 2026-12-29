@@ -33,6 +33,7 @@ class ExchangeView(BaseModel):
     parts: list[Part]
     remarks: list[str]  # how many homes state a fact
     question_for_agent: str | None
+    follow_ups: list[str]  # what the household can ask next
     model: str | None
     is_old: bool  # whether the data that the answer rests on has changed since
 

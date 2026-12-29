@@ -353,6 +353,7 @@ class EvaluationView(BaseModel):
         calculates: Progress | None,
         *,
         only_news: bool,
+        homes_only: Collection[int] = (),
     ) -> EvaluationView:
         """`limit` is the number of rows with values. `news` has the changes by home."""
 
@@ -361,6 +362,8 @@ class EvaluationView(BaseModel):
 
         with_news = having_news(evaluation.matches, news)
         matches = with_news if only_news else evaluation.matches
+        if homes_only:
+            matches = [match for match in matches if match.subject.home.id in homes_only]
         return cls(
             considered=evaluation.considered,
             order=[match.subject.home.id for match in matches],

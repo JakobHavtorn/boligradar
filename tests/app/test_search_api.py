@@ -47,6 +47,15 @@ def test_the_hidden_homes_come_with_the_reason(client, save):
     ]
 
 
+def test_a_choice_of_homes_leaves_out_the_other_matches(client, save):
+    for id_, price in ((1, 1_000_000), (2, 1_500_000), (3, 3_000_000), (4, 2_000_000)):
+        save(id_, price=price)
+    result = client.post("/api/evaluate?homes_only=4&homes_only=3&homes_only=99", json=CHEAP).json()
+    assert result["order"] == [4]
+    assert [place["id"] for place in result["places"]] == [row["id"] for row in result["rows"]] == [4]
+    assert result["considered"] == 4
+
+
 def test_a_changed_home_shows_at_once(client, save):
     save(1, price=2_000_000)
     assert client.post("/api/evaluate", json=CHEAP).json()["order"] == [1]

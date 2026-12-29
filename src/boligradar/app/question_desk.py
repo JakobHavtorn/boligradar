@@ -167,14 +167,15 @@ class QuestionDesk:
             before = [Earlier(one.question, " ".join(part.said for part in one.parts)) for one in earlier]
             question = topic.ask(asked.question, today=asked.at.date(), earlier=before)
             reply = self._model.ask(Purpose.ASSISTANT, question, _VERSIONS, _TIMEOUT, report)
-            parts, for_agent = read_answer(reply.answer, evidence)
+            answer = read_answer(reply.answer, evidence)
             current = self._current.get(about)
             if current is None:
                 raise _Stopped
             done = current.model_copy(
                 update={
-                    "parts": tuple(parts),
-                    "question_for_agent": for_agent,
+                    "parts": tuple(answer.parts),
+                    "question_for_agent": answer.question_for_agent,
+                    "follow_ups": answer.follow_ups,
                     "model": reply.model,
                     "state": State.DONE,
                 }

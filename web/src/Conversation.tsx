@@ -1,7 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { doubtsOf } from "./answerCopy";
+import type { Field } from "./api";
 import { useConversation, usePrivacy, type AnswerPart, type Exchange } from "./ask";
 import { keyOf, useChats, writeDraft, type Subject } from "./chats";
+import { CopyAnswer } from "./CopyAnswer";
 import { formatDate } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
@@ -18,6 +21,7 @@ export interface ConversationProps {
   subject: Subject;
   /** The address of the home, or the name of the search. */
   name: string;
+  fields: Map<string, Field>;
   /** Whether `showPart` can show the parts already. */
   isReady?: boolean;
   /** A question to show before the first one. */
@@ -28,13 +32,27 @@ export interface ConversationProps {
   showPart: (shown: ShownPart) => ReactNode;
   /** What stands below an answer. */
   showMore: (exchange: Exchange) => ReactNode;
+  /** What stands in the row of buttons of a finished answer, before the one to copy it. */
+  showActions?: (exchange: Exchange) => ReactNode;
   /** Opens the window that switches the model on. */
   onModel: () => void;
 }
 
 /** The questions and answers of one conversation, with the box for the next question. */
 export function Conversation(props: ConversationProps) {
-  const { subject, name, isReady = true, example, nameOf, sourceOf, showPart, showMore, onModel } = props;
+  const {
+    subject,
+    name,
+    fields,
+    isReady = true,
+    example,
+    nameOf,
+    sourceOf,
+    showPart,
+    showMore,
+    showActions,
+    onModel,
+  } = props;
   const { data: model } = useModel();
   const { exchanges: stored, error, ask, stop, forget } = useConversation(subject);
   const exchanges = isReady ? stored : [];
@@ -49,8 +67,9 @@ export function Conversation(props: ConversationProps) {
     const thread = newest.current?.parentElement;
     if (newest.current && thread) thread.scrollTop = newest.current.offsetTop;
   }, [last?.at]);
+  const canAsk = !isWaiting && !isOff;
   const send = () => {
-    if (!text.trim() || isWaiting || isOff) return;
+    if (!text.trim() || !canAsk) return;
     const asked = { text, is_private_open: isPrivateOpen };
     ask.mutate(asked, {
       onSuccess: () => {
@@ -62,10 +81,12 @@ export function Conversation(props: ConversationProps) {
     <Answer
       key={exchange.at}
       exchange={exchange}
+      fields={fields}
       nameOf={nameOf}
       sourceOf={sourceOf}
       showPart={showPart}
       showMore={showMore}
+      showActions={showActions}
       onStop={() => {
         stop.mutate();
       }}
@@ -79,6 +100,21 @@ export function Conversation(props: ConversationProps) {
         {last ? (
           <div ref={newest}>
             {answer(last)}
+            {last.state === "done" && last.follow_ups.length > 0 && (
+              <div className="follow-ups" role="group" aria-label="Ask next">
+                {last.follow_ups.map((question) => (
+                  <button
+                    key={question}
+                    disabled={!canAsk}
+                    onClick={() => {
+                      ask.mutate({ text: question, is_private_open: isPrivateOpen });
+                    }}
+                  >
+                    {question}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               className="link"
               onClick={() => {
@@ -123,7 +159,7 @@ export function Conversation(props: ConversationProps) {
               send();
             }}
           />
-          <button className="primary" disabled={isOff || isWaiting}>
+          <button className="primary" disabled={!canAsk}>
             Ask
           </button>
         </div>
@@ -164,12 +200,24 @@ export function Conversation(props: ConversationProps) {
   );
 }
 
-type AnswerProps = Pick<ConversationProps, "nameOf" | "sourceOf" | "showPart" | "showMore"> & {
+type AnswerProps = Pick<
+  ConversationProps,
+  "fields" | "nameOf" | "sourceOf" | "showPart" | "showMore" | "showActions"
+> & {
   exchange: Exchange;
   onStop: () => void;
 };
 
-function Answer({ exchange, nameOf, sourceOf, showPart, showMore, onStop }: AnswerProps) {
+function Answer({
+  exchange,
+  fields,
+  nameOf,
+  sourceOf,
+  showPart,
+  showMore,
+  showActions,
+  onStop,
+}: AnswerProps) {
   const { question, state, parts, remarks, problem } = exchange;
   const sources = useSources(parts, sourceOf);
   const names = exchange.looked_up.map((tool) => nameOf(tool).toLowerCase());
@@ -200,29 +248,20 @@ function Answer({ exchange, nameOf, sourceOf, showPart, showMore, onStop }: Answ
       {state === "stopped" && <p>You stopped the answer.</p>}
       {problem && <p role="alert">{problem}</p>}
       {showMore(exchange)}
+      {state === "done" && (
+        <div className="row answer-actions">
+          {showActions?.(exchange)}
+          <CopyAnswer exchange={exchange} fields={fields} />
+        </div>
+      )}
     </div>
   );
 }
 
 /** What is wrong with a part of an answer. */
-function Doubts({ part: { doubts, numbers } }: { part: AnswerPart }) {
-  return (
-    <>
-      {doubts.includes("unknown_number") && (
-        <small className="doubt">Boligradar does not know this number: {numbers.join(", ")}</small>
-      )}
-      {doubts.includes("no_such_quote") && (
-        <small className="doubt">The model gave a quote that is in no text of the home</small>
-      )}
-      {doubts.includes("no_such_photo") && (
-        <small className="doubt">The model named a photo that it did not look at</small>
-      )}
-      {doubts.includes("no_such_home") && (
-        <small className="doubt">The model named a home that it did not find in this search</small>
-      )}
-      {doubts.includes("no_basis") && (
-        <small className="doubt">The model does not say where this is from</small>
-      )}
-    </>
-  );
-}
+const Doubts = ({ part }: { part: AnswerPart }) =>
+  doubtsOf(part).map((doubt) => (
+    <small className="doubt" key={doubt}>
+      {doubt}
+    </small>
+  ));

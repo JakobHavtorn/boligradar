@@ -2556,8 +2556,27 @@ mark {
   background: var(--land);
 }
 
-.answer-picks {
+.answer-table .row-name {
+  min-width: 8em;
+  white-space: normal;
+}
+
+.answer-picks,
+.answer-actions {
   margin-top: 10px;
+}
+
+.follow-ups {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-bottom: 14px;
+}
+
+.follow-ups button {
+  border-radius: 16px;
+  color: var(--deep);
+  text-align: start;
 }
 
 .answer-picks ul {

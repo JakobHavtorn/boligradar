@@ -103,10 +103,12 @@ def search_routes(
         rows: Annotated[int, Query(ge=0, le=10_000)] = 100,
         show: Show = Show.MATCHES,
         search_id: int | None = None,
+        homes_only: Annotated[list[int], Query()] = [],  # noqa: B006
     ) -> EvaluationView:
         """Apply a search that the user may still be editing, without storing it.
 
-        The assessments and the news belong to the stored search `search_id`.
+        The assessments and the news belong to the stored search `search_id`. With `homes_only`, the
+        other matches stay out of the answer, and the limits still count.
         """
         fields = check(search)
         answered = travel.answered
@@ -127,6 +129,7 @@ def search_routes(
             rows,
             travel.progress_since(answered),
             only_news=show is Show.NEWS,
+            homes_only=homes_only,
         )
 
     @routes.post("/groups")

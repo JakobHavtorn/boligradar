@@ -110,7 +110,7 @@ def test_a_limit_of_the_model_proves_no_number(desk):
     evidence.add("find_homes", json.dumps(tools(desk).find_homes(["price"], [limit])))
     texts = "It costs 2,750,000 kr.", "It costs 2,000,000 kr."
     parts = [{"text": text, "quote": None, "tool": "find_homes", "homes": [1]} for text in texts]
-    checked, _ = read_answer({"parts": parts}, evidence)
+    checked = read_answer({"parts": parts}, evidence).parts
     assert [part.numbers for part in checked] == [("2,750,000",), ()]
 
 

@@ -47,6 +47,7 @@ class Exchange(Frozen):
     parts: tuple[Part, ...] = ()
     remarks: tuple[str, ...] = ()  # of the tools, about how much is known
     question_for_agent: str | None = None
+    follow_ups: tuple[str, ...] = ()  # what the household can ask next
     model: str | None = None
 
 

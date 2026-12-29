@@ -554,7 +554,8 @@ export function fakeApi(
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
       asked = new URL(path, "http://localhost").searchParams.get("show");
-      return [200, evaluationOf(body, rows)];
+      const only = new URL(path, "http://localhost").searchParams.getAll("homes_only").map(Number);
+      return [200, evaluationOf(body, only.length > 0 ? rows.filter(({ id }) => only.includes(id)) : rows)];
     }
     if (path.endsWith("/seen")) {
       for (const one of rows) one.news = [];

@@ -21,6 +21,7 @@ interface Props {
   onActivity: () => void;
   onModel: () => void;
   onOpenHome: (search: number, home: number, part?: string) => void;
+  onShowHomes: (search: number, homes: number[]) => void;
   /** What stands above the bar, on the same page. */
   children: ReactNode;
 }
@@ -38,10 +39,12 @@ export function BottomBar({ page, onActivity, children, ...rest }: Props) {
   );
 }
 
-type ConversationsProps = Pick<Props, "searches" | "fields" | "onModel" | "onOpenHome"> & { page: Subject };
+type ConversationsProps = Pick<Props, "searches" | "fields" | "onModel" | "onOpenHome" | "onShowHomes"> & {
+  page: Subject;
+};
 
 /** The places of the conversations, the button to ask about the page, and the box of the one that is open. */
-function Conversations({ page, searches, fields, onModel, onOpenHome }: ConversationsProps) {
+function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHomes }: ConversationsProps) {
   const chats = useChats();
   const talks = useTalks(chats, searches);
   const topic = useTopic(page, searches);
@@ -81,17 +84,29 @@ function Conversations({ page, searches, fields, onModel, onOpenHome }: Conversa
     leaveBox(makeSmall);
   });
 
+  /** A box that fills the window would hide what the user just opened. */
+  const uncoverPage = () => {
+    const width = box.current?.getBoundingClientRect().width ?? 0;
+    if (width > 0 && width >= document.documentElement.clientWidth) leaveBox(makeSmall);
+  };
   const conversationOf = ({ subject: { search, home }, name }: Talk) => {
     const openHome: OpenHome = (id, part) => {
       onOpenHome(search, id, part);
-      // A box that fills the window would hide what the user just opened.
-      const width = box.current?.getBoundingClientRect().width ?? 0;
-      if (width > 0 && width >= document.documentElement.clientWidth) leaveBox(makeSmall);
+      uncoverPage();
     };
     const shared = { search, name, onModel, onOpen: openHome };
     const own = searches.find(({ id }) => id === search)?.search;
     const known = { ...shared, fields: fieldsFor(fields, own) };
-    return home === null ? <SearchConversation {...known} /> : <HomeConversation {...known} home={home} />;
+    if (home !== null) return <HomeConversation {...known} home={home} />;
+    return (
+      <SearchConversation
+        {...known}
+        onShowHomes={(homes) => {
+          onShowHomes(search, homes);
+          uncoverPage();
+        }}
+      />
+    );
   };
   return (
     <>

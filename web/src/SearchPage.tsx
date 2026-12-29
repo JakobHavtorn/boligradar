@@ -15,7 +15,7 @@ import { SortChoice } from "./SortChoice";
 import { sumUp } from "./summary";
 import { TableView } from "./TableView";
 import { useDebounced } from "./useDebounced";
-import { useView } from "./view";
+import { storeView, useView } from "./view";
 import { ViewTools, type ShownView } from "./ViewTools";
 
 interface Props {
@@ -40,7 +40,8 @@ export function SearchPage(props: Props) {
   const { search, fields, place, route, picks, onChange, onEdit, onOpen, onPlace } = props;
   const isEditing = route.view === "edit";
   const groupBy = route.view === "edit" ? null : (route.groupBy ?? null);
-  const [chosenView, setView] = useView();
+  const homes = route.view === "list" && "homes" in route ? route.homes : undefined;
+  const chosenView = useView();
   // The address decides, and only a table has groups below each other.
   const view: ShownView = route.view === "groups" ? "groups" : groupBy ? "table" : chosenView;
   const chooseView = (chosen: ShownView) => {
@@ -50,7 +51,7 @@ export function SearchPage(props: Props) {
       goTo({ view: "groups", search: props.id, groupBy });
       return;
     }
-    setView(chosen);
+    storeView(chosen);
     if (view === "groups" || groupBy) goTo({ view: "list", search: props.id });
   };
   const [pointed, setPointed] = useState<number | null>(null);
@@ -77,8 +78,14 @@ export function SearchPage(props: Props) {
     }
     if (editorPlace.current !== null) onEdit(true);
   };
-  const show = isEditing || view === "groups" ? "matches" : place.show;
-  const { data: evaluation, error } = useEvaluation(props.id, useDebounced(search, 60), place.rows, show);
+  const show = isEditing || view === "groups" || homes ? "matches" : place.show;
+  const { data: evaluation, error } = useEvaluation(
+    props.id,
+    useDebounced(search, 60),
+    place.rows,
+    show,
+    homes,
+  );
   useShortcuts({
     ...(!drawing && {
       e: () => {
@@ -111,8 +118,12 @@ export function SearchPage(props: Props) {
   const setSort = (sort: Search["sort"]) => {
     onChange({ ...search, sort });
   };
+  const showAll = () => {
+    goTo({ view: "list", search: props.id });
+  };
   const setShow = (chosen: Show) => {
     onPlace({ ...TOP, show: chosen });
+    if (homes) showAll();
   };
   const calculates = evaluation?.calculates;
   const heading = (
@@ -129,7 +140,18 @@ export function SearchPage(props: Props) {
       )}
     </>
   );
-  const nothing = evaluation && count === 0 && show === "matches" && (
+  const lost = homes && count !== undefined ? homes.length - count : 0;
+  const choice = homes && (
+    <div className="row choice" role="group" aria-label="Homes of an answer">
+      <b>
+        Only the homes of an answer.
+        {lost > 0 &&
+          ` ${lost} of the ${homes.length} ${lost === 1 ? "does" : "do"} not match the search now.`}
+      </b>
+      <button onClick={showAll}>Show all homes</button>
+    </div>
+  );
+  const nothing = evaluation && count === 0 && show === "matches" && !homes && (
     <p>
       {evaluation.considered === 0
         ? "There are no collected homes in these regions."
@@ -176,6 +198,7 @@ export function SearchPage(props: Props) {
       >
         Edit search
       </button>
+      {choice}
       {sumUp(search, fields).map((part) => (
         <span key={part}>{part}</span>
       ))}
@@ -212,6 +235,7 @@ export function SearchPage(props: Props) {
             homeTypes={search.home_types}
             municipalities={props.catalogue.municipalities}
             places={evaluation?.places}
+            only={homes}
             chosen={place.home}
             pointed={pointed}
             picks={picks}
@@ -290,7 +314,7 @@ export function SearchPage(props: Props) {
               picks={picks}
               onGroupBy={(chosen, only) => {
                 // Without a group in the address, the last chosen view shows.
-                setView("table");
+                storeView("table");
                 goTo({ view: "list", search: props.id, groupBy: chosen, only });
               }}
               onSort={setSort}

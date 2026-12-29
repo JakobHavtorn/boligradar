@@ -151,7 +151,13 @@ def answer_invented_question(question: Question, report: Report) -> Json:
     ]
     if sees:
         parts.insert(0, {"text": "A photo shows a light room.", "tool": "photos", "photo": 2})
-    given = question.schema["$defs"]["_Part"]["properties"].keys() & {"quote", "fact", "photo"}
+    if more:
+        now = f"{costs['monthly_total_of_the_known_parts'] - costs['change_from_now']['monthly']:,}"
+        columns = ["A month", "Now", f"With {more[0]} kr. more"]
+        rows = [["The costs that we know", f"{now} kr.", f"{total} kr."]]
+        parts[0]["comparison"] = {"columns": columns, "rows": rows}
+    names = {"quote", "fact", "photo", "comparison"}
+    given = question.schema["$defs"]["_Part"]["properties"].keys() & names
     parts = [dict.fromkeys(given) | part for part in parts]
     if roof := re.search(r"Taget er fra (\d+)", text):
         fact = {"key": "roof_year", "value": int(roof[1])}
@@ -162,7 +168,11 @@ def answer_invented_question(question: Question, report: Report) -> Json:
             "fact": fact,
         }
         parts.insert(1, dict.fromkeys(given) | said)
-    answer: Json = {"parts": parts, "question_for_agent": "Hvor gammelt er vandrøret?"}
+    answer: Json = {
+        "parts": parts,
+        "question_for_agent": "Hvor gammelt er vandrøret?",
+        "follow_ups": ["How old is the kitchen?"],
+    }
     draft = json.dumps(answer, ensure_ascii=False)
     for end in range(0, len(draft), 40):
         report(Draft(draft[:end]))
@@ -201,7 +211,10 @@ def answer_about_invented_homes(question: Question, report: Report) -> Json:
     parts.append({"text": "Another one is larger.", "homes": [999_999]})
     table = {"homes": [home["id"] for home in found["homes"]], "fields": ["living_area", "roof_year"]}
     parts.append({"text": "This table has all three.", "homes": [], "table": table})
-    return {"parts": [{"quote": None, "tool": "find_homes", "table": None} | part for part in parts]}
+    return {
+        "parts": [{"quote": None, "tool": "find_homes", "table": None} | part for part in parts],
+        "follow_ups": ["Which of them has the largest plot?"],
+    }
 
 
 def suggest_for_invented_text(question: Question, _: Report) -> Json:
