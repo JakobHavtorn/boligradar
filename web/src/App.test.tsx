@@ -1203,6 +1203,15 @@ describe("the editor", () => {
     });
   });
 
+  it("reads a search again when the user comes back, so that no change of another page gets lost", async () => {
+    const { stored } = fakeApi([search()]);
+    show("/searches/1/edit");
+    await screen.findByRole("textbox", { name: "We put in" });
+    stored[0] = { id: 1, search: search({ name: "Changed elsewhere" }) };
+    window.dispatchEvent(new Event("visibilitychange"));
+    expect((await screen.findAllByText("Changed elsewhere")).length).toBeGreaterThan(0);
+  });
+
   it("keeps both of two changes that follow each other at once", async () => {
     const { stored } = fakeApi([search()]);
     show("/searches/1/edit");

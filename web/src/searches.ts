@@ -10,8 +10,17 @@ const KEY = ["searches"];
 // second change within that tick would undo the first. A microtask always runs before the next event.
 notifyManager.setScheduler(queueMicrotask);
 
+/**
+ * The stored searches. Another page or program can change one, and this page stores a whole search. So it reads
+ * them again when the user comes back to it, or its next change would undo the change of the other.
+ */
 export const useSearches = () =>
-  useQuery({ queryKey: KEY, queryFn: () => send<StoredSearch[]>("/api/searches"), staleTime: Infinity });
+  useQuery({
+    queryKey: KEY,
+    queryFn: () => send<StoredSearch[]>("/api/searches"),
+    staleTime: Infinity,
+    refetchOnWindowFocus: "always",
+  });
 
 /**
  * Adds, changes and deletes searches. A change shows at once.
@@ -42,6 +51,8 @@ export function useSearchChanges() {
   });
 
   const change = (id: number, search: Search) => {
+    // An answer that is on its way does not have this change.
+    void client.cancelQueries({ queryKey: KEY });
     client.setQueryData<StoredSearch[]>(KEY, (all = []) =>
       all.map((one) => (one.id === id ? { id, search } : one)),
     );
