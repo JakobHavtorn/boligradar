@@ -5,6 +5,7 @@ import { BackupNotice, BackupTime } from "./BackupNotice";
 import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
+import { KeysDialog } from "./KeysDialog";
 import { LabelPage } from "./LabelPage";
 import { HomesPage } from "./HomesPage";
 import { ModelDialog } from "./ModelDialog";
@@ -25,6 +26,7 @@ export function App() {
   const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showModel, setShowModel] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const chosenId = chosen?.id ?? 0;
   const fields = useMemo(() => fieldsFor(catalogue?.fields ?? [], chosen?.search), [catalogue, chosen]);
@@ -111,13 +113,25 @@ export function App() {
         <button
           className="link"
           onClick={() => {
+            setShowKeys(true);
+          }}
+        >
+          Keys
+        </button>
+        <button
+          className="link"
+          onClick={() => {
             setShowShortcuts(true);
           }}
         >
           Keyboard
         </button>
       </header>
-      <KeyNotice />
+      <KeyNotice
+        onOpen={() => {
+          setShowKeys(true);
+        }}
+      />
       <BackupNotice />
       {error && <Alert>{error.message}</Alert>}
       {searches?.length === 0 && (
@@ -216,6 +230,13 @@ export function App() {
         <ModelDialog
           onClose={() => {
             setShowModel(false);
+          }}
+        />
+      )}
+      {showKeys && (
+        <KeysDialog
+          onClose={() => {
+            setShowKeys(false);
           }}
         />
       )}

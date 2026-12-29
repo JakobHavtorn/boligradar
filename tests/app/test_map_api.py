@@ -43,7 +43,7 @@ def open_client(database, tmp_path):
             Collector(database, Sources({})),
             maps,
             InventedRoads(),
-            Services(InventedRegister(), InventedPostcodes(), InventedKey()),
+            Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
             InventedModel(),
             tmp_path / "no-page",
         )

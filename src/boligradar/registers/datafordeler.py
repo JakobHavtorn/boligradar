@@ -20,7 +20,7 @@ from boligradar.registers.base import UNEXPECTED_FORM, USER_AGENT, Answer, Found
 
 SITE = "https://graphql.datafordeler.dk"
 UNREADABLE = Unavailable("Datafordeler gave an answer that we cannot read.")
-_HELP = 'README.md explains how to get one, under "The key for public registers".'
+_HELP = 'You can add one under "Keys", at the top of the page.'
 # The part before "_" in the name of an entity says which register has it.
 _REGISTERS = {"DAR": "DAR/v3", "DAGI": "DAGI/v2", "BBR": "BBR/v3", "MAT": "MAT/v3", "VUR": "VUR/v2"}
 # These have a history, so a question must say for which moment it asks.
@@ -81,6 +81,11 @@ class Datafordeler:
         if try_now or not is_recent:
             self.answer(lambda: self.find("DAR_Postnummer", "postnr", postnr=["8000"]))
         return self._last_use[1] if self._last_use else KeyState.UNKNOWN
+
+    def try_key(self, key: str) -> KeyState:
+        """Whether another key works, without using it for anything else."""
+        other = Datafordeler(lambda: key, self._transport, self._sleep, self._clock)
+        return other.key_state(try_now=True)
 
     @property
     def key_problem(self) -> str | None:

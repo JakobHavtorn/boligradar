@@ -31,7 +31,7 @@ def find(database, tmp_path):
             Collector(database, Sources({})),
             MapStore(tmp_path / "map"),
             InventedRoads(),
-            Services(Register(), InventedPostcodes(), InventedKey()),
+            Services(Register(), InventedPostcodes(), {"datafordeler": InventedKey()}),
             InventedModel(),
             tmp_path / "no-page",
         )

@@ -28,7 +28,7 @@ def client(database, tmp_path):
             Collector(database, Sources({})),
             MapStore(page / "map"),
             InventedRoads(),
-            Services(InventedRegister(), InventedPostcodes(), InventedKey()),
+            Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
             InventedModel(),
             page,
         ),

@@ -45,6 +45,14 @@ def test_a_renewed_or_a_new_key_counts_at_once():
     assert fake.service.key_state() is KeyState.REFUSED
 
 
+def test_another_key_can_be_tried_and_changes_nothing():
+    fake = FakeDatafordeler()
+    fake.service.key_state()
+    fake.replies = [httpx2.Response(401)]
+    assert fake.service.try_key("other") is KeyState.REFUSED
+    assert fake.service.key_state() is KeyState.WORKS
+
+
 def test_learns_from_every_question():
     fake = FakeDatafordeler()
     fake.service.key_state()

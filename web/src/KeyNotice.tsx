@@ -1,102 +1,66 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { formatDate } from "./format";
+import { troubleOf, useKeyChange, useKeys, type Key } from "./keys";
 
-import { send } from "./api";
-import { COLLECTION } from "./collection";
-
-/** The key for the public registers: addresses, borders, buildings and more. */
-export interface RegisterKey {
-  /** "unknown" when the service did not answer. Then the key can still be good. */
-  state: "works" | "missing" | "refused" | "unknown";
-  account_url: string;
-  guide_url: string;
+/** Says that a key has stopped working, ends soon or is not there, and leads to the keys. */
+export function KeyNotice({ onOpen }: { onOpen: () => void }) {
+  const { data: keys } = useKeys();
+  const troubled = keys?.filter((key) => troubleOf(key) !== null) ?? [];
+  if (troubled.length === 0) return null;
+  return (
+    <section className="alert key-notice" aria-label="Keys">
+      {troubled.map((key) => (
+        <Trouble key={key.id} one={key} />
+      ))}
+      <p className="row">
+        <button onClick={onOpen}>Open Keys</button>
+        {troubled
+          .filter((key) => key.state === "missing")
+          .map((key) => (
+            <Hide key={key.id} one={key} />
+          ))}
+      </p>
+    </section>
+  );
 }
 
-const KEY = ["register-key"];
-const HOUR = 3_600_000;
-const HIDDEN = "boligradar:no-key";
+function Trouble({ one }: { one: Key }) {
+  const trouble = troubleOf(one);
+  if (trouble === "refused") {
+    return (
+      <p role="alert">
+        <b>{one.name} does not accept your key.</b> It may have ended. Until it works: {lower(one.without)}
+      </p>
+    );
+  }
+  if (trouble === "ending" && one.ends) {
+    return (
+      <p role="alert">
+        <b>
+          Your key for {one.name} ends on {formatDate(one.ends)}.
+        </b>{" "}
+        Renew it or make a new one before that.
+      </p>
+    );
+  }
+  return (
+    <p>
+      <b>There is no key for {one.name}.</b> Without one: {lower(one.without)} The rest works.
+    </p>
+  );
+}
 
-export const useRegisterKey = () =>
-  useQuery({
-    queryKey: KEY,
-    queryFn: () => send<RegisterKey>("/api/register-key"),
-    staleTime: HOUR,
-    refetchInterval: HOUR,
-  });
-
-/** Says that the key has stopped working or is not there, and leads to the page that helps. */
-export function KeyNotice() {
-  const client = useQueryClient();
-  const { data: key } = useRegisterKey();
-  const [isHidden, setIsHidden] = useState(() => localStorage.getItem(HIDDEN) !== null);
-  const check = useMutation({
-    mutationFn: () => send<RegisterKey>("/api/register-key/check", "POST"),
-    onSuccess: (now) => {
-      client.setQueryData(KEY, now);
-      void client.invalidateQueries({ queryKey: ["drawings"] });
-      void client.invalidateQueries({ queryKey: COLLECTION });
-    },
-  });
-  const again = (
+function Hide({ one }: { one: Key }) {
+  const change = useKeyChange(one.id);
+  return (
     <button
-      disabled={check.isPending}
+      disabled={change.isPending}
       onClick={() => {
-        check.mutate();
+        change.mutate({ path: "/hide", method: "POST" });
       }}
     >
-      Check again
+      Do not ask for {one.name} again
     </button>
   );
-  const result = check.isSuccess && !check.isPending && (
-    <span role="status">
-      {check.data.state === "unknown" ? "The service does not answer now." : "Still the same."}
-    </span>
-  );
-  if (key?.state === "refused") {
-    return (
-      <section className="alert key-notice" aria-label="Key for public registers">
-        <p role="alert">
-          <b>Your key for the public registers does not work.</b> It may have expired. Until it works, new
-          homes are not on the map, and you cannot draw a region.
-        </p>
-        <p className="row">
-          <a href={key.account_url} target="_blank" rel="noreferrer">
-            Look at it on Datafordeler
-          </a>
-          {again}
-          {result}
-        </p>
-        <small>
-          A key lasts two years, and you can renew it before it ends. A new key works after about 15 minutes.
-        </small>
-      </section>
-    );
-  }
-  if (key?.state === "missing" && !isHidden) {
-    return (
-      <section className="alert key-notice" aria-label="Key for public registers">
-        <p>
-          <b>There is no key for the public registers.</b> With a free key, you see all homes on the map and
-          can draw regions. The rest works without it.
-        </p>
-        <p className="row">
-          <a href={key.guide_url} target="_blank" rel="noreferrer">
-            How to get a key on Datafordeler
-          </a>
-          {again}
-          <button
-            onClick={() => {
-              localStorage.setItem(HIDDEN, "hidden");
-              setIsHidden(true);
-            }}
-          >
-            Do not show this again
-          </button>
-          {result}
-        </p>
-        <small>README.md tells where to save the key, under &quot;The key for public registers&quot;.</small>
-      </section>
-    );
-  }
-  return null;
 }
+
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

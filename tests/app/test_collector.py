@@ -79,7 +79,7 @@ def client(database, collector, tmp_path):
         collector,
         MapStore(tmp_path / "map"),
         InventedRoads(),
-        Services(InventedRegister(), InventedPostcodes(), InventedKey()),
+        Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
         InventedModel(),
         tmp_path / "no-page",
     )
@@ -263,7 +263,7 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
         collector,
         MapStore(tmp_path / "map"),
         InventedRoads(),
-        Services(InventedRegister(), InventedPostcodes(), InventedKey()),
+        Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
         InventedModel(),
         tmp_path / "no-page",
     )

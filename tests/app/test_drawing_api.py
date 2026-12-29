@@ -40,7 +40,7 @@ def open_client(database, collector, tmp_path):
             collector,
             maps,
             InventedRoads(),
-            Services(InventedRegister(), postcodes, InventedKey()),
+            Services(InventedRegister(), postcodes, {"datafordeler": InventedKey()}),
             InventedModel(),
             tmp_path / "no-page",
         )
