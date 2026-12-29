@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
 from boligradar.app.assess import Assessor
@@ -17,7 +17,7 @@ from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import ModelSettings, Settings
+from boligradar.app.settings import Settings
 from boligradar.app.travel_desk import TravelDesk
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.facts import own_fact
@@ -31,7 +31,7 @@ class Setup:
         self.database, self.time = database, now()
         self.homes, self.searches, self.harness = HomeStore(database), SearchStore(database), FakeHarness()
         self.readings = ReadingStore(database)
-        self.model = ModelDesk(database, self.harness, ModelSettings(), self.clock)
+        self.model = ModelDesk(database, FakeSignIns(self.harness), self.clock)
         self.model.switch_on(self.model.account())
         self.questions = OwnQuestionStore(database)
         photos = photo_desk(database, clock=self.clock)

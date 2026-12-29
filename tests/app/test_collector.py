@@ -14,7 +14,7 @@ from boligradar.app.demo import (
     InventedRegister,
     InventedRoads,
 )
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.home_store import HomeStore
 from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
@@ -80,7 +80,7 @@ def client(database, collector, tmp_path):
         MapStore(tmp_path / "map"),
         InventedRoads(),
         Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
-        InventedModel(),
+        InventedSignIns(),
         tmp_path / "no-page",
     )
     return TestClient(api, base_url="http://localhost:8765")
@@ -264,7 +264,7 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
         MapStore(tmp_path / "map"),
         InventedRoads(),
         Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
-        InventedModel(),
+        InventedSignIns(),
         tmp_path / "no-page",
     )
     client = TestClient(api, base_url="http://localhost:8765")

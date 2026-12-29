@@ -1,7 +1,7 @@
 import threading
 
 import pytest
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
 from boligradar.app.home_store import HomeStore
@@ -11,7 +11,6 @@ from boligradar.app.photo_view import PhotosView
 from boligradar.app.reading_desk import ReadingDesk, State
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
-from boligradar.app.settings import ModelSettings
 from boligradar.extraction.harness import Fault, HarnessError
 
 TEXT = "Taget er fra 2015. Haven er stor."
@@ -22,7 +21,7 @@ class Reader:
         self.database = database
         self.homes, self.readings = HomeStore(database), ReadingStore(database)
         self.harness = FakeHarness()
-        self.model = ModelDesk(database, self.harness, ModelSettings())
+        self.model = ModelDesk(database, FakeSignIns(self.harness))
         self.questions = OwnQuestionStore(database)
         self.photos = photo_desk(database)
         self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, self.photos)

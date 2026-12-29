@@ -1644,6 +1644,11 @@ kbd {
   }
 }
 
+.model fieldset label {
+  display: block;
+  margin-block: 4px;
+}
+
 .model form {
   margin-top: 14px;
 }

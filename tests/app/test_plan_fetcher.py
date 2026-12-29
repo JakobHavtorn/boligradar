@@ -3,13 +3,14 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.app.fake_harness import FakeSignIns
 
 from boligradar.app.api import Services, create_api
 from boligradar.app.assess import Assessor
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedKey, InventedPlans, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedModel, InventedSignIns
 from boligradar.app.demo_pdf import pdf
 from boligradar.app.document_desk import DocumentDesk
 from boligradar.app.document_files import DocumentFiles
@@ -21,7 +22,7 @@ from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.plan_fetcher import PlanFetcher
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import ModelSettings, Settings
+from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
 from boligradar.app.travel_desk import TravelDesk
 from boligradar.model import Checked, DocumentKind, LocalPlan, Plans, Surroundings
@@ -74,7 +75,7 @@ class Setup:
             self.homes,
             DocumentStore(database),
             DocumentFiles(database.folder / "documents"),
-            ModelDesk(database, InventedModel(), ModelSettings()),
+            ModelDesk(database, FakeSignIns(InventedModel())),
         )
         self.fetcher = self.new_fetcher()
         self.searches.add(Search(name="A", must=(CHEAP,)))
@@ -307,7 +308,7 @@ def test_the_page_can_follow_stop_and_go_on(database, tmp_path):
             {"datafordeler": InventedKey()},
             plan_client=InventedPlans,
         ),
-        InventedModel(),
+        InventedSignIns(),
         tmp_path / "no-page",
     )
     client = TestClient(api, base_url="http://localhost:8765")

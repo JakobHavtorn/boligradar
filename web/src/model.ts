@@ -12,6 +12,8 @@ export interface Account {
 
 /** The language model, and the program that runs it. */
 export interface ModelState {
+  /** Which one of the accounts on this computer. */
+  sign_in: string;
   harness: string;
   /** `null` when the program cannot be used. `problem` says why. */
   account: Account | null;
@@ -27,16 +29,34 @@ export interface ModelState {
   cost_today: number;
 }
 
+/** An account on this computer that the user can choose. */
+export interface Offer {
+  sign_in: string;
+  harness: string;
+  account: Account;
+  /** Empty when the user has to choose a model. */
+  reading: string;
+  assistant: string;
+  models: string[];
+}
+
 export const MODEL = ["model"];
+
+/** The programs need some seconds to say which accounts they have. */
+export const useAccounts = () =>
+  useQuery({ queryKey: ["model-accounts"], queryFn: () => send<Offer[]>("/api/model/accounts") });
 
 export const useModel = () => useQuery({ queryKey: MODEL, queryFn: () => send<ModelState>("/api/model") });
 
-/** Allows an account, or switches the model off with `null`. */
+/** What the user allows: an account, its sign-in and the models. */
+export type Consent = Account & Pick<Offer, "sign_in" | "reading" | "assistant">;
+
+/** Allows an account and chooses it, or switches the model off with `null`. */
 export function useModelSwitch() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (account: Account | null) =>
-      send<ModelState>("/api/model/consent", account ? "PUT" : "DELETE", account ?? undefined),
+    mutationFn: (consent: Consent | null) =>
+      send<ModelState>("/api/model/consent", consent ? "PUT" : "DELETE", consent ?? undefined),
     onSuccess: (state) => {
       client.setQueryData(MODEL, state);
     },

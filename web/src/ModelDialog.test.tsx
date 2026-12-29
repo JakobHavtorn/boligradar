@@ -20,16 +20,39 @@ it("names the account before the user allows it", async () => {
   const user = show();
   await user.click(await screen.findByRole("button", { name: "Model" }));
   const dialog = within(screen.getByRole("dialog"));
-  expect(await dialog.findByText("ea@example.com")).toBeTruthy();
+  expect(await dialog.findByText("ea@example.com", { selector: "dd" })).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Allow this account, and switch the model on" }));
-  expect(await dialog.findByRole("status")).toHaveProperty("textContent", "The model is on.");
+  expect(await dialog.findByRole("status")).toHaveProperty(
+    "textContent",
+    "The model is on, with ea@example.com.",
+  );
   expect(model.is_on).toBe(true);
   await user.click(dialog.getByRole("button", { name: "Switch the model off" }));
   expect(await dialog.findByRole("button", { name: /^Allow/ })).toBeTruthy();
 });
 
-it("says why there is no model", async () => {
+it("changes to another account and its models by keyboard", async () => {
   const { model } = fakeApi([search()]);
+  model.is_on = true;
+  const user = show();
+  await user.click(await screen.findByRole("button", { name: "Model" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const present = await dialog.findByRole("radio", { name: /ea@example.com/ });
+  expect(dialog.queryByRole("button", { name: /^Allow/ })).toBeNull();
+  present.focus();
+  await user.keyboard("{ArrowDown}");
+  const allow = dialog.getByRole("button", { name: "Allow this account, and use it" });
+  expect(allow).toHaveProperty("disabled", true);
+  await user.selectOptions(dialog.getByLabelText("Reads homes"), "home/a");
+  await user.selectOptions(dialog.getByLabelText("Answers questions"), "home/b");
+  await user.click(allow);
+  expect(await dialog.findByText("The model is on, with bo@example.com.")).toBeTruthy();
+  expect(model).toMatchObject({ sign_in: "opencode:home", reading: "home/a", assistant: "home/b" });
+});
+
+it("says why there is no model", async () => {
+  const { model, accounts } = fakeApi([search()]);
+  accounts.length = 0;
   Object.assign(model, { account: null, problem: "The program claude is not on this computer." });
   const user = show();
   await user.click(await screen.findByRole("button", { name: "Model" }));

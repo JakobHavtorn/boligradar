@@ -456,6 +456,7 @@ One interface hides the harness:
 class Harness(Protocol):
     name: str
     def account(self) -> Account: ...            # who gets the data
+    def models(self) -> tuple[str, ...]: ...     # what the user can choose
 
     def run(
         self,
@@ -469,6 +470,8 @@ class Harness(Protocol):
 - Start with Claude Code and opencode. Two harnesses prove that the interface is general. Direct model APIs come later, behind the same interface.
 - The schema check, quote check and retries are the same for every harness.
 - The user allows one account of one provider, which the page shows. When the program uses another account, the model is off again.
+- The page lists the accounts on this computer: the usual sign-in of Claude Code, one for each folder `~/.claude-*` that it has used, and the providers of opencode that have a sign-in or a description. The user chooses one, with its models, and that choice counts in place of `settings.toml`. The free models of opencode without a sign-in are left out.
+- The page can only choose an account and a model from that list, because the choice names a folder where a program runs.
 - The program gets no keys and no addresses from the shell that starts Boligradar.
 - Listing text is untrusted. Run extraction without tools, and treat instructions in a listing as text.
 - Store harness, model, prompt version and schema version with each result.

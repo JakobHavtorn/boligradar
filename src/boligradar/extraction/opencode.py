@@ -71,22 +71,49 @@ class OpenCode:
             return Account(self._provider, label)
         return Account(self._provider, "described in your settings" if described else "no stored sign-in")
 
+    def models(self) -> tuple[str, ...]:
+        lines = [line.strip() for line in self._said("models").splitlines()]
+        return tuple(line for line in lines if line.startswith(f"{self._provider}/"))
+
+    def providers(self) -> list[str]:
+        """Each provider with a stored sign-in, and each that the user describes. Raises HarnessError.
+
+        opencode also has free models that need no sign-in. They are left out, because nobody chose them.
+        """
+        try:
+            signed_in = [str(one["id"]) for one in self._integrations() if one["connections"]]
+        except (KeyError, TypeError) as error:
+            raise _unreadable() from error
+        described = [name for group in self._own_providers().values() for name in group]
+        return list(dict.fromkeys([*described, *signed_in]))
+
+    def _said(self, *words: str) -> str:
+        """What opencode answers to a command that sends nothing to a model."""
+        with tempfile.TemporaryDirectory() as folder:
+            command = [self._program, *words, "--standalone"]
+            return output_of(command, Path(folder), self._environment(Path(folder), {}), timeout=30)[0]
+
+    def _integrations(self) -> list[Json]:
+        text = self._said("auth", "list", "--format", "json")
+        try:
+            found = json.loads(text[text.index("[") :])
+        except ValueError as error:
+            raise _unreadable() from error
+        return found if isinstance(found, list) else []
+
     def _sign_in(self) -> str | None:
         """The name of the stored sign-in of the provider. Raises HarnessError when we cannot tell which."""
-        with tempfile.TemporaryDirectory() as folder:
-            command = [self._program, "auth", "list", "--standalone", "--format", "json"]
-            text, _ = output_of(command, Path(folder), self._environment(Path(folder), {}), timeout=30)
         try:
             found = [
                 sign_in
-                for one in json.loads(text[text.index("[") :])
+                for one in self._integrations()
                 if _plain(self._provider) in (_plain(one["name"]), _plain(one["id"]))
                 for sign_in in one["connections"]
             ]
             active = [one for one in found if one.get("active") is True] or found
             labels = [str(one["label"]) for one in active]
-        except (ValueError, KeyError, TypeError, AttributeError) as error:
-            raise HarnessError(Fault.FAILED, "We cannot read which account opencode uses.") from error
+        except (KeyError, TypeError, AttributeError) as error:
+            raise _unreadable() from error
         if len(labels) > 1:
             raise HarnessError(
                 Fault.FAILED,
@@ -236,6 +263,10 @@ def _follow(lines: Iterator[str | None], report: Report) -> tuple[str, Decimal]:
     if not is_finished:
         raise HarnessError(Fault.FAILED, "opencode stopped with a fault.")
     return "".join(texts), cost
+
+
+def _unreadable() -> HarnessError:
+    return HarnessError(Fault.FAILED, "We cannot read which account opencode uses.")
 
 
 def _object_in(text: str) -> Json | None:

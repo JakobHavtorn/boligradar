@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { useModel, useModelSwitch, type ModelState } from "./model";
+import { useAccounts, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
 
 const PROGRAMS: Record<string, string> = { "claude-code": "Claude Code", opencode: "opencode" };
 
@@ -29,32 +29,70 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
 
 function Switch({ model }: { model: ModelState }) {
   const change = useModelSwitch();
-  const { account } = model;
+  const { data: found, error, isPending } = useAccounts();
+  const [picked, setPicked] = useState<Offer>();
+  const { sign_in, harness, account, reading, assistant } = model;
+  const present = account && { sign_in, harness, account, reading, assistant, models: [] };
+  const offers = found ?? (present ? [present] : []);
+  const offer = picked ?? offers.find((one) => one.sign_in === sign_in);
+  const isPresent = offer?.sign_in === sign_in && offer.reading === reading && offer.assistant === assistant;
   return (
     <>
       {model.problem && <p role="alert">{model.problem}</p>}
-      {account && (
+      {isPending && <p role="status">Looking for accounts on this computer…</p>}
+      {error && <p role="alert">{error.message}</p>}
+      {(offers.length > 1 || (!account && offers.length > 0)) && (
+        <fieldset>
+          <legend>Account</legend>
+          {offers.map((one) => (
+            <label key={one.sign_in}>
+              <input
+                type="radio"
+                name="account"
+                checked={one.sign_in === offer?.sign_in}
+                onChange={() => {
+                  setPicked(one);
+                }}
+              />
+              {one.account.name} <small>{through(one)}</small>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {offer && (
         <>
           <dl>
             <div>
               <dt>Goes to</dt>
-              <dd>{account.provider}</dd>
+              <dd>{offer.account.provider}</dd>
             </div>
             <div>
               <dt>Account</dt>
-              <dd>{account.name}</dd>
+              <dd>{offer.account.name}</dd>
             </div>
             <div>
               <dt>Through</dt>
-              <dd>{PROGRAMS[model.harness] ?? model.harness}</dd>
-            </div>
-            <div>
-              <dt>Models</dt>
-              <dd>
-                {model.reading} reads homes, and {model.assistant} answers questions
-              </dd>
+              <dd>{PROGRAMS[offer.harness] ?? offer.harness}</dd>
             </div>
           </dl>
+          <div className="row">
+            <ModelChoice
+              label="Reads homes"
+              models={offer.models}
+              value={offer.reading}
+              onChange={(name) => {
+                setPicked({ ...offer, reading: name });
+              }}
+            />
+            <ModelChoice
+              label="Answers questions"
+              models={offer.models}
+              value={offer.assistant}
+              onChange={(name) => {
+                setPicked({ ...offer, assistant: name });
+              }}
+            />
+          </div>
           <h3>What goes there</h3>
           <ul>
             <li>When a home is read: the text of its listings, and what is known about the home.</li>
@@ -64,21 +102,36 @@ function Switch({ model }: { model: ModelState }) {
           </ul>
           <p>
             <small>
-              With an account of an employer, the employer may see it. The file settings.toml names the
-              program, the models and the folder with the sign-in.
+              With an account of an employer, the employer may see it. Sign in to another account with its own
+              program, and open this window again.
             </small>
           </p>
           <div className="row">
-            <button
-              className={model.is_on ? "" : "primary"}
-              disabled={change.isPending}
-              onClick={() => {
-                change.mutate(model.is_on ? null : account);
-              }}
-            >
-              {model.is_on ? "Switch the model off" : "Allow this account, and switch the model on"}
-            </button>
-            {model.is_on && <span role="status">The model is on.</span>}
+            {!(model.is_on && isPresent) && (
+              <button
+                className="primary"
+                disabled={change.isPending || !offer.reading || !offer.assistant}
+                onClick={() => {
+                  const { account: allowed, sign_in, reading, assistant } = offer;
+                  change.mutate({ ...allowed, sign_in, reading, assistant });
+                }}
+              >
+                {model.is_on
+                  ? "Allow this account, and use it"
+                  : "Allow this account, and switch the model on"}
+              </button>
+            )}
+            {model.is_on && (
+              <button
+                disabled={change.isPending}
+                onClick={() => {
+                  change.mutate(null);
+                }}
+              >
+                Switch the model off
+              </button>
+            )}
+            {model.is_on && <span role="status">The model is on, with {account?.name}.</span>}
           </div>
         </>
       )}
@@ -91,5 +144,36 @@ function Switch({ model }: { model: ModelState }) {
         </p>
       )}
     </>
+  );
+}
+
+/** The sign-in of an account, such as "Claude Code, ~/.claude-own". */
+function through({ harness, sign_in }: Offer) {
+  const place = sign_in.slice(sign_in.indexOf(":") + 1).replace(/^(\/Users|\/home)\/[^/]+/, "~");
+  return [PROGRAMS[harness] ?? harness, sign_in.includes(":") && place].filter(Boolean).join(", ");
+}
+
+function ModelChoice(props: {
+  label: string;
+  models: string[];
+  value: string;
+  onChange: (name: string) => void;
+}) {
+  const { label, models, value, onChange } = props;
+  return (
+    <label>
+      {label}
+      <select
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      >
+        {!value && <option value="">Choose a model</option>}
+        {(models.length ? models : [value]).map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
   );
 }

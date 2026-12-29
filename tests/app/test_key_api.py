@@ -9,7 +9,7 @@ from tests.app.fake_source import AREA, listing
 from boligradar.app.api import Services, create_api
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedBorders, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.keys import DATAFORDELER, KEYS, KeyDesk
 from boligradar.app.look_up import Registers
@@ -58,7 +58,7 @@ def client(database, tmp_path, service, collector):
         MapStore(tmp_path / "map"),
         InventedRoads(),
         Services(InventedRegister(), InventedPostcodes(), {DATAFORDELER: service}),
-        InventedModel(),
+        InventedSignIns(),
         tmp_path / "no-page",
     )
     return TestClient(api, base_url="http://localhost:8765")

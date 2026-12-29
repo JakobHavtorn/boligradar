@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from tests.app.fake_harness import FakeHarness
+from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import PhotoSite, photo_desk
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
@@ -12,7 +12,6 @@ from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.photo_view import PhotosView
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
-from boligradar.app.settings import ModelSettings
 from boligradar.model import Photo
 
 KITCHEN = Photo(url="https://photos.example/kitchen", caption="Køkken")
@@ -28,7 +27,7 @@ class Setup:
         self.photos = photo_desk(database, self.site, clock=lambda: self.time)
         self.questions, self.model = (
             OwnQuestionStore(database),
-            ModelDesk(database, self.harness, ModelSettings()),
+            ModelDesk(database, FakeSignIns(self.harness)),
         )
         self.model.switch_on(self.model.account())
         self.readings = ReadingStore(database)

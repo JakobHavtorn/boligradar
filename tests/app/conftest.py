@@ -9,7 +9,7 @@ from boligradar.app.api import Services, create_api
 from boligradar.app.collect import collect
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.map_store import MapStore
 from boligradar.app.read_pages import PageReading
@@ -28,7 +28,7 @@ def client(database, tmp_path):
             MapStore(tmp_path / "map.pmtiles"),
             InventedRoads(),
             Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
-            InventedModel(),
+            InventedSignIns(),
             tmp_path / "no-page",
         ),
         base_url="http://localhost:8765",

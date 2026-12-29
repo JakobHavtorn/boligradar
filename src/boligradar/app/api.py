@@ -56,10 +56,10 @@ from boligradar.app.run_store import RunStore
 from boligradar.app.sale_api import sale_routes
 from boligradar.app.search_api import search_routes
 from boligradar.app.settings import Settings
+from boligradar.app.sign_ins import SignIns
 from boligradar.app.suggestion_api import suggestion_routes
 from boligradar.app.viewing_api import viewing_routes
 from boligradar.app.viewing_desk import ViewingDesk
-from boligradar.extraction.harness import Harness
 from boligradar.sources import local_plans
 from boligradar.sources.local_plans import LocalPlanClient
 from boligradar.sources.polite import PoliteClient
@@ -111,7 +111,7 @@ def create_api(
     maps: MapStore,
     roads: Roads,
     services: Services,
-    harness: Harness,
+    sign_ins: SignIns,
     page_folder: Path = PAGE_FOLDER,
     *,
     is_demo: bool = False,
@@ -121,7 +121,7 @@ def create_api(
     desk = HomeDesk.of(database, settings, roads, services.photo_client)
     searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
     news = NewsDesk(database, homes, assessor)
-    model = ModelDesk(database, harness, settings.model)
+    model = ModelDesk(database, sign_ins)
     reader = ReadingDesk(homes, readings, desk.questions, model, desk.photos)
     documents = DocumentDesk(
         homes, DocumentStore(database), DocumentFiles(database.folder / DOCUMENTS_FOLDER), model
@@ -205,7 +205,7 @@ def create_api(
     api.include_router(map_routes(BorderStore(database), maps))
     api.include_router(road_routes(roads))
     api.include_router(place_routes(services.addresses))
-    api.include_router(model_routes(model, settings.model))
+    api.include_router(model_routes(model))
     api.include_router(reading_routes(homes, reader))
     api.include_router(photo_routes(desk.photos.files))
     api.include_router(label_routes(homes, measuring, desk.photos.files))

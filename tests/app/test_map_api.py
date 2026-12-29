@@ -18,7 +18,7 @@ from boligradar.app.demo import (
     InventedRoads,
 )
 from boligradar.app.demo_map import invented_map_provider
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
@@ -44,7 +44,7 @@ def open_client(database, tmp_path):
             maps,
             InventedRoads(),
             Services(InventedRegister(), InventedPostcodes(), {"datafordeler": InventedKey()}),
-            InventedModel(),
+            InventedSignIns(),
             tmp_path / "no-page",
         )
         return TestClient(api, base_url="http://localhost:8765")

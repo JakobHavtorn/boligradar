@@ -8,7 +8,7 @@ import type { CheckedDrawing } from "../map/drawing";
 import type { Suggestions } from "../editor/DescribeBox";
 import type { Preparation } from "../ViewingSection";
 import type { OwnQuestion } from "../ownQuestions";
-import type { AutoReading, ModelState } from "../model";
+import type { AutoReading, Consent, ModelState, Offer } from "../model";
 import type { RoadState } from "../roads";
 import { vi } from "vitest";
 
@@ -361,6 +361,7 @@ export function fakeApi(
   };
   const mapFile: MapState = { installed: null, download: null, problem: null };
   const model: ModelState = {
+    sign_in: "claude-code",
     harness: "claude-code",
     account: { provider: "Anthropic", name: "ea@example.com" },
     is_on: false,
@@ -372,6 +373,24 @@ export function fakeApi(
     calls_today: 0,
     cost_today: 0,
   };
+  const accounts: Offer[] = [
+    {
+      sign_in: "claude-code",
+      harness: "claude-code",
+      account: { provider: "Anthropic", name: "ea@example.com" },
+      reading: "small",
+      assistant: "large",
+      models: ["small", "large"],
+    },
+    {
+      sign_in: "opencode:home",
+      harness: "opencode",
+      account: { provider: "home", name: "bo@example.com" },
+      reading: "",
+      assistant: "",
+      models: ["home/a", "home/b"],
+    },
+  ];
   const roads: RoadState = { installed: null, download: null, problem: null, credit: "© OpenStreetMap" };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
@@ -450,8 +469,12 @@ export function fakeApi(
     }
     if (path === "/api/backup") return [200, backup];
     if (path.endsWith("/readings")) return [200, autoReading];
+    if (path === "/api/model/accounts") return [200, accounts];
     if (path.startsWith("/api/model")) {
-      if (method === "PUT") model.is_on = true;
+      if (method === "PUT") {
+        const { provider, name, ...choice } = body as unknown as Consent;
+        Object.assign(model, choice, { is_on: true, account: { provider, name } });
+      }
       if (method === "DELETE") model.is_on = false;
       return [200, { ...model }];
     }
@@ -553,6 +576,7 @@ export function fakeApi(
     drawings,
     places,
     model,
+    accounts,
     key,
     keyService,
     localPlans,

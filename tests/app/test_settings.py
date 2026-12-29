@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from boligradar.app.harness_list import harness_of
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     REGISTER_KEY_FILE,
@@ -14,6 +13,7 @@ from boligradar.app.settings import (
     load_settings,
     read_register_key,
 )
+from boligradar.app.sign_ins import LocalSignIns
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
@@ -99,7 +99,9 @@ def test_the_address_key_has_its_own_file(tmp_path):
 def test_opencode_needs_models_of_one_provider(reading, assistant, is_good):
     named = {"harness": "opencode", "reading": reading, "assistant": assistant}
     if is_good:
-        assert isinstance(harness_of(ModelSettings.model_validate(named)), OpenCode)
+        found = LocalSignIns(ModelSettings.model_validate(named)).usual()
+        assert isinstance(found.harness, OpenCode)
+        assert (found.reading, found.assistant) == (reading, assistant)
     else:
         with pytest.raises(ValueError, match="must name one provider"):
             ModelSettings.model_validate(named)

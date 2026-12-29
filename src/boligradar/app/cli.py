@@ -30,9 +30,8 @@ from boligradar.app.demo import (
     invented_site_checks,
 )
 from boligradar.app.demo_map import invented_map_provider
-from boligradar.app.demo_model import InventedModel
+from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.exchange_store import About
-from boligradar.app.harness_list import harness_of
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
 from boligradar.app.keys import DATAFORDELER, DEMO_KEYS
@@ -55,6 +54,7 @@ from boligradar.app.settings import (
     load_settings,
     read_register_key,
 )
+from boligradar.app.sign_ins import LocalSignIns
 from boligradar.app.site_store import look_up_sites
 from boligradar.app.source_list import Sources, enabled_sources
 from boligradar.app.tool_server import serve_tools
@@ -220,7 +220,7 @@ def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) 
 
 def _measure(models: list[str], database: Database, settings: Settings) -> int:
     """Ask each model about each label that it has not seen, and print the counts."""
-    model = ModelDesk(database, harness_of(settings.model), settings.model)
+    model = ModelDesk(database, LocalSignIns(settings.model))
     desk = HomeDesk.of(database, settings, RoadStore(database.folder / ROADS_FOLDER))
     measuring = MeasureDesk(LabelStore(database), desk.homes, desk.questions, desk.photos, model)
     return measure_models(measuring, models or [model.reading_model], desk.questions.facts())
@@ -267,7 +267,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     if options.command == "measure":
         return _measure(options.models, database, settings)
     if options.command == "orders":
-        model = ModelDesk(database, harness_of(settings.model), settings.model)
+        model = ModelDesk(database, LocalSignIns(settings.model))
         return max(show_orders(model, name) for name in options.models or [model.reading_model])
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
@@ -302,7 +302,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
                 )
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), {DATAFORDELER: service}),
-                InventedModel() if options.demo else harness_of(settings.model),
+                InventedSignIns() if options.demo else LocalSignIns(settings.model),
                 is_demo=options.demo,
                 backups=backups,
             )

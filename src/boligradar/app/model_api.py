@@ -7,8 +7,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.settings import ModelSettings
+from boligradar.app.model_desk import Choice, ModelDesk, NoSuchChoice
 from boligradar.extraction.harness import Account, Fault, HarnessError
 
 
@@ -17,7 +16,25 @@ class AccountView(BaseModel):
     name: str
 
 
+class Consent(AccountView):
+    """The account that the page showed. Without a sign-in, it is the one of now."""
+
+    sign_in: str | None = None
+    reading: str = ""
+    assistant: str = ""
+
+
+class OfferView(BaseModel):
+    sign_in: str
+    harness: str
+    account: AccountView
+    reading: str  # empty when the user has to choose a model
+    assistant: str
+    models: list[str]
+
+
 class ModelView(BaseModel):
+    sign_in: str  # which one of the accounts on this computer
     harness: str
     account: AccountView | None  # None when the program cannot be used
     is_on: bool
@@ -30,7 +47,7 @@ class ModelView(BaseModel):
     cost_today: float  # in dollars, at list price
 
 
-def model_routes(desk: ModelDesk, settings: ModelSettings) -> APIRouter:
+def model_routes(desk: ModelDesk) -> APIRouter:
     routes = APIRouter(prefix="/api/model")
 
     @routes.get("")
@@ -40,25 +57,42 @@ def model_routes(desk: ModelDesk, settings: ModelSettings) -> APIRouter:
             account, is_on = desk.account(), desk.is_on()
         except HarnessError as raised:
             error = raised
-        today = desk.today()
+        today, chosen = desk.today(), desk.chosen()
         return ModelView(
-            harness=desk.harness_name,
+            sign_in=chosen.id,
+            harness=chosen.harness.name,
             account=account and AccountView(**account._asdict()),
             is_on=is_on,
             fault=error and error.fault,
             problem=str(error) if error else None,
             until=error and error.until,
-            reading=settings.reading,
-            assistant=settings.assistant,
+            reading=chosen.reading,
+            assistant=chosen.assistant,
             calls_today=today.calls,
             cost_today=float(today.cost),
         )
 
+    @routes.get("/accounts")
+    def get_accounts() -> list[OfferView]:
+        """The accounts on this computer that the user can choose. It takes some seconds."""
+        return [
+            OfferView(
+                **offer.choice._asdict(),
+                harness=offer.harness,
+                account=AccountView(**offer.account._asdict()),
+                models=list(offer.models),
+            )
+            for offer in desk.offers()
+        ]
+
     @routes.put("/consent")
-    def switch_on(body: AccountView) -> ModelView:
-        """The user allows the account that the page showed."""
+    def switch_on(body: Consent) -> ModelView:
+        """The user allows the account that the page showed, and chooses it."""
+        choice = Choice(body.sign_in, body.reading, body.assistant) if body.sign_in else None
         try:
-            is_same = desk.switch_on(Account(body.provider, body.name))
+            is_same = desk.switch_on(Account(body.provider, body.name), choice)
+        except NoSuchChoice as error:
+            raise HTTPException(409, str(error)) from error
         except HarnessError as error:
             raise HTTPException(503, str(error)) from error
         if not is_same:

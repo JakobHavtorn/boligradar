@@ -102,7 +102,7 @@ This gets the roads of Denmark, about 500 MB, and builds a network of about 560 
 
 ## Model
 
-A language model can read what no field and no register says. It is off until you switch it on, under "Model" on the page. That page names the provider, the account and the data that goes there. With another account, the model is off until you allow that one too.
+A language model can read what no field and no register says. It is off until you switch it on, under "Model" on the page. That page names the provider, the account and the data that goes there. The page lists the accounts that it finds on this computer, so you can change to another one there. With another account, the model is off until you allow that one too.
 
 On the page of a home, you can also ask it a question, such as "what if we put in 200,000 kr. more?". It looks up what the page shows, and Boligradar checks each quote and each number of its answer. A switch leaves out your budget, places, wishes, notes and ratings.
 
@@ -122,7 +122,7 @@ A seller can write orders to a model in a listing. This command sends 12 invente
 uv run boligradar orders --model claude-haiku-5-5
 ```
 
-It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.ai), signed in. `settings.toml` names the program and the models. opencode can also use a model that runs on your own computer. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
+It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.ai), signed in. `settings.toml` names the program and the models. opencode can also use a model that runs on your own computer. When you have several accounts, choose one under "Model". Boligradar finds each folder such as `~/.claude-personal`, which you made with `CLAUDE_CONFIG_DIR=~/.claude-personal claude`, and each provider of opencode. `settings.toml` names the account and the models until you choose there. Everything else works without a model.
 
 ## Local plans
 
