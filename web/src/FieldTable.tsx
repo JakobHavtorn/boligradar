@@ -46,7 +46,7 @@ function originOf(field: Field, house: House): string {
   if (stated) return `${tellerOf(stated)}, read ${formatDate(stated.since)}`;
   if ((house.values[field.key] ?? null) === null) return "";
   if (field.compared_with) return "Calculated today from the asking prices";
-  if (field.key === "own_rating") return "The average of your ratings";
+  if (field.key === "own_rating") return "The average of the newest rating of each person";
   if (field.key.endsWith("_distance")) return "Calculated from OpenStreetMap";
   return field.is_estimate ? "Our estimate of today" : "Calculated today from the listing";
 }

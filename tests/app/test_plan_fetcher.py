@@ -7,6 +7,7 @@ from tests.app.fake_harness import FakeSignIns
 
 from boligradar.app.api import Services, create_api
 from boligradar.app.assess import Assessor
+from boligradar.app.assessment_store import AssessmentStore
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collector import Collector
 from boligradar.app.demo import InventedKey, InventedPlans, InventedPostcodes, InventedRegister, InventedRoads
@@ -20,7 +21,6 @@ from boligradar.app.map_store import MapStore
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.plan_fetcher import PlanFetcher
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
@@ -84,7 +84,7 @@ class Setup:
     def new_fetcher(self, *, is_on=True):
         assessor = Assessor(
             Settings(),
-            RatingStore(self.database, []),
+            AssessmentStore(self.database),
             self.homes,
             self.searches,
             TravelDesk(InventedRoads()),

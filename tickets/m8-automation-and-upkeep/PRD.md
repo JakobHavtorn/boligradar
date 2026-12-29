@@ -46,6 +46,7 @@ flowchart LR
     t2 --> t6["06 Choose the account"]
     t7["07 Review the home page"]
     t8["08 Show all that runs"]
+    t10["10 Assessments with a name"]
     t7 --> t9["09 English and Danish"]
 ```
 

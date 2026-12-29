@@ -48,7 +48,7 @@ def home(client, save, database):
     client.put("/api/homes/1/notes", json=notes)
     sale = {"date": "2015-03-02", "price": 2_000_001, "is_normal": True, "note": "Privat bemærkning"}
     client.put("/api/homes/1/sales", json=[sale])
-    client.put("/api/searches/1/homes/1/ratings/Ea", json={"rating": 2})
+    client.post("/api/searches/1/homes/1/assessments", json={"person": "Ea", "rating": 2})
     return client
 
 

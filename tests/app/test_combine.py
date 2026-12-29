@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
 
+from boligradar.app.assessment_store import AssessmentStore, NewAssessment
 from boligradar.app.collector import Collector, collect_round
 from boligradar.app.combine import allow_together, combine_homes, keep_apart
 from boligradar.app.coverage import coverage
@@ -13,7 +14,6 @@ from boligradar.app.event_store import EventStore
 from boligradar.app.home_store import HomeStore
 from boligradar.app.look_up import Registers
 from boligradar.app.note_store import Notes, NoteStore
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.run_store import RunStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.source_list import Sources
@@ -309,7 +309,7 @@ def test_coverage_counts_the_home_types_of_the_search(world):
 def test_a_home_with_a_new_number_in_its_index_is_back_and_keeps_its_ratings(world):
     world.a.homes = [entry("a", 1)]
     world.round()
-    RatingStore(world.database, ["Ea"]).rate(add_search(world), 1, "Ea", 2)
+    rate(world, add_search(world), 1, "Ea", 2)
     world.a.homes = []
     world.round()
     assert world.statuses == [Status.GONE]
@@ -335,48 +335,45 @@ def add_search(world):
 
 
 def ratings(world, search=1):
-    return RatingStore(world.database, ["Ea"]).averages(search)
+    return AssessmentStore(world.database).averages(search)
+
+
+def rate(world, search, home, person, rating):
+    AssessmentStore(world.database, world.clock).add(
+        search, home, NewAssessment(person=person, rating=rating)
+    )
+
+
+def ratings_of(world, search, home):
+    return [(one.person, one.rating) for one in AssessmentStore(world.database).of_home(search, home)]
 
 
 def test_ratings_and_notes_survive_a_match_and_its_end(world):
     world.a.homes, world.b.homes = [entry("a", 1, "Prøvevej 1")], [entry("b", 1, "Prøvegade 1")]
     world.round()
     search, notes = add_search(world), NoteStore(world.database)
-    store = RatingStore(world.database, ["Ea", "Bo"])
-    store.rate(search, 1, "Ea", 2)
-    store.rate(search, 2, "Ea", 0)
-    store.rate(search, 2, "Bo", 1)
+    rate(world, search, 1, "Ea", 2)
+    rate(world, search, 2, "Ea", 0)
+    rate(world, search, 2, "Bo", 1)
     notes.save(1, Notes(text="one"))
     notes.save(2, Notes(text="two"))
     world.register(Prøvevej_1="x", Prøvegade_1="x")
-    # The first home counts when a person rated both, and nobody else loses a rating.
-    assert store.of_home(search, 1) == {"Ea": 2, "Bo": 1}
-    assert store.averages(search) == {1: Decimal("1.5")}
+    # All of them stay, and the newest of each person counts.
+    assert ratings_of(world, search, 1) == [("Bo", 1), ("Ea", 0), ("Ea", 2)]
+    assert ratings(world, search) == {1: Decimal("0.5")}
     assert notes.get(1).text == notes.get(2).text == "one\n\ntwo"
     notes.save(1, Notes(text="one, two and three"))
     assert notes.get(1).text == "one, two and three"
     keep_apart(world.database, 2, world.clock)
     assert (notes.get(1).text, notes.get(2).text) == ("one, two and three", "two")
-    assert (store.of_home(search, 1), store.of_home(search, 2)) == (
-        {"Ea": 2, "Bo": None},
-        {"Ea": 0, "Bo": 1},
-    )
+    assert ratings_of(world, search, 1) == [("Ea", 2)]
+    assert ratings_of(world, search, 2) == [("Bo", 1), ("Ea", 0)]
     assert [home.kept_apart for home in world.homes.all()] == [(2,), (1,)]
     world.round()
     assert len(world.homes.all()) == 2
     allow_together(world.database, 1, world.clock)
     [home] = world.homes.all()
     assert (sources_of(home), notes.get(1).text) == (["a", "b"], "one, two and three")
-
-
-def test_a_rating_that_the_user_takes_back_does_not_return(world):
-    world.a.homes, world.b.homes = [entry("a", 1, "Prøvevej 1")], [entry("b", 1, "Prøvegade 1")]
-    world.round()
-    search, store = add_search(world), RatingStore(world.database, ["Ea"])
-    store.rate(search, 2, "Ea", 0)
-    world.register(Prøvevej_1="x", Prøvegade_1="x")
-    store.rate(search, 2, "Ea", None)
-    assert store.of_home(search, 1) == {"Ea": None}
 
 
 def test_the_price_history_of_both_listings_stays(world):

@@ -139,7 +139,7 @@ Boligradar then gets the plans of the homes that fit the limits of your searches
 
 ## Backups
 
-Boligradar keeps copies of your searches, ratings, notes, documents, settings and old prices. It makes one each day that you use it and something has changed, and one before a new version changes the database. They lie in the folder `backups` in your data folder. It keeps the last 14 days with a copy, and the last 5 copies from before a change. The top of the page says when the last one was made.
+Boligradar keeps copies of your searches, assessments, notes, documents, settings and old prices. It makes one each day that you use it and something has changed, and one before a new version changes the database. They lie in the folder `backups` in your data folder. It keeps the last 14 days with a copy, and the last 5 copies from before a change. The top of the page says when the last one was made.
 
 To make one now, or to go back to one, stop `serve` first for `restore`:
 

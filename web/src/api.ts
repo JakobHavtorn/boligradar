@@ -699,10 +699,25 @@ export interface House extends Home {
   notes: Notes;
   score: Score | null;
   score_groups: GroupScore[];
-  /** By person: 0 is no, 1 is maybe, 2 is yes, `null` is not rated. */
-  ratings: Record<string, number | null>;
+  /** The newest first. */
+  assessments: Assessment[];
   failures: Failure[];
   costs: Costs;
+}
+
+/** What a person thinks of a home. It has a rating, a text or both. */
+export interface Opinion {
+  /** 0 is no, 1 is maybe and 2 is yes. */
+  rating: number | null;
+  text: string;
+}
+
+export interface Assessment extends Opinion {
+  id: string;
+  person: string;
+  /** `null` for a rating from before Boligradar kept the time. */
+  written: string | null;
+  changed: string | null;
 }
 
 export interface LimitEffect {
@@ -916,18 +931,29 @@ export const useGroups = (id: number, search: Search, asked: GroupRequest | null
     gcTime: 10_000,
   });
 
-/** Stores what one person thinks of a home. */
-export function useRating(search: number, home: number) {
+/** Adds, changes and removes what people think of a home. */
+export function useAssessments(search: number, home: number) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ person, rating }: { person: string; rating: number | null }) =>
-      send(`/api/searches/${search}/homes/${home}/ratings/${encodeURIComponent(person)}`, "PUT", { rating }),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ["house", search, home] }),
-        client.invalidateQueries({ queryKey: ["evaluation", search] }),
-      ]),
+  const onSuccess = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ["house", search, home] }),
+      client.invalidateQueries({ queryKey: ["evaluation", search] }),
+    ]);
+  const add = useMutation({
+    mutationFn: (one: Opinion & { person: string }) =>
+      send(`/api/searches/${search}/homes/${home}/assessments`, "POST", one),
+    onSuccess,
   });
+  const change = useMutation({
+    mutationFn: ({ id, ...opinion }: Opinion & { id: string }) =>
+      send(`/api/assessments/${id}`, "PUT", opinion),
+    onSuccess,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => send(`/api/assessments/${id}`, "DELETE"),
+    onSuccess,
+  });
+  return { add, change, remove };
 }
 
 /** Takes a combined home apart, or lets the addresses decide again. */

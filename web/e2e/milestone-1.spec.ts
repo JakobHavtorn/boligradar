@@ -66,7 +66,7 @@ test("two different searches, from the first region to the news of a later run",
     await toggle.click();
   });
 
-  await test.step("the page of a home explains it, and keeps notes and ratings", async () => {
+  await test.step("the page of a home explains it, and keeps notes and assessments", async () => {
     const second = page.locator("tbody tr").nth(1);
     const street = await second.locator("b").first().innerText();
     await second.click();
@@ -79,14 +79,19 @@ test("two different searches, from the first region to the news of a later run",
     const places = page.getByRole("region", { name: "Plans and risks" });
     await expect(places.getByRole("heading", { name: "Water" })).toBeVisible();
     await page.getByRole("textbox", { name: "Notes" }).fill("Look at the roof");
-    await page.getByRole("radio", { name: "Yes" }).first().click();
-    await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
+    const own = page.getByRole("region", { name: "Assessment" });
+    await own.getByRole("combobox", { name: "Your name" }).fill("Ea");
+    await own.getByRole("radio", { name: "Yes" }).click();
+    await own.getByRole("textbox", { name: "What do you think?" }).fill("Bright rooms");
+    await own.getByRole("button", { name: "Add assessment" }).click();
+    await expect(own.getByRole("article")).toContainText("Bright rooms");
     // The page sends the last change while it closes, so the next one can ask before it has arrived.
     await expect(async () => {
       await page.reload();
       await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Look at the roof");
     }).toPass({ timeout: 20_000 });
-    await expect(page.getByRole("radio", { name: "Yes" }).first()).toBeChecked();
+    await expect(own.getByRole("article")).toContainText(/Ea\s*Yes/);
+    await expect(own.getByRole("combobox", { name: "Your name" })).toHaveValue("Ea");
     await page.getByRole("heading", { level: 1 }).click();
     // The keys need the order of the homes, which loads after the home itself.
     // The registers can answer meanwhile, and then the home has another number than it had in the list.

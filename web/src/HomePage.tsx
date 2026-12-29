@@ -1,5 +1,6 @@
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
 import { AddressSection } from "./AddressSection";
+import { AssessmentSection } from "./AssessmentSection";
 import { AskSection } from "./AskSection";
 import { ComparisonSection } from "./ComparisonSection";
 import { CostSection } from "./CostSection";
@@ -20,7 +21,6 @@ import type { Picks } from "./picks";
 import type { ListPlace } from "./place";
 import { OtherValues } from "./OtherValues";
 import { PriceHistory } from "./PriceHistory";
-import { Ratings } from "./Ratings";
 import { RedFlagList } from "./RedFlags";
 import { ParkingSection } from "./ParkingSection";
 import { ReadingSection } from "./ReadingSection";
@@ -129,7 +129,7 @@ function Sections({ search, house, fields, onLabel, onOpen }: SectionsProps) {
           <HomeMap search={search.id} house={house} />
         </div>
         <div>
-          <Ratings search={search.id} house={house} />
+          <AssessmentSection key={`assessment ${house.id}`} search={search.id} house={house} />
           <ScoreDetails house={house} fields={fields} wishes={search.search.wishes} />
           <FieldTable house={house} fields={fields} />
         </div>

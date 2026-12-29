@@ -9,8 +9,8 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 - **Users:** one household, on its own computer. The tool has no login and no hosting. It listens on localhost only.
 - **Home types:** houses, terraced houses, apartments, holiday homes, plots and cooperative homes (andelsboliger). Every search can filter on type. The milestones add the types in steps.
 - **Public:** code, this specification, tickets and invented test data.
-- **Local only:** listings, saved real pages, searches, budget, places, ratings and keys. They live in a data folder outside the repository.
-- **People:** the settings name the people in the household. Ratings, trips and alerts refer to these names.
+- **Local only:** listings, saved real pages, searches, budget, places, assessments and keys. They live in a data folder outside the repository.
+- **People:** the settings name the people in the household. Trips and alerts refer to these names. An assessment names its writer, who can also be somebody else.
 
 ## Terms
 
@@ -35,7 +35,7 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 - An amount from a document shows only as a quote with its page. It never becomes part of a cost, unless the user confirms it.
 - "Not stated" is a valid answer. The tool never treats it as "no".
 - Every extracted fact carries evidence that code can check.
-- All searches share listings and facts. Criteria, places, trips, budget, weights and ratings belong to one search.
+- All searches share listings and facts. Criteria, places, trips, budget, weights and assessments belong to one search.
 - Extraction never sees the search criteria. The model reads a home once, and each search judges it separately. Only the assistant on the house page may see the search, because its answers belong to that search.
 - The tool is useful without a model. Extraction adds detail.
 - Every estimate is labelled as an estimate and shows its parts.
@@ -173,7 +173,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 | 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
-- "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
+- "Own rating" is the average of the newest rating of each person who assessed the home: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
 - While the model is on, it reads each document by itself, from the text only: what the user added first, and then the fetched local plans of homes for sale. Pictures of pages wait for a press. Homes with the same plan share one reading, when the same rules count for them.
@@ -583,9 +583,9 @@ The same home appears in many sources, so a home has many listings.
 4. When a match is uncertain, keep the homes separate and flag them. A wrong merge hides a home. A duplicate only annoys. A match is uncertain when one address only says less, such as no floor, and the living areas can agree. It is also uncertain when one index shows two homes for sale at one address.
    - **An apartment needs floor and door.** Without them its address is uncertain, also when both sources write the same. With a floor and no door, the address register decides whether that is one dwelling. A register ID that belongs to the house number never matches two apartments.
    - **The building is enough for the map.** When the register does not have the dwelling, the tool asks for the house number. The page then says that it knows the building only.
-   - **Nothing is moved.** The later home points at the first one, and the first one stands for both. Listings, ratings, notes and history stay with the home that they came with, and the page shows them together.
+   - **Nothing is moved.** The later home points at the first one, and the first one stands for both. Listings, assessments, notes and history stay with the home that they came with, and the page shows them together.
    - Each run decides again, so a corrected address ends a wrong match. The user can also take a match apart, and can take that back.
-   - When a person rated both homes, the rating of the first one counts. The other one stays stored.
+   - All assessments of both homes show, and the newest rating of each person counts.
    - A home that is for sale more than 30 days after a sale is a new home.
 5. Keep each source's own values. The home shows the selling agent's value first, then the newest index value.
 6. The index's entry can change while we cannot read the seller's page. Until we read it again, the index's values come first, so that a new price counts at once.
@@ -822,7 +822,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - In "Places and trips", a fixed place gets its position from the official address register, after the user presses "Find", or from a click on the map. The way back is a trip of its own, and a button makes it.
   - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
-- **Ratings:** each person in the household rates homes separately.
+- **Assessments:** a home has any number of them. Each has the name of its writer, a date, and a rating, a text or both. One person can write several, such as one before and one after a viewing. Each has a random ID, so that two copies of the database can become one later.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 7.
 
 ### Design rules

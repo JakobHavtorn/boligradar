@@ -1,7 +1,7 @@
 """Finds the stored homes that are the same home, and the ones that may be.
 
-It only links homes. Listings, ratings, notes and history stay where they are, so each run decides again, and
-a match that was wrong can be taken back.
+It only links homes. Listings, assessments, notes and history stay where they are, so each run decides
+again, and a match that was wrong can be taken back.
 """
 
 from __future__ import annotations

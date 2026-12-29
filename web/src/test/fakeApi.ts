@@ -26,6 +26,7 @@ import type {
   Search,
   StoredSearch,
   Notes,
+  Opinion,
   Sale,
 } from "../api";
 
@@ -235,7 +236,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
   sales: [],
   since_last_sale: null,
   notes: { text: "", questions: [] },
-  ratings: {},
+  assessments: [],
   costs: {
     monthly: [],
     monthly_total: null,
@@ -400,10 +401,19 @@ export function fakeApi(
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
     if (path === "/api/catalogue") return [200, CATALOGUE];
-    if (path.includes("/ratings/")) {
-      const person = decodeURIComponent(path.split("/").at(-1) ?? "");
-      const { rating } = body as unknown as { rating: number | null };
-      details.ratings = { ...details.ratings, [person]: rating };
+    if (path.endsWith("/assessments")) {
+      const all = details.assessments ?? [];
+      const added = { id: `a${all.length + 1}`, written: "2026-01-02T10:00:00Z", changed: null };
+      details.assessments = [{ ...added, ...(body as unknown as Opinion & { person: string }) }, ...all];
+      return [204];
+    }
+    if (path.startsWith("/api/assessments/")) {
+      const own = path.split("/").at(-1);
+      details.assessments = (details.assessments ?? []).flatMap((one) => {
+        if (one.id !== own) return [one];
+        const changed = "2026-01-03T10:00:00Z";
+        return method === "DELETE" ? [] : [{ ...one, ...(body as unknown as Opinion), changed }];
+      });
       return [204];
     }
     if (path.endsWith("/coverage")) return [200, coverage];

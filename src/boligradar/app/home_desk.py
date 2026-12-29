@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from boligradar.app.assess import Assessor
+from boligradar.app.assessment_store import AssessmentStore
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.database import Database
 from boligradar.app.document_desk import DocumentProgress
@@ -19,7 +20,6 @@ from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.photo_files import PHOTOS_FOLDER, PhotoClient, PhotoFiles
 from boligradar.app.photo_store import PhotoStore
 from boligradar.app.photo_view import PhotosView
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import Progress, State
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
@@ -41,7 +41,7 @@ _AT_REST = DocumentProgress()
 class HomeDesk:
     homes: HomeStore
     searches: SearchStore
-    ratings: RatingStore
+    assessments: AssessmentStore
     notes: NoteStore
     sales: SaleStore
     choices: ChoiceStore
@@ -61,18 +61,18 @@ class HomeDesk:
     ) -> HomeDesk:
         """`photo_client` gets photos from one site."""
         homes, searches = HomeStore(database), SearchStore(database)
-        ratings, choices = RatingStore(database, settings.people), ChoiceStore(database)
+        assessments, choices = AssessmentStore(database), ChoiceStore(database)
         travel, questions = TravelDesk(roads), OwnQuestionStore(database)
         return cls(
             homes,
             searches,
-            ratings,
+            assessments,
             NoteStore(database),
             SaleStore(database),
             choices,
             ReadingStore(database),
             travel,
-            Assessor(settings, ratings, homes, searches, travel, choices, questions),
+            Assessor(settings, assessments, homes, searches, travel, choices, questions),
             questions,
             PhotoDesk(
                 PhotoStore(database),
@@ -92,7 +92,7 @@ class HomeDesk:
     ) -> HouseView:
         """A home as this search sees it, because the loan depends on the budget.
 
-        Without a `search_id`, nothing of the household is in it: no notes, ratings or chosen places.
+        Without a `search_id`, nothing of the household is in it: no notes, assessments or chosen places.
         """
         related = {
             other.id: RelatedView.of(other, is_kept_apart=other_id in home.kept_apart)
@@ -110,7 +110,7 @@ class HomeDesk:
             search,
             subject,
             self.assessor.costs(home, search),
-            self.ratings.of_home(search_id, home.id) if search_id is not None else {},
+            self.assessments.of_home(search_id, home.id) if search_id is not None else [],
             self.homes.snapshots(home.id),
             self.notes.get(home.id) if search_id is not None else Notes(),
             self.sales.of_home(home.id),

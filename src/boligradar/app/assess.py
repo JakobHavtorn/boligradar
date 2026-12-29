@@ -7,10 +7,10 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
+from boligradar.app.assessment_store import AssessmentStore
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.home_store import HomeStore
 from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.travel_desk import NO_NETWORK, Journeys, TravelDesk
@@ -166,7 +166,7 @@ class Assessor:
     def __init__(
         self,
         settings: Settings,
-        ratings: RatingStore,
+        assessments: AssessmentStore,
         homes: HomeStore,
         searches: SearchStore,
         travel: TravelDesk,
@@ -177,7 +177,7 @@ class Assessor:
         self._travel = travel
         self._choices = choices
         self._settings = settings
-        self._ratings = ratings
+        self._assessments = assessments
         self._homes = homes
         self._searches = searches
         self._seen: tuple[list[Home], Market] = ([], NOBODY)  # the homes, and the market that they make
@@ -191,7 +191,7 @@ class Assessor:
     ) -> list[Subject]:
         """The ratings belong to the stored search `search_id`. Without `fields`, it takes those of now."""
         today = date.today()
-        rated = {} if search_id is None else self._ratings.averages(search_id)
+        rated = {} if search_id is None else self._assessments.averages(search_id)
         market, homes = self.market(), list(homes)
         chosen = self._choices.all(search_id) if search_id is not None and search.travel.trips else {}
         found = self._travel.look(homes, search.travel, search_id, chosen)

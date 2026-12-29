@@ -954,7 +954,7 @@ describe("a home", () => {
     );
   });
 
-  it("shows where the score comes from, and takes ratings", async () => {
+  it("shows where the score comes from", async () => {
     const score = { points: 41.6, best: 74.9 };
     const parts = [
       { field: "living_area", most: 60, points: 41.6 },
@@ -963,22 +963,12 @@ describe("a home", () => {
     const group = { group: "home", most: 100, points: 41.6, unknown: 33.3, parts } as const;
     fakeApi([search()], [row(1, { score })], {
       score_groups: [group as never],
-      ratings: { Ea: null, Bo: 1 },
     });
-    const user = show("/searches/1/homes/1");
+    show("/searches/1/homes/1");
     expect(await screen.findByRole("heading", { name: "Why it scores 42" })).toBeTruthy();
     expect(screen.getByText("It can reach 75 when the unknown wishes hold.")).toBeTruthy();
     expect(screen.getByText("41,6 of 60")).toBeTruthy();
     expect(screen.getByText("not known, up to 33,3")).toBeTruthy();
-    const mine = within(screen.getByRole("radiogroup", { name: "Rating by Ea" }));
-    await user.click(mine.getByRole("radio", { name: "Yes" }));
-    await waitFor(() => {
-      expect(mine.getByRole("radio", { name: "Yes" }).getAttribute("aria-checked")).toBe("true");
-    });
-    await user.keyboard("{ArrowLeft}");
-    await waitFor(() => {
-      expect(mine.getByRole("radio", { name: "Maybe" }).getAttribute("aria-checked")).toBe("true");
-    });
   });
 });
 

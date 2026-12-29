@@ -198,7 +198,7 @@ def create_api(
             searches, homes, settings, assessor, news, collector, desk.travel, desk.questions, measuring
         )
     )
-    api.include_router(home_routes(database, desk, news, reader, documents, settings.people))
+    api.include_router(home_routes(database, desk, news, reader, documents))
     topics = Topics(desk, database.folder, is_demo=is_demo)
     questions = QuestionDesk(ExchangeStore(database), model, topics.of, topics.fingerprint)
     api.include_router(question_routes(searches, homes, questions))

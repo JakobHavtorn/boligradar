@@ -20,7 +20,7 @@ from boligradar.extraction.harness import HarnessError
 
 class QuestionBody(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2_000)]
-    is_private_open: bool  # whether the model may get the budget, places, notes and ratings
+    is_private_open: bool  # whether the model may get the budget, places, notes and assessments
 
 
 class ExchangeView(BaseModel):

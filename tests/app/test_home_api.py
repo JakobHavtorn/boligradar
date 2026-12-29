@@ -22,35 +22,52 @@ def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
     assert client.get(f"/api/searches/{search_id}/homes/99").status_code == 404
 
 
-def test_ratings_belong_to_one_search_and_count_as_a_wish(client, save):
+def test_assessments_belong_to_one_search_and_the_newest_rating_of_each_person_counts(client, save):
     save(1)
     save(2)
     rated = {"name": "A", "wishes": [{"field": "own_rating", "ideal": 2, "worst": 0}]}
     first, second = (client.post("/api/searches", json=rated).json()["id"] for _ in range(2))
-    for person, rating in {"Ea": 2, "Bo": 1}.items():
-        path = f"/api/searches/{first}/homes/2/ratings/{person}"
-        assert client.put(path, json={"rating": rating}).status_code == 204
+    path = f"/api/searches/{first}/homes/2/assessments"
+    said = [("Ea", 0, "Too dark"), ("Bo", 1, ""), ("Ea", 2, "Bright at noon"), ("Ea", None, "Call")]
+    for person, rating, text in said:
+        assert client.post(path, json={"person": person, "rating": rating, "text": text}).status_code == 204
     home = client.get(f"/api/searches/{first}/homes/2").json()
-    assert home["ratings"] == {"Ea": 2, "Bo": 1}
+    assert [(one["person"], one["text"]) for one in home["assessments"]] == [
+        ("Ea", "Call"),
+        ("Ea", "Bright at noon"),
+        ("Bo", ""),
+        ("Ea", "Too dark"),
+    ]
     assert home["values"]["own_rating"] == 1.5
     assert home["score"] == {"points": 75, "best": 75}
     assert home["score_groups"][0]["parts"] == [{"field": "own_rating", "most": 100, "points": 75}]
     rows = client.post(f"/api/evaluate?search_id={first}", json=rated).json()["rows"]
     assert {row["id"]: row["score"]["points"] for row in rows} == {1: None, 2: 75}
-    assert client.get(f"/api/searches/{second}/homes/2").json()["ratings"] == {"Ea": None, "Bo": None}
+    assert client.get(f"/api/searches/{second}/homes/2").json()["assessments"] == []
 
 
-def test_a_rating_can_be_taken_back_and_needs_a_person_from_the_settings(client, save):
+def test_an_assessment_can_change_and_go_but_never_its_person(client, save):
     save(1)
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
-    path = f"/api/searches/{search_id}/homes/1/ratings"
-    client.put(f"{path}/Ea", json={"rating": 2})
-    client.put(f"{path}/Ea", json={"rating": None})
-    assert client.get(f"/api/searches/{search_id}/homes/1").json()["ratings"]["Ea"] is None
-    assert client.put(f"{path}/Stranger", json={"rating": 2}).status_code == 404
-    assert client.put(f"{path}/Ea", json={"rating": 3}).status_code == 422
-    client.put(f"{path}/Ea", json={"rating": 2})
-    assert client.delete(f"/api/searches/{search_id}").status_code == 204
+    path = f"/api/searches/{search_id}/homes/1/assessments"
+
+    def all_of():
+        return client.get(f"/api/searches/{search_id}/homes/1").json()["assessments"]
+
+    for wrong in ({"person": " ", "rating": 1}, {"person": "Ea"}, {"person": "Ea", "rating": 3}):
+        assert client.post(path, json=wrong).status_code == 422
+    client.post(path, json={"person": " Guest ", "rating": 2})
+    [one] = all_of()
+    assert (one["person"], one["changed"]) == ("Guest", None)
+    own = f"/api/assessments/{one['id']}"
+    assert client.put(own, json={"rating": 1, "person": "Bo"}).status_code == 422
+    assert client.put(own, json={"rating": None, "text": "Noisy"}).status_code == 204
+    [changed] = all_of()
+    assert (changed["person"], changed["rating"], changed["text"]) == ("Guest", None, "Noisy")
+    assert (changed["written"], changed["changed"] is None) == (one["written"], False)
+    assert client.delete(own).status_code == 204
+    assert all_of() == []
+    assert client.put(own, json={"rating": 1}).status_code == 404
 
 
 def test_values_say_when_we_first_read_them(client, database):

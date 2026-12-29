@@ -10,7 +10,7 @@ from boligradar.model import PlaceKind
 from boligradar.travel.places import Place
 from boligradar.travel.trips import Choice
 
-# As for ratings: when two homes turn out to be one, the choice of the first counts, so
+# When two homes turn out to be one, the choice of the first counts, so
 # the query reads it last.
 _SELECT = """SELECT coalesce(same_as, homes.id) AS first_id, place, kind, name, longitude, latitude
     FROM place_choices JOIN homes ON homes.id = home_id

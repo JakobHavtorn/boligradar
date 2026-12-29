@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from boligradar.app.assess import Costs
+from boligradar.app.assessment_store import Assessment
 from boligradar.app.document_view import DocumentView
 from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
@@ -488,7 +489,7 @@ class HouseView(HomeView):
     covered_parking: list[ParkingView]
     score: ScoreView | None
     score_groups: list[GroupScoreView]
-    ratings: dict[str, int | None]  # By person. None means "not rated".
+    assessments: list[Assessment]  # The newest first.
     failures: list[FailureView]
     costs: CostsView
     listing: ListingView
@@ -518,7 +519,7 @@ class HouseView(HomeView):
         search: Search,
         subject: Subject,
         costs: Costs,
-        ratings: dict[str, int | None],
+        assessments: list[Assessment],
         snapshots: Mapping[int, Sequence[Snapshot]],  # by listing
         notes: Notes,
         sales: list[Sale],
@@ -538,7 +539,7 @@ class HouseView(HomeView):
             covered_parking=ParkingView.all_of(home),
             score=ScoreView.of(score),
             score_groups=_by_group(score),
-            ratings=ratings,
+            assessments=assessments,
             failures=FailureView.all_of(search, subject),
             costs=CostsView.of(costs),
             listing=ListingView.of(home),

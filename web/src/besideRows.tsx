@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Field, House } from "./api";
 import { FieldValue } from "./FieldValue";
 import { formatNumber, formatValue } from "./format";
-import { RATING_NAMES } from "./Ratings";
+import { newestRating, RATING_NAMES } from "./assessments";
 import { PointsBar, ScoreBar } from "./ScoreBar";
 import { isDistance, isTravelField, minutesOf, placeOf, WAY_NAMES } from "./travel";
 import { upperFirst, whyNoAmount } from "./unknown";
@@ -58,7 +58,7 @@ export const sectionsOf = (houses: House[], fields: Map<string, Field>): RowSect
     costSection(houses, fields),
     travelSection(houses, fields),
     fieldSection(houses, fields),
-    ratingSection(houses),
+    assessmentSection(houses),
     noteSection(houses),
   ].filter((section) => section.rows.length > 0);
 
@@ -194,16 +194,16 @@ const valueRow = (field: Field, houses: House[]): BesideRow => ({
   }),
 });
 
-function ratingSection(houses: House[]): RowSection {
-  const people = Object.keys(houses[0]?.ratings ?? {});
+function assessmentSection(houses: House[]): RowSection {
+  const people = [...new Set(houses.flatMap(({ assessments }) => assessments.map(({ person }) => person)))];
   const rows = people.map((person): BesideRow => ({
     label: person,
     cells: houses.map((house) => {
-      const rating = house.ratings[person] ?? null;
+      const rating = newestRating(house.assessments, person);
       return rating === null ? unknown("not rated") : known(RATING_NAMES[rating] ?? String(rating));
     }),
   }));
-  return { title: "What we think", rows };
+  return { title: "Assessment", rows };
 }
 
 function noteSection(houses: House[]): RowSection {

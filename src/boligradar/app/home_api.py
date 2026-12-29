@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
-from typing import Annotated
-
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
+from boligradar.app.assessment_store import NewAssessment, Opinion
 from boligradar.app.combine import allow_together, keep_apart
 from boligradar.app.database import Database
 from boligradar.app.document_desk import DocumentDesk
@@ -20,10 +18,6 @@ from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.travel_view import RouteView
 from boligradar.model import Point
 from boligradar.travel.places import Place
-
-
-class RatingBody(BaseModel):
-    rating: Annotated[int, Field(ge=0, le=2)] | None  # None takes the rating back
 
 
 class ChosenPlace(BaseModel):
@@ -41,7 +35,6 @@ def home_routes(
     news: NewsDesk,
     reader: ReadingDesk,
     documents: DocumentDesk,
-    people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
     searches, homes, travel, choices = desk.searches, desk.homes, desk.travel, desk.choices
@@ -79,11 +72,20 @@ def home_routes(
         chosen = Place(kind, body.chosen.name, body.chosen.point) if body.chosen else None
         choices.choose(search_id, home_id, place, chosen)
 
-    @routes.put("/searches/{search_id}/homes/{home_id}/ratings/{person}", status_code=204)
-    def rate_home(search_id: int, home_id: int, person: str, body: RatingBody) -> None:
-        if searches.get(search_id) is None or homes.get(home_id) is None or person not in people:
-            raise HTTPException(404, "There is no such home or person.")
-        desk.ratings.rate(search_id, home_id, person, body.rating)
+    @routes.post("/searches/{search_id}/homes/{home_id}/assessments", status_code=204)
+    def add_assessment(search_id: int, home_id: int, body: NewAssessment) -> None:
+        if searches.get(search_id) is None or homes.get(home_id) is None:
+            raise HTTPException(404, "There is no such home.")
+        desk.assessments.add(search_id, home_id, body)
+
+    @routes.put("/assessments/{assessment_id}", status_code=204)
+    def change_assessment(assessment_id: str, body: Opinion) -> None:
+        if not desk.assessments.change(assessment_id, body):
+            raise HTTPException(404, "There is no such assessment.")
+
+    @routes.delete("/assessments/{assessment_id}", status_code=204)
+    def remove_assessment(assessment_id: str) -> None:
+        desk.assessments.remove(assessment_id)
 
     @routes.put("/homes/{home_id}/notes", status_code=204)
     def write_notes(home_id: int, body: Notes) -> None:

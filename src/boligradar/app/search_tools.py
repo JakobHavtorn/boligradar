@@ -133,7 +133,7 @@ class SearchTools(Tools):
     def household(self) -> Json:
         """What the household wants: budget, limits and wishes."""
         if not self._is_private_open:
-            raise Refused("The household keeps its budget, places, notes and ratings private.")
+            raise Refused("The household keeps its budget, places, notes and assessments private.")
         return wanted(self._search, self.fields)
 
     def _stable(self, answer: Json) -> object:

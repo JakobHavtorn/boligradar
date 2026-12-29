@@ -99,7 +99,7 @@ const listen = (onChange: () => void) => {
   };
 };
 
-/** Whether the model may see the budget, places, wishes, notes and ratings. All parts of the page share it. */
+/** Whether the model may see the budget, places, wishes, notes and assessments. All parts of the page share it. */
 export function usePrivacy(): [isOpen: boolean, setIsOpen: (isOpen: boolean) => void] {
   const isOpen = useSyncExternalStore(listen, () => localStorage.getItem(PRIVACY) === null);
   return [
