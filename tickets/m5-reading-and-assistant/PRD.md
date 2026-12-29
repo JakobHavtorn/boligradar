@@ -109,6 +109,7 @@ flowchart LR
     t10 --> t23["23 A question can look at the photos"]
     t6 --> t23
     t6 --> t24["24 More facts from the photos"]
+    t10 --> t25["25 A chat box on each page"] --> t26["26 Ask across all searches"]
     t19["19 Get condition reports"] --> t21["21 Reports with fewer steps"]
     t8 --> t21
 ```
