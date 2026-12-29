@@ -1,6 +1,6 @@
 import pytest
 
-from boligradar.registers.shapes import point_of, polygon_text, polygons_of, simplified
+from boligradar.registers.shapes import distance_to, point_of, polygon_text, polygons_of, simplified
 
 SQUARE = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0), (0.0, 0.0)]
 
@@ -31,3 +31,12 @@ def test_leaves_out_points_that_change_little():
     detailed = [SQUARE[0], (50.0, 3.0), *SQUARE[1:3], (50.0, 130.0), *SQUARE[3:]]
     assert simplified(detailed, 10) == [*SQUARE[:3], (50.0, 130.0), *SQUARE[3:]]
     assert simplified(SQUARE, 500) == []
+
+
+def test_the_distance_to_an_area_is_zero_inside_it_and_not_in_its_hole():
+    hole = [(40.0, 40.0), (60.0, 40.0), (60.0, 60.0), (40.0, 60.0), (40.0, 40.0)]
+    area = [[SQUARE, hole]]
+    assert distance_to((10, 10), area) == 0
+    assert distance_to((50, 55), area) == 5
+    assert distance_to((130, 140), area) == 50
+    assert distance_to((130, 140), [*area, [[(x + 120, y + 145) for x, y in SQUARE]]]) == 5

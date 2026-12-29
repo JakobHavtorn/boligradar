@@ -16,6 +16,7 @@ from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
+from boligradar.registers.soil import SoilRegister
 from boligradar.registers.water import WaterRegister
 
 # A new proposal has a hearing of a few weeks, so it must not come late. The other maps change slowly.
@@ -37,6 +38,7 @@ def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
         SiteCheck("plans", PlanRegister(settings.surroundings.proposals_within), _PLANS_GOOD_FOR),
         SiteCheck("heritage", HeritageRegister(), _MAPS_GOOD_FOR),
         SiteCheck("water", WaterRegister(), _MAPS_GOOD_FOR),
+        SiteCheck("soil", SoilRegister(service), _FACTS_GOOD_FOR),
     ]
 
 

@@ -223,6 +223,40 @@ class Buildings(Frozen):
     others: tuple[Building, ...]  # the other buildings on the home's own land
 
 
+class SoilStatus(StrEnum):
+    """The two levels at which a region registers contaminated land."""
+
+    SUSPECTED = "suspected"  # V1
+    DOCUMENTED = "documented"  # V2
+
+
+class SoilNuance(StrEnum):
+    """What documented contamination means for the use of a house and its garden."""
+
+    HARMLESS = "f0"
+    HARMLESS_WITH_ADVICE = "f1"
+    CAN_HARM = "f2"  # or it needs a closer look
+
+
+class SoilCase(Frozen):
+    """Registered land. One case can have areas of both levels."""
+
+    number: str
+    name: str  # often the business that was there
+    statuses: tuple[SoilStatus, ...]
+    nuance: SoilNuance | None  # None also when the region has not decided it
+    distance: Number  # metres from the door to the nearest area. 0 is at the door.
+    on_plot: bool
+
+
+class Soil(Frozen):
+    cases: tuple[SoilCase, ...]  # on the plot and near it, the nearest first
+    near: int  # what "near" means, in metres
+    # A municipality can class a whole town as lightly contaminated, without a reason to suspect one plot.
+    in_classified_area: bool
+    report_url: str | None  # the report of the authorities about the plot
+
+
 class LocalPlan(Frozen):
     """A local plan (lokalplan), adopted or proposed."""
 
@@ -278,6 +312,7 @@ class Surroundings(Frozen):
 
     property: Checked[Property] | None = None
     buildings: Checked[Buildings] | None = None
+    soil: Checked[Soil] | None = None
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None

@@ -6,11 +6,12 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from boligradar.model import Buildings, Checked, Heritage, Home, Plans, Property, WaterThreat
+from boligradar.model import Buildings, Checked, Heritage, Home, Plans, Property, Soil, WaterThreat
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
+from boligradar.registers.soil import SoilRegister
 from boligradar.registers.water import WaterRegister
 
 
@@ -42,6 +43,7 @@ class SurroundingsView(BaseModel):
     plans: PartView[Plans] | None
     heritage: PartView[Heritage] | None
     water: PartView[WaterView] | None
+    soil: PartView[Soil] | None
 
     @classmethod
     def of(cls, home: Home) -> SurroundingsView:
@@ -67,6 +69,7 @@ class SurroundingsView(BaseModel):
             plans=_part(about.plans, PlanRegister.credit),
             heritage=_part(about.heritage, HeritageRegister.credit),
             water=water,
+            soil=_part(about.soil, SoilRegister.credit),
         )
 
 

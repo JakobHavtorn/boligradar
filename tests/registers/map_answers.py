@@ -3,6 +3,7 @@
 import httpx2
 
 from boligradar.model import Site
+from boligradar.registers.coordinates import to_metres
 from boligradar.registers.map_service import MapService
 
 # An invented address, at the town hall of Aarhus.
@@ -14,6 +15,14 @@ SITE = Site(
     register_id="dwelling",
     is_house_number=False,
 )
+
+
+def square(east_by, size=20):
+    """A square area, with its nearest side so many metres east of `SITE`. Less than 0 is around it."""
+    east, north = to_metres(*SITE.point)
+    west, south = east + east_by, north - size / 2
+    corners = [(0, 0), (size, 0), (size, size), (0, size), (0, 0)]
+    return {"type": "MultiPolygon", "coordinates": [[[(west + x, south + y) for x, y in corners]]]}
 
 
 class MapAnswers:
@@ -31,4 +40,5 @@ class MapAnswers:
         objects = self.layers.get(question["typeNames"].partition(":")[2], [])
         if callable(objects):
             objects = objects(question)
-        return httpx2.Response(200, json={"features": [{"properties": one} for one in objects]})
+        features = [{"properties": one, "geometry": one.get("geometry")} for one in objects]
+        return httpx2.Response(200, json={"features": features})

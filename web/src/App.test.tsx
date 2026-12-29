@@ -584,6 +584,7 @@ describe("a home", () => {
           plans: null,
           heritage: null,
           water: null,
+          soil: null,
           ...surroundings,
         },
       });
@@ -594,7 +595,7 @@ describe("a home", () => {
       return text;
     };
     expect(await section({ can_check: false })).toMatch(/Not checked, because the address register/);
-    expect((await section({}))?.match(/Not checked yet\./g)).toHaveLength(3);
+    expect((await section({}))?.match(/Not checked yet\./g)).toHaveLength(4);
     expect(await section({ water: { ...checked, found: water } })).toMatch(
       /has not marked this place.*Not in a hollow.*Read 28 Dec 2026\. Test credit/,
     );
@@ -604,6 +605,20 @@ describe("a home", () => {
     );
     expect(await section({ heritage: { ...checked, found: null } })).toContain(
       "The register has no building with this address",
+    );
+    const nothing = { cases: [], near: 100, in_classified_area: false, report_url: null };
+    expect(await section({ soil: { ...checked, found: nothing } })).toContain("That does not mean clean");
+    const old = {
+      number: "751-1",
+      name: "Opdigtet renseri",
+      statuses: ["documented"],
+      nuance: "f2",
+      distance: 12,
+      on_plot: true,
+    };
+    const cases = [old, { ...old, number: "751-2", nuance: null, on_plot: false }];
+    expect(await section({ soil: { ...checked, found: { ...nothing, cases } } })).toMatch(
+      /on this land:Opdigtet renseri documented \(V2\), case 751-1, F2.*within 100 m:.*751-2, 12 m away/,
     );
   });
 
@@ -627,6 +642,7 @@ describe("a home", () => {
         },
         heritage: { ...checked, found: { is_listed: false, preservation_value: 3 } },
         water: null,
+        soil: null,
       },
     });
     show("/searches/1/homes/1");
@@ -671,7 +687,15 @@ describe("a home", () => {
       },
     };
     fakeApi([search()], undefined, {
-      surroundings: { can_check: true, property, buildings, plans: null, heritage: null, water: null },
+      surroundings: {
+        can_check: true,
+        property,
+        buildings,
+        plans: null,
+        heritage: null,
+        water: null,
+        soil: null,
+      },
       stated: {
         living_area: [
           { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z" },

@@ -309,6 +309,18 @@ export interface Building {
   extra_heating: string | null;
 }
 
+/** Land that a region has registered. V1 is `suspected`, and V2 is `documented`. */
+export interface SoilCase {
+  number: string;
+  name: string;
+  statuses: ("suspected" | "documented")[];
+  /** What documented contamination means for a house and its garden. */
+  nuance: "f0" | "f1" | "f2" | null;
+  /** Metres from the door to the nearest area. */
+  distance: number;
+  on_plot: boolean;
+}
+
 /** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
@@ -345,6 +357,14 @@ export interface Surroundings {
     threats: ("flood" | "erosion")[];
     /** Without any mark in the municipality, a missing mark tells nothing about the home. */
     municipality_has_marks: boolean;
+  }> | null;
+  soil: Checked<{
+    /** On the plot and near it. */
+    cases: SoilCase[];
+    /** What "near" means, in metres. */
+    near: number;
+    in_classified_area: boolean;
+    report_url: string | null;
   }> | null;
 }
 
