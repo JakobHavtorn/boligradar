@@ -73,6 +73,7 @@ class Subject:
     # Why a calculated value is unknown, in words for the user, when its field cannot tell.
     reasons: Mapping[str, str] = field(default_factory=dict)
     market: Market = NOBODY  # the homes for sale to compare with, also those that do not fit the search
+    has_trips: bool = False  # whether the search has trips to calculate
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,8 @@ class Field:
     stated: Stated | None = None
     facts: tuple[str, ...] = ()  # the names of the listing fields that `read` uses directly
     needs: tuple[str, ...] = ()  # For a calculated value: the keys of the fields without which it is unknown.
-    applies_to: Callable[[Home], bool] = lambda _: True  # whether this home can have a value
+    # Whether this home can have a value in this search.
+    applies_to: Callable[[Subject], bool] = lambda _: True
     is_whole: bool = False  # Whether a number is always whole, so that "2 to 3" holds nothing between them.
     compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
     note: str = ""  # what the user must know to read the value
@@ -100,7 +102,7 @@ class Field:
     register: Literal["buildings", "noise"] | None = None
 
     def read(self, subject: Subject) -> Answer:
-        return self.value(subject) if self.applies_to(subject.home) else NOT_APPLICABLE
+        return self.value(subject) if self.applies_to(subject) else NOT_APPLICABLE
 
     def is_filled_by_estimate(self, subject: Subject) -> bool:
         """Whether we have an estimate for a value that listings state, but none does for this home."""
@@ -176,7 +178,7 @@ def _number(
     needs: tuple[str, ...] = (),
     stated: Stated | None = None,
     facts: tuple[str, ...] = (),
-    applies_to: Callable[[Home], bool] = lambda _: True,
+    applies_to: Callable[[Subject], bool] = lambda _: True,
     is_whole: bool = False,
 ) -> Field:
     """A number that a listing states, by default under the same key. An estimate is calculated instead."""
@@ -239,6 +241,25 @@ def _road_noise(subject: Subject) -> Decimal | None:
     return Decimal(FIRST_STEP - STEP) if noise.all_roads_mapped else None
 
 
+WEEKLY_TRAVEL, LONGEST_TRIP = "weekly_travel", "longest_trip"
+
+
+def _travel_time(key: str, label: str, unit: str, typical: tuple[int, int], step: int, note: str) -> Field:
+    return Field(
+        key,
+        label,
+        Kind.NUMBER,
+        Group.LOCATION,
+        _calculated(key),
+        unit,
+        Decimal(step),
+        typical,
+        applies_to=lambda subject: subject.has_trips,
+        is_whole=True,
+        note=note,
+    )
+
+
 _KINDS_OF_PLACE = {
     PlaceKind.SHOP: "Supermarket",
     PlaceKind.SCHOOL: "School",
@@ -272,16 +293,16 @@ def _distance(kind: PlaceKind, label: str) -> Field:
     )
 
 
-def _is_apartment(home: Home) -> bool:
-    return home.home_type is HomeType.APARTMENT
+def _is_apartment(subject: Subject) -> bool:
+    return subject.home.home_type is HomeType.APARTMENT
 
 
-def _is_house(home: Home) -> bool:
-    return not _is_apartment(home)
+def _is_house(subject: Subject) -> bool:
+    return not _is_apartment(subject)
 
 
-def _can_have_plot(home: Home) -> bool:
-    return _is_house(home) and not home.fields.is_plot_shared
+def _can_have_plot(subject: Subject) -> bool:
+    return _is_house(subject) and not subject.home.fields.is_plot_shared
 
 
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
@@ -457,6 +478,18 @@ FIELDS: dict[str, Field] = {
             is_whole=True,
             note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
             register="noise",
+        ),
+        _travel_time(
+            WEEKLY_TRAVEL,
+            "Weekly travel",
+            "min/week",
+            (0, 1_500),
+            10,
+            "All trips of the search, for all people together. Two adults in one car count twice. Times by "
+            "car are without queues.",
+        ),
+        _travel_time(
+            LONGEST_TRIP, "Longest trip", "min", (0, 90), 5, "The longest trip of the search, one time."
         ),
         *(_distance(kind, label) for kind, label in _KINDS_OF_PLACE.items()),
     ]

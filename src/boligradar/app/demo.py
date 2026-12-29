@@ -14,6 +14,7 @@ from boligradar.app.download import Download
 from boligradar.app.road_store import OpenNetwork
 from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
+    VISITED,
     Address,
     Area,
     AreaKind,
@@ -59,7 +60,7 @@ from boligradar.sources.base import TermsCheck
 from boligradar.travel.answers import Answers
 from boligradar.travel.distance import distance_km
 from boligradar.travel.network import NetworkError, NetworkInfo
-from boligradar.travel.places import WALKED, Entry, Places
+from boligradar.travel.places import Entry, Places
 from boligradar.travel.router import Leg, Mode
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
@@ -545,7 +546,7 @@ def _invented_places() -> Places:
                 middle = shapely.Point(
                     longitude + chance.uniform(-0.05, 0.05), latitude + chance.uniform(-0.03, 0.03)
                 )
-                outline = middle if kind in WALKED else middle.buffer(0.004)
+                outline = middle if kind in VISITED else middle.buffer(0.004)
                 entries.append(Entry(kind, name if count == 1 else f"{name} {number}", outline))
         shore = shapely.LineString([(longitude + 0.07, latitude - 0.1), (longitude + 0.07, latitude + 0.1)])
         entries.append(Entry(PlaceKind.COAST, "", shore))

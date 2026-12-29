@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing
 from pathlib import Path
 from typing import NamedTuple
@@ -16,7 +16,7 @@ from osmium.filter import TagFilter
 from osmium.osm import Area, Node, Way
 from pyproj import Transformer
 
-from boligradar.model import PlaceKind, Point
+from boligradar.model import VISITED, PlaceKind, Point
 
 # The tags of each kind: https://wiki.openstreetmap.org/wiki/Map_features
 _TAGS = {
@@ -32,7 +32,6 @@ _TAGS = {
     ("natural", "wood"): PlaceKind.FOREST,
     ("natural", "coastline"): PlaceKind.COAST,
 }
-WALKED = (PlaceKind.SHOP, PlaceKind.SCHOOL, PlaceKind.DAYCARE, PlaceKind.STATION)
 _LEAST_FOREST = 50_000  # m². A smaller one is a few trees beside a field.
 # Volunteers use the tag for a school also for places that teach something else, or teach adults.
 _NOT_FOR_CHILDREN = re.compile(
@@ -152,7 +151,7 @@ class Places:
             by_kind[entry.kind].append(entry)
         for kind, found in by_kind.items():
             outlines = np.array([entry.outline for entry in found], object)
-            if kind in WALKED:
+            if kind in VISITED:
                 middles = shapely.get_coordinates(shapely.centroid(outlines)).round(6)
                 places = [
                     Place(kind, entry.name, (east, north))
@@ -169,6 +168,22 @@ class Places:
         places, metres = self._points[kind]
         distances = np.hypot(*(metres - _TO_METRES.transform(*start)).T) / 1000
         return ((float(distances[one]), places[one]) for one in np.argsort(distances, kind="stable"))
+
+    def on_the_way(
+        self, kind: PlaceKind, trips: Sequence[tuple[Point, Point | None, float]], most: int
+    ) -> list[Place]:
+        """The places with the shortest detour in a straight line, over some trips.
+
+        A trip has the stops before and after the place, and how often people go there. Without the second
+        stop, the place is an end of the trip.
+        """
+        places, metres = self._points[kind]
+        total = np.zeros(len(places))
+        for start, end, often in trips:
+            for stop in (start, end):
+                if stop:
+                    total += often * np.hypot(*(metres - _TO_METRES.transform(*stop)).T)
+        return [places[one] for one in np.argsort(total, kind="stable")[:most]]
 
     def edge(self, kind: PlaceKind, start: Point) -> NearPlace | None:
         """The nearest park, forest or coast, in a straight line to its edge. The distance is 0 inside it."""

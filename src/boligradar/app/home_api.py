@@ -18,7 +18,7 @@ from boligradar.app.note_store import Notes, NoteStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.sale_store import SaleStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.travel_desk import WAITS, TravelDesk
+from boligradar.app.travel_desk import TravelDesk
 
 
 class RatingBody(BaseModel):
@@ -50,7 +50,8 @@ def home_routes(
             for other_id in (*home.possible_duplicates, *home.kept_apart)
             if (other := homes.get(other_id))
         }
-        places = travel.nearest([home])[home.id]
+        journeys = travel.look([home], search.travel, search_id)[home.id]
+        near = journeys.near
         [subject] = assessor.assess([home], search, search_id)
         return HouseView.build(
             search,
@@ -62,8 +63,10 @@ def home_routes(
             sales.of_home(home.id),
             news.of(search_id).get(home.id, []),
             list(related.values()),
-            [] if isinstance(places, str) else NearPlaceView.all_of(places, travel.by_bike(home, places)),
-            is_calculating=places == WAITS,
+            []
+            if isinstance(near, str)
+            else NearPlaceView.all_of(near, travel.by_bike(home, near, search.travel)),
+            is_calculating=journeys.follows,
         )
 
     @routes.put("/searches/{search_id}/homes/{home_id}/ratings/{person}", status_code=204)

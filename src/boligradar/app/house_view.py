@@ -331,7 +331,7 @@ def _stated(subject: Subject, snapshots: Mapping[int, Sequence[Snapshot]]) -> di
             name = _REGISTER_NAMES[field.register]
             found[key] = [StatedView(source=name, value=known, since=answer.looked_up)]
         read = field.stated
-        if read is None or not field.applies_to(home) or (value := read(home.fields)) is None:
+        if read is None or not field.applies_to(subject) or (value := read(home.fields)) is None:
             continue
         views: list[StatedView] = []
         for listing in home.ranked:

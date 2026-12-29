@@ -11,7 +11,7 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
-from boligradar.app.travel_desk import NO_NETWORK, TravelDesk
+from boligradar.app.travel_desk import NO_NETWORK, Journeys, TravelDesk
 from boligradar.costs.association import association_remarks
 from boligradar.costs.financing import Financing, finance
 from boligradar.costs.heating import HeatingCost, estimate_heating
@@ -20,10 +20,11 @@ from boligradar.costs.monthly import MonthlyCost, monthly_cost
 from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
 from boligradar.costs.remark import Remark
 from boligradar.model import Budget, Home, PlaceKind
-from boligradar.search.fields import Subject, distance_key
+from boligradar.search.fields import LONGEST_TRIP, WEEKLY_TRAVEL, Subject, distance_key
 from boligradar.search.market import NOBODY, Market
 from boligradar.search.search import Search
 from boligradar.travel.nearest import Nearest
+from boligradar.travel.trips import Week
 
 
 class Costs(NamedTuple):
@@ -62,9 +63,8 @@ def assess(
     today: date,
     own_rating: Decimal | None = None,
     market: Market = NOBODY,
-    near: Nearest | str = NO_NETWORK,
+    journeys: Journeys = Journeys(NO_NETWORK, None),  # noqa: B008
 ) -> Subject:
-    """`near` has the nearest places, or the reason why we have none."""
     costs = costs_of(home, budget, settings, today)
     return Subject(
         home,
@@ -76,11 +76,13 @@ def assess(
             "loan": costs.financing.loan if costs.financing else None,
             "monthly_cost": costs.monthly.total,
             "own_rating": own_rating,
-            **_distances(near),
+            **_distances(journeys.near),
+            **_times(journeys.week),
         },
         at_least={"monthly_cost": costs.monthly.known},
         market=market,
-        reasons=_no_distances(near),
+        reasons=_no_distances(journeys.near) | _no_times(journeys.week),
+        has_trips=journeys.week is not None,
     )
 
 
@@ -95,6 +97,17 @@ def _no_distances(near: Nearest | str) -> dict[str, str]:
     if isinstance(near, str):
         return {distance_key(kind): near for kind in PlaceKind}
     return {distance_key(kind): "we found no way to one" for kind, place in near.items() if place is None}
+
+
+def _times(week: Week | str | None) -> dict[str, Decimal]:
+    if week is None or isinstance(week, str) or week.minutes is None or week.longest is None:
+        return {}
+    return {WEEKLY_TRAVEL: Decimal(round(week.minutes)), LONGEST_TRIP: Decimal(round(week.longest))}
+
+
+def _no_times(week: Week | str | None) -> dict[str, str]:
+    reason = week if isinstance(week, str) else week and week.problem
+    return dict.fromkeys((WEEKLY_TRAVEL, LONGEST_TRIP), reason) if reason else {}
 
 
 class Assessor:
@@ -120,9 +133,9 @@ class Assessor:
         today = date.today()
         rated = {} if search_id is None else self._ratings.averages(search_id)
         market, homes = self.market(), list(homes)
-        near = self._travel.nearest(homes)
+        found = self._travel.look(homes, search.travel, search_id)
         return [
-            assess(home, search.budget, self._settings, today, rated.get(home.id), market, near[home.id])
+            assess(home, search.budget, self._settings, today, rated.get(home.id), market, found[home.id])
             for home in homes
         ]
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
-from boligradar.model import PlaceKind, Point
-from boligradar.travel.places import WALKED, NearPlace, Place, Places
+from boligradar.model import VISITED, PlaceKind, Point
+from boligradar.travel.places import NearPlace, Place, Places
 from boligradar.travel.router import Mode, Router
 
 MOST_TRIES = 40  # places for each kind. It ends the search of a home on an island without a road.
@@ -46,12 +46,13 @@ class _Hunt:
 def nearest(starts: Sequence[Point], places: Places, router: Router) -> list[Nearest]:
     """The nearest place of each kind for each start."""
     answers: list[Nearest] = [
-        {kind: None if kind in WALKED else places.edge(kind, start) for kind in PlaceKind} for start in starts
+        {kind: None if kind in VISITED else places.edge(kind, start) for kind in PlaceKind}
+        for start in starts
     ]
     hunts = [
         _Hunt(number, kind, start, places.by_distance(kind, start))
         for number, start in enumerate(starts)
-        for kind in WALKED
+        for kind in VISITED
     ]
     # One place for each hunt at a time, so that the route planner always has many questions.
     while round_ := [(hunt, place) for hunt in hunts if (place := hunt.next())]:
