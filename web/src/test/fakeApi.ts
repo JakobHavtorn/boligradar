@@ -269,7 +269,7 @@ export function fakeApi(
     problem: null,
     until: null,
   };
-  const asking = { exchange: null as Exchange | null, asked: [] as Asked[] };
+  const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
   const drawings = {
@@ -335,10 +335,14 @@ export function fakeApi(
       details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
       return [method === "POST" ? 202 : 204];
     }
-    if (path.endsWith("/question")) {
-      if (method === "GET") return [200, asking.exchange];
+    if (path.endsWith("/questions/current")) {
+      asking.exchanges = asking.exchanges.map((one) => ({ ...one, state: "stopped" }));
+      return [204];
+    }
+    if (path.endsWith("/questions")) {
+      if (method === "GET") return [200, asking.exchanges];
       if (method === "POST") asking.asked.push(body as unknown as Asked);
-      if (method === "DELETE" && asking.exchange) asking.exchange = { ...asking.exchange, state: "stopped" };
+      if (method === "DELETE") asking.exchanges = [];
       return [method === "POST" ? 202 : 204];
     }
     if (path.endsWith("/notes")) {

@@ -67,4 +67,13 @@ test("a model answers a question about a home with the numbers of the page", asy
   await expect(answer.getByText(/does not know this number: 12,345/)).toBeVisible();
   await answer.getByRole("button", { name: "Add to your questions" }).press("Enter");
   await expect(page.getByRole("checkbox", { name: "Hvor gammelt er vandrøret?" })).toBeVisible();
+
+  // The conversation stays, and the next question goes with it.
+  await page.reload();
+  await expect(answer.getByRole("heading", { name: "What if we put in 200,000 kr. more?" })).toBeVisible();
+  await box.fill("And the roof?");
+  await box.press("Enter");
+  await expect(answer.getByText("Earlier questions (1)")).toBeVisible();
+  await answer.getByRole("button", { name: "Delete this conversation" }).press("Enter");
+  await expect(answer.getByRole("heading", { name: "And the roof?" })).toBeHidden();
 });

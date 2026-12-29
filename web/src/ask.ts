@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { send } from "./api";
+import { send, type Value } from "./api";
 
 /** What is wrong with a part of an answer. */
 export type Doubt = "no_such_quote" | "no_basis" | "unknown_number";
@@ -16,6 +16,8 @@ export interface AnswerPart {
   doubts: Doubt[];
   /** The numbers that nothing supports. */
   numbers: string[];
+  /** A fact that the quote proves. The user can save it. */
+  fact: { key: string; value: Value } | null;
 }
 
 /** A question and its answer, as far as it is there. */
@@ -29,6 +31,8 @@ export interface Exchange {
   parts: AnswerPart[];
   question_for_agent: string | null;
   model: string | null;
+  /** Whether the data that the answer rests on has changed since. */
+  is_old: boolean;
 }
 
 export interface Asked {
@@ -38,20 +42,21 @@ export interface Asked {
 
 const ASKS_EVERY = 500;
 
-/** The last question about a home. While the model answers, it asks again. */
-export function useQuestion(search: number, home: number) {
+/** The conversation about a home. While the model answers, it asks again. */
+export function useConversation(search: number, home: number) {
   const client = useQueryClient();
-  const path = `/api/searches/${search}/homes/${home}/question`;
-  const key = ["question", search, home];
-  const { data: exchange } = useQuery({
+  const path = `/api/searches/${search}/homes/${home}/questions`;
+  const key = ["questions", search, home];
+  const { data: exchanges = [] } = useQuery({
     queryKey: key,
-    queryFn: () => send<Exchange | null>(path),
-    refetchInterval: ({ state }) => (state.data?.state === "answering" ? ASKS_EVERY : false),
+    queryFn: () => send<Exchange[]>(path),
+    refetchInterval: ({ state }) => (state.data?.at(-1)?.state === "answering" ? ASKS_EVERY : false),
   });
   const onSettled = () => client.invalidateQueries({ queryKey: key });
   const ask = useMutation({ mutationFn: (asked: Asked) => send(path, "POST", asked), onSettled });
-  const stop = useMutation({ mutationFn: () => send(path, "DELETE"), onSettled });
-  return { exchange, ask, stop };
+  const stop = useMutation({ mutationFn: () => send(`${path}/current`, "DELETE"), onSettled });
+  const forget = useMutation({ mutationFn: () => send(path, "DELETE"), onSettled });
+  return { exchanges, ask, stop, forget };
 }
 
 /** What each tool looks up, and the part of the page that shows the same. */

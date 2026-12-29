@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, Reply
 from boligradar.extraction.quotes import closest_passages, find_quote, holds_number, normalise, tidy
-from boligradar.facts import FactKind, FactType, Option
+from boligradar.facts import FactKind, FactType, Option, fits
 from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking, TextFacts
 
 # Change it with each change to a prompt, so that results stay comparable.
@@ -124,7 +124,7 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
     for number in range(1, MOST_TRIES + 1):
         rejected = {}
         for key, claim in claims.items():
-            passage, reason = _check(claim, rules[key], source)
+            passage, reason = _check(claim.value, claim.quote, rules[key], source)
             attempts.append(Attempt(key, number, claim.value, claim.quote, reason))
             if reason is None:
                 good[key] = Quoted(
@@ -249,22 +249,30 @@ def _shown(source: str, known: str) -> str:
     )
 
 
+def is_proven(fact: FactType, value: object, quote: str, source: str) -> bool:
+    """Whether the quote is in the source and proves this value, by the same check as in a reading."""
+    return fits(fact, value) and _check(value, quote, _rule(fact), source)[1] is None
+
+
 _DENIAL = r"\b(?:ikke|ingen|intet|uden|hverken|ej|mangler|no|not|none|without|lacks)\b|n't\b"
 
 
-def _check(claim: _Claim[Any], rule: _Rule, source: str) -> tuple[str, Reason | None]:
+def _check(value: object, quote: str, rule: _Rule, source: str) -> tuple[str, Reason | None]:
     """The passage that the quote repeats, and why we reject the claim."""
-    passage = find_quote(claim.quote, source)
+    passage = find_quote(quote, source)
     if passage is None:
         return "", Reason.NO_SUCH_QUOTE
-    is_number = isinstance(claim.value, int) and not isinstance(claim.value, bool)
-    if is_number and not holds_number(passage, claim.value, rule.words):
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and not holds_number(passage, value, rule.words)
+    ):
         return passage, Reason.NO_SUCH_NUMBER
-    needed = [rule.words, *(option.words for option in rule.options if option.value == claim.value)]
+    needed = [rule.words, *(option.words for option in rule.options if option.value == value)]
     text = normalise(passage)
     if any(pattern and not re.search(pattern, text) for pattern in needed):
         return passage, Reason.OTHER_THING
-    if claim.value is False and not re.search(f"{_DENIAL}|{rule.denied_by or _DENIAL}", text):
+    if value is False and not re.search(f"{_DENIAL}|{rule.denied_by or _DENIAL}", text):
         return passage, Reason.NO_DENIAL
     return passage, None
 

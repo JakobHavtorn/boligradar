@@ -90,11 +90,21 @@ def answer_invented_question(question: Question, report: Report) -> Json:
     total = f"{costs['monthly_total_of_the_known_parts']:,}"
     text = next(iter(texts.values()))
     quote = re.split(r"(?<=[.!?])\s", text)[0]
-    parts = [
-        {"text": f"The monthly cost that we know is {total} kr.", "quote": None, "tool": "costs"},
+    parts: list[Json] = [
+        {"text": f"The monthly cost that we know is {total} kr.", "tool": "costs"},
         {"text": "The agent starts with this.", "quote": quote, "tool": "listing_texts"},
-        {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "quote": None, "tool": "home"},
+        {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "tool": "home"},
     ]
+    parts = [{"quote": None, "fact": None} | part for part in parts]
+    if roof := re.search(r"Taget er fra (\d+)", text):
+        fact = {"key": "roof_year", "value": int(roof[1])}
+        said = {
+            "text": f"The roof is from {roof[1]}.",
+            "quote": roof[0],
+            "tool": "listing_texts",
+            "fact": fact,
+        }
+        parts.insert(1, said)
     answer: Json = {"parts": parts, "question_for_agent": "Hvor gammelt er vandrøret?"}
     draft = json.dumps(answer, ensure_ascii=False)
     for end in range(0, len(draft), 40):

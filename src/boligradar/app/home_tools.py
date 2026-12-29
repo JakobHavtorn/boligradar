@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from decimal import Decimal
 from functools import cached_property
 
 from pydantic import BaseModel
 
+from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.house_view import AmountView, CostsView, HouseView
 from boligradar.app.reading_desk import texts_of
-from boligradar.app.search_store import SearchStore
 from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, LoanType, Sale
@@ -29,11 +30,9 @@ class Refused(Exception):
 class HomeTools:
     """The home, the search and the privacy are fixed, so no question can reach another home."""
 
-    def __init__(
-        self, desk: HomeDesk, searches: SearchStore, home_id: int, search_id: int, *, is_private_open: bool
-    ) -> None:
+    def __init__(self, desk: HomeDesk, home_id: int, search_id: int, *, is_private_open: bool) -> None:
         """Without `is_private_open`, the model gets no budget, places, limits, wishes, notes or ratings."""
-        home, search = desk.homes.get(home_id), searches.get(search_id)
+        home, search = desk.homes.get(home_id), desk.searches.get(search_id)
         if home is None or search is None:
             raise LookupError("There is no such home or search.")
         self._desk = desk
@@ -59,6 +58,21 @@ class HomeTools:
             "household": self.household,
         }
 
+    def fingerprint(self, look_ups: Iterable[LookUp]) -> str:
+        """Changes when these tools give another answer, but not only because a day passed."""
+        answers, tools = [], self.all()
+        for one in look_ups:
+            try:
+                answer = tools[one.tool](**one.arguments)
+            except (Refused, ValueError, TypeError, LookupError) as error:
+                answers.append(type(error).__name__)
+                continue
+            if one.tool == "home":
+                del answer["since_the_last_sale"]
+                answer["known"].pop(_named("days_on_market"), None)
+            answers.append(json.dumps(answer))
+        return hashlib.sha256("\n".join(answers).encode()).hexdigest()
+
     def home(self) -> Json:
         """The facts of the home: address, price, areas, rooms, years, warnings, price history, earlier sales.
 
@@ -66,15 +80,14 @@ class HomeTools:
         """
         view = self._view
         known, unknown = {}, {}
-        for key, field in FIELDS.items():
+        for key in FIELDS:
             if key in view.not_applicable:
                 continue
-            name = f"{field.label} ({field.unit})" if field.unit else field.label
             value = view.values[key]
             if value is None:
-                unknown[name] = view.reasons[key]
+                unknown[_named(key)] = view.reasons[key]
             else:
-                known[name] = value
+                known[_named(key)] = value
         return _tidy(
             {
                 "address": f"{view.street}, {view.postcode} {view.city}",
@@ -238,6 +251,11 @@ def named_texts(home: Home) -> dict[str, str]:
         name = listing.source if listing.source not in texts else f"{listing.source} ({len(texts) + 1})"
         texts[name] = text
     return texts
+
+
+def _named(key: str) -> str:
+    field = FIELDS[key]
+    return f"{field.label} ({field.unit})" if field.unit else field.label
 
 
 def _labels(keys: list[str]) -> list[str]:

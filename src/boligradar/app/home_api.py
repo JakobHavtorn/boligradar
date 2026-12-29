@@ -16,7 +16,6 @@ from boligradar.app.house_view import HouseView
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import Notes
 from boligradar.app.reading_desk import ReadingDesk
-from boligradar.app.search_store import SearchStore
 from boligradar.app.travel_view import RouteView
 from boligradar.model import Point
 from boligradar.travel.places import Place
@@ -37,14 +36,13 @@ class ChoiceBody(BaseModel):
 
 def home_routes(
     database: Database,
-    searches: SearchStore,
     desk: HomeDesk,
     news: NewsDesk,
     reader: ReadingDesk,
     people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
-    homes, travel, choices = desk.homes, desk.travel, desk.choices
+    searches, homes, travel, choices = desk.searches, desk.homes, desk.travel, desk.choices
 
     @routes.get("/searches/{search_id}/homes/{home_id}")
     def get_home(search_id: int, home_id: int) -> HouseView:
