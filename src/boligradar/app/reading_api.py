@@ -45,7 +45,8 @@ class AutoReadingView(BaseModel):
     skipped: int  # Those whose reading failed, or that the user stopped. They do not count as waiting.
     is_reading: bool
     read_today: int  # for all searches together, also those that the user asked for
-    limit: int  # homes each day
+    limit: int  # homes today
+    per_day: int  # what one press adds to the limit of today, and the limit of a new day
     problem: str | None  # why it waits
     until: datetime | None
 
@@ -67,6 +68,7 @@ def auto_reading_routes(searches: SearchStore, auto: AutoReader, desk: ReadingDe
             is_reading=desk.is_reading,
             read_today=auto.read_today(),
             limit=auto.limit,
+            per_day=auto.per_day,
             problem=pause and pause.reason,
             until=pause and pause.until,
         )
@@ -75,6 +77,17 @@ def auto_reading_routes(searches: SearchStore, auto: AutoReader, desk: ReadingDe
     def try_again(search_id: int) -> None:
         """Read again after a fault, also the homes that failed."""
         auto.resume()
+
+    return routes
+
+
+def more_reading_routes(auto: AutoReader) -> APIRouter:
+    routes = APIRouter(prefix="/api/readings")
+
+    @routes.post("/more", status_code=204)
+    def allow_more() -> None:
+        """Raise the limit of today, for all searches together, once it is reached."""
+        auto.allow_more()
 
     return routes
 

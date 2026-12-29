@@ -153,7 +153,7 @@ class Search(Frozen):
     budget: Budget = Budget()
     travel: Travel = Travel()
     sort: Sort = Sort()
-    reads_texts: bool = False  # whether a model reads its homes without a press
+    reads_texts: bool = True  # whether a model that is on reads its homes without a press
 
     @model_validator(mode="after")
     def regions_have_their_own_names(self) -> Search:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from typing import NamedTuple
 
 from boligradar.app.database import Database
@@ -67,6 +67,20 @@ class ReadingStore:
                 (moment.isoformat(),),
             ).fetchone()
         return int(row[0])
+
+    def more_on(self, day: date) -> int:
+        """How many homes the user allowed for this day, above the limit of the settings."""
+        with self._database.connect() as db:
+            row = db.execute("SELECT homes FROM more_readings WHERE day = ?", (day.isoformat(),)).fetchone()
+        return int(row[0]) if row else 0
+
+    def allow_more(self, day: date, homes: int) -> None:
+        with self._database.connect() as db:
+            db.execute(
+                """INSERT INTO more_readings VALUES (?, ?)
+                ON CONFLICT (day) DO UPDATE SET homes = homes + excluded.homes""",
+                (day.isoformat(), homes),
+            )
 
     def add(self, listing_id: int, text: str, model: str, reading: TextReading, at: datetime) -> None:
         found = TextFacts(

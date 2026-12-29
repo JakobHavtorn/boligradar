@@ -12,9 +12,18 @@ interface Props {
 export function ReadingBar({ id, search, onChange }: Props) {
   const { data: model } = useModel();
   const isOn = search.reads_texts;
-  const { state, tryAgain } = useAutoReading(id, model?.is_on === true, isOn);
+  const { state, tryAgain, allowMore, isAllowing } = useAutoReading(id, model?.is_on === true, isOn);
   if (!model?.is_on || !state) return null;
-  const { waiting, skipped, read_today: read, limit, problem, until, is_reading: isReading } = state;
+  const {
+    waiting,
+    skipped,
+    read_today: read,
+    limit,
+    per_day: perDay,
+    problem,
+    until,
+    is_reading: isReading,
+  } = state;
   const isFull = read >= limit;
   const again = (
     <button
@@ -44,10 +53,20 @@ export function ReadingBar({ id, search, onChange }: Props) {
           : skipped > 0
             ? "No home waits"
             : "All are read"}
-        {`, ${read} read today, at most ${limit} a day`}
+        {`, ${read} read today, at most ${limit} today`}
         {isOn && isFull && waiting > 0 && ". It goes on tomorrow"}
         {isOn && !isFull && !problem && isReading && ". It reads now"}
       </small>
+      {isOn && isFull && waiting > 0 && perDay > 0 && (
+        <button
+          disabled={isAllowing}
+          onClick={() => {
+            allowMore();
+          }}
+        >
+          Read {perDay} more today
+        </button>
+      )}
       {isOn && problem && (
         <small role="alert">
           {problem} {until && `It goes on ${formatMoment(until)}.`} {!skipped && again}

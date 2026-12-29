@@ -293,6 +293,7 @@ export function fakeApi(
     is_reading: false,
     read_today: 0,
     limit: 50,
+    per_day: 50,
     problem: null,
     until: null,
   };
@@ -483,6 +484,10 @@ export function fakeApi(
     }
     if (path === "/api/work") return [200, work];
     if (path === "/api/backup") return [200, backup];
+    if (path === "/api/readings/more") {
+      autoReading.limit += autoReading.per_day;
+      return [204, null];
+    }
     if (path.endsWith("/readings")) return [200, autoReading];
     if (path === "/api/model/accounts") return [200, accounts];
     if (path.startsWith("/api/model")) {
