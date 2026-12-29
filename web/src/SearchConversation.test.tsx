@@ -29,6 +29,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   homes: [],
   quoted_home: null,
   table: null,
+  comparison: null,
   ...changes,
 });
 
@@ -51,6 +52,7 @@ const ANSWER: Exchange = {
   ],
   remarks: ["Garden faces: known for 2 of 23 homes."],
   question_for_agent: null,
+  follow_ups: [],
   model: "large",
   is_old: false,
 };

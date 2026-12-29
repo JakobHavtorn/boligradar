@@ -1,3 +1,4 @@
+import { ComparisonTable } from "./AnswerTable";
 import { useCorrection, useHouse, type Field, type House, type Value } from "./api";
 import { LOOKED_UP, type AnswerPart } from "./ask";
 import { Conversation, type ConversationProps, type ShownPart } from "./Conversation";
@@ -35,6 +36,7 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
       <Conversation
         subject={{ search, home }}
         name={name}
+        fields={fields}
         isReady={house !== undefined}
         example="What if we put in 200,000 kr. more?"
         nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
@@ -75,7 +77,7 @@ function ForAgent({ question, house }: { question: string; house: House }) {
 
 type PartProps = Pick<Props, "fields"> & ShownPart & { house: House };
 
-function PartOfAnswer({ part: { text, fact, photo }, mark, house, fields }: PartProps) {
+function PartOfAnswer({ part: { text, fact, photo, comparison }, mark, house, fields }: PartProps) {
   const field = fact ? fields.get(fact.key) : undefined;
   return (
     <>
@@ -83,6 +85,7 @@ function PartOfAnswer({ part: { text, fact, photo }, mark, house, fields }: Part
         {text}
         {mark}
       </p>
+      {comparison && <ComparisonTable comparison={comparison} />}
       {photo && (
         <figure className="seen-photo">
           <a href={photo.url} target="_blank" rel="noreferrer">

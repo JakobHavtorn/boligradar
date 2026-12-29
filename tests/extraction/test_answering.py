@@ -33,7 +33,7 @@ def check(text, quote=None, tool="costs", fact=None):
         "parts": [{"text": text, "quote": quote, "tool": tool, "fact": fact}],
         "question_for_agent": None,
     }
-    [[part], _] = read_answer(answer, EVIDENCE)
+    [part] = read_answer(answer, EVIDENCE).parts
     return part
 
 
@@ -123,7 +123,7 @@ def many():
 
 def check_many(text, homes, quote=None):
     part = {"text": text, "quote": quote, "tool": "find_homes", "homes": homes}
-    [[checked], _] = read_answer({"parts": [part]}, many())
+    [checked] = read_answer({"parts": [part]}, many()).parts
     return checked
 
 
@@ -146,13 +146,32 @@ def test_a_number_and_a_quote_belong_to_their_own_home():
     assert check_many("The garden is from 1987.", [7]).numbers == ("1987",)
 
 
+def test_the_cells_of_a_comparison_are_checked_like_a_text():
+    def check(*rows: list[str]) -> Part:
+        comparison = {"columns": ["Plot", "This home"], "rows": rows}
+        part = {"text": "Beside each other.", "quote": None, "tool": "find_homes", "comparison": comparison}
+        return read_answer({"parts": [part]}, many()).parts[0]
+
+    good = check(["Area", "812 m²"], ["Another", "-455 m²"])
+    assert good.comparison
+    assert good.doubts == ()
+    assert "Area | 812 m²" in good.said
+    assert check(["Area", "812 m²"], ["Guess", "999 m²"]).numbers == ("999",)
+    assert check(["Area"]).comparison is None
+
+
+def test_at_most_three_questions_follow():
+    asked = ["Why?", " ", "Why?", "When?", "Where?", "Who?"]
+    assert read_answer({"parts": [], "follow_ups": asked}, EVIDENCE).follow_ups == ("Why?", "When?", "Where?")
+
+
 def test_a_table_has_only_values_that_a_tool_gave():
     def check(homes, fields) -> Part:
         table = {"homes": homes, "fields": fields}
         rest: dict[str, object] = {"quote": None, "tool": "find_homes", "homes": []}
         evidence = many()
         evidence.homes[9].fields["roof_year"] = None
-        return read_answer({"parts": [{"text": "Two plots.", "table": table} | rest]}, evidence)[0][0]
+        return read_answer({"parts": [{"text": "Two plots.", "table": table} | rest]}, evidence).parts[0]
 
     part = check([9, 7], ["plot_size", "roof_year", "invented"])
     assert part.table
@@ -174,7 +193,7 @@ def test_a_home_that_the_text_names_counts_too():
 def test_an_answer_about_many_homes_has_its_own_form():
     question = homes_question_about("Why?", ToolServer("x", ("run",), ("a",)), date(2026, 1, 2), "- price")
     assert question.schema["title"] == "HomesAnswer"
-    assert question.schema["required"] == ["parts"]
+    assert question.schema["required"] == ["parts", "follow_ups"]
     assert question.schema["$defs"]["_Part"]["required"] == ["text", "quote", "tool", "homes", "table"]
     assert "- price" in question.prompt
 
@@ -186,7 +205,7 @@ def test_a_part_shows_only_a_photo_that_the_model_got():
 
     def check(number, text="The kitchen looks new."):
         part = {"text": text, "quote": None, "tool": "photos", "photo": number}
-        return read_answer({"parts": [part]}, evidence)[0][0]
+        return read_answer({"parts": [part]}, evidence).parts[0]
 
     assert check(2).doubts == (Doubt.NO_SUCH_PHOTO,)  # The list is not a look at the photo.
     evidence.add("photos", json.dumps({PICTURES: [{"number": 2}]}))

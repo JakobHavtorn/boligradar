@@ -20,6 +20,7 @@ const part = (text: string, tool = "costs"): AnswerPart => ({
   homes: [],
   quoted_home: null,
   table: null,
+  comparison: null,
 });
 
 const exchange = (changes: Partial<Exchange> = {}): Exchange => ({
@@ -32,6 +33,7 @@ const exchange = (changes: Partial<Exchange> = {}): Exchange => ({
   parts: [part("It costs a lot.")],
   remarks: [],
   question_for_agent: null,
+  follow_ups: [],
   model: "large",
   is_old: false,
   ...changes,

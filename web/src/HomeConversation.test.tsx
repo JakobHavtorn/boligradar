@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -12,6 +12,7 @@ import { fakeApi, search } from "./test/fakeApi";
 afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 const FIELDS = new Map([
@@ -33,6 +34,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   homes: [],
   quoted_home: null,
   table: null,
+  comparison: null,
   ...changes,
 });
 
@@ -46,6 +48,7 @@ const exchange = (changes: Partial<Exchange>): Exchange => ({
   parts: [],
   remarks: [],
   question_for_agent: null,
+  follow_ups: [],
   model: "large",
   is_old: false,
   ...changes,
@@ -178,4 +181,40 @@ it("shows the photo that an answer rests on, as less certain", async () => {
   expect(screen.getByRole("link", { name: "The photos" }).getAttribute("href")).toBe(
     "/searches/1/homes/1#photos",
   );
+});
+
+it("shows a comparison, asks a follow-up with one press, and copies the answer", async () => {
+  const comparison = {
+    columns: ["A month", "Now", "With 200.000 kr. more"],
+    rows: [["Loan", "21.300 kr.", "20.400 kr."]],
+  };
+  const { user, asking } = show([
+    exchange({
+      parts: [
+        part({ text: "It costs <less>.", comparison }),
+        part({ text: "Or 700 kr.", doubts: ["unknown_number"], numbers: ["700"] }),
+      ],
+      follow_ups: ["And with 30 years?"],
+    }),
+  ]);
+  const table = within(await screen.findByRole("region", { name: "Table: A month" }));
+  expect(table.getByRole("rowheader", { name: "Loan" })).toBeTruthy();
+
+  const copied: Record<string, Blob>[] = [];
+  vi.stubGlobal(
+    "ClipboardItem",
+    vi.fn(function (content: Record<string, Blob>) {
+      copied.push(content);
+    }),
+  );
+  vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
+  await user.click(screen.getByRole("button", { name: "Copy the answer" }));
+  expect(await screen.findByText("Copied")).toBeTruthy();
+  expect(await copied[0]?.["text/plain"]?.text()).toContain("Loan\t21.300 kr.\t20.400 kr.");
+  // A mail has no marks, so what is in doubt is in the text.
+  expect(await copied[0]?.["text/plain"]?.text()).toContain("does not know this number: 700");
+  expect(await copied[0]?.["text/html"]?.text()).toContain("<p>It costs &lt;less&gt;.</p><table");
+
+  await user.click(screen.getByRole("button", { name: "And with 30 years?" }));
+  expect(asking.asked).toEqual([{ text: "And with 30 years?", is_private_open: true }]);
 });

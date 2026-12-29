@@ -18,6 +18,12 @@ export interface AnswerTable {
   rows: { home: NamedHome; values: (Value | null)[] }[];
 }
 
+/** Values of one home beside each other, as the model wrote them. The first cell of a row is its name. */
+export interface Comparison {
+  columns: string[];
+  rows: string[][];
+}
+
 /** A part of an answer after the checks. */
 export interface AnswerPart {
   text: string;
@@ -38,6 +44,7 @@ export interface AnswerPart {
   /** The one whose text has the quote. */
   quoted_home: number | null;
   table: AnswerTable | null;
+  comparison: Comparison | null;
 }
 
 /** A question and its answer, as far as it is there. */
@@ -52,6 +59,8 @@ export interface Exchange {
   /** How many homes state a fact that the answer is about. */
   remarks: string[];
   question_for_agent: string | null;
+  /** What the user can ask next. */
+  follow_ups: string[];
   model: string | null;
   /** Whether the data that the answer rests on has changed since. */
   is_old: boolean;

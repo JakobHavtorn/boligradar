@@ -20,6 +20,7 @@ export function SearchConversation({ search, name, fields, onModel, onOpen }: Pr
     <Conversation
       subject={{ search, home: null }}
       name={name}
+      fields={fields}
       example="Which three have the best garden for children, and why?"
       nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
       sourceOf={sourceOf}
