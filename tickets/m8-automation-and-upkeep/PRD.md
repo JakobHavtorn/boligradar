@@ -17,6 +17,7 @@ Tickets that extend one feature stay with their milestone, such as school distri
 - A pause between requests that varies
 - Collecting by itself when the homes are more than 6 hours old
 - A choice of the account that runs the model
+- The whole site and the answers of the model in English or Danish
 - An icon and a window of its own, and a start when the user signs in
 
 ## Out of scope
@@ -45,6 +46,7 @@ flowchart LR
     t2 --> t6["06 Choose the account"]
     t7["07 Review the home page"]
     t8["08 Show all that runs"]
+    t7 --> t9["09 English and Danish"]
 ```
 
 Order that the user chose: 01, 02, then `m5-20`, then 05. 03 and 04 are small and can come between them. Only 01 can start before the PRs of milestones 3 to 6 are merged.
