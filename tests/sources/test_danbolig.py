@@ -14,7 +14,17 @@ from tests.sources.danbolig_pages import (
     results,
 )
 
-from boligradar.model import Area, AreaKind, HomeType, ListingFields, Status, UnreadableEntry
+from boligradar.model import (
+    Address,
+    Area,
+    AreaKind,
+    HomeType,
+    ListingFields,
+    ListingId,
+    ListingRef,
+    Status,
+    UnreadableEntry,
+)
 from boligradar.sources.base import PageChanged, SourceError, WrongPage
 from boligradar.sources.danbolig import Danbolig, parse_listing, parse_search
 
@@ -308,10 +318,26 @@ def test_a_list_that_ends_too_early_is_an_error():
         list(Danbolig(client).search(AARHUS, ALL_TYPES))
 
 
+def test_a_home_that_another_index_shows_is_read_at_its_known_address():
+    seller = ListingId(source="danbolig", external_id="0550000001-055")
+    elsewhere = ListingRef(
+        source="home",
+        external_id="7",
+        url="https://home.example/7",
+        seller_listing=seller,
+        address=Address(street="Prøvevej 1", postcode="8000", city="Aarhus C"),
+        home_type=HomeType.HOUSE,
+    )
+    client = FakeClient(listing_page())
+    assert Danbolig(client).read(elsewhere) is None
+    assert Danbolig(client).read(elsewhere.model_copy(update={"seller_url": URL})) == read(listing_page())
+    assert client.asked == [URL]
+
+
 def test_another_agents_link_is_never_opened():
     [home] = parse_search(results(foreign_entry(1))).homes
     assert not isinstance(home, UnreadableEntry)
     client = FakeClient()
-    with pytest.raises(ValueError, match="own listings"):
+    with pytest.raises(ValueError, match="own homes"):
         Danbolig(client).read(home)
     assert client.asked == []

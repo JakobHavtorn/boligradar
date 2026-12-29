@@ -95,6 +95,7 @@ class FakeFinder(FakeAgent):
         self.at = at
         self.looked_for = []
         self.read_cases = []
+        self.urls = []  # the known address of each page
 
     def cases_at(self, address):
         self.looked_for.append(address.street)
@@ -105,6 +106,7 @@ class FakeFinder(FakeAgent):
     def read(self, ref):
         case = ref.seller_listing.external_id
         self.read_cases.append(case)
+        self.urls.append(ref.seller_url)
         page = self.pages.get(f"case_{case}", self.page())
         if isinstance(page, Exception):
             raise page

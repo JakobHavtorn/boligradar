@@ -117,10 +117,12 @@ class Danbolig:
                 return
             number += 1
 
-    def read(self, ref: ListingRef) -> ListingDetails:
-        if not (ref.own and ref.source == self.name):
-            raise ValueError("only danbolig's own listings have a page there")
-        return parse_listing(self._client.get(ref.url), ref.url)
+    def read(self, ref: ListingRef) -> ListingDetails | None:
+        if ref.seller_listing is None or ref.seller_listing.source != self.name:
+            raise ValueError("danbolig has pages for its own homes only")
+        # Another index can show the home too. Its number alone does not lead to the page.
+        link = ref.url if ref.own else ref.seller_url
+        return parse_listing(self._client.get(link), link) if link else None
 
 
 def parse_search(text: str) -> SearchPage:

@@ -175,8 +175,8 @@ class HomeStore:
             # The seller's page can be another listing of this home. It must be read again too.
             db.execute(f"UPDATE listings SET has_details = 0 WHERE home_id IN {MEMBERS}", (home_id,))
 
-    def sellers_page(self, ref: ListingRef, readers: Collection[str]) -> ListingId | None:
-        """The listing of the seller that an earlier round found for this home, at one of these readers.
+    def with_known_seller(self, ref: ListingRef, readers: Collection[str]) -> ListingRef | None:
+        """The entry with the seller's listing that an earlier round found, at one of these readers.
 
         A sold one does not count, because the home can have a new listing.
         """
@@ -185,12 +185,15 @@ class HomeStore:
             if entry is None:
                 return None
             row = db.execute(
-                f"""SELECT source, external_id FROM listings
+                f"""SELECT source, external_id, url FROM listings
                 WHERE own AND status = ? AND home_id IN {MEMBERS}
                     AND source IN ({", ".join("?" * len(readers))})""",
                 (Status.FOR_SALE, entry["home_id"], *readers),
             ).fetchone()
-        return ListingId(source=row["source"], external_id=row["external_id"]) if row else None
+        if row is None:
+            return None
+        seller = ListingId(source=row["source"], external_id=row["external_id"])
+        return ref.model_copy(update={"seller_listing": seller, "seller_url": row["url"]})
 
     def to_read(self, refs: Iterable[ListingRef], reader_version: int) -> list[ListingRef]:
         """The homes for sale whose seller's page we must read.

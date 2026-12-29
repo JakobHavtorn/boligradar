@@ -341,6 +341,7 @@ def test_a_home_without_a_known_agent_is_found_by_its_address(run, homes):
     index.homes = [unnamed(1, price=2_800_000), listing(2)]
     run(index, agent)
     assert (agent.looked_for, agent.read_cases) == (["Prøvevej 1"], ["A7", "A7"])
+    assert agent.urls == [None, "https://chain.example/a"]
 
 
 @pytest.mark.parametrize(
