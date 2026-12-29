@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from boligradar.extraction.answering import (
+    PICTURES,
     Doubt,
     Earlier,
     Evidence,
@@ -15,7 +16,7 @@ from boligradar.extraction.answering import (
 )
 from boligradar.extraction.harness import HarnessError, ToolServer
 from boligradar.facts import text_facts
-from boligradar.model import HomeType
+from boligradar.model import HomeType, Photo
 
 EVIDENCE = Evidence(
     "What if we put in 200,000 kr. more?",
@@ -150,3 +151,31 @@ def test_an_answer_about_many_homes_has_its_own_form():
     assert question.schema["required"] == ["parts"]
     assert question.schema["$defs"]["_Part"]["required"] == ["text", "quote", "tool", "homes"]
     assert "- price" in question.prompt
+
+
+def test_a_part_shows_only_a_photo_that_the_model_got():
+    photos = [Photo(url=f"https://photos.example/{room}", caption=room) for room in ("Køkken", "Stue")]
+    evidence = Evidence("How does it look?", photos=photos)
+    evidence.add("photos", json.dumps({"photos": [{"number": 1}, {"number": 2}]}))
+
+    def check(number, text="The kitchen looks new."):
+        part = {"text": text, "quote": None, "tool": "photos", "photo": number}
+        return read_answer({"parts": [part]}, evidence)[0][0]
+
+    assert check(2).doubts == (Doubt.NO_SUCH_PHOTO,)  # The list is not a look at the photo.
+    evidence.add("photos", json.dumps({PICTURES: [{"number": 2}]}))
+    seen = check(2)
+    assert seen.photo
+    assert (seen.photo.url, seen.photo.caption, seen.doubts) == (photos[1].url, "Stue", ())
+    assert check(1).photo is None
+    assert check(9).doubts == (Doubt.NO_SUCH_PHOTO,)
+    assert check(2, "It has 2 windows.").numbers == ("2",)  # The number of a photo proves no number.
+
+
+def test_only_a_home_with_photos_has_a_place_for_one():
+    def ask(*names):
+        return question_about("Why?", ToolServer("boligradar", (), names), date(2026, 1, 1))
+
+    assert "photo" not in ask("costs").schema["$defs"]["_Part"]["properties"]
+    assert "photo" in ask("costs", "photos").schema["$defs"]["_Part"]["required"]
+    assert "Photos of the listing" not in ask("costs").system

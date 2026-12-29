@@ -106,6 +106,8 @@ flowchart LR
     t18["18 Get local plans"] --> t20["20 Fetch local plans"]
     t9 --> t20
     t20 --> t22["22 Read documents by itself"]
+    t10 --> t23["23 A question can look at the photos"]
+    t6 --> t23
     t19["19 Get condition reports"] --> t21["21 Reports with fewer steps"]
     t8 --> t21
 ```

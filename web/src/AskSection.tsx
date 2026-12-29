@@ -58,7 +58,7 @@ interface PartProps {
 
 /** The text stays plain text. Only this code makes links, and only to parts of this page. */
 function PartOfAnswer({ part, house, fields }: PartProps) {
-  const { text, quote, source, tool, fact } = part;
+  const { text, quote, source, tool, fact, photo } = part;
   const field = fact ? fields.get(fact.key) : undefined;
   const basis = tool ? LOOKED_UP[tool] : undefined;
   return (
@@ -68,6 +68,21 @@ function PartOfAnswer({ part, house, fields }: PartProps) {
         <q lang="da" className="evidence">
           {quote}
         </q>
+      )}
+      {photo && (
+        <figure className="seen-photo">
+          <a href={photo.url} target="_blank" rel="noreferrer">
+            <img
+              src={photo.url}
+              alt={photo.caption ?? "The photo that the model looked at"}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+            />
+          </a>
+          <figcaption>
+            <small>Seen in a photo, so less certain than a text. Look at it too.</small>
+          </figcaption>
+        </figure>
       )}
       {(source ?? basis) && (
         <small>

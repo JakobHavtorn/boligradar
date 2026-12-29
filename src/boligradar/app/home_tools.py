@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
 from functools import cached_property
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 
 from pydantic import BaseModel, validate_call
 
@@ -16,20 +16,29 @@ from boligradar.app.document_view import DocumentView
 from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.house_view import AmountView, CostsView, EstimateLineView, HouseView
+from boligradar.app.photo_files import MEDIA_TYPE, PhotosUnavailable
 from boligradar.app.reading_desk import texts_of
 from boligradar.app.surroundings_view import PartView
 from boligradar.documents import DOCUMENT_TYPES
-from boligradar.extraction.answering import ECHO
-from boligradar.extraction.harness import Json
-from boligradar.model import Home, LoanType, Sale
+from boligradar.extraction.answering import ECHO, PICTURES
+from boligradar.extraction.harness import Json, Picture
+from boligradar.model import Home, LoanType, Photo, Sale
 from boligradar.search.fields import Field, fields_with
 from boligradar.search.search import Search
 
 _MOST_NEIGHBOURS = 15
+_MOST_PICTURES = 6  # at one time
 
 
 class Refused(Exception):
     """The model may not have this. The text tells it why."""
+
+
+class Shown(NamedTuple):
+    """An answer with pictures. It gets them only when a model looks, and not to compare two answers."""
+
+    photos: tuple[Photo, ...]  # those that the model asked for
+    look: Callable[[], tuple[Json, list[Picture]]]  # Raises Refused.
 
 
 class Tools(ABC):
@@ -38,7 +47,7 @@ class Tools(ABC):
     SCOPE: ClassVar[str]  # what the tools are about, for a model that asks for more
 
     @abstractmethod
-    def all(self) -> dict[str, Callable[..., Json]]: ...
+    def all(self) -> dict[str, Callable[..., Json | Shown]]: ...
 
     @abstractmethod
     def _stable(self, answer: Json) -> object:
@@ -53,7 +62,8 @@ class Tools(ABC):
             except (Refused, ValueError, TypeError, LookupError) as error:
                 answers.append(type(error).__name__)
                 continue
-            answers.append(json.dumps(self._stable(answer)))
+            stable = [one.url for one in answer.photos] if isinstance(answer, Shown) else self._stable(answer)
+            answers.append(json.dumps(stable))
         return hashlib.sha256("\n".join(answers).encode()).hexdigest()
 
 
@@ -77,13 +87,16 @@ class HomeTools(Tools):
         # budget, such as the loan, can tell something about it.
         self._search = search if is_private_open else Search(name="Home")
         self._search_id = search_id if is_private_open else None
+        self.pictures = tuple(desk.photos.store.of_home(home)) if desk.photos.limit else ()
+        self._pictures_left = desk.photos.limit
 
     @cached_property
     def _view(self) -> HouseView:
         return self._desk.view(self._home, self._search, self._search_id)
 
-    def all(self) -> dict[str, Callable[..., Json]]:
+    def all(self) -> dict[str, Callable[..., Json | Shown]]:
         return {
+            **({"photos": self.photos} if self.pictures else {}),
             "home": self.home,
             "listing_texts": self.listing_texts,
             "costs": self.costs,
@@ -150,6 +163,42 @@ class HomeTools(Tools):
     def listing_texts(self) -> Json:
         """What the estate agents write about the home, usually in Danish. Quote from here."""
         return {**named_texts(self._home)} or {"note": "No listing of this home has a text."}
+
+    def photos(self, numbers: list[int] | None = None) -> Json | Shown:
+        """The photos and floor plans of the listing. Without `numbers`, only a list of them.
+
+        Then ask for the pictures that can answer the question, at most 6 at a time, by their numbers.
+        """
+        if not numbers:
+            return {"photos": [self._picture(at) for at in range(1, len(self.pictures) + 1)]}
+        chosen = list(dict.fromkeys(numbers))
+        if len(chosen) > _MOST_PICTURES:
+            raise Refused(f"Ask for at most {_MOST_PICTURES} pictures at a time.")
+        if strange := [one for one in chosen if not 1 <= one <= len(self.pictures)]:
+            raise Refused(f"There is no picture {strange[0]}. The numbers go from 1 to {len(self.pictures)}.")
+        wanted = {self.pictures[one - 1]: one for one in chosen}
+
+        def look() -> tuple[Json, list[Picture]]:
+            if len(wanted) > self._pictures_left:
+                raise Refused(f"You can get {self._pictures_left} more pictures for this question.")
+            try:
+                got = self._desk.photos.files.get(list(wanted), lambda: None)
+            except PhotosUnavailable as error:
+                raise Refused(str(error)) from error
+            self._pictures_left -= len(got.photos)
+            numbers = [wanted[one.photo] for one in got.photos]
+            answer: Json = {PICTURES: [self._picture(one) for one in numbers]}
+            if missing := [one for one in chosen if one not in numbers]:
+                answer["not_available_now"] = missing
+            return answer, [Picture(one.data, MEDIA_TYPE) for one in got.photos]
+
+        return Shown(tuple(wanted), look)
+
+    def _picture(self, number: int) -> Json:
+        photo = self.pictures[number - 1]
+        kind = "floor plan" if photo.is_floor_plan else "photo"
+        # The caption comes from the page of an agent, so it is short.
+        return {"number": number, "kind": kind, "the_agent_calls_it": (photo.caption or "")[:60] or None}
 
     def costs(
         self,

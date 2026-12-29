@@ -1801,6 +1801,19 @@ mark {
   margin: 0 0 10px;
 }
 
+.seen-photo {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0;
+}
+
+.seen-photo img {
+  display: block;
+  max-width: 260px;
+  max-height: 180px;
+  border-radius: 6px;
+}
+
 .answer .part p {
   margin: 0;
 }

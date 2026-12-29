@@ -133,8 +133,10 @@ def answer_invented_question(question: Question, report: Report) -> Json:
     arguments = {"extra_cash": int(re.sub(r"[.,]", "", more[0]))} if more else {}
     # Reported after the tools have ended, because the user can stop the answer with an error from `report`.
     events: list[Event] = []
-    costs, texts = anyio.run(
-        _use_tools, question.tools, [("costs", arguments), ("listing_texts", {})], events
+    sees = "photos" in question.tools.tools and "look" in asked
+    looks: list[tuple[str, Json]] = [("photos", {}), ("photos", {"numbers": [2]})] if sees else []
+    costs, texts, *_ = anyio.run(
+        _use_tools, question.tools, [("costs", arguments), ("listing_texts", {}), *looks], events
     )
     for event in events:
         report(event)
@@ -146,7 +148,10 @@ def answer_invented_question(question: Question, report: Report) -> Json:
         {"text": "The agent starts with this.", "quote": quote, "tool": "listing_texts"},
         {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "tool": "home"},
     ]
-    parts = [{"quote": None, "fact": None} | part for part in parts]
+    if sees:
+        parts.insert(0, {"text": "A photo shows a light room.", "tool": "photos", "photo": 2})
+    given = question.schema["$defs"]["_Part"]["properties"].keys() & {"quote", "fact", "photo"}
+    parts = [dict.fromkeys(given) | part for part in parts]
     if roof := re.search(r"Taget er fra (\d+)", text):
         fact = {"key": "roof_year", "value": int(roof[1])}
         said = {
@@ -155,7 +160,7 @@ def answer_invented_question(question: Question, report: Report) -> Json:
             "tool": "listing_texts",
             "fact": fact,
         }
-        parts.insert(1, said)
+        parts.insert(1, dict.fromkeys(given) | said)
     answer: Json = {"parts": parts, "question_for_agent": "Hvor gammelt er vandrøret?"}
     draft = json.dumps(answer, ensure_ascii=False)
     for end in range(0, len(draft), 40):
@@ -170,7 +175,7 @@ async def _use_tools(server: ToolServer, calls: list[tuple[str, Json]], events: 
     async with Client(StdioServerParameters(command=program, args=arguments)) as client:
         for tool, given in calls:
             events.append(ToolUse(tool, given))
-            [block] = (await client.call_tool(tool, given)).content
+            block = (await client.call_tool(tool, given)).content[0]  # Pictures can follow.
             assert isinstance(block, TextContent)
             events.append(ToolAnswer(tool, block.text))
             answers.append(json.loads(block.text))

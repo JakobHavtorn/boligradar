@@ -66,6 +66,7 @@ from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
+from boligradar.sources.polite import PoliteClient
 from boligradar.travel.geofabrik import download_network
 from boligradar.travel.network import NetworkError
 
@@ -212,7 +213,7 @@ def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) 
     """Give a model what the page of one home shows. The database is open for reading only."""
     database = Database(folder / DATABASE_FILE, read_only=True)
     roads = InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER)
-    desk = HomeDesk.of(database, settings, roads)
+    desk = HomeDesk.of(database, settings, roads, InventedPhotos if options.demo else PoliteClient)
     about = About(options.search, options.home)
     serve_tools(tools_about(desk, about, is_private_open=options.private))
     return 0

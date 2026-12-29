@@ -12,12 +12,12 @@ from functools import wraps
 from pathlib import Path
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import ValidationError
 
 from boligradar.app.exchange_store import About
-from boligradar.app.home_tools import Refused, Tools
+from boligradar.app.home_tools import Refused, Shown, Tools
 from boligradar.extraction.harness import Json, ToolServer
 
 SERVER_NAME = "boligradar"
@@ -43,21 +43,26 @@ class _StrictServer(MCPServer[Any]):
 def serve_tools(tools: Tools) -> None:
     server = _StrictServer(tools.SCOPE)
     for name, tool in tools.all().items():
-        server.add_tool(_as_text(tool), name=name, structured_output=False)
+        server.add_tool(_as_blocks(tool), name=name, structured_output=False)
     server.run("stdio")
 
 
-def _as_text(tool: Callable[..., Json]) -> Callable[..., str]:
+def _as_blocks(tool: Callable[..., Json | Shown]) -> Callable[..., list[str | Image]]:
+    """One text, and then the pictures in the order that the text names them."""
+
     @wraps(tool)
-    def answer(*args: Any, **given: Any) -> str:
+    def answer(*args: Any, **given: Any) -> list[str | Image]:
         try:
-            return json.dumps(tool(*args, **given), ensure_ascii=False)
+            found = tool(*args, **given)
+            said, pictures = found.look() if isinstance(found, Shown) else (found, [])
+            images = [Image(data=one.data, format=one.media_type.removeprefix("image/")) for one in pictures]
+            return [json.dumps(said, ensure_ascii=False), *images]
         except Refused as reason:
             raise ToolError(str(reason)) from reason
         except ValidationError as error:
             raise ToolError("; ".join(f"{one['loc']}: {one['msg']}" for one in error.errors())) from error
 
-    answer.__annotations__ = tool.__annotations__ | {"return": str}
+    answer.__annotations__ = tool.__annotations__ | {"return": list[str | Image]}
     return answer
 
 

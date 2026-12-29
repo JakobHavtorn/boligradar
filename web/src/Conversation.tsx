@@ -160,6 +160,9 @@ export function Doubts({ part: { doubts, numbers } }: { part: AnswerPart }) {
       {doubts.includes("no_such_quote") && (
         <small className="doubt">The model gave a quote that is in no text of the home</small>
       )}
+      {doubts.includes("no_such_photo") && (
+        <small className="doubt">The model named a photo that it did not look at</small>
+      )}
       {doubts.includes("no_such_home") && (
         <small className="doubt">The model named a home that it did not find in this search</small>
       )}

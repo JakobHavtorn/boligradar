@@ -56,6 +56,7 @@ class Topics:
             partial(question_about, tools=server, facts=facts),
             named_texts(home) | document_texts(home),
             facts,
+            photos=tools.pictures if isinstance(tools, HomeTools) else (),
         )
 
     def fingerprint(self, about: About, is_private_open: bool, look_ups: Sequence[LookUp]) -> str:

@@ -28,6 +28,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   doubts: [],
   numbers: [],
   fact: null,
+  photo: null,
   homes: [],
   quoted_home: null,
   ...changes,
@@ -147,4 +148,14 @@ it("saves a fact that a quote proves", async () => {
   const { user, corrections } = show([exchange({ parts: [proven] })]);
   await user.click(await screen.findByRole("button", { name: "Save as Roof replaced: 2015" }));
   expect(corrections).toEqual([["roof_year", { value: 2015 }]]);
+});
+
+it("shows the photo that an answer rests on, as less certain", async () => {
+  const photo = { url: "https://photos.example/kitchen", caption: "Køkken" };
+  show([exchange({ parts: [part({ text: "A photo shows a white kitchen.", tool: "photos", photo })] })]);
+  const image = await screen.findByRole("img", { name: "Køkken" });
+  expect(image.getAttribute("src")).toBe(photo.url);
+  expect(image.getAttribute("referrerpolicy")).toBe("no-referrer");
+  expect(screen.getByText(/less certain than a text/)).toBeDefined();
+  expect(screen.getByRole("link", { name: "the photos" }).getAttribute("href")).toBe("#photos");
 });
