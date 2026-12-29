@@ -6,7 +6,7 @@ The parsers take text and return typed values, without network access.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from datetime import date, datetime
 from typing import Any, NamedTuple
 
@@ -38,7 +38,7 @@ from boligradar.sources.home_places import (
     MUNICIPALITY_PATHS,
     parse_sitemap_index,
     parse_towns,
-    towns_by_postcode,
+    towns_of,
 )
 from boligradar.sources.nuxt import Node, page_data
 from boligradar.sources.photos import photos, smaller
@@ -108,6 +108,8 @@ class HomeAgent:
         self._sitemap = Sitemap(self._client, _SITEMAP, _CASE_LINK)
         self._towns: dict[str, set[str]] | None = None
         self._checked_categories: set[str] = set()
+        # The homes of each town page, or None when it is missing. Hundreds of postcodes can share a town.
+        self._in_town: dict[str, list[ListingRef | UnreadableEntry] | None] = {}
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef | UnreadableEntry]:
         categories = [
@@ -118,7 +120,7 @@ class HomeAgent:
         for place in self._places(area):
             for category in categories:
                 try:
-                    for home in self._results(f"/til-salg/{category}/{place}/", area):
+                    for home in self._homes_at(f"/til-salg/{category}/{place}/", area):
                         # A town page has homes of all postcodes of the town.
                         is_outside = (
                             isinstance(home, ListingRef)
@@ -135,6 +137,20 @@ class HomeAgent:
                     self._check_category(category)
         if categories and not has_page and area.kind is AreaKind.MUNICIPALITY:
             self._check_municipality(area, categories)
+
+    def _homes_at(self, path: str, area: Area) -> Iterable[ListingRef | UnreadableEntry]:
+        """The homes of a result. That of a town is read once. Raises `PageMissing` as `_results` does."""
+        if area.kind is not AreaKind.POSTCODE:
+            return self._results(path, area)
+        if path not in self._in_town:
+            try:
+                self._in_town[path] = list(self._results(path, area))
+            except PageMissing:
+                self._in_town[path] = None
+        homes = self._in_town[path]
+        if homes is None:
+            raise PageMissing(f"{path} answered 404")
+        return homes
 
     def _results(self, path: str, area: Area) -> Iterator[ListingRef | UnreadableEntry]:
         """The homes on all pages of a result. Raises `PageMissing` when the result has no page."""
@@ -187,7 +203,7 @@ class HomeAgent:
         """The parts of the links that together cover the area."""
         if area.kind is AreaKind.MUNICIPALITY:
             return [MUNICIPALITY_PATHS[area.code]]
-        towns = towns_by_postcode(self._sitemap.links.values()).get(area.code, set())
+        towns = towns_of(area.code, self._sitemap.links.values())
         paths = {path for town in towns for path in self._town_paths().get(town, ())}
         if not paths:
             raise AreaNotCovered(
