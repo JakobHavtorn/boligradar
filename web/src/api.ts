@@ -597,7 +597,16 @@ export interface Reading {
   questions: string[];
 }
 
+/** A photo on the page of the seller, where the browser gets it. */
+export interface ListingPhoto {
+  url: string;
+  /** What the agent calls it. */
+  caption: string | null;
+  is_floor_plan: boolean;
+}
+
 export interface House extends Home {
+  photos: ListingPhoto[];
   reading: Reading;
   covered_parking: {
     kind: "garage" | "carport";

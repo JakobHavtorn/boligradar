@@ -9,8 +9,10 @@ from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup, read_in_text, se
 
 from boligradar.app.home_store import now
 from boligradar.app.photo_files import PhotoFiles
+from boligradar.app.search_store import SearchStore
 from boligradar.facts import own_fact
 from boligradar.model import Correction, Home, PhotoFacts
+from boligradar.search.search import Search
 from boligradar.sources.base import PageMissing, SourceBlocked, SourceUnavailable
 
 
@@ -177,3 +179,11 @@ def test_a_home_without_a_fact_from_a_photo_says_why(setup):
     setup.read({}, {})
     assert setup.home.why_no_fact("kitchen_state", in_text=False) == "no photo shows it"
     assert setup.home.why_no_fact("open_kitchen") == "not in the text, and no photo shows it"
+
+
+def test_the_page_of_a_home_has_all_photos_of_the_listing(client, database, setup):
+    search = SearchStore(database).add(Search(name="Aarhus"))
+    page = client.get(f"/api/searches/{search}/homes/{setup.home.id}").json()
+    assert [(one["url"], one["caption"]) for one in page["photos"]] == [
+        (one.url, one.caption) for one in (KITCHEN, GARAGE, PLAN)
+    ]

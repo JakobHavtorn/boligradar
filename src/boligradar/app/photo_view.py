@@ -38,9 +38,8 @@ class PhotosView(BaseModel):
 
     @classmethod
     def of(cls, home: Home, desk: PhotoDesk, catalogue: Mapping[str, FactType]) -> PhotosView:
-        listing_ids = [one.id for one in home.ranked]
-        photos = desk.store.of_listings(listing_ids)
-        offered = next((photos[one] for one in listing_ids if one in photos), [])
+        photos = desk.store.of_listings(one.id for one in home.ranked)
+        offered = desk.store.of_home(home)
         look = home.photo_look
         captions = {one.url: one.caption for some in photos.values() for one in some}
         seen, not_seen = [], []

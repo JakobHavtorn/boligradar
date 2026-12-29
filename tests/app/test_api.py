@@ -59,7 +59,10 @@ def test_only_the_own_page_gets_an_answer(client, headers, status):
     assert client.get("/", headers=headers).status_code == status
 
 
-def test_the_browser_may_only_contact_this_computer(client):
+def test_the_browser_may_contact_only_this_computer_and_the_servers_of_photos(client):
     policy = client.get("/searches/1").headers["Content-Security-Policy"]
     assert "default-src 'self'" in policy
-    assert "http" not in policy
+    outside = [part for part in policy.split("; ") if "http" in part]
+    assert [part.split()[0] for part in outside] == ["img-src"]
+    assert "https://cdn.danbolig.dk" in outside[0]
+    assert "https: " not in f"{outside[0]} "

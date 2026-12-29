@@ -9,10 +9,15 @@ from urllib.parse import quote, urlsplit
 from boligradar.model import Photo
 
 # The servers that hold the photos of the agents. A page is data from others, so no other address counts.
-_SERVERS = re.compile(
-    r"[a-z0-9-]+\.mindworking\.eu|cdn\.danbolig\.dk|billeder\.edc\.dk|lokalbolig\.io"
-    r"|mediaserver\.prod\.realequity\.dk"
+# The page may show pictures from these only. A star stands for one part of a name.
+SERVERS = (
+    "*.mindworking.eu",
+    "cdn.danbolig.dk",
+    "billeder.edc.dk",
+    "lokalbolig.io",
+    "mediaserver.prod.realequity.dk",
 )
+_SERVERS = re.compile("|".join(re.escape(one).replace(r"\*", "[a-z0-9-]+") for one in SERVERS))
 # Captions of pictures that show how the home could look, such as rooms that a computer furnished.
 _NOT_REAL = re.compile(
     r"visualis|\bvisual\b|illustration|render|computer ?gener|\bAI\b|\beksempe?l|\bexample|inspiration"

@@ -14,6 +14,7 @@ import { NearSection } from "./NearSection";
 import { NoteSection } from "./NoteSection";
 import { useNoteBook } from "./noteBook";
 import { NewsTags } from "./NewsTags";
+import { PhotoSection } from "./PhotoSection";
 import { PickButton } from "./PickControls";
 import type { Picks } from "./picks";
 import type { ListPlace } from "./place";
@@ -101,6 +102,7 @@ function Sections({ search, house, fields, onLabel, onOpen }: SectionsProps) {
   return (
     <>
       <Head house={house} fields={fields} />
+      <PhotoSection key={`photos ${house.id}`} house={house} />
       <div className="columns">
         <div>
           <AskSection
@@ -160,7 +162,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
   );
 }
 
-/** Who sells the home, with the link to the listing. The photos stay there. */
+/** Who sells the home, with the link to the listing. */
 function Seller({ house }: { house: House }) {
   const { listing, is_read } = house;
   const source = sourceName(listing.source);
