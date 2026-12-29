@@ -80,6 +80,10 @@ def test_the_tools_answer_with_the_numbers_of_the_page(home, database):
     page = home.get("/api/searches/1/homes/1").json()
     assert found["home"]["known"]["Price (kr.)"] == 3_000_000
     assert found["costs"]["loan"] == round(page["values"]["loan"])
+    owner_cost = found["costs"]["our_estimates_for_each_year"]["owner_cost"]
+    assert [one["amount"] for one in owner_cost.values()] == [
+        pytest.approx(one["yearly"], abs=0.5) for one in page["costs"]["owner_cost"]
+    ]
     assert found["listing_texts"] == {"fake": "Taget er fra 2015."}
     assert found["household"]["notes"]["text"] == "Hemmelig note"
     assert found["home"]["unknown"]["Plot (m²)"] == page["reasons"]["plot_size"]

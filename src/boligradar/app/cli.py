@@ -37,6 +37,7 @@ from boligradar.app.map_store import MapStore
 from boligradar.app.measure_command import measure_models
 from boligradar.app.measure_desk import MeasureDesk
 from boligradar.app.model_desk import ModelDesk
+from boligradar.app.orders_command import show_orders
 from boligradar.app.question_topics import tools_about
 from boligradar.app.road_store import RoadStore, daycares_of
 from boligradar.app.settings import (
@@ -98,6 +99,12 @@ def _parser() -> argparse.ArgumentParser:
         "measure", help="ask a model about the homes that you have labelled, and count what is right"
     )
     measure.add_argument(
+        "--model", action="append", default=[], dest="models", help="default: the one in the settings"
+    )
+    orders = commands.add_parser(
+        "orders", help="send invented texts with orders to a model, and see which ones have an effect"
+    )
+    orders.add_argument(
         "--model", action="append", default=[], dest="models", help="default: the one in the settings"
     )
     # Only the program of the model starts this one, so it is not in the help.
@@ -232,6 +239,9 @@ def main(arguments: list[str] | None = None) -> int:
     database = Database(folder / DATABASE_FILE)
     if options.command == "measure":
         return _measure(options.models, database, settings)
+    if options.command == "orders":
+        model = ModelDesk(database, harness_of(settings.model), settings.model)
+        return max(show_orders(model, name) for name in options.models or [model.reading_model])
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:

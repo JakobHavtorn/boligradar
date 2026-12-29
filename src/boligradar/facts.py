@@ -212,8 +212,8 @@ FACTS: Mapping[str, FactType] = {
             "Everything on one floor",
             FactKind.YES_NO,
             "Whether kitchen, bathroom, living room and all bedrooms are on one floor.",
-            r"plan|etage|\bsal\b|floor|niveau|level",
-            r"[1-9]\. ?sal|(første|anden) sal|overetage|(to|tre|[23]|flere) (plan|etager|niveauer)"
+            r"plan|etage|\bsal(en)?\b|førstesal|floor|niveau|level",
+            r"[1-9]\. ?sal(en)?\b|(første|anden) ?sal|overetage|(to|tre|[23]|flere) (plan|etager|niveauer)"
             r"|first floor|upper floor|(two|three|several) (floors|levels)",
             in_photos=Sight(
                 "Whether kitchen, bathroom, living room and all bedrooms are on one floor. False if they are "
@@ -249,8 +249,9 @@ FACTS: Mapping[str, FactType] = {
             "Unused attic",
             FactKind.YES_NO,
             "Whether there is an attic that is not used as living space, but could be. Storage counts.",
-            r"\bloft|uudnyttet|tagetage|attic",
-            r"(?<!u)udnyttet|indrettet|converted",
+            # "Udnyttet" is the opposite of "uudnyttet", and a model can miss that one letter.
+            r"^(?!.*\budnyttet).*(\bloft|uudnyttet|tagetage|attic)",
+            r"indrettet|converted",
             home_types=_HOUSES,
         ),
         FactType(
