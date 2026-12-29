@@ -7,7 +7,7 @@ from boligradar.travel.network import NetworkError, find_network
 
 
 def download(folder, transport, report=lambda *_: None):
-    download_network(folder, report, transport, sleep=lambda _: None)
+    download_network(folder, report, transport=transport, sleep=lambda _: None)
 
 
 def test_goes_on_where_a_broken_download_stopped(tmp_path, roads_file):

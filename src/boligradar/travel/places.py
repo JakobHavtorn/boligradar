@@ -41,6 +41,7 @@ _NOT_FOR_CHILDREN = re.compile(
     r"|universitet|akademi",
     re.IGNORECASE,
 )
+_SAME_DAYCARE = 100  # metres. Two that lie closer count as one.
 _LOOK_EVERY = 20_000  # objects between two looks at whether the user still wants it
 
 # In metres, so that a distance needs no more thought.
@@ -105,6 +106,24 @@ def read_places(roads: Path, still_wanted: Callable[[], None] = lambda: None) ->
         for kind, name, outline, size in zip(kinds, names, outlines, sizes, strict=True)
         if kind is not PlaceKind.FOREST or size >= _LEAST_FOREST
     ]
+
+
+def add_daycares(entries: Iterable[Entry], buildings: Sequence[Point]) -> list[Entry]:
+    """The places, and a daycare without a name for each building that has none near it.
+
+    A daycare can have more than one building.
+    """
+    entries = list(entries)
+    known = [entry.outline for entry in entries if entry.kind is PlaceKind.DAYCARE]
+    shapes = np.array([*known, *shapely.points(np.array(buildings).reshape(-1, 2))], object)
+    metres = _in_metres(shapes)
+    tree = shapely.STRtree(metres)
+    taken = np.arange(len(shapes)) < len(known)
+    for at in range(len(known), len(shapes)):
+        if not taken[tree.query(metres[at], "dwithin", _SAME_DAYCARE)].any():
+            taken[at] = True
+            entries.append(Entry(PlaceKind.DAYCARE, "", shapes[at]))
+    return entries
 
 
 def save_places(file: Path, entries: Iterable[Entry]) -> None:

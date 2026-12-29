@@ -2,7 +2,7 @@
 
 **What to build:** Proof that the milestone does what the PRD says, on real homes.
 
-**Blocked by:** m4-05, m4-06, m4-07, m4-08. It does not wait for m4-09 and m4-10
+**Blocked by:** m4-05, m4-06, m4-07, m4-08, m4-12. It does not wait for m4-09 and m4-10
 
 **Status:** ready-for-agent
 

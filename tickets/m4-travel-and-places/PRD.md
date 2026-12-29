@@ -82,7 +82,8 @@ flowchart LR
     t8["08 Sources for schools"] --> t9["09 Schools and daycare"]
     t6 --> t9
     t4 --> t10["10 Public transport"]
-    t5 & t6 & t7 & t8 --> t11["11 Acceptance"]
+    t3 --> t12["12 All daycares"]
+    t5 & t6 & t7 & t8 & t12 --> t11["11 Acceptance"]
 ```
 
 Acceptance does not wait for 09 and 10, because we do not control their sources.

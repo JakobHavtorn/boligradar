@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx2
 
-from boligradar.travel.network import NetworkError, build_network
+from boligradar.travel.network import GetDaycares, NetworkError, build_network
 
 SOURCE = "https://download.geofabrik.de/europe/denmark-latest.osm.pbf"
 USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
@@ -25,6 +25,8 @@ type Report = Callable[[int, int], None]
 def download_network(
     folder: Path,
     report: Report,
+    get_daycares: GetDaycares = lambda: None,
+    *,
     transport: httpx2.BaseTransport | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -40,7 +42,7 @@ def download_network(
         _fetch(file, report, transport, sleep)
         size = file.stat().st_size
 
-    build_network(folder, get_roads, lambda: report(size, size))
+    build_network(folder, get_roads, lambda: report(size, size), get_daycares)
 
 
 def _fetch(
