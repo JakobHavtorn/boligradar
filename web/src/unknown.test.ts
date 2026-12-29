@@ -39,6 +39,11 @@ it("tells a register that has not answered from one without the value", () => {
   );
 });
 
+it("tells a place outside the noise map from a quiet one", () => {
+  const noise = { ...field("road_noise", "Road noise"), register_part: "noise" };
+  expect(whyUnknown(noise, row(1, { values: {}, checked: ["noise"] }), fields)).toBe("not mapped here");
+});
+
 it("does not blame the listing when every fact is known, but no estimate exists", () => {
   const cost = { ...field("heating_cost", "Heating cost", ["heating"]), is_estimate: true };
   expect(whyUnknown(cost, row(1, { values: { heating: "Other heating" } }), fields)).toBe(

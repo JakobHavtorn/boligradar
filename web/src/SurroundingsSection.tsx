@@ -1,10 +1,10 @@
-import type { House, LocalPlan, SoilCase, Surroundings } from "./api";
+import type { House, LocalPlan, NoiseLevel, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
 import { RegisterPart } from "./RegisterPart";
 
-/** What the registers say about the place of a home: its plans, its protection, water and soil. */
+/** What the registers say about the place of a home: its plans, its protection, water, soil and noise. */
 export function SurroundingsSection({ house: { surroundings } }: { house: House }) {
-  const { can_check, plans, heritage, water, soil } = surroundings;
+  const { can_check, plans, heritage, water, soil, noise } = surroundings;
   if (!can_check) {
     return (
       <section>
@@ -21,6 +21,9 @@ export function SurroundingsSection({ house: { surroundings } }: { house: House 
       </RegisterPart>
       <RegisterPart title="Contaminated soil" answer={soil}>
         {soil?.found && <Soil soil={soil.found} />}
+      </RegisterPart>
+      <RegisterPart title="Noise" answer={noise}>
+        {noise?.found && <Noise noise={noise.found} />}
       </RegisterPart>
       <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
@@ -121,6 +124,35 @@ function SoilCases({ cases }: { cases: SoilCase[] }) {
     </ul>
   );
 }
+
+type NoiseFound = NonNullable<NonNullable<Surroundings["noise"]>["found"]>;
+
+function Noise({ noise: { road, all_roads_mapped, rail, airport } }: { noise: NoiseFound }) {
+  const quietRoad = all_roads_mapped
+    ? "below 55 dB"
+    : "not known, because the map has only large roads here, and none of them reaches the home";
+  return (
+    <>
+      <ul className="plans">
+        <li>Roads: {describeNoise(road, quietRoad)}</li>
+        <li>Railways: {describeNoise(rail, "nothing from the large railways")}</li>
+        <li>Copenhagen Airport: {describeNoise(airport, "below 55 dB")}</li>
+      </ul>
+      <p>
+        Calculated for 2022, outside at the loudest side of the home. The limits for homes are 58 dB from
+        roads, 64 dB from railways and 55 dB from airports.
+      </p>
+    </>
+  );
+}
+
+function describeNoise({ day, night }: NoiseLevel, nothing: string): string {
+  if (day === null) return nothing;
+  return `${noiseStep(day)} over a day, ${night === null ? "below 50 dB" : noiseStep(night)} at night`;
+}
+
+/** The map has steps of 5 dB, and the last one has no end. */
+const noiseStep = (from: number) => (from >= 75 ? `${from} dB or more` : `${from} to ${from + 5} dB`);
 
 type PlansFound = NonNullable<NonNullable<Surroundings["plans"]>["found"]>;
 

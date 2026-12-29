@@ -28,6 +28,8 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     LocalPlan,
+    Noise,
+    NoiseLevel,
     Parcel,
     ParkingKind,
     Plans,
@@ -187,6 +189,7 @@ def invented_site_checks() -> list[SiteCheck]:
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
         SiteCheck("soil", InventedPlaces(_soil), good_for),
+        SiteCheck("noise", InventedPlaces(_noise), good_for),
     ]
 
 
@@ -279,6 +282,17 @@ def _soil(chance: random.Random) -> Soil:
         near=100,
         in_classified_area=chance.random() < 0.5,
         report_url=None,
+    )
+
+
+def _noise(chance: random.Random) -> Noise:
+    road = chance.choice([None, None, None, 55, 60, 65])
+    quiet = NoiseLevel(day=None, night=None)
+    return Noise(
+        road=NoiseLevel(day=road, night=road - 5 if road else None),
+        all_roads_mapped=chance.random() < 0.8,
+        rail=NoiseLevel(day=55, night=50) if chance.random() < 0.1 else quiet,
+        airport=quiet,
     )
 
 

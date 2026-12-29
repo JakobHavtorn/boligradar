@@ -257,6 +257,27 @@ class Soil(Frozen):
     report_url: str | None  # the report of the authorities about the plot
 
 
+# The noise map starts at this level by day, and goes up in steps of this size, in dB.
+FIRST_STEP, STEP = 55, 5
+
+
+class NoiseLevel(Frozen):
+    """The lowest dB of a step of 5 dB. None is below the first step of the map, which is not silence."""
+
+    day: int | None  # the average over a day (Lden), where the evening and the night count more
+    night: int | None  # the average of the night (Lnight)
+
+
+class Noise(Frozen):
+    """The noise outside a home. All levels are calculated, and not measured."""
+
+    road: NoiseLevel
+    # Outside the largest towns the map has only the large roads. So nothing there says little about noise.
+    all_roads_mapped: bool
+    rail: NoiseLevel
+    airport: NoiseLevel
+
+
 class LocalPlan(Frozen):
     """A local plan (lokalplan), adopted or proposed."""
 
@@ -313,6 +334,7 @@ class Surroundings(Frozen):
     property: Checked[Property] | None = None
     buildings: Checked[Buildings] | None = None
     soil: Checked[Soil] | None = None
+    noise: Checked[Noise] | None = None
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None

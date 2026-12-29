@@ -9,11 +9,11 @@ from typing import Any, NamedTuple
 import httpx2
 
 from boligradar.model import Point
-from boligradar.registers.base import USER_AGENT, Unavailable
+from boligradar.registers.base import Unavailable
 from boligradar.registers.coordinates import to_metres
+from boligradar.registers.courier import Courier
 from boligradar.registers.shapes import Ring, distance_to
 
-_TRIES = 3
 _MOST = 100  # objects per question
 
 
@@ -33,10 +33,7 @@ class MapService:
         transport: httpx2.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.name = name
-        self._url = url
-        self._transport = transport
-        self._sleep = sleep
+        self._courier = Courier(name, url, transport, sleep)
 
     def around(self, layer: Layer, point: Point, metres: int = 0) -> list[dict[str, Any]] | Unavailable:
         """The objects of a layer at the point, or within a distance of it.
@@ -84,24 +81,10 @@ class MapService:
             "outputFormat": "application/json",
             "cql_filter": where,
         }
-        problem = Unavailable(f"{self.name} did not answer.")
-        with httpx2.Client(headers={"User-Agent": USER_AGENT}, timeout=40, transport=self._transport) as http:
-            for attempt in range(_TRIES):
-                if attempt:
-                    self._sleep(2.0**attempt)
-                try:
-                    reply = http.get(self._url, params=question)
-                except httpx2.HTTPError as error:
-                    problem = Unavailable(f"{self.name} did not answer ({type(error).__name__}).")
-                    continue
-                if reply.status_code < 500:
-                    return self._read(reply)
-                problem = Unavailable(f"{self.name} answered {reply.status_code}.")
-        return problem
+        reply = self._courier.ask(question)
+        return reply if isinstance(reply, Unavailable) else self._read(reply)
 
     def _read(self, reply: httpx2.Response) -> list[dict[str, Any]] | Unavailable:
-        if reply.status_code != 200:
-            return Unavailable(f"{self.name} answered {reply.status_code}.")
         try:
             # A fault in the question comes as XML, also with status 200.
             return [{**one, "properties": dict(one["properties"])} for one in reply.json()["features"]]
@@ -110,7 +93,7 @@ class MapService:
 
     @property
     def unreadable(self) -> Unavailable:
-        return Unavailable(f"{self.name} gave an answer that we cannot read.")
+        return self._courier.unreadable
 
 
 def _polygons(shape: dict[str, Any]) -> list[list[Ring]]:

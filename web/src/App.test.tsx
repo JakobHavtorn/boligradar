@@ -585,6 +585,7 @@ describe("a home", () => {
           heritage: null,
           water: null,
           soil: null,
+          noise: null,
           ...surroundings,
         },
       });
@@ -595,7 +596,7 @@ describe("a home", () => {
       return text;
     };
     expect(await section({ can_check: false })).toMatch(/Not checked, because the address register/);
-    expect((await section({}))?.match(/Not checked yet\./g)).toHaveLength(4);
+    expect((await section({}))?.match(/Not checked yet\./g)).toHaveLength(5);
     expect(await section({ water: { ...checked, found: water } })).toMatch(
       /has not marked this place.*Not in a hollow.*Read 28 Dec 2026\. Test credit/,
     );
@@ -620,6 +621,13 @@ describe("a home", () => {
     expect(await section({ soil: { ...checked, found: { ...nothing, cases } } })).toMatch(
       /on this land:Opdigtet renseri documented \(V2\), case 751-1, F2.*within 100 m:.*751-2, 12 m away/,
     );
+    const quiet = { day: null, night: null };
+    const noise = { road: quiet, all_roads_mapped: true, rail: quiet, airport: quiet };
+    expect(await section({ noise: { ...checked, found: noise } })).toContain("Roads: below 55 dB");
+    const elsewhere = { ...noise, all_roads_mapped: false, rail: { day: 75, night: 65 } };
+    expect(await section({ noise: { ...checked, found: elsewhere } })).toMatch(
+      /Roads: not known.*Railways: 75 dB or more over a day, 65 to 70 dB at night/,
+    );
   });
 
   it("shows the plans, the protection and the warnings with their reasons", async () => {
@@ -643,6 +651,7 @@ describe("a home", () => {
         heritage: { ...checked, found: { is_listed: false, preservation_value: 3 } },
         water: null,
         soil: null,
+        noise: null,
       },
     });
     show("/searches/1/homes/1");
@@ -695,6 +704,7 @@ describe("a home", () => {
         heritage: null,
         water: null,
         soil: null,
+        noise: null,
       },
       stated: {
         living_area: [
