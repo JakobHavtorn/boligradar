@@ -138,6 +138,8 @@ def test_a_roof_that_can_have_asbestos(known, expected):
 
 def test_a_year_of_rebuilding_before_the_building_is_a_mistake():
     assert ask(fake(main=building(byg026=1962, byg027=1950))).value.main.rebuilt_year is None
+    unknown = ask(fake(main=building(byg026=1000, byg027=1000))).value.main
+    assert (unknown.build_year, unknown.rebuilt_year) == (None, None)
 
 
 def test_no_dwelling_or_several_is_not_found_and_a_missing_building_is_a_fault():

@@ -145,7 +145,7 @@ class BuildingRegister:
 
 
 def _building(entry: dict[str, Any], unit: dict[str, Any] | None = None) -> Building:
-    built, rebuilt = entry["byg026Opfoerelsesaar"], entry["byg027OmTilbygningsaar"]
+    built, rebuilt = _year(entry["byg026Opfoerelsesaar"]), _year(entry["byg027OmTilbygningsaar"])
     use = str(entry["byg021BygningensAnvendelse"])
     roof = _ROOFS.get(entry["byg033Tagdaekningsmateriale"])
     roofs = {roof, _ROOFS.get(entry["byg035SupplerendeTagdaekningsMateriale"])}
@@ -154,7 +154,7 @@ def _building(entry: dict[str, Any], unit: dict[str, Any] | None = None) -> Buil
         heating = unit["enh051Varmeinstallation"], unit["enh052Opvarmningsmiddel"]
     return Building(
         kind=_KINDS.get(use, BuildingKind.HOME if use.startswith("1") else BuildingKind.OTHER),
-        build_year=built or None,
+        build_year=built,
         # A year before the build year is a mistake, and the same year is no rebuilding.
         rebuilt_year=rebuilt if rebuilt and (not built or rebuilt > built) else None,
         area=_number(entry["byg038SamletBygningsareal"]),
@@ -170,6 +170,11 @@ def _building(entry: dict[str, Any], unit: dict[str, Any] | None = None) -> Buil
         heating=_heating(*heating),
         extra_heating=_EXTRA_HEATING.get(entry["byg058SupplerendeVarme"]),
     )
+
+
+def _year(value: int | None) -> int | None:
+    """The register writes the year 1000 when nobody knows it."""
+    return value if value and value > 1000 else None
 
 
 def _heating(installation: str | None, fuel: str | None) -> Heating | None:
