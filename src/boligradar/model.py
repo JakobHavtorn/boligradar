@@ -8,7 +8,7 @@ from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
 from itertools import pairwise
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
@@ -488,6 +488,30 @@ class CoveredParking(Frozen):
 
     kind: ParkingKind
     area: Decimal | None = None
+
+
+type Confidence = Literal["high", "medium", "low"]
+type FactValue = bool | int | str
+type Parking = Literal["closed", "open"]  # a garage or a carport
+type ParkingPlacement = Literal["integrated", "attached", "freestanding"]
+
+
+class Quoted(Frozen):
+    """What a model read in a text, with the passage that proves it."""
+
+    value: FactValue
+    quote: str  # exactly as the text has it
+    confidence: Confidence
+    tries: int = 1  # how often the model had to answer until the quote held
+
+
+class ReadParking(Frozen):
+    """A garage or carport, as a text describes it."""
+
+    kind: Quoted
+    cars: Quoted | None = None
+    placement: Quoted | None = None
+    ev_charger: Quoted | None = None
 
 
 class ListingFields(Frozen):

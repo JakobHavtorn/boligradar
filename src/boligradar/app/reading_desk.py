@@ -1,0 +1,182 @@
+"""Reads homes with the model, one after the other, in the background."""
+
+from __future__ import annotations
+
+import logging
+import threading
+from collections.abc import Callable, Iterable
+from datetime import datetime
+from enum import StrEnum
+from typing import NamedTuple
+
+from boligradar.app.home_store import HomeStore, now
+from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
+from boligradar.app.reading_store import Reading, ReadingStore
+from boligradar.extraction.catalogue import SCHEMA_VERSION, facts_for
+from boligradar.extraction.harness import Event, HarnessError, Question, Reply
+from boligradar.extraction.quotes import normalise, tidy
+from boligradar.extraction.reading import PROMPT_VERSION, read_text
+from boligradar.model import Home, HomeType, Listing, ParkingKind
+
+_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
+
+
+class State(StrEnum):
+    IDLE = "idle"
+    WAITING = "waiting"
+    READING = "reading"
+
+
+class Progress(NamedTuple):
+    state: State
+    problem: str | None  # why the last reading of this home failed
+
+
+class _Stopped(Exception):
+    """The user stopped the reading."""
+
+
+class ReadingDesk:
+    def __init__(
+        self,
+        homes: HomeStore,
+        readings: ReadingStore,
+        model: ModelDesk,
+        clock: Callable[[], datetime] = now,
+    ) -> None:
+        self._homes = homes
+        self._readings = readings
+        self._model = model
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._waiting: list[int] = []
+        self._current: int | None = None
+        self._stop = threading.Event()
+        self._problems: dict[int, str] = {}
+        self._thread: threading.Thread | None = None
+
+    def read(self, home_id: int) -> None:
+        """Read this home next. Raises ModelOff and HarnessError when no model can be asked."""
+        if not self._model.is_on():
+            raise ModelOff
+        with self._lock:
+            if home_id != self._current:
+                self._waiting = [home_id, *(one for one in self._waiting if one != home_id)]
+            self._problems.pop(home_id, None)
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._work, name="readings", daemon=True)
+                self._thread.start()
+
+    def stop(self, home_id: int) -> None:
+        with self._lock:
+            self._waiting = [one for one in self._waiting if one != home_id]
+            if home_id == self._current:
+                self._stop.set()
+
+    def progress(self, home_id: int) -> Progress:
+        with self._lock:
+            if home_id == self._current:
+                state = State.READING
+            else:
+                state = State.WAITING if home_id in self._waiting else State.IDLE
+            return Progress(state, self._problems.get(home_id))
+
+    def wait(self, seconds: float) -> None:
+        """Wait until all is read. For tests."""
+        if thread := self._thread:
+            thread.join(seconds)
+
+    def _work(self) -> None:
+        while True:
+            with self._lock:
+                if not self._waiting:
+                    self._thread = self._current = None
+                    return
+                self._current = home_id = self._waiting.pop(0)
+                self._stop.clear()
+            problem = self._read(home_id)
+            with self._lock:
+                self._current = None
+                if problem:
+                    self._problems[home_id] = problem
+
+    def _read(self, home_id: int) -> str | None:
+        """Read the texts of one home that need it. Gives the problem, if there is one."""
+        home = self._homes.get(home_id)
+        if home is None:
+            return None
+        try:
+            for listing, text in to_read(home, self._readings.of_listings(one.id for one in home.listings)):
+                models: list[str] = []
+
+                def ask(question: Question, models: list[str] = models) -> Reply:
+                    reply = self._model.ask(Purpose.READING, question, _VERSIONS, report=self._look)
+                    models.append(reply.model)
+                    return reply
+
+                found = read_text(text, _known(home), facts_for(home.home_type), ask)
+                self._readings.add(listing.id, text, models[-1], found, self._clock())
+        except _Stopped:
+            return None
+        except (ModelOff, HarnessError) as error:
+            return str(error)
+        except Exception as error:
+            # The thread must go on, or the page would show a reading that never ends.
+            logging.getLogger(__name__).exception("cannot read a home")
+            return f"The home could not be read because of a fault: {type(error).__name__}"
+        return None
+
+    def _look(self, _: Event) -> None:
+        if self._stop.is_set():
+            raise _Stopped
+
+
+def texts_of(home: Home) -> list[tuple[Listing, str]]:
+    """The listings with a text, in the order in which they count. A text that another one repeats is out."""
+    seen: set[str] = set()
+    found = []
+    for listing in home.ranked:
+        text = tidy(listing.text or "").strip()
+        if text and normalise(text) not in seen:
+            seen.add(normalise(text))
+            found.append((listing, text))
+    return found
+
+
+def to_read(home: Home, readings: dict[int, list[Reading]]) -> list[tuple[Listing, str]]:
+    """The texts that nobody has read as they are now, with the facts that we look for now."""
+    return [
+        (listing, text)
+        for listing, text in texts_of(home)
+        if not _is_current(text, readings.get(listing.id, ()))
+    ]
+
+
+def _is_current(text: str, readings: Iterable[Reading]) -> bool:
+    last = list(readings)[-1:]
+    return bool(last) and last[0].text == text and last[0].is_from_this_version
+
+
+_TYPES = {
+    HomeType.HOUSE: "detached house (villa)",
+    HomeType.TERRACED_HOUSE: "terraced house (rækkehus)",
+    HomeType.APARTMENT: "apartment (ejerlejlighed)",
+}
+
+
+def _known(home: Home) -> str:
+    """The fields that help to understand the text. The address and the price do not."""
+    fields = home.fields
+    lines = [f"type: {_TYPES[home.home_type]}"]
+    for label, value, unit in [
+        ("living area", fields.living_area, " m²"),
+        ("rooms", fields.rooms, ""),
+        ("floors", fields.floors, ""),
+        ("build year", fields.build_year, ""),
+    ]:
+        if value is not None:
+            lines.append(f"{label}: {value}{unit}")
+    for one in fields.covered_parking or ():
+        name = "garage" if one.kind is ParkingKind.GARAGE else "carport"
+        lines.append(f"{name}: {one.area} m²" if one.area else name)
+    return "\n".join(lines)

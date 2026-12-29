@@ -1,0 +1,141 @@
+"""What the page shows of the readings of a home."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime
+from difflib import SequenceMatcher
+from itertools import pairwise
+
+from pydantic import BaseModel
+
+from boligradar.app.reading_desk import Progress, State, texts_of, to_read
+from boligradar.app.reading_store import Reading
+from boligradar.extraction.catalogue import FACTS, facts_for
+from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking
+
+
+class FactView(BaseModel):
+    key: str
+    label: str
+    value: FactValue
+    quote: str
+    confidence: Confidence
+
+    @classmethod
+    def of(cls, key: str, label: str, fact: Quoted) -> FactView:
+        return cls(key=key, label=label, value=fact.value, quote=fact.quote, confidence=fact.confidence)
+
+
+class ReadParkingView(BaseModel):
+    is_garage: bool
+    facts: list[FactView]
+
+    @classmethod
+    def of(cls, one: ReadParking) -> ReadParkingView:
+        parts = [("cars", "Cars", one.cars), ("placement", "Place", one.placement)]
+        parts.append(("ev_charger", "Charger for a car", one.ev_charger))
+        return cls(
+            is_garage=one.kind.value == "closed",
+            facts=[
+                FactView.of("kind", "Seen in", one.kind),
+                *(FactView.of(key, label, fact) for key, label, fact in parts if fact),
+            ],
+        )
+
+
+class ChangeOfText(BaseModel):
+    """What an agent changed in a text, by sentence."""
+
+    since: datetime  # when we read the text before the change
+    removed: list[str]
+    added: list[str]
+
+
+class ReadTextView(BaseModel):
+    """One text of the home, with what the model read in it."""
+
+    listing_id: int
+    source: str
+    text: str  # as it is now
+    read: datetime | None
+    model: str | None
+    is_old: bool  # whether the text has changed since
+    facts: list[FactView]
+    parking: list[ReadParkingView]
+    not_stated: list[str]  # the labels of what the text does not say
+    unverified: list[str]  # the labels of what the model claimed without a proof
+    changes: list[ChangeOfText]
+
+
+class ReadingView(BaseModel):
+    state: State
+    problem: str | None
+    has_new_text: bool  # whether something can be read
+    texts: list[ReadTextView]
+    questions: list[str]  # that the model suggests for the agent
+
+    @classmethod
+    def of(cls, home: Home, readings: Mapping[int, Sequence[Reading]], progress: Progress) -> ReadingView:
+        texts, questions = [], dict[str, None]()
+        for listing, text in texts_of(home):
+            own = readings.get(listing.id, ())
+            last = own[-1] if own else None
+            facts = last.found.facts if last else {}
+            known = facts_for(home.home_type)
+            unverified = set(last.found.unverified) & set(known) if last else set()
+            texts.append(
+                ReadTextView(
+                    listing_id=listing.id,
+                    source=listing.source,
+                    text=text,
+                    read=last and last.at,
+                    model=last and last.model,
+                    is_old=last is not None and last.text != text,
+                    facts=[
+                        FactView.of(key, FACTS[key].label, fact)
+                        for key, fact in facts.items()
+                        if key in known
+                    ],
+                    parking=[ReadParkingView.of(one) for one in last.found.parking] if last else [],
+                    not_stated=_labels(set(known) - set(facts) - unverified) if last else [],
+                    unverified=_labels(unverified),
+                    changes=_changes(own, text),
+                )
+            )
+            questions |= dict.fromkeys(last.found.questions if last else ())
+        return cls(
+            state=progress.state,
+            problem=progress.problem,
+            has_new_text=bool(to_read(home, {key: list(some) for key, some in readings.items()})),
+            texts=texts,
+            questions=list(questions),
+        )
+
+
+def _labels(keys: Iterable[str]) -> list[str]:
+    return [FACTS[key].label for key in FACTS if key in set(keys)]
+
+
+def _changes(readings: Sequence[Reading], now: str) -> list[ChangeOfText]:
+    """The newest change first."""
+    versions = [(one.at, one.text) for one in readings]
+    if not versions:
+        return []
+    changes = []
+    for (since, before), (_, after) in pairwise([*versions, (versions[-1][0], now)]):
+        old, new = _sentences(before), _sentences(after)
+        removed: list[str] = []
+        added: list[str] = []
+        for kind, one, two, three, four in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+            if kind != "equal":
+                removed += old[one:two]
+                added += new[three:four]
+        if removed or added:
+            changes.append(ChangeOfText(since=since, removed=removed, added=added))
+    return changes[::-1]
+
+
+def _sentences(text: str) -> list[str]:
+    return [" ".join(one.split()) for one in re.split(r"(?<=[.!?])\s+|\n+", text) if one.strip()]

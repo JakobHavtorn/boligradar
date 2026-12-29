@@ -168,6 +168,7 @@ export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup 
 /** What the page of a home shows, on top of its row. */
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
+  reading: { state: "idle", problem: null, has_new_text: false, texts: [], questions: [] },
   score_groups: [],
   covered_parking: [],
   listing: {
@@ -313,6 +314,11 @@ export function fakeApi(
       return [204];
     }
     if (path.endsWith("/routes")) return [200, routes];
+    if (path.endsWith("/reading")) {
+      const before = details.reading ?? house(row(1)).reading;
+      details.reading = { ...before, state: method === "POST" ? "reading" : "idle" };
+      return [method === "POST" ? 202 : 204];
+    }
     if (path.endsWith("/notes")) {
       details.notes = body as unknown as Notes;
       return [204];

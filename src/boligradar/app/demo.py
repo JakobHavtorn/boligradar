@@ -436,7 +436,8 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
     )
     loan = "Ejerforeningen har et fælleslån, som er opdigtet. " if inside % 4 == 0 else ""
     details = ListingDetails(
-        text=f"{street} is an invented apartment of {area} m². {loan}It has a balcony.",
+        text=f"{street} is an invented apartment of {area} m². {loan}It has a balcony. "
+        + _invented_facts(number, is_apartment=True),
         fields=ListingFields(
             owner_cost=Decimal(chance.randrange(1_500, 5_500)),
             plot_size=Decimal(1_200),
@@ -448,6 +449,20 @@ def _invent_apartment(number: int, seed: int, today: date) -> tuple[ListingRef, 
         ),
     )
     return ref, details
+
+
+def _invented_facts(number: int, *, is_apartment: bool = False) -> str:
+    """Danish sentences for the invented model to read. Each home states other things."""
+    sentences = [
+        f"Taget er fra {2000 + number % 24}.",
+        f"Køkkenet er fra {2005 + number % 19}.",
+        f"Der er {2 + number % 3} soveværelser.",
+        "Der er et bryggers og et kontor.",
+        f"{'Altanen' if is_apartment else 'Haven'} vender mod {('syd', 'vest', 'nord', 'øst')[number % 4]}.",
+        "Der er elevator." if is_apartment else "Haven er helt ugenert.",
+        "Boligen er i god stand." if number % 2 else "Boligen skal renoveres.",
+    ]
+    return " ".join(one for place, one in enumerate(sentences) if (number + place) % 3)
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:
@@ -478,7 +493,8 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
     )
     latitude, longitude = _CENTRES[postcode]
     details = ListingDetails(
-        text=f"{street} is an invented home of {area} m². It has a garden and a shed.",
+        text=f"{street} is an invented home of {area} m². "
+        f"It has a garden and a shed. {_invented_facts(number)}",
         fields=ListingFields(
             owner_cost=None if chance.random() < 0.1 else Decimal(chance.randrange(1_500, 5_500)),
             bathrooms=chance.choice([1, 1, 2]),

@@ -20,6 +20,7 @@ export function NoteSection({ house }: { house: House }) {
     });
   };
   const { questions } = notes;
+  const suggested = house.reading.questions.filter((text) => !questions.some((one) => one.text === text));
   return (
     <section>
       <h2>Your notes</h2>
@@ -55,6 +56,23 @@ export function NoteSection({ house }: { house: House }) {
                   change({ questions: questions.toSpliced(index, 1) });
                 }}
               />
+            </li>
+          ))}
+        </ul>
+      )}
+      {suggested.length > 0 && (
+        <ul className="questions" aria-label="Questions that the model suggests">
+          {suggested.map((text) => (
+            <li key={text}>
+              <span lang="da">{text}</span>
+              <button
+                aria-label={`Add the question: ${text}`}
+                onClick={() => {
+                  change({ questions: [...questions, { text, is_answered: false }] });
+                }}
+              >
+                Add
+              </button>
             </li>
           ))}
         </ul>
