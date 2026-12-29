@@ -73,10 +73,10 @@ class PageReading:
         failed_before = set(self.stopped)
         found = []
         for ref in refs:
-            seller = ref.seller_listing
-            if seller is None and ref.status is Status.FOR_SALE:
-                seller = homes.sellers_page(ref, self._readers.keys()) or self._find_seller(homes, ref, at)
-            found.append(ref.model_copy(update={"seller_listing": seller}))
+            if ref.seller_listing is None and ref.status is Status.FOR_SALE:
+                known = homes.with_known_seller(ref, self._readers.keys())
+                ref = known or ref.model_copy(update={"seller_listing": self._find_seller(homes, ref, at)})
+            found.append(ref)
         warnings = [
             f"We could not look for homes by address on the site of {name}: {error}."
             for name, error in self.stopped.items()

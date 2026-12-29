@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,11 +8,6 @@ const PORT = 8766;
 
 // The workers read this file again, so the folder travels to them in the environment.
 const data = (process.env.BOLIGRADAR_E2E_DATA ??= mkdtempSync(join(tmpdir(), "boligradar-e2e-")));
-// The tests press the button to read a home, so the model must not come first.
-writeFileSync(
-  join(data, "settings.toml"),
-  'people = ["Person 1", "Person 2"]\n[model]\nreadings_per_day = 0\n',
-);
 
 /** Runs the built page against the real server, with invented homes in a new data folder. */
 export default defineConfig({

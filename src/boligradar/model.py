@@ -708,6 +708,8 @@ class ListingRef(Frozen):
     case_number: str | None = None  # the selling agent's number, in the form that all indexes write
     # The listing of the selling agent, which has the details. None when we cannot tell which one it is.
     seller_listing: ListingId | None = None
+    # Where the page of that listing is, when an earlier round found it. Some sites have no other way to it.
+    seller_url: str | None = None
     agent: str | None = None  # the selling agent, when the source tells
     address: Address
     home_type: HomeType
