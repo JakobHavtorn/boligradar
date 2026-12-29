@@ -107,6 +107,11 @@ class ReadingDesk:
             return Progress(state, self._problems.get(home_id))
 
     @property
+    def current(self) -> int | None:
+        """The home that the model reads now."""
+        return self._current
+
+    @property
     def is_reading(self) -> bool:
         return self._current is not None
 

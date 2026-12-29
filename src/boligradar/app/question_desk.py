@@ -86,6 +86,11 @@ class QuestionDesk:
             self._threads = [*(one for one in self._threads if one.is_alive()), thread]
             thread.start()
 
+    def answering(self) -> list[About]:
+        """What the answers that are being written are about."""
+        with self._lock:
+            return list(self._stops)
+
     def conversation(self, about: About) -> list[Exchange]:
         """The oldest question comes first."""
         with self._lock:

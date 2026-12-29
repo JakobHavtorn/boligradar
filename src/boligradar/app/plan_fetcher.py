@@ -17,6 +17,7 @@ from boligradar.app.document_files import NotReadable, has_text
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.plan_store import PlanStore
 from boligradar.app.search_store import SearchStore
+from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.model import DocumentKind, Home, LocalPlan, Status
 from boligradar.sources.base import FileRefused, PageMissing, SourceBlocked, SourceError
 from boligradar.sources.local_plans import LEAST_PAUSE, is_plan_link
@@ -132,6 +133,15 @@ class PlanFetcher:
             without_text=sum(not one.has_text for one in fetched),
             failed=tuple(Failed(one.url, one.problem) for one in files if one.problem),
         )
+
+    def queue(self) -> Queue:
+        """The files that wait, and why none of them is next."""
+        waiting = self._waiting
+        if self._stop.is_set():
+            return Queue(waiting, "You stopped it" if waiting else None)
+        if self._problem:
+            return Queue(waiting, self._problem, None if self._is_blocked else self._rests_until)
+        return Queue(waiting, AFTER_COLLECTING if waiting and self._is_collecting() else None)
 
     def work(self) -> None:
         """Fetch until nothing waits, or something stops it."""

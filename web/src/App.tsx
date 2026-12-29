@@ -4,6 +4,8 @@ import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { BackupNotice, BackupTime } from "./BackupNotice";
 import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
+import { ActivityButton } from "./ActivityButton";
+import { ActivityDialog } from "./ActivityDialog";
 import { KeyNotice } from "./KeyNotice";
 import { KeysDialog } from "./KeysDialog";
 import { LabelPage } from "./LabelPage";
@@ -27,6 +29,7 @@ export function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showModel, setShowModel] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const chosenId = chosen?.id ?? 0;
   const fields = useMemo(() => fieldsFor(catalogue?.fields ?? [], chosen?.search), [catalogue, chosen]);
@@ -102,6 +105,11 @@ export function App() {
         )}
         {searches && searches.length > 0 && <div className="row start">{start}</div>}
         <BackupTime />
+        <ActivityButton
+          onOpen={() => {
+            setShowActivity(true);
+          }}
+        />
         <button
           className="link"
           onClick={() => {
@@ -230,6 +238,21 @@ export function App() {
         <ModelDialog
           onClose={() => {
             setShowModel(false);
+          }}
+        />
+      )}
+      {showActivity && (
+        <ActivityDialog
+          municipalities={catalogue?.municipalities ?? {}}
+          onOpen={
+            chosen &&
+            ((home) => {
+              setShowActivity(false);
+              openHome(home);
+            })
+          }
+          onClose={() => {
+            setShowActivity(false);
           }}
         />
       )}

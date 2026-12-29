@@ -11,6 +11,7 @@ from boligradar.app.database import Database
 from boligradar.app.document_desk import DocumentDesk, context_of
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff
+from boligradar.app.work import Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, Status
 
@@ -46,6 +47,9 @@ class DocumentReader:
             set()
         )  # Their reading failed, or the user stopped it. The button still works.
         self._rests_until: datetime | None = None
+        self._problem: str | None = None  # why it rests
+        self._waiting = 0  # documents, without the one that it reads now
+        self._has_reached_limit = False
         self._is_waiting = True  # whether there can be a document to read without a change of the data
 
     def start(self) -> None:
@@ -60,14 +64,24 @@ class DocumentReader:
 
         threading.Thread(target=work, name="document readings", daemon=True).start()
 
+    def queue(self) -> Queue:
+        """The documents that wait, and why none of them is next."""
+        if not self._is_on():
+            return Queue()
+        if self._is_resting():
+            return Queue(self._waiting, self._problem, self._rests_until)
+        reached = f"The limit of {self._limit} documents for today is reached"
+        return Queue(self._waiting, reached if self._waiting and self._has_reached_limit else None)
+
     def work(self) -> None:
         """Read until nothing waits, or something stops it."""
         try:
             while self._read_next():
                 pass
-        except Exception:
+        except Exception as error:
             # Without this, the thread would end, and nobody would know.
             logging.getLogger(__name__).exception("cannot read documents")
+            self._problem = f"A fault stopped it: {type(error).__name__}"
             self._rests_until = self._clock() + _PAUSE
 
     def _read_next(self) -> bool:
@@ -85,12 +99,18 @@ class DocumentReader:
             if known := _known(fetched, one, context_of(home, one.kind)):
                 self._desk.take_over(one.id, known)
                 return True
-        if self._read_today(fetched) >= self._limit:
+        self._waiting = len(waiting)
+        self._has_reached_limit = self._read_today(fetched) >= self._limit
+        if self._has_reached_limit:
             waiting = [(home, one) for home, one in waiting if not one.url]
         if not waiting or self._is_resting() or not self._is_on():
             return False
         _, document = waiting[0]
-        return self._goes_on_after(document.id, self._desk.read_now(document.id))
+        self._waiting -= 1
+        goes_on = self._goes_on_after(document.id, self._desk.read_now(document.id))
+        if not goes_on:
+            self._waiting += 1
+        return goes_on
 
     def _must_read(self, home: Home, document: HomeDocument) -> bool:
         if document.id in self._skipped:
@@ -108,7 +128,7 @@ class DocumentReader:
         if isinstance(error, ModelOff):
             return False
         if isinstance(error, HarnessError) and error.fault in _NOT_OF_ONE:
-            self._rests_until = error.until or self._clock() + _PAUSE
+            self._rests_until, self._problem = error.until or self._clock() + _PAUSE, str(error)
             return False
         self._skipped.add(document_id)
         return True
