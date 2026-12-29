@@ -57,7 +57,10 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
 
   const section = page.getByRole("region", { name: "What the text and the photos say" });
   const proof = section.getByText("Each fact with the words or the photo behind it");
-  await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
+  // It waits for the state of the model, and a press before that does nothing.
+  const read = section.getByRole("button", { name: /^Read this home/ });
+  await expect(read).toBeEnabled();
+  await read.press("Enter");
   await proof.click();
   const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
   await expect(fact).toContainText("Good", { timeout: 20_000 });
@@ -290,7 +293,9 @@ test("a page for a viewing opens, and its questions join the list", async ({ pag
 
   await page.goto(`/searches/${id}/homes/1`);
   const section = page.getByRole("region", { name: "Prepare a viewing" });
-  await section.getByRole("button", { name: "Prepare a viewing" }).press("Enter");
+  const prepare = section.getByRole("button", { name: "Prepare a viewing" });
+  await expect(prepare).toBeEnabled();
+  await prepare.press("Enter");
   await expect(section).toContainText("2 questions");
   await expect(page.getByRole("region", { name: "Your notes" })).toContainText("Hvornår er taget skiftet?");
 

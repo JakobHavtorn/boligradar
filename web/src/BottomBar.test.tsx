@@ -3,9 +3,10 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
+import type { House } from "./api";
 import { App } from "./App";
 import type { AnswerPart, Exchange } from "./ask";
-import { fakeApi, search } from "./test/fakeApi";
+import { fakeApi, house, row, search } from "./test/fakeApi";
 
 const part = (text: string, tool = "costs"): AnswerPart => ({
   text,
@@ -35,10 +36,10 @@ const exchange = (changes: Partial<Exchange> = {}): Exchange => ({
   ...changes,
 });
 
-function show(path: string, exchanges: Exchange[] = []) {
+function show(path: string, exchanges: Exchange[] = [], details: Partial<House> = {}) {
   localStorage.setItem("boligradar:view", "table");
   window.history.replaceState(null, "", path);
-  const { model, asking } = fakeApi([search({ name: "East" }), search({ name: "West" })]);
+  const { model, asking } = fakeApi([search({ name: "East" }), search({ name: "West" })], undefined, details);
   model.is_on = true;
   asking.exchanges = exchanges;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -159,6 +160,17 @@ it("goes from an answer to the part of the page of its home, and stays open", as
   await heading("Prøvevej 1");
   expect(window.location.hash).toBe("#costs");
   expect(screen.getByRole("region", { name: "Prøvevej 1" })).toBeTruthy();
+});
+
+it("opens the proof of an answer, which is folded", async () => {
+  const quoted = { ...part("It is from 2015."), quote: "Taget er fra 2015", source: "danbolig" };
+  const corrections = [{ key: "roof_year", label: "Roof replaced", value: 2015 }];
+  const reading = { ...house(row(1)).reading, corrections };
+  const { user } = show("/searches/1/homes/1", [exchange({ parts: [quoted] })], { reading });
+  await heading("Prøvevej 1");
+  await user.keyboard("a");
+  await user.click(await screen.findByRole("link", { name: /^the text of/ }));
+  expect(document.getElementById("proof")?.closest("details")?.open).toBe(true);
 });
 
 it("names the search of a home from another search", async () => {

@@ -43,9 +43,12 @@ export function PageParts({ head, parts }: { head: ReactNode; parts: PagePart[] 
   );
 }
 
-/** Scrolls to a part of the page, or to a section of one. */
+/** Scrolls to a part of the page, or to a section of one. What is folded around it opens, as with a link. */
 export function showPart(id: string) {
-  document.getElementById(id)?.scrollIntoView();
+  const part = document.getElementById(id);
+  for (let fold = part?.closest("details"); fold; fold = fold.parentElement?.closest("details"))
+    fold.open = true;
+  part?.scrollIntoView();
 }
 
 /**
