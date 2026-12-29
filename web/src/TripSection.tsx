@@ -1,9 +1,7 @@
 import { usePlaceChoice, type ChosenPlace, type House, type TripOfHome, type Way } from "./api";
 import { formatNumber } from "./format";
-import { nameOfStop, WAY_NAMES } from "./travel";
+import { minutesOf, nameOfStop, WAY_NAMES } from "./travel";
 import { upperFirst } from "./unknown";
-
-const minutes = (value: number) => `${formatNumber(Math.max(1, Math.round(value)))} min`;
 
 /** Each trip of the search from this home, and the places that Boligradar chose for it. */
 export function TripSection({ search, house }: { search: number; house: House }) {
@@ -43,7 +41,7 @@ function TripTime({ trip }: { trip: TripOfHome }) {
       {describe(way)}
       <small>
         {formatNumber(way.km)} km, {formatNumber(trip.times_per_week)} times a week{people}:{" "}
-        {minutes(trip.weekly)}
+        {minutesOf(trip.weekly)}
       </small>
       {way.ferry && <small>With a ferry. The wait is not counted.</small>}
       {other && <small>{describe(other)}</small>}
@@ -51,7 +49,7 @@ function TripTime({ trip }: { trip: TripOfHome }) {
   );
 }
 
-const describe = ({ mode, minutes: time }: Way) => `${minutes(time)} ${WAY_NAMES[mode]}`;
+const describe = ({ mode, minutes: time }: Way) => `${minutesOf(time)} ${WAY_NAMES[mode]}`;
 
 const REASONS: Record<ChosenPlace["reason"], string> = {
   closest: "The closest to the home on foot.",

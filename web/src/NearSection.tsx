@@ -1,5 +1,6 @@
 import type { Field, House } from "./api";
 import { formatNumber } from "./format";
+import { isDistance, minutesOf, placeOf } from "./travel";
 import { TripSection } from "./TripSection";
 import { upperFirst, whyUnknown } from "./unknown";
 
@@ -11,7 +12,7 @@ interface Props {
 
 /** The trips from this home, and the nearest place of each kind. */
 export function NearSection({ search, house, fields }: Props) {
-  const kinds = [...fields.values()].filter(({ key }) => key.endsWith("_distance"));
+  const kinds = [...fields.values()].filter(isDistance);
   if (kinds.length === 0) return null;
   return (
     <section aria-labelledby="near">
@@ -25,7 +26,7 @@ export function NearSection({ search, house, fields }: Props) {
             return (
               <tr key={field.key}>
                 <th scope="row">
-                  {upperFirst(field.label.replace("Distance to ", ""))}
+                  {upperFirst(placeOf(field))}
                   {place?.name && <small>{place.name}</small>}
                 </th>
                 <td>
@@ -56,8 +57,6 @@ export function NearSection({ search, house, fields }: Props) {
 
 function describeWay({ km, walk, bike }: House["near"][number]): string {
   if (walk === null) return km === 0 ? "the home lies in it" : "in a straight line";
-  const byBike = bike === null ? "" : `, ${minutes(bike)} by bike`;
-  return `${minutes(walk)} on foot${byBike}`;
+  const byBike = bike === null ? "" : `, ${minutesOf(bike)} by bike`;
+  return `${minutesOf(walk)} on foot${byBike}`;
 }
-
-const minutes = (value: number) => `${Math.max(1, Math.round(value))} min`;
