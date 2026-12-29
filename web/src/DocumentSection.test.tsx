@@ -15,6 +15,7 @@ const report: HomeDocument = {
   added: "2026-01-02T10:00:00+00:00",
   pages: 12,
   has_grades: true,
+  advice: "technical",
   is_reading: false,
   pages_read: 0,
   problem: null,
@@ -59,7 +60,7 @@ function show(changes: Partial<HomeDocument>[]) {
 it("says that serious remarks are not checked, and who gets a report", () => {
   show([]);
   expect(screen.getByText(/not checked/).parentElement?.textContent).toContain("tilstandsrapport");
-  screen.getByText(/A report names people/);
+  screen.getByText(/can name people/);
 });
 
 it("does not call a report checked when the model read none or only some of it", () => {

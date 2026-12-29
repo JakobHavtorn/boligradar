@@ -726,12 +726,15 @@ class DocumentKind(StrEnum):
 
     CONDITION = "condition"  # tilstandsrapport
     ELECTRICAL = "electrical"  # elinstallationsrapport
+    PLAN = "plan"  # lokalplan
+    ASSOCIATION = "association"  # the papers of an owners' association, and the prospectus of the sale
+    ENERGY = "energy"  # energimærkningsrapport
 
 
 class Finding(Frozen):
     """What a model found in a document, with the passage that proves it."""
 
-    about: str
+    about: str  # a topic of the kind of document, or else the part of the home
     quote: str  # exactly as the page has it, unless the model read a picture of the page
     page: int  # from 1
     grade: str | None = None  # in the scale of the document. None when it states none that we can prove.

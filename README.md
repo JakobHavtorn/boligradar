@@ -99,7 +99,7 @@ A language model can read what no field and no register says. It is off until yo
 
 On the page of a home, you can also ask it a question, such as "what if we put in 200,000 kr. more?". It looks up what the page shows, and Boligradar checks each quote and each number of its answer. A switch leaves out your budget, places, wishes, notes and ratings.
 
-You can add the condition report and the electrical report of a home as PDF files. The model finds each remark with its grade and its page. The files stay on your computer, and a model gets one only when you press the button for it.
+You can add papers of a home as PDF files: the condition report, the electrical report, the local plan, the energy label report, and the papers of the association or the sale. The model finds the remarks and the rules that matter, each with its page. The files stay on your computer, and a model gets one only when you press the button for it.
 
 It needs [Claude Code](https://code.claude.com), signed in. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 

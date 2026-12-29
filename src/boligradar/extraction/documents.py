@@ -85,7 +85,7 @@ def read_document(
 ) -> DocumentFindings:
     """Read the texts, and then pictures of the pages that need them.
 
-    `known` is what the fields of the home say. `draw` gives the picture of a page, when the user agrees. It
+    `known` is what we know about the home. `draw` gives the picture of a page, when the user agrees. It
     helps for a page without text, and for a grade that is only a drawn sign. `report` gets the number of
     pages that are read. Raises what `ask`, `draw` and `report` raise. An answer that we cannot read
     costs only its pages.
@@ -196,10 +196,13 @@ def _read_part(
         grades = "\n".join(f"- {one.value}: {one.meaning}" for one in type_.grades)
         how = _GRADE_IN_PICTURE if pictures else _GRADE_IN_TEXT
         system += _GRADES.format(grades=grades, how=how)
+    if type_.topics:
+        system += "\n\nThe topics are:\n" + "\n".join(f"- {one.label}: {one.ask}" for one in type_.topics)
+        system += "\nAn amount belongs in the quote, exactly as the page has it."
     shown = "\n\n".join(f"[page {number}]\n{text}" for number, text in texts.items())
     prompt = [
         f"The document: {type_.label}. {type_.ask}",
-        f"What the fields of the listing say:\n{known or 'nothing'}",
+        f"What we know about the home:\n{known or 'nothing'}",
         as_data("The text of the pages", shown),
     ]
     if pictures:
@@ -234,7 +237,9 @@ def _read_part(
 
 def _form(type_: DocumentType, pages: tuple[int, ...], *, has_pictures: bool) -> type[BaseModel]:
     fields: dict[str, Any] = {
-        "about": (str, Field(description="what it is about, in a few words", max_length=120)),
+        "about": (Literal[tuple(one.label for one in type_.topics)], ...)
+        if type_.topics
+        else (str, Field(description="what it is about, in a few words", max_length=120)),
         "quote": (str, Field(description="the exact passage of the page that states it", max_length=1_500)),
         "page": (Literal[pages], ...),
     }

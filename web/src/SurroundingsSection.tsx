@@ -27,6 +27,14 @@ export function SurroundingsSection({ house }: { house: House }) {
       </RegisterPart>
       <RegisterPart title="Local plans" answer={plans}>
         {plans?.found && <Plans plans={plans.found} />}
+        {plans?.found?.adopted.some(({ url }) => url) && (
+          <p>
+            <small>
+              A model can find the rules in a plan. Open the plan, save it, and add the file under Documents.
+              Boligradar does not get it for you, because the server of the plans refuses programs.
+            </small>
+          </p>
+        )}
         {plans?.found?.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
       </RegisterPart>
       <RegisterPart title="Protection" answer={heritage}>

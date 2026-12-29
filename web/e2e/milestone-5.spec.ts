@@ -97,7 +97,7 @@ test("a condition report gives a warning with its page", async ({ page, request 
   await page.goto(`/searches/${id}/homes/${home?.id}`);
   const section = page.getByRole("region", { name: "Documents" });
   await expect(section).toContainText("Serious remarks are not checked");
-  await expect(section).toContainText("names people");
+  await expect(section).toContainText("can name people");
   const buffer = report("Undertag. K3. Der er flere huller mod syd, og vandet kan komme ind.");
   await section
     .getByLabel("Add a PDF file")

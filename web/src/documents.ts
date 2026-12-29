@@ -21,6 +21,7 @@ export interface HomeDocument {
   added: string;
   pages: number;
   has_grades: boolean;
+  advice: "technical" | "legal";
   is_reading: boolean;
   pages_read: number;
   problem: string | null;
@@ -35,10 +36,18 @@ export interface HomeDocument {
   } | null;
 }
 
-/** The kinds that the user can add, with the Danish name that stands on the paper. */
+/** The kinds that the user can add, with the Danish name on the paper. Some can give a warning. */
 export const DOCUMENT_KINDS = [
-  { kind: "condition", name: "Condition report", danish: "tilstandsrapport" },
-  { kind: "electrical", name: "Electrical report", danish: "elinstallationsrapport" },
+  { kind: "condition", name: "Condition report", danish: "tilstandsrapport", warns: true },
+  { kind: "electrical", name: "Electrical report", danish: "elinstallationsrapport", warns: true },
+  { kind: "plan", name: "Local plan", danish: "lokalplan", warns: false },
+  {
+    kind: "association",
+    name: "Papers of the association or the sale",
+    danish: "regnskab, referat, vedtægter, prospekt",
+    warns: false,
+  },
+  { kind: "energy", name: "Energy label report", danish: "energimærkningsrapport", warns: false },
 ] as const;
 
 export const fileOf = (document: HomeDocument, page?: number) =>

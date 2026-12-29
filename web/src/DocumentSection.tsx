@@ -24,12 +24,13 @@ type Actions = ReturnType<typeof useDocuments>;
 export function DocumentSection({ house }: { house: House }) {
   const { data: model } = useModel();
   const actions = useDocuments(house.id);
-  const states = DOCUMENT_KINDS.map((one) => ({
+  const states = DOCUMENT_KINDS.filter(({ warns }) => warns).map((one) => ({
     ...one,
     state: stateOf(house.documents.filter(({ kind }) => kind === one.kind)),
   }));
   const missing = states.filter(({ state }) => state === "not checked");
   const partly = states.filter(({ state }) => state === "partly checked");
+  const advice = new Set(house.documents.filter(({ reading }) => reading).map((one) => one.advice));
   return (
     <section aria-labelledby="documents">
       <h2 id="documents">Documents</h2>
@@ -53,10 +54,10 @@ export function DocumentSection({ house }: { house: House }) {
         <Document key={document.id} document={document} actions={actions} isModelOn={!!model?.is_on} />
       ))}
       <AddForm actions={actions} provider={model?.account?.provider ?? "the provider of the model"} />
-      {house.documents.some(({ reading }) => reading) && (
+      {advice.size > 0 && (
         <small>
-          This is no technical advice. A model can miss a remark, so read the document yourself before you
-          buy.
+          This is no {[...advice].join(" or ")} advice. A model can miss something, so read the document
+          yourself before you buy.
         </small>
       )}
     </section>
@@ -83,8 +84,8 @@ function AddForm({ actions, provider }: { actions: Actions; provider: string }) 
     <>
       <p>
         <small>
-          A report names people, such as the seller and the inspector. The file stays on this computer. When
-          you let the model read it, its text goes to {provider}.
+          Such papers can name people, such as the seller, the inspector or a neighbour. The file stays on
+          this computer. When you let the model read it, its text goes to {provider}.
         </small>
       </p>
       <p className="row">
@@ -145,7 +146,7 @@ function Document({
         , {pages === 1 ? "1 page" : `${pages} pages`}
       </p>
       {reading?.findings.length === 0 && countRead(document) > 0 && (
-        <p>The model found no remark in the pages that it read.</p>
+        <p>The model found nothing in the pages that it read.</p>
       )}
       {reading && reading.findings.length > 0 && (
         <ul className="findings">
