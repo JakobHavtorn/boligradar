@@ -31,8 +31,14 @@ _TAGS = {
     ("landuse", "forest"): PlaceKind.FOREST,
     ("natural", "wood"): PlaceKind.FOREST,
     ("natural", "coastline"): PlaceKind.COAST,
+    ("natural", "water"): PlaceKind.LAKE,
 }
-_LEAST_FOREST = 50_000  # m². A smaller one is a few trees beside a field.
+_LEAST = {  # m²
+    PlaceKind.FOREST: 50_000,  # A smaller one is a few trees beside a field.
+    PlaceKind.LAKE: 10_000,  # A smaller one is a pond.
+}
+# What can stand in the tag `water` of a lake. Rivers and canals have other words. Harbours often have none.
+_LAKES = {None, "lake", "reservoir", "pond", "oxbow", "lagoon"}
 # Volunteers use the tag for a school also for places that teach something else, or teach adults.
 _NOT_FOR_CHILDREN = re.compile(
     r"gymnasi|efterskole|højskole|musikskole|kulturskole|billedskole|danseskole|køreskole|rideskole"
@@ -41,11 +47,14 @@ _NOT_FOR_CHILDREN = re.compile(
     r"|universitet|akademi",
     re.IGNORECASE,
 )
+_POINTS = (*VISITED, PlaceKind.PARK)  # kinds that the map can show as a point
+_TOUCHES = 1  # metres. A water this close to the coast is a part of the sea, such as a harbour.
 _SAME_DAYCARE = 100  # metres. Two that lie closer count as one.
 _LOOK_EVERY = 20_000  # objects between two looks at whether the user still wants it
 
 # In metres, so that a distance needs no more thought.
 _TO_METRES = Transformer.from_crs(4326, 25832, always_xy=True)
+_TO_DEGREES = Transformer.from_crs(25832, 4326, always_xy=True)
 
 
 class Place(NamedTuple):
@@ -60,7 +69,7 @@ class NearPlace(NamedTuple):
     name: str
     km: float
     minutes: float | None  # on foot. None for a straight line.
-    point: Point | None  # None for a straight line, which ends at an edge.
+    point: Point | None  # For a straight line, the nearest spot of the edge. None inside the area.
     ferry: bool = False  # Whether the only way that we found has a ferry. The minutes leave out the wait.
 
 
@@ -85,12 +94,14 @@ def read_places(roads: Path, still_wanted: Callable[[], None] = lambda: None) ->
         name = one.tags.get("name") or ""
         if kind is PlaceKind.SCHOOL and _NOT_FOR_CHILDREN.search(name):
             continue
+        if kind is PlaceKind.LAKE and (one.tags.get("water") not in _LAKES or "harbour" in one.tags):
+            continue
         try:
             if isinstance(one, Way) and kind is PlaceKind.COAST:
                 shape = shapes.create_linestring(one)
             elif isinstance(one, Area) and kind is not PlaceKind.COAST:
                 shape = shapes.create_multipolygon(one)
-            elif isinstance(one, Node) and kind not in (PlaceKind.COAST, PlaceKind.FOREST):
+            elif isinstance(one, Node) and kind in _POINTS:
                 shape = shapes.create_point(one)
             else:
                 continue
@@ -100,11 +111,14 @@ def read_places(roads: Path, still_wanted: Callable[[], None] = lambda: None) ->
         names.append(name)
         found.append(shape)
     outlines = shapely.from_wkb(found)
-    sizes = shapely.area(_in_metres(outlines))
+    metres = _in_metres(outlines)
+    sizes = shapely.area(metres)
+    coast = shapely.STRtree(metres[[kind is PlaceKind.COAST for kind in kinds]])
+    at_sea = set(coast.query(metres, "dwithin", _TOUCHES)[0].tolist())
     return [
         Entry(kind, name, outline)
-        for kind, name, outline, size in zip(kinds, names, outlines, sizes, strict=True)
-        if kind is not PlaceKind.FOREST or size >= _LEAST_FOREST
+        for number, (kind, name, outline, size) in enumerate(zip(kinds, names, outlines, sizes, strict=True))
+        if size >= _LEAST.get(kind, 0) and not (kind is PlaceKind.LAKE and number in at_sea)
     ]
 
 
@@ -205,7 +219,7 @@ class Places:
         return [places[one] for one in np.argsort(total, kind="stable")[:most]]
 
     def edge(self, kind: PlaceKind, start: Point) -> NearPlace | None:
-        """The nearest park, forest or coast, in a straight line to its edge. The distance is 0 inside it."""
+        """The nearest park, forest, coast or lake, in a straight line to its edge. It is 0 inside."""
         names, tree = self._areas[kind]
         here = shapely.Point(_TO_METRES.transform(*start))
         found, distances = tree.query_nearest(here, return_distance=True)
@@ -213,4 +227,9 @@ class Places:
             return None
         # A park can lie in a forest. Then both hold the home, and one with a name says more.
         best = max(found, key=lambda one: bool(names[one]))
-        return NearPlace(names[best], float(distances[0]) / 1000, None, None)
+        spot = None
+        if distances[0] > 0:
+            line = shapely.shortest_line(tree.geometries[best], here)
+            east, north = _TO_DEGREES.transform(*line.coords[0])
+            spot = (round(east, 6), round(north, 6))
+        return NearPlace(names[best], float(distances[0]) / 1000, None, spot)

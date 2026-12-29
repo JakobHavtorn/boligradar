@@ -16,6 +16,7 @@ from boligradar.facts import FACTS, FactKind, FactType
 from boligradar.model import (
     FIRST_STEP,
     STEP,
+    VISITED,
     Buildings,
     Heating,
     Home,
@@ -298,8 +299,8 @@ _KINDS_OF_PLACE = {
     PlaceKind.PARK: "Park",
     PlaceKind.FOREST: "Forest",
     PlaceKind.COAST: "Coast",
+    PlaceKind.LAKE: "Lake",
 }
-_IN_A_STRAIGHT_LINE = {PlaceKind.PARK, PlaceKind.FOREST, PlaceKind.COAST}
 
 
 def distance_key(kind: PlaceKind) -> str:
@@ -307,9 +308,8 @@ def distance_key(kind: PlaceKind) -> str:
 
 
 def _distance(kind: PlaceKind, label: str) -> Field:
-    way = (
-        "In a straight line to its edge" if kind in _IN_A_STRAIGHT_LINE else "The way on foot to the nearest"
-    )
+    way = "The way on foot to the nearest" if kind in VISITED else "In a straight line to its edge"
+    least = " A lake counts from 1 hectare." if kind is PlaceKind.LAKE else ""
     return Field(
         distance_key(kind),
         f"Distance to {label.lower()}",
@@ -319,7 +319,7 @@ def _distance(kind: PlaceKind, label: str) -> Field:
         "km",
         Decimal("0.1"),
         (0, 5),
-        note=f"{way}, from OpenStreetMap. Volunteers make that map, so a place can be missing or closed.",
+        note=f"{way}, from OpenStreetMap.{least} Volunteers make it, so a place can be missing or closed.",
     )
 
 

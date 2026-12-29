@@ -83,6 +83,7 @@ flowchart LR
     t6 --> t9
     t4 --> t10["10 Public transport"]
     t3 --> t12["12 All daycares"]
+    t3 --> t15["15 Distance to a lake"]
     t5 & t6 & t7 & t12 --> t11["11 Acceptance"]
 ```
 

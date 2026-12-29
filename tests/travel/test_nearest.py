@@ -1,3 +1,4 @@
+import pytest
 import shapely
 from tests.travel.invented_roads import EAST, ISLAND, NORTH, SEA, WEST, square, write_roads
 
@@ -71,7 +72,9 @@ def test_the_distance_to_an_area_ends_at_its_edge():
     inside, outside = (found[PlaceKind.PARK] for found in nearest([(10.015, 56.0), HOME], places, Roads({})))
     assert inside.km == 0
     assert (outside.name, round(outside.km, 2), outside.minutes) == ("Prøveparken", 0.62, None)
-    assert nearest([HOME], places, Roads({}))[0][PlaceKind.COAST] is None
+    assert inside.point is None
+    assert outside.point == pytest.approx((10.01, 56.0), abs=0.0001)
+    assert PlaceKind.COAST not in nearest([HOME], places, Roads({}))[0]
 
 
 def test_the_places_come_from_the_map(tmp_path):
@@ -90,6 +93,10 @@ def test_the_places_come_from_the_map(tmp_path):
             (square(NORTH, 0.0005), {"natural": "wood", "name": "Three trees"}),
             (square(EAST, 0.0005), {"leisure": "park", "name": "Prøveparken"}),
             (square(ISLAND, 0.02), {"natural": "coastline"}),
+            (square(SEA, 0.002), {"natural": "water", "name": "Prøvesøen"}),
+            (square(SEA, 0.0002), {"natural": "water", "water": "pond", "name": "Three ducks"}),
+            (square(SEA, 0.003), {"natural": "water", "water": "canal", "name": "Prøvekanalen"}),
+            (square(ISLAND, 0.02), {"natural": "water", "name": "Prøvehavnen"}),
         ],
     )
     found = [(one.kind, one.name) for one in read_places(file)]
@@ -97,6 +104,7 @@ def test_the_places_come_from_the_map(tmp_path):
         ("coast", ""),
         ("daycare", ""),
         ("forest", "Prøveskoven"),
+        ("lake", "Prøvesøen"),
         ("park", "Prøveparken"),
         ("school", "Prøveskolen"),
         ("shop", "Prøvekøb"),

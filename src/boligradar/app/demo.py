@@ -685,6 +685,7 @@ _INVENTED_PLACES = {  # how many near each town
     PlaceKind.STATION: ("Prøvested Station", 1),
     PlaceKind.PARK: ("Prøveparken", 2),
     PlaceKind.FOREST: ("Prøveskoven", 1),
+    PlaceKind.LAKE: ("Prøvesøen", 1),
 }
 
 

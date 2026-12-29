@@ -8,7 +8,8 @@ from tests.homes import TODAY, subject
 
 from boligradar.app.assess import assess
 from boligradar.app.settings import Settings
-from boligradar.model import Budget, Heating, HomeType, Valuation
+from boligradar.app.travel_desk import Journeys
+from boligradar.model import Budget, Heating, HomeType, PlaceKind, Valuation
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 from boligradar.search.market import Market
 
@@ -89,3 +90,11 @@ def test_a_total_that_we_can_never_know_says_why(home_type, counts_heating, reas
     home = subject(home_type=home_type, **FACTS).home
     one = assess(home, Budget(counts_heating=counts_heating), Settings(), TODAY)
     assert one.reasons.get("monthly_cost") == reason
+
+
+def test_roads_from_before_the_lakes_ask_for_new_ones_and_never_say_that_there_is_no_lake():
+    found = assess(
+        subject(**PLACE).home, Budget(), Settings(), TODAY, journeys=Journeys({PlaceKind.SHOP: None}, None)
+    )
+    assert found.reasons["shop_distance"] == "we found no way to one"
+    assert "Get them again" in found.reasons["lake_distance"]
