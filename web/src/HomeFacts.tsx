@@ -22,11 +22,12 @@ const TABLES: [group: Group, name: string][] = [
 /** The facts of the home itself. The listing, its text, its photos and the building register meet in one place. */
 export function HomeFacts({ house, fields }: Props) {
   const isKnown = ({ key }: Field) => (house.values[key] ?? null) !== null;
-  const own = [...fields.values()].filter((field) => isFactOfHome(field) && !KEY_FACTS.includes(field.key));
-  const applying = own.filter(({ key }) => !house.not_applicable.includes(key));
+  const own = [...fields.values()].filter(isFactOfHome);
+  const applies = ({ key }: Field) => !house.not_applicable.includes(key);
+  const applying = own.filter((field) => applies(field) && !KEY_FACTS.includes(field.key));
   const unknown = applying.filter((field) => !isKnown(field)).map(({ key }) => key);
   // A plot has no building at all, and the costs say so. A long list of missing rooms would add nothing.
-  const others = house.home_type === "plot" ? [] : own.filter((field) => !applying.includes(field));
+  const others = house.home_type === "plot" ? [] : own.filter((field) => !applies(field));
   const worthNaming = others.filter((field) => !field.is_of_one_type);
   return (
     <>

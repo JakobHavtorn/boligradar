@@ -559,7 +559,7 @@ describe("a home", () => {
     const apartment = row(1, {
       home_type: "apartment",
       values: { price: 2_000_000 },
-      not_applicable: ["garage_area"],
+      not_applicable: ["living_area", "garage_area"],
       score: { points: 100, best: 100 },
     });
     const wish = { op: "=", weight: 3, value: null, good: null, zero: null } as const;
@@ -569,7 +569,9 @@ describe("a home", () => {
     ];
     fakeApi([search({ home_types: ["apartment"], wishes })], [apartment]);
     show("/searches/1/homes/1");
-    expect(await screen.findByText("Does not apply to this home: Garage.")).toBeTruthy();
+    expect(
+      await screen.findByText(/^Does not apply to this home: (Living area; Garage|Garage; Living area)\.$/),
+    ).toBeTruthy();
     expect(screen.queryByRole("row", { name: /^Garage/ })).toBeNull();
     expect(
       screen.getByText("Does not apply to this home: Garage. The other wishes share those points."),
