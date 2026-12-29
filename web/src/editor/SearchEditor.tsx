@@ -7,6 +7,7 @@ import { freeName, isNameFree } from "../names";
 import { isLessBetter } from "../wishes";
 import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
+import { DescribeBox } from "./DescribeBox";
 import { downloadSearch } from "./download";
 import { LimitBox } from "./LimitBox";
 import { OwnQuestionSection } from "./OwnQuestionSection";
@@ -99,6 +100,8 @@ export function SearchEditor(props: Props) {
           Show {count === 1 ? "1 home" : `${count} homes`}
         </button>
       </div>
+
+      <DescribeBox search={search} fields={fields} onChange={onChange} />
 
       <Section
         title="Regions"

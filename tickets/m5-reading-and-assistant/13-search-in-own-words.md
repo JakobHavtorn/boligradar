@@ -4,12 +4,12 @@
 
 **Blocked by:** m5-12
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The model gets the text, the field registry, and the limits and wishes of the search. It gets no budget, regions, places or trips. It returns limits and wishes in the form of the search file
-- [ ] Code checks them as it checks an imported file. What does not pass is not used
-- [ ] The page shows each suggestion with the words that it comes from. The user ticks those to add. Nothing changes before that
-- [ ] What no field can express stands in a list of its own, such as "charming". The user can turn it into an own question of ticket 12
-- [ ] The model does not choose regions, budget, places or trips. It says so when the text names them
-- [ ] A must and a wish are kept apart: "at least" and "must" give a limit, and the rest give wishes
-- [ ] Danish and English both work
+- [x] The model gets the text, the field registry, and the limits and wishes of the search. It gets no budget, regions, places or trips. It returns limits and wishes in the form of the search file
+- [x] Code checks them as it checks an imported file. What does not pass is not used
+- [x] The page shows each suggestion with the words that it comes from. The user ticks those to add. Nothing changes before that
+- [x] What no field can express stands in a list of its own, such as "charming". The user can turn it into an own question of ticket 12
+- [x] The model does not choose regions, budget, places or trips. It says so when the text names them
+- [x] A must and a wish are kept apart: "at least" and "must" give a limit, and the rest give wishes
+- [x] Danish and English both work
