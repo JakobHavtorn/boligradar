@@ -86,9 +86,31 @@ def test_the_facts_of_a_text_are_stored_with_their_quotes(reader):
     assert "Bedrooms" in text.not_stated
     assert "Balcony" not in text.not_stated
     assert (view.has_new_text, view.questions, text.is_old) == (False, ["Hvor stor er haven?"], False)
-    # Nobody pays twice for the same text.
+
+
+class OneHome:
+    """Supplies one home, once."""
+
+    def __init__(self, home_id: int) -> None:
+        self.homes = [home_id]
+
+    def next(self) -> int | None:
+        return self.homes.pop() if self.homes else None
+
+    def done(self, home_id: int, error: Exception | None) -> None:
+        assert error is None
+
+
+def test_only_a_press_reads_a_text_again_that_has_not_changed(reader):
+    reader.answers(roof(2015, "Taget er fra 2015"), {})
     reader.read()
-    assert len(reader.harness.questions) == 1
+    reader.desk.supply = OneHome(reader.home.id)
+    reader.desk.wake()
+    reader.desk.wait(5)
+    assert (len(reader.harness.questions), reader.desk.supply.homes) == (1, [])
+    reader.read()
+    [text] = reader.view().texts
+    assert (len(reader.harness.questions), text.facts, text.changes) == (2, [], [])
 
 
 def test_a_changed_text_marks_the_facts_as_old_and_shows_the_change(reader):

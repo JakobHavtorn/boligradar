@@ -38,8 +38,13 @@ class PhotoDesk:
         self.limit = limit
         self._clock = clock
 
-    def unseen(self, homes: Iterable[Home], facts: Mapping[str, FactType]) -> dict[int, Unseen]:
-        """The homes whose photos a model has not looked at as they are now, for what we want to know now."""
+    def unseen(
+        self, homes: Iterable[Home], facts: Mapping[str, FactType], *, again: bool = False
+    ) -> dict[int, Unseen]:
+        """The homes whose photos a model has not looked at as they are now, for what we want to know now.
+
+        With `again`, a look that has all of that does not count.
+        """
         if not self.limit:
             return {}
         homes = list(homes)
@@ -53,7 +58,8 @@ class PhotoDesk:
                 continue
             look = looks.get(listing.id)
             is_done = (
-                look is not None
+                not again
+                and look is not None
                 and look.is_from_this_version
                 and not look.found.missed
                 and set(look.offered) == {one.url for one in photos[listing.id]}
