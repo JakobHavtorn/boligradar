@@ -30,6 +30,8 @@ export interface Field {
   note: string;
   /** For a value that only a public register gives: which one, as in `checked` of a home. */
   register_part: string | null;
+  /** Whether only a model that reads a text can give the value. */
+  only_in_text: boolean;
 }
 
 export interface Catalogue {
@@ -170,6 +172,8 @@ export interface Home {
   values: Record<string, Value | null>;
   /** The fields that a listing normally states, and that we estimated for this home. */
   estimated: string[];
+  /** The fields whose value a model read in a text. */
+  from_model: string[];
   /** The fields that this home cannot have, such as a plot for an apartment. */
   not_applicable: string[];
   /** For each field that compares the home with others. */
@@ -273,7 +277,10 @@ export interface Amount {
 
 /** What one source states. */
 export interface Stated {
-  source: string;
+  /** `null` when the user says it. */
+  source: string | null;
+  /** Whether a model read it in the text of this source. */
+  is_from_text: boolean;
   value: Value;
   /** When we first read this value. */
   since: string;
@@ -514,7 +521,6 @@ export interface ReadText {
   /** Whether the text has changed since. */
   is_old: boolean;
   facts: Fact[];
-  parking: { is_garage: boolean; facts: Fact[] }[];
   not_stated: string[];
   /** What the model claimed without a proof. */
   unverified: string[];
@@ -527,14 +533,22 @@ export interface Reading {
   problem: string | null;
   has_new_text: boolean;
   texts: ReadText[];
+  /** What the user says about the facts. `null` only rejects what the model read. */
+  corrections: { key: string; label: string; value: Value | null }[];
   /** That the model suggests for the agent. */
   questions: string[];
 }
 
 export interface House extends Home {
   reading: Reading;
-  /** Each garage and carport that the listing states. */
-  covered_parking: { kind: "garage" | "carport"; area: number | null }[];
+  covered_parking: {
+    kind: "garage" | "carport";
+    area: number | null;
+    /** Whether a listing or a register states it. Otherwise only the text names it. */
+    is_stated: boolean;
+    /** What the text says about it. The first fact proves that it is there. */
+    facts: Fact[];
+  }[];
   news: Change[];
   /** The seller's own listing, or an index's entry while we have none. */
   listing: {
@@ -859,6 +873,18 @@ export function useNotes(home: number) {
     );
   };
   return { keep, store: store.mutate, error: store.error };
+}
+
+/** Stores what the user says about a fact. `undefined` takes it back. */
+export function useCorrection(home: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fact, value }: { fact: string; value: Value | null | undefined }) =>
+      value === undefined
+        ? send(`/api/homes/${home}/facts/${fact}`, "DELETE")
+        : send(`/api/homes/${home}/facts/${fact}`, "PUT", { value }),
+    onSettled: () => client.invalidateQueries(),
+  });
 }
 
 /** Starts to read a home with the model, or stops it. */

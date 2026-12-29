@@ -10,10 +10,10 @@ from typing import Any, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
-from boligradar.extraction.catalogue import FactKind, FactType, Option
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, Reply
 from boligradar.extraction.quotes import closest_passages, find_quote, holds_number, normalise, tidy
-from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking
+from boligradar.facts import FactKind, FactType, Option
+from boligradar.model import Confidence, FactValue, Parking, ParkingPlacement, Quoted, ReadParking, TextFacts
 
 # Change it with each change to a prompt, so that results stay comparable.
 PROMPT_VERSION = "1"
@@ -107,7 +107,7 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
     """
     source = tidy(text)
     rules = {key: _rule(fact) for key, fact in facts.items()}
-    has_parking = "covered_parking" in facts
+    has_parking = "has_covered_parking" in facts
     shown = _shown(source, known)
     first = _answer(ask, _first_form(rules, has_parking=has_parking), shown)
     claims = {key: claim for key in rules if (claim := getattr(first, key)) is not None}
@@ -142,13 +142,32 @@ def read_text(text: str, known: str, facts: Mapping[str, FactType], ask: Ask) ->
             break
         claims = {key: claim for name, key in names.items() if (claim := getattr(again, name)) is not None}
     parking = tuple(_parking(good, index) for index in range(len(garages)) if f"parking.{index}.kind" in good)
+    found = {key: one for key, one in good.items() if key in facts}
+    if parking:
+        # A garage that the text names proves more than a claim that there is none.
+        found["has_covered_parking"] = parking[0].kind.model_copy(update={"value": True})
     return TextReading(
-        facts={key: found for key, found in good.items() if key in facts},
+        facts=found,
         parking=parking,
-        unverified=frozenset(rejected),
+        unverified=frozenset(rejected) - set(found),
         questions=tuple(one.strip() for one in first.questions_for_agent if one.strip())[:_MOST_QUESTIONS],
         attempts=tuple(attempts),
     )
+
+
+def still_said(found: TextFacts, text: str) -> TextFacts:
+    """What a reading of an earlier text proves about the text of now: only the facts whose quote is in it."""
+
+    def is_in(fact: Quoted | None) -> bool:
+        return fact is not None and find_quote(fact.quote, text) is not None
+
+    garages = [
+        one.model_copy(update={part: None for part in _PARKING_RULES if not is_in(getattr(one, part))})
+        for one in found.parking
+        if is_in(one.kind)
+    ]
+    facts = {key: fact for key, fact in found.facts.items() if is_in(fact)}
+    return found.model_copy(update={"facts": facts, "parking": tuple(garages)})
 
 
 def _rule(fact: FactType) -> _Rule:

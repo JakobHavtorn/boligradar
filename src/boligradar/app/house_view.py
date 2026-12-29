@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from boligradar.app.assess import Costs
 from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
-from boligradar.app.reading_view import ReadingView
+from boligradar.app.reading_view import FactView, ReadingView, parking_facts
 from boligradar.app.surroundings_view import SurroundingsView
 from boligradar.app.travel_view import TravelView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
@@ -23,7 +23,7 @@ from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
-from boligradar.search.fields import FIELDS, Group, Subject, distance_key
+from boligradar.search.fields import FIELDS, Field, Group, Subject, distance_key
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import Search
@@ -308,9 +308,10 @@ class SinceLastSaleView(BaseModel):
 class StatedView(BaseModel):
     """What one source states."""
 
-    source: str
+    source: str | None  # None when the user says it
     value: PlainValue
     since: datetime  # when we first read this value
+    is_from_text: bool = False  # whether a model read it in the text of this source
 
 
 # The fields for which the page also shows the values of other listings. It shows those of a register for all.
@@ -321,36 +322,59 @@ _COMPARED = ("price", "living_area")
 _REGISTER_NAMES = {"buildings": BuildingRegister.name, "noise": NoiseRegister.name}
 
 
-def _stated(subject: Subject, snapshots: Mapping[int, Sequence[Snapshot]]) -> dict[str, list[StatedView]]:
-    """What the listings and the registers state, by field.
+type _Snapshots = Mapping[int, Sequence[Snapshot]]  # by listing
+
+
+def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedView]]:
+    """What the listings, the registers, their texts and the user state, by field.
 
     The value that counts comes first, then others that differ.
     """
-    home, found = subject.home, {}
+    found = {}
     for key, field in FIELDS.items():
-        if field.register and (known := plain(field.read(subject))) is not None:
-            answer = getattr(home.surroundings, field.register)
-            name = _REGISTER_NAMES[field.register]
-            found[key] = [StatedView(source=name, value=known, since=answer.looked_up)]
-        read = field.stated
-        if read is None or not field.applies_to(subject) or (value := read(home.fields)) is None:
+        if not field.applies_to(subject):
             continue
-        views: list[StatedView] = []
-        for listing in home.ranked:
-            stated = read(listing.fields)
-            is_shown = not views and stated == value
-            differs = key in _COMPARED and stated is not None and stated != value
-            since = stated_since(snapshots.get(listing.id, ()), read)
-            if since and (is_shown or differs):
-                views.append(StatedView(source=listing.source, value=plain(stated), since=since))
-        for facts in home.registered:
-            registered = read(facts.fields)
-            if registered is not None and (not views or registered != value):
-                views.append(
-                    StatedView(source=facts.register_name, value=plain(registered), since=facts.looked_up)
-                )
-        found[key] = views
+        views = _in_register(subject, field) if field.register else _in_fields(subject, field, snapshots)
+        if field.is_fact and (fact := subject.home.facts.get(key)):
+            own = StatedView(source=fact.source, value=fact.value, since=fact.at, is_from_text=True)
+            if fact.source is None:
+                views = [own, *(view for view in views if view.value != fact.value)]
+            elif not views or views[0].value != fact.value:
+                views = [*views, own]
+        if views:
+            found[key] = views
     return found
+
+
+def _in_register(subject: Subject, field: Field) -> list[StatedView]:
+    """A value that only a public register gives."""
+    known = plain(field.read(subject))
+    if field.register is None or known is None:
+        return []
+    answer = getattr(subject.home.surroundings, field.register)
+    return [StatedView(source=_REGISTER_NAMES[field.register], value=known, since=answer.looked_up)]
+
+
+def _in_fields(subject: Subject, field: Field, snapshots: _Snapshots) -> list[StatedView]:
+    """A value from the fields of the listings, or of the registers that know the same facts."""
+    home, read = subject.home, field.stated
+    if read is None or (value := read(home.fields)) is None:
+        return []
+    views: list[StatedView] = []
+    for listing in home.ranked:
+        stated = read(listing.fields)
+        is_shown = not views and stated == value
+        differs = field.key in _COMPARED and stated is not None and stated != value
+        since = stated_since(snapshots.get(listing.id, ()), read)
+        if since and (is_shown or differs):
+            views.append(StatedView(source=listing.source, value=plain(stated), since=since))
+    for facts in home.registered:
+        registered = read(facts.fields)
+        if registered is not None and (not views or registered != value):
+            views.append(
+                StatedView(source=facts.register_name, value=plain(registered), since=facts.looked_up)
+            )
+    return views
 
 
 class NeighbourView(BaseModel):
@@ -385,8 +409,43 @@ def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
 
 
 class ParkingView(BaseModel):
+    """One garage or carport."""
+
     kind: ParkingKind
-    area: float | None
+    area: float | None  # what a listing or a register states
+    is_stated: bool  # whether a listing or a register states it. Otherwise only the text names it.
+    facts: list[FactView]  # what the text says about it
+
+    @classmethod
+    def all_of(cls, home: Home) -> list[ParkingView]:
+        """One list from the fields and the text.
+
+        We join them only when both have the same number of a kind. Otherwise we cannot tell which one the
+        text means, so both show.
+        """
+        views = []
+        for kind in ParkingKind:
+            stated = [one for one in home.fields.covered_parking or () if one.kind is kind]
+            read = [
+                one
+                for one in home.read_parking
+                if (one.kind.value == "closed") is (kind is ParkingKind.GARAGE)
+            ]
+            is_same = len(stated) == len(read)
+            views += [
+                cls(
+                    kind=kind,
+                    area=None if one.area is None else float(one.area),
+                    is_stated=True,
+                    facts=parking_facts(read[at]) if is_same else [],
+                )
+                for at, one in enumerate(stated)
+            ]
+            if not is_same:
+                views += [
+                    cls(kind=kind, area=None, is_stated=False, facts=parking_facts(one)) for one in read
+                ]
+        return views
 
 
 class NearPlaceView(BaseModel):
@@ -416,7 +475,7 @@ class NearPlaceView(BaseModel):
 
 
 class HouseView(HomeView):
-    covered_parking: list[ParkingView]  # each garage and carport that the listing states
+    covered_parking: list[ParkingView]
     score: ScoreView | None
     score_groups: list[GroupScoreView]
     ratings: dict[str, int | None]  # By person. None means "not rated".
@@ -462,10 +521,7 @@ class HouseView(HomeView):
         score, home = score_of(search, subject), subject.home
         return cls(
             **HomeView.of(subject).model_dump(),
-            covered_parking=[
-                ParkingView(kind=one.kind, area=None if one.area is None else float(one.area))
-                for one in home.fields.covered_parking or ()
-            ],
+            covered_parking=ParkingView.all_of(home),
             score=ScoreView.of(score),
             score_groups=_by_group(score),
             ratings=ratings,

@@ -384,7 +384,7 @@ When a search has several regions, trips use the same fixed places for all of th
 
 ## Facts extracted by the model
 
-`extraction/catalogue.py` lists the facts, and `extraction/reading.py` asks for them and checks the answers. Each fact has a value, evidence, a source and a confidence level. The quote must also name what the fact is about: "4 værelser" does not prove 4 bedrooms.
+`facts.py` lists the facts, and `extraction/reading.py` asks for them and checks the answers. Each fact has a value, evidence, a source and a confidence level. The quote must also name what the fact is about: "4 værelser" does not prove 4 bedrooms.
 
 The schema describes homes in general, not what one search asks for. Facts that apply to some home types only, such as lift and floor for apartments, form groups for that type.
 

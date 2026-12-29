@@ -9,18 +9,9 @@ from datetime import datetime
 from typing import NamedTuple
 
 from boligradar.app.database import Database
-from boligradar.extraction.catalogue import SCHEMA_VERSION
 from boligradar.extraction.reading import PROMPT_VERSION, TextReading
-from boligradar.model import Frozen, Quoted, ReadParking
-
-
-class Facts(Frozen):
-    """What a reading found."""
-
-    facts: dict[str, Quoted]
-    parking: tuple[ReadParking, ...]
-    unverified: tuple[str, ...]
-    questions: tuple[str, ...]  # for the agent
+from boligradar.facts import SCHEMA_VERSION
+from boligradar.model import TextFacts
 
 
 class Reading(NamedTuple):
@@ -30,7 +21,7 @@ class Reading(NamedTuple):
     model: str
     prompt_version: str
     schema_version: str
-    found: Facts
+    found: TextFacts
 
     @property
     def is_from_this_version(self) -> bool:
@@ -60,13 +51,13 @@ class ReadingStore:
                     row["model"],
                     row["prompt_version"],
                     row["schema_version"],
-                    Facts.model_validate_json(row["result"]),
+                    TextFacts.model_validate_json(row["result"]),
                 )
             )
         return dict(found)
 
     def add(self, listing_id: int, text: str, model: str, reading: TextReading, at: datetime) -> None:
-        found = Facts(
+        found = TextFacts(
             facts=reading.facts,
             parking=reading.parking,
             unverified=tuple(sorted(reading.unverified)),

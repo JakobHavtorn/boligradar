@@ -1,6 +1,7 @@
 """The facts that a model looks for in the words and the photos of a listing.
 
-To add a fact, add an entry to `FACTS`. It then has a place in the question to the model, a check and a field.
+To add a fact, add an entry to `FACTS`. It then has a place in the question to the model, a check, and a field
+with the same key that a search can use.
 A fact is never a price, an area, a build year, a distance or a cost.
 """
 
@@ -228,7 +229,7 @@ FACTS: Mapping[str, FactType] = {
             home_types=_APARTMENTS,
         ),
         FactType(
-            "lift",
+            "has_lift",
             "Lift",
             FactKind.YES_NO,
             "Whether the building has a lift.",
@@ -244,12 +245,11 @@ FACTS: Mapping[str, FactType] = {
             r"ansvar|dødsbo|konkurs|liab|tvangs",
         ),
         FactType(
-            "covered_parking",
+            "has_covered_parking",
             "Garage or carport",
             FactKind.YES_NO,
             "Whether the home has a garage or a carport. No only if the text says that there is none.",
             r"garage|carport|overdækket",
-            home_types=_HOUSES,
             in_photos=True,
         ),
     ]
@@ -258,3 +258,14 @@ FACTS: Mapping[str, FactType] = {
 
 def facts_for(home_type: HomeType) -> dict[str, FactType]:
     return {key: one for key, one in FACTS.items() if home_type in one.home_types}
+
+
+def fits(fact: FactType, value: object) -> bool:
+    """Whether the fact can have this value."""
+    match fact.kind:
+        case FactKind.YES_NO:
+            return isinstance(value, bool)
+        case FactKind.CATEGORY:
+            return value in [option.value for option in fact.options]
+        case FactKind.COUNT | FactKind.YEAR:
+            return isinstance(value, int) and not isinstance(value, bool) and value >= 0

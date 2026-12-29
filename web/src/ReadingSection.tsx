@@ -1,16 +1,17 @@
-import { useReading, type Fact, type House, type ReadText } from "./api";
-import { formatDate, sourceName } from "./format";
+import { useCorrection, useReading, type Fact, type Field, type House, type ReadText } from "./api";
+import { FactForm } from "./FactForm";
+import { formatDate, formatNumber, formatValue, sourceName } from "./format";
+import { markedParts } from "./marks";
 import { useModel } from "./model";
 import { lowerFirst } from "./unknown";
 
-const PLACES: Record<string, string> = {
-  integrated: "inside the house",
-  attached: "shares a wall with the house",
-  freestanding: "stands alone",
-};
+interface Props {
+  house: House;
+  fields: Map<string, Field>;
+}
 
 /** What a model read in the text of the listing. Each fact shows the words that prove it. */
-export function ReadingSection({ house }: { house: House }) {
+export function ReadingSection({ house, fields }: Props) {
   const { reading } = house;
   const { data: model } = useModel();
   const { mutate, isPending, error } = useReading(house.id);
@@ -22,8 +23,15 @@ export function ReadingSection({ house }: { house: House }) {
       <h2 id="reading">What the text says</h2>
       {reading.texts.length === 0 && <p>No listing of this home has a text that we have read.</p>}
       {reading.texts.map((text) => (
-        <TextFacts key={text.listing_id} text={text} isOnly={reading.texts.length === 1} />
+        <TextFacts
+          key={text.listing_id}
+          house={house}
+          fields={fields}
+          text={text}
+          isOnly={reading.texts.length === 1}
+        />
       ))}
+      <Corrections house={house} fields={fields} />
       {isBusy && (
         <p className="row" role="status">
           {reading.state === "reading" ? "The model reads this home." : "This home waits for the model."}
@@ -57,30 +65,19 @@ export function ReadingSection({ house }: { house: House }) {
   );
 }
 
-function TextFacts({ text, isOnly }: { text: ReadText; isOnly: boolean }) {
-  const { read, facts, parking, not_stated: notStated, unverified, changes } = text;
+function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; isOnly: boolean }) {
+  const { read, facts, not_stated: notStated, unverified, changes } = text;
   return (
     <>
       {!isOnly && <h3>{sourceName(text.source)}</h3>}
       {!read && !isOnly && <p>Not read yet.</p>}
-      {read && facts.length + parking.length === 0 && (
-        <p>The text states none of the facts that we look for.</p>
-      )}
-      {read && (facts.length > 0 || parking.length > 0) && (
+      {read && facts.length === 0 && <p>The text states none of the facts that we look for.</p>}
+      {facts.length > 0 && (
         <table className="lines facts">
           <tbody>
             {facts.map((fact) => (
-              <FactRow key={fact.key} fact={fact} />
+              <FactRow key={fact.key} fact={fact} house={house} field={fields.get(fact.key)} />
             ))}
-            {parking.map((one, index) =>
-              one.facts.map((fact) => (
-                <FactRow
-                  key={`${index} ${fact.key}`}
-                  fact={fact}
-                  label={`${one.is_garage ? "Garage" : "Carport"}${fact.key === "kind" ? "" : `, ${lowerFirst(fact.label)}`}`}
-                />
-              )),
-            )}
           </tbody>
         </table>
       )}
@@ -112,6 +109,17 @@ function TextFacts({ text, isOnly }: { text: ReadText; isOnly: boolean }) {
           </ul>
         </details>
       ))}
+      <details>
+        <summary>The whole text</summary>
+        <p className="note-text" lang="da">
+          {markedParts(
+            text.text,
+            facts.map(({ quote }) => quote),
+          ).map((part, index) =>
+            part.isQuote ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
+          )}
+        </p>
+      </details>
       {read && (
         <p>
           <small>
@@ -123,22 +131,64 @@ function TextFacts({ text, isOnly }: { text: ReadText; isOnly: boolean }) {
   );
 }
 
-function FactRow({ fact, label = fact.label }: { fact: Fact; label?: string }) {
+function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Field | undefined }) {
+  const attic = fact.key === "unused_attic" ? house.surroundings.buildings?.found?.used_attic : undefined;
+  const isCorrected = house.reading.corrections.some(({ key }) => key === fact.key);
+  const value = formatValue({ unit: field?.unit ?? "" }, fact.value);
   return (
     <tr>
       <th scope="row">
-        {label}
+        {fact.label}
         <q lang="da">{fact.quote}</q>
+        {attic !== undefined && (
+          <small>
+            {attic > 0
+              ? `The building register has ${formatNumber(attic)} m² of attic in use`
+              : "The building register has no attic in use"}
+          </small>
+        )}
       </th>
       <td>
-        {fact.key === "kind" ? "" : <span className="read">{inWords(fact)}</span>}
+        {isCorrected ? <del>{value}</del> : <span className="read">{value}</span>}
         {fact.confidence === "low" && <small>The model is not sure</small>}
+        {field && <FactForm home={house.id} field={field} value={fact.value} />}
       </td>
     </tr>
   );
 }
 
-function inWords({ key, value }: Fact): string {
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  return key === "placement" ? (PLACES[String(value)] ?? String(value)) : String(value);
+/** What the user says about the facts. It counts, also when the model reads the text again. */
+function Corrections({ house, fields }: Props) {
+  const { mutate } = useCorrection(house.id);
+  const { corrections } = house.reading;
+  if (corrections.length === 0) return null;
+  return (
+    <>
+      <h3>What you say</h3>
+      <table className="lines facts">
+        <tbody>
+          {corrections.map(({ key, label, value }) => (
+            <tr key={key}>
+              <th scope="row">{label}</th>
+              <td>
+                {value === null ? (
+                  <span className="unknown">not what the model read</span>
+                ) : (
+                  formatValue({ unit: fields.get(key)?.unit ?? "" }, value)
+                )}
+                <button
+                  aria-label={`Take back what you say about ${label}`}
+                  onClick={() => {
+                    mutate({ fact: key, value: undefined });
+                  }}
+                >
+                  Take back
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
 }

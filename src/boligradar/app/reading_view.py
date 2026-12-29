@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from boligradar.app.reading_desk import Progress, State, texts_of, to_read
 from boligradar.app.reading_store import Reading
-from boligradar.extraction.catalogue import FACTS, facts_for
+from boligradar.facts import FACTS, facts_for
 from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking
 
 
@@ -28,21 +28,20 @@ class FactView(BaseModel):
         return cls(key=key, label=label, value=fact.value, quote=fact.quote, confidence=fact.confidence)
 
 
-class ReadParkingView(BaseModel):
-    is_garage: bool
-    facts: list[FactView]
+def parking_facts(one: ReadParking) -> list[FactView]:
+    """What the text says about one garage or carport. The first fact proves that it is there."""
+    parts = [("cars", "Cars", one.cars), ("placement", "Place", one.placement)]
+    parts.append(("ev_charger", "Charger for a car", one.ev_charger))
+    return [
+        FactView.of("kind", "Named", one.kind),
+        *(FactView.of(key, label, fact) for key, label, fact in parts if fact),
+    ]
 
-    @classmethod
-    def of(cls, one: ReadParking) -> ReadParkingView:
-        parts = [("cars", "Cars", one.cars), ("placement", "Place", one.placement)]
-        parts.append(("ev_charger", "Charger for a car", one.ev_charger))
-        return cls(
-            is_garage=one.kind.value == "closed",
-            facts=[
-                FactView.of("kind", "Seen in", one.kind),
-                *(FactView.of(key, label, fact) for key, label, fact in parts if fact),
-            ],
-        )
+
+class CorrectionView(BaseModel):
+    key: str
+    label: str
+    value: FactValue | None  # None when the user only rejects what the model read
 
 
 class ChangeOfText(BaseModel):
@@ -63,7 +62,6 @@ class ReadTextView(BaseModel):
     model: str | None
     is_old: bool  # whether the text has changed since
     facts: list[FactView]
-    parking: list[ReadParkingView]
     not_stated: list[str]  # the labels of what the text does not say
     unverified: list[str]  # the labels of what the model claimed without a proof
     changes: list[ChangeOfText]
@@ -74,6 +72,7 @@ class ReadingView(BaseModel):
     problem: str | None
     has_new_text: bool  # whether something can be read
     texts: list[ReadTextView]
+    corrections: list[CorrectionView]
     questions: list[str]  # that the model suggests for the agent
 
     @classmethod
@@ -98,7 +97,6 @@ class ReadingView(BaseModel):
                         for key, fact in facts.items()
                         if key in known
                     ],
-                    parking=[ReadParkingView.of(one) for one in last.found.parking] if last else [],
                     not_stated=_labels(set(known) - set(facts) - unverified) if last else [],
                     unverified=_labels(unverified),
                     changes=_changes(own, text),
@@ -110,6 +108,11 @@ class ReadingView(BaseModel):
             problem=progress.problem,
             has_new_text=bool(to_read(home, {key: list(some) for key, some in readings.items()})),
             texts=texts,
+            corrections=[
+                CorrectionView(key=key, label=FACTS[key].label, value=one.value)
+                for key, one in home.corrections.items()
+                if key in FACTS
+            ],
             questions=list(questions),
         )
 

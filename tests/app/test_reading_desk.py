@@ -88,7 +88,10 @@ def test_the_facts_of_a_text_are_stored_with_their_quotes(reader):
 def test_a_changed_text_marks_the_facts_as_old_and_shows_the_change(reader):
     reader.answers(roof(2015, "Taget er fra 2015"), {})
     reader.read()
+    assert reader.home.facts["roof_year"].value == 2015
     reader.write("Haven er stor. Der er et bryggers.")
+    assert "roof_year" not in reader.home.facts
+    assert reader.home.why_no_fact("roof_year") == "the text has changed since the model read it"
     [text] = reader.view().texts
     assert text.is_old
     assert (text.changes[0].removed, text.changes[0].added) == (
@@ -174,3 +177,52 @@ def test_the_page_reads_a_home(client, save):
     assert client.post("/api/homes/1/reading").status_code == 409  # The model is off.
     assert client.post("/api/homes/9/reading").status_code == 404
     assert client.delete("/api/homes/1/reading").status_code == 204
+
+
+def test_a_fact_is_a_value_that_a_search_can_use(client, database, save):
+    reader = Reader(database, save)
+    reader.model.switch_on(reader.model.account())
+    search = {"name": "A", "must": [{"field": "roof_year", "op": ">=", "value": 2010}]}
+    search_id = client.post("/api/searches", json=search).json()["id"]
+    page = f"/api/searches/{search_id}/homes/1"
+    assert client.get(page).json()["reasons"]["roof_year"] == "the text is not read yet"
+
+    reader.answers(roof(2015, "Taget er fra 2015"))
+    reader.read()
+    home = client.get(page).json()
+    assert (home["values"]["roof_year"], home["failures"]) == (2015, [])
+    assert "roof_year" in home["from_model"]
+    assert home["stated"]["roof_year"][0]["is_from_text"]
+    assert home["reasons"]["bedrooms"] == "not in the text"
+    assert "balcony" in home["not_applicable"]
+
+
+def test_the_user_wins_over_the_model_also_after_the_next_reading(client, database, save):
+    reader = Reader(database, save)
+    reader.model.switch_on(reader.model.account())
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    page, fact = f"/api/searches/{search_id}/homes/1", "/api/homes/1/facts/roof_year"
+    reader.answers(roof(2015, "Taget er fra 2015"), roof(2016, "Taget er fra 2016"))
+    reader.read()
+    assert client.put(fact, json={"value": 1990}).status_code == 204
+    reader.write("Taget er fra 2016.")
+    reader.read()
+    home = client.get(page).json()
+    assert (home["values"]["roof_year"], home["stated"]["roof_year"][0]["source"]) == (1990, None)
+    assert "roof_year" not in home["from_model"]
+
+    client.put(fact, json={"value": None})
+    home = client.get(page).json()
+    assert home["values"]["roof_year"] is None
+    assert home["reasons"]["roof_year"] == "you rejected what the model read"
+
+    client.delete(fact)
+    assert client.get(page).json()["values"]["roof_year"] == 2016
+
+
+def test_only_a_value_that_the_fact_can_have_is_stored(client, save):
+    save(1)
+    assert client.put("/api/homes/1/facts/roof_year", json={"value": "old"}).status_code == 422
+    assert client.put("/api/homes/1/facts/has_lift", json={"value": 1}).status_code == 422
+    assert client.put("/api/homes/1/facts/view", json={"value": "Mars"}).status_code == 422
+    assert client.put("/api/homes/1/facts/price", json={"value": 1}).status_code == 404

@@ -92,7 +92,8 @@ def test_an_apartment_says_what_does_not_apply_and_what_its_costs_leave_open(cli
     save(1, home_type=HomeType.APARTMENT, fields=fields)
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
-    assert home["not_applicable"] == [
+    facts = {field["key"] for field in client.get("/api/catalogue").json()["fields"] if field["only_in_text"]}
+    assert [key for key in home["not_applicable"] if key not in facts] == [
         "plot_size",
         "floors",
         "basement_area",
@@ -143,7 +144,13 @@ def test_a_field_in_a_changed_part_is_unreadable_only_while_it_is_unknown(client
     HomeStore(database).save_details(listing(1), details, 1, now())
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     assert home["values"]["price"] == 3_000_000
-    assert home["unreadable"] == ["owner_cost", "days_on_market", "garage_area", "carport_area"]
+    assert home["unreadable"] == [
+        "owner_cost",
+        "days_on_market",
+        "has_covered_parking",
+        "garage_area",
+        "carport_area",
+    ]
 
 
 def test_a_home_with_two_listings_shows_both_when_they_differ(client, run):
@@ -154,10 +161,12 @@ def test_a_home_with_two_listings_shows_both_when_they_differ(client, run):
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     first, second = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
     assert home["stated"]["price"] == [
-        {"source": "chain", "value": 2_900_000, "since": second},
-        {"source": "fake", "value": 3_000_000, "since": first},
+        {"source": "chain", "value": 2_900_000, "since": second, "is_from_text": False},
+        {"source": "fake", "value": 3_000_000, "since": first, "is_from_text": False},
     ]
-    assert home["stated"]["living_area"] == [{"source": "chain", "value": 120, "since": second}]
+    assert home["stated"]["living_area"] == [
+        {"source": "chain", "value": 120, "since": second, "is_from_text": False}
+    ]
     assert [(one["price"], one["source"], one["change"]) for one in home["prices"]] == [
         (3_000_000, "fake", None),
         (2_900_000, "chain", None),
