@@ -9,7 +9,16 @@ from boligradar.app.address_store import look_up_addresses
 from boligradar.app.home_store import HomeStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.site_store import Checking, SiteCheck, look_up_sites
-from boligradar.model import Address, Heritage, ListingFields, Parcel, Property, RegisteredAddress, Status
+from boligradar.model import (
+    Address,
+    Heritage,
+    HomeType,
+    ListingFields,
+    Parcel,
+    Property,
+    RegisteredAddress,
+    Status,
+)
 from boligradar.registers.base import Found, NotFound, Unavailable
 from boligradar.search.search import Region, Search
 
@@ -89,6 +98,16 @@ def test_asks_only_about_homes_for_sale_that_a_search_wants_and_the_register_fou
     assert places.asked == []
     look_up(places)
     assert places.asked == ["Prøvevej 2"]
+
+
+def test_a_register_that_says_nothing_about_a_type_is_not_asked(database, homes, save):
+    save(1, home_type=HomeType.COOPERATIVE_HOME)
+    save(2)
+    look_up_addresses(FakeAddresses(), database, lambda: DAY)
+    register = FakePlaces()
+    houses = frozenset({HomeType.HOUSE})
+    look_up_sites([SiteCheck("heritage", register, timedelta(days=30), houses)], database, lambda: DAY)
+    assert register.asked == ["Prøvevej 2"]
 
 
 def test_no_search_means_no_question(database, save, look_up):

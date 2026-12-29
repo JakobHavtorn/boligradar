@@ -125,7 +125,7 @@ def test_a_page_without_the_known_parts_says_so_for_every_fact():
     bare = {name: case()[name] for name in ("id", "address")}
     del bare["address"]["latitude"], bare["address"]["longitude"]
     # The floor is a part of the address, and the page never states the others.
-    never = {"floor", "bathrooms", "association_fee", "is_plot_shared"}
+    never = {"floor", "bathrooms", "association_fee", "is_plot_shared", "is_for_all_year"}
     expected = {*ListingFields.model_fields, "text", "photos"} - never
     assert read(listing_page(bare)).unreadable == expected
 

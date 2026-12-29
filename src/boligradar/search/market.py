@@ -30,13 +30,14 @@ class Basis(StrEnum):
     """Which homes a price is compared with."""
 
     SIMILAR = "similar"  # the same type, a living area within 25%, and within 2 km
-    POSTCODE = "postcode"  # all in the postcode. Apartments and houses are never compared with each other.
+    POSTCODE = "postcode"  # all in the postcode of the same kind: houses and terraced houses together
 
 
 class Gap(StrEnum):
     """Why there is no comparison."""
 
-    NO_PRICE = "no_price"  # the price or the living area of the home itself is unknown
+    # The price or the size of the home itself is unknown, or what a plot is for.
+    NO_PRICE = "no_price"
     NO_PLACE = "no_place"  # we do not know where the home is
     TOO_FEW = "too_few"
 
@@ -48,24 +49,42 @@ class Comparison(NamedTuple):
     gap: Gap | None = None
 
 
+def compared_price(home: Home) -> Decimal | None:
+    """The price that is fair to compare. A low price of a share can hide a large debt."""
+    fields = home.fields
+    return fields.technical_price if home.home_type is HomeType.COOPERATIVE_HOME else fields.price
+
+
+def compared_area(home: Home) -> Decimal | None:
+    return home.fields.living_area if home.home_type.has_building else home.fields.plot_size
+
+
 class _Offer(NamedTuple):
     """A home with what a comparison needs of it."""
 
     home: Home
-    area: Decimal
+    area: Decimal  # for a plot, its own size
     price_per_m2: Decimal
     point: tuple[float, float] | None  # latitude and longitude
 
     @classmethod
     def of(cls, home: Home) -> _Offer | None:
-        price, area, position = home.fields.price, home.fields.living_area, home.position
-        if not price or not area:
+        price, area, position = compared_price(home), compared_area(home), home.position
+        is_kind_unknown = not home.home_type.has_building and home.fields.is_for_all_year is None
+        if not price or not area or is_kind_unknown:
             return None
         point = (position.latitude, position.longitude) if position else None
         return cls(home, area, price / area, point)
 
 
-type _Cell = tuple[HomeType, int, int]
+# Homes are compared with homes of the same kind. A plot for a holiday home is another kind than a plot for a
+# home all year.
+type _Kind = tuple[HomeType, bool | None]
+type _Cell = tuple[_Kind, int, int]
+
+
+def _kind(home: Home) -> _Kind:
+    return home.home_type, home.fields.is_for_all_year
 
 
 class Market:
@@ -77,13 +96,13 @@ class Market:
     def __init__(self, homes: Iterable[Home]) -> None:
         self._offers = {home.id: _Offer.of(home) for home in homes if home.status is Status.FOR_SALE}
         self._cells: dict[_Cell, list[_Offer]] = defaultdict(list)
-        self._postcodes: dict[tuple[str, bool], list[_Offer]] = defaultdict(list)
+        self._postcodes: dict[tuple[str, _Kind], list[_Offer]] = defaultdict(list)
         # In the order of the price per m², so that every selection of them is in that order too.
         known = sorted(filter(None, self._offers.values()), key=lambda offer: offer.price_per_m2)
         for offer in known:
             self._postcodes[_postcode(offer.home)].append(offer)
             if offer.point:
-                self._cells[(offer.home.home_type, *_cell(offer.point))].append(offer)
+                self._cells[(_kind(offer.home), *_cell(offer.point))].append(offer)
         self._answers: dict[tuple[int, Basis], Comparison] = {}
 
     def compare(self, home: Home, basis: Basis) -> Comparison:
@@ -119,14 +138,16 @@ class Market:
             offer
             for near_row in range(row - 1, row + 2)
             for near_column in range(column - 1, column + 2)
-            for offer in self._cells.get((own.home.home_type, near_row, near_column), ())
+            for offer in self._cells.get((_kind(own.home), near_row, near_column), ())
             if smallest <= offer.area <= largest and offer.point and _km(point, offer.point) <= NEAR_KM
         ]
         return sorted(found, key=lambda offer: offer.price_per_m2)
 
 
-def _postcode(home: Home) -> tuple[str, bool]:
-    return home.address.postcode, home.home_type is HomeType.APARTMENT
+def _postcode(home: Home) -> tuple[str, _Kind]:
+    """The homes in a postcode that are compared. Houses and terraced houses count as one type here."""
+    home_type, use = _kind(home)
+    return home.address.postcode, (HomeType.HOUSE if home_type is HomeType.TERRACED_HOUSE else home_type, use)
 
 
 def _cell(point: tuple[float, float]) -> tuple[int, int]:

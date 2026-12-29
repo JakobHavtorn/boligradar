@@ -11,7 +11,8 @@ from boligradar.model import PriceIndex, Site
 from boligradar.registers.base import Answer, Found, NotFound, Unavailable
 from boligradar.registers.statbank import StatBankTable
 
-_HOUSES, _APARTMENTS = "0111", "2103"  # detached and terraced houses together, and all apartments
+# Detached and terraced houses together, all apartments, and holiday homes.
+_HOUSES, _APARTMENTS, _HOLIDAY_HOMES = "0111", "2103", "0801"
 _INDEX = "100"  # the other numbers of the table are changes in percent
 
 # The municipalities of each part of the country (landsdel). Danmarks Statistik, read on 28 December 2026:
@@ -52,11 +53,14 @@ class PriceIndexRegister:
         return answer
 
     def _read(self, part: str, _: date) -> Answer[PriceIndex]:
-        found = self._table.read(OMRÅDE=part, EJENDOMSKATE=f"{_HOUSES},{_APARTMENTS}", TAL=_INDEX, Tid="*")
+        kinds = ",".join((_HOUSES, _APARTMENTS, _HOLIDAY_HOMES))
+        found = self._table.read(OMRÅDE=part, EJENDOMSKATE=kinds, TAL=_INDEX, Tid="*")
         if isinstance(found, Unavailable):
             return found
 
         def of(kind: str) -> dict[str, Decimal]:
             return {quarter: number for (_, one, _, quarter), number in found.items() if one == kind}
 
-        return Found(PriceIndex(houses=of(_HOUSES), apartments=of(_APARTMENTS)))
+        return Found(
+            PriceIndex(houses=of(_HOUSES), apartments=of(_APARTMENTS), holiday_homes=of(_HOLIDAY_HOMES))
+        )

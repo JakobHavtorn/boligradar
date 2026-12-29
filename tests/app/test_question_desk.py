@@ -21,6 +21,7 @@ from boligradar.app.settings import ModelSettings, Settings
 from boligradar.app.tool_server import command_for
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
+from boligradar.model import HomeType
 
 TOOL_NAMES = (
     *("home", "listing_texts", "costs", "documents", "registers", "distances", "similar_homes"),
@@ -104,6 +105,29 @@ def test_private_data_stays_out_when_the_switch_says_so(home, database):
         assert secret not in everything
     assert json.loads(answers[2][0])["loan"] > 3_000_000  # as if they had no cash
     assert "2000001" in everything  # The price of an earlier sale is public.
+
+
+@pytest.mark.parametrize(
+    ("home_type", "without"),
+    [
+        (HomeType.HOUSE, set()),
+        (HomeType.PLOT, {"buildings"}),
+        (HomeType.COOPERATIVE_HOME, {"property", "valuation"}),
+    ],
+)
+def test_the_registers_say_what_does_not_apply(home, database, home_type, without):
+    with database.connect() as db:
+        db.execute("UPDATE homes SET home_type = ? WHERE id = 1", (home_type,))
+        db.execute(
+            """REPLACE INTO address_lookups SELECT id, street, postcode, ?, 'register-1', '751', 56.1, 10.2, 1
+            FROM homes WHERE id = 1""",
+            (now().isoformat(),),
+        )
+    tools = HomeTools(HomeDesk.of(database, Settings(), InventedRoads()), 1, 1, is_private_open=True)
+    parts = tools.registers()
+    assert {name for name, said in parts.items() if str(said).startswith("does not apply")} == without
+    assert parts["soil"] == "not checked"
+    assert len(parts) == 8
 
 
 def test_an_own_question_is_private_too(home, database, save):

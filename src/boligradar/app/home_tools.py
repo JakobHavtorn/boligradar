@@ -17,6 +17,7 @@ from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.house_view import AmountView, CostsView, EstimateLineView, HouseView
 from boligradar.app.reading_desk import texts_of
+from boligradar.app.surroundings_view import PartView
 from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
@@ -229,17 +230,24 @@ class HomeTools(Tools):
     def registers(self) -> Json:
         """What public registers say: buildings, land, local plans, water, soil, noise, protection, valuation.
 
-        A part that has not been checked is unknown. That is never "no risk".
+        A part that has not been checked is unknown. That is never "no risk". A part that does not apply is
+        one that nobody will ever check.
         """
         view = self._view.surroundings
         if not view.can_check:
             return {"note": "Not checked, because the address register has not found this home."}
+        left_out: dict[str, str] = {}
+        if not view.has_building:
+            left_out["buildings"] = "does not apply, because a plot has no building"
+        if not view.has_own_property:
+            reason = "does not apply to this home alone, because the association owns the land"
+            left_out |= {"property": reason, "valuation": reason}
         parts: Json = {}
-        for name in type(view).model_fields:
-            if name == "can_check":
-                continue
-            part = getattr(view, name)
-            if part is None:
+        for name in ("property", "buildings", "plans", "heritage", "water", "soil", "noise", "valuation"):
+            part: PartView[BaseModel] | None = getattr(view, name)
+            if name in left_out:
+                parts[name] = left_out[name]
+            elif part is None:
                 parts[name] = "not checked"
             elif part.found is None:
                 parts[name] = "the register has nothing about this place"

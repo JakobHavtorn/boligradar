@@ -1,4 +1,4 @@
-import type { Field, Home } from "./api";
+import type { Amount, Field, Home } from "./api";
 
 /** Why the value of this field is unknown. The server says so, for the page and the assistant alike. */
 export const whyUnknown = (field: Pick<Field, "key">, home: Pick<Home, "reasons">): string =>
@@ -14,9 +14,11 @@ export function missingFields(keys: string[], home: Home, fields: Map<string, Fi
   return [...names].map(([reason, labels]) => `${labels.join(" and ")}, ${reason}`).join("; ");
 }
 
-/** Why a part of the monthly cost has no amount. `needs` is the field that the amount comes from. */
-export const whyNoAmount = (needs: string | null, home: Home): string =>
-  home.reasons[needs ?? ""] ?? (home.is_read ? "not found" : "not read yet");
+/** Why a part of the monthly cost has no amount. A cost that is in no listing says so itself. */
+export const whyNoAmount = (
+  { needs, why_unknown }: Pick<Amount, "needs" | "why_unknown">,
+  home: Home,
+): string => why_unknown || (home.reasons[needs ?? ""] ?? (home.is_read ? "not found" : "not read yet"));
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

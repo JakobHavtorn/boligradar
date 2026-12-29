@@ -10,6 +10,8 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
       ({ key, only_in_text }) => !only_in_text && house.not_applicable.includes(key) !== applies,
     ),
   ) as [Field[], Field[]];
+  // A plot has no building at all, and the costs say so. A long list of missing rooms would add nothing.
+  const worthNaming = house.home_type === "plot" ? [] : others.filter((field) => !field.is_of_one_type);
   return (
     <section>
       <h2 id="fields">All values</h2>
@@ -29,9 +31,9 @@ export function FieldTable({ house, fields }: { house: House; fields: Map<string
           ))}
         </tbody>
       </table>
-      {others.length > 0 && (
+      {worthNaming.length > 0 && (
         <p>
-          <small>Does not apply to this home: {others.map(({ label }) => label).join("; ")}.</small>
+          <small>Does not apply to this home: {worthNaming.map(({ label }) => label).join("; ")}.</small>
         </p>
       )}
     </section>

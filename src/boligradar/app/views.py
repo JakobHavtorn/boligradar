@@ -57,6 +57,7 @@ class FieldView(BaseModel):
     is_whole: bool
     compared_with: Basis | None  # for a percentage above or below other homes
     note: str
+    is_of_one_type: bool  # whether only one type of home can have a value
     only_in_text: bool  # whether only a model that reads a text can give the value
     accuracy: list[str]  # For a value from a model: how often it is right, or that nobody has measured it.
     is_uncertain: bool  # whether a limit can easily hide a home by mistake
@@ -80,6 +81,7 @@ class FieldView(BaseModel):
             is_whole=field.is_whole,
             compared_with=field.compared_with,
             note=field.note,
+            is_of_one_type=field.only_for is not None,
             only_in_text=field.is_fact and field.stated is None,
             accuracy=[measured[one][field.key].in_words(_STATES[one]) for one in media],
             is_uncertain=not all(measured[one][field.key].is_good for one in media),

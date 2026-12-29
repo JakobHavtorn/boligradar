@@ -111,7 +111,7 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
     cells: houses.map((house) => {
       const part = house.costs.monthly.find((one) => one.label === label);
       if (!part) return NOT_APPLICABLE;
-      if (part.amount === null) return unknown(whyNoAmount(part.needs, house));
+      if (part.amount === null) return unknown(whyNoAmount(part, house));
       return part.is_estimate ? estimate(kr(part.amount)) : known(kr(part.amount));
     }),
   }));

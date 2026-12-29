@@ -78,6 +78,9 @@ class HeatingRates(Frozen):
         }.get(heating)
 
 
+NO_HEATING_ESTIMATE = "it depends on how much you use the home"
+
+
 class HeatingCost(NamedTuple):
     """An estimate, never a known amount."""
 
@@ -91,6 +94,9 @@ class HeatingCost(NamedTuple):
 
 
 def estimate_heating(home: Home, rates: HeatingRates) -> HeatingCost:
+    """Nothing for a holiday home, because it depends on how much the household uses it, or for a plot."""
+    if home.home_type in (HomeType.HOLIDAY_HOME, HomeType.PLOT):
+        return HeatingCost([], [], None)
     buildings = home.surroundings.buildings
     heating = buildings.found.main.heating if buildings and buildings.found else None
     area = home.fields.living_area
@@ -100,7 +106,7 @@ def estimate_heating(home: Home, rates: HeatingRates) -> HeatingCost:
     if area is None or heating is None or price is None:
         return HeatingCost([], missing, None)
     use, reason, unknown = _use(home, rates.use)
-    is_apartment = home.home_type is HomeType.APARTMENT
+    is_apartment = home.home_type.is_shared
     fee = (
         price.yearly_in_apartment if is_apartment and price.yearly_in_apartment is not None else price.yearly
     )
@@ -119,7 +125,7 @@ def estimate_heating(home: Home, rates: HeatingRates) -> HeatingCost:
 def _use(home: Home, use: HeatUse) -> tuple[Decimal, str, list[str]]:
     """The use per m², where it comes from, and the fields that would make it better."""
     label, year = home.fields.energy_label, home.fields.build_year
-    share = use.apartment_share if home.home_type is HomeType.APARTMENT else Decimal(1)
+    share = use.apartment_share if home.home_type.is_shared else Decimal(1)
     if label is not None and (measured := use.for_label(label)) is not None:
         return measured * share, f"in homes with energy label {label}", []
     if year is not None:

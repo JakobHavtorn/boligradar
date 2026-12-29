@@ -24,7 +24,8 @@ type Actions = ReturnType<typeof useDocuments>;
 export function DocumentSection({ house }: { house: House }) {
   const { data: model } = useModel();
   const actions = useDocuments(house.id);
-  const states = DOCUMENT_KINDS.filter(({ warns }) => warns).map((one) => ({
+  const hasBuilding = house.home_type !== "plot"; // Nobody reports on the condition of a plot.
+  const states = DOCUMENT_KINDS.filter(({ warns }) => warns && hasBuilding).map((one) => ({
     ...one,
     state: stateOf(house.documents.filter(({ kind }) => kind === one.kind)),
   }));

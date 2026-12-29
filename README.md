@@ -26,9 +26,14 @@ enabled = true
 
 EDC's [terms](https://www.edc.dk/om-edc/politikker/ansvarsfraskrivelse/) allow downloads for personal, non-commercial use. They prohibit text and data mining and automated analysis, and require a written agreement for use of the data by others. So decide for yourself whether to switch it on.
 
-A search has houses and terraced houses until you choose other types. Press "Apartment" in the search to add apartments. Boligradar then collects them too. It does not know the loan of an association (fælleslån), so ask the agent.
+A search has houses and terraced houses until you choose other types: apartments, holiday homes, cooperative homes (andelsboliger) or plots. Boligradar then collects them too. Each type has its own loan and costs:
 
-`uv run boligradar collect --postcode 8000` does the same without the page. Add `--type apartment` for apartments. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
+- **Apartment:** we do not know the loan of the association (fælleslån), so ask the agent.
+- **Holiday home:** a mortgage covers at most 75%. We cannot estimate the heating, so the monthly cost says "at least" until you untick "Count heating".
+- **Cooperative home:** the whole loan is a bank loan. The price per m² uses the technical price, which includes your part of the debt of the association.
+- **Plot:** a mortgage covers at most 40%. The monthly cost says "at least", because it has no house.
+
+`uv run boligradar collect --postcode 8000` does the same without the page. Add `--type apartment` for apartments, and `--help` lists the other types. `uv run boligradar --data <folder> serve --demo` uses invented homes and sends no request to a real source.
 
 Your data lives in a folder outside this repository. `serve` prints where. Set `BOLIGRADAR_DATA` or `--data` to move it.
 

@@ -33,7 +33,9 @@ export function ComparisonSection({ house, fields, onOpen }: Props) {
 
 function Neighbours({ house, field, fields, onOpen }: Props & { field: Field }) {
   const homes = house.neighbours[field.key] ?? [];
-  const [area, price] = [fields.get("living_area"), fields.get("price_per_m2")];
+  const [area, price] = (
+    house.home_type === "plot" ? ["plot_size", "plot_price_per_m2"] : ["living_area", "price_per_m2"]
+  ).map((key) => fields.get(key));
   if (homes.length === 0 || !area || !price) return null;
   return (
     <details>
@@ -59,7 +61,7 @@ function Neighbours({ house, field, fields, onOpen }: Props & { field: Field }) 
                   {home.street}
                 </button>
               </th>
-              <td>{formatValue(area, home.living_area)}</td>
+              <td>{formatValue(area, home.area)}</td>
               <td>{formatValue(price, home.price_per_m2)}</td>
             </tr>
           ))}

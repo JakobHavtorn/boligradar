@@ -26,6 +26,7 @@ REGION = "region"  # what to group by, beside the keys of the fields
 MOST_BORDERS = 3  # A number has at most 4 groups, because 4 columns fit beside each other.
 MEDIANS = (
     "price_per_m2",
+    "plot_price_per_m2",
     "price",
     "monthly_cost",
     WEEKLY_TRAVEL,
@@ -109,7 +110,12 @@ def group_homes(
         borders = round_borders([one for one in shown if isinstance(one, Decimal)], field.is_whole)
     made = _by_region(search) if field is None else _by_value(field, borders)
 
-    medians = [fields[name] for name in MEDIANS if name != WEEKLY_TRAVEL or search.travel.trips]
+    medians = [
+        fields[name]
+        for name in MEDIANS
+        if (name != WEEKLY_TRAVEL or search.travel.trips)
+        and (not considered or any(fields[name].read(one) is not NOT_APPLICABLE for one in considered))
+    ]
     groups, placed = [], set()
     for number, group in enumerate(made):
         inside = {one.home.id for one in considered if group.holds(one, answers[one.home.id])}

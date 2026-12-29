@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 from functools import lru_cache
@@ -24,13 +25,23 @@ from boligregner.models import (
     TaxDeduction,
 )
 
-from boligradar.model import Frozen, LoanChoice, LoanType
+from boligradar.model import Frozen, HomeType, LoanChoice, LoanType
 
 _ZERO = Decimal(0)
 _HUNDRED = Decimal(100)
 _MONTHS = 12
-# How much of the price a mortgage may cover. A bank loan covers the rest.
-MORTGAGE_SHARE = LTV_BRACKETS[Ejendomstype.PRIVATE]
+# How much of the price a mortgage may cover. A bank loan covers the rest. The calculator does not have plots.
+# Their limit is from Finans Danmark, read on 28 December 2026:
+# https://finansdanmark.dk/gode-raad/forstaa-dit-realkreditlaan/laanegraenser-loebetider-og-afdragsfrihed
+# A share in an association is not real property, so a buyer cannot mortgage it.
+MORTGAGE_SHARES: Mapping[HomeType, Decimal] = {
+    HomeType.HOUSE: LTV_BRACKETS[Ejendomstype.PRIVATE],
+    HomeType.TERRACED_HOUSE: LTV_BRACKETS[Ejendomstype.PRIVATE],
+    HomeType.APARTMENT: LTV_BRACKETS[Ejendomstype.PRIVATE],
+    HomeType.HOLIDAY_HOME: LTV_BRACKETS[Ejendomstype.LEISURE],
+    HomeType.COOPERATIVE_HOME: _ZERO,
+    HomeType.PLOT: Decimal("0.40"),
+}
 
 
 class PurchaseRates(Frozen):
@@ -81,45 +92,57 @@ class Financing(NamedTuple):
     mortgage: Decimal
     bank_loan: Decimal
     payment: Decimal  # per month, after tax, in the first year
+    mortgage_share: Decimal  # the most that a mortgage may cover, as a part of the price
 
     @property
     def loan(self) -> Decimal:
         return self.mortgage + self.bank_loan
 
 
-def finance(price: Decimal, cash: Decimal, terms: LoanTerms, rates: PurchaseRates) -> Financing:
+def finance(
+    home_type: HomeType, price: Decimal, cash: Decimal, terms: LoanTerms, rates: PurchaseRates
+) -> Financing:
     """The loan is price plus purchase costs minus cash. Some costs depend on the loan, so we solve for it."""
-    costs = [
-        Cost("Registration of the deed", rates.deed_tax_fixed + price * rates.deed_tax_rate / _HUNDRED),
-        Cost("Lawyer", rates.lawyer),
-        Cost("Survey", rates.survey),
-    ]
+    share = MORTGAGE_SHARES[home_type]
+    costs = [Cost("Lawyer", rates.lawyer)]
+    if home_type is not HomeType.COOPERATIVE_HOME:  # The buyer of a share gets no deed.
+        deed_tax = rates.deed_tax_fixed + price * rates.deed_tax_rate / _HUNDRED
+        costs.insert(0, Cost("Registration of the deed", deed_tax))
+    if home_type.has_building:
+        costs.append(Cost("Survey", rates.survey))
     needed = price + _total(costs) - cash
     if needed <= 0:
-        return Financing(costs, _ZERO, _ZERO, _ZERO)
+        return Financing(costs, _ZERO, _ZERO, _ZERO, share)
 
     tax, trading = rates.mortgage_tax_rate / _HUNDRED, rates.trading_rate / _HUNDRED
-    most = price * MORTGAGE_SHARE
-    mortgage = (needed + rates.mortgage_tax_fixed + rates.loan_fees) / (1 - tax - trading)
-    bank_loan = _ZERO
+    most = price * share
+    fees = rates.loan_fees
     registrations = 1
+    mortgage = (needed + rates.mortgage_tax_fixed + fees) / (1 - tax - trading)
+    bank_loan = _ZERO
     if mortgage > most:
         mortgage = most
-        registrations = 2
-        fees = 2 * rates.mortgage_tax_fixed + rates.loan_fees + rates.bank_loan_fee
-        bank_loan = (needed + fees + mortgage * trading) / (1 - tax) - mortgage
+        if mortgage:
+            registrations = 2
+            fees += rates.bank_loan_fee
+        else:
+            fees = rates.bank_loan_fee
+        bank_loan = (needed + registrations * rates.mortgage_tax_fixed + fees + mortgage * trading) / (
+            1 - tax
+        ) - mortgage
     costs += [
         Cost(
             "Registration of the loans",
             registrations * rates.mortgage_tax_fixed + (mortgage + bank_loan) * tax,
         ),
-        Cost("Loan fees", rates.loan_fees + (rates.bank_loan_fee if bank_loan else _ZERO)),
-        Cost("Trading of the bonds", mortgage * trading),
+        Cost("Loan fees", fees),
     ]
+    if mortgage:
+        costs.append(Cost("Trading of the bonds", mortgage * trading))
     per_krone = _payment_per_krone(terms)
     before_tax = mortgage * per_krone.mortgage + bank_loan * per_krone.bank_loan
     payment = before_tax - _yearly_tax_value(mortgage, bank_loan, terms) / _MONTHS
-    return Financing(costs, mortgage, bank_loan, payment)
+    return Financing(costs, mortgage, bank_loan, payment, share)
 
 
 def _yearly_tax_value(mortgage: Decimal, bank_loan: Decimal, terms: LoanTerms) -> Decimal:

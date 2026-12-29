@@ -40,6 +40,9 @@ export const HOME_TYPE_NAMES: Record<HomeType, string> = {
   house: "House",
   terraced_house: "Terraced house",
   apartment: "Apartment",
+  holiday_home: "Holiday home",
+  cooperative_home: "Cooperative home",
+  plot: "Plot",
 };
 
 /** All types, in the order in which the page shows them. */

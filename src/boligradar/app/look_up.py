@@ -11,6 +11,7 @@ from boligradar.app.border_store import Borders, look_up_borders
 from boligradar.app.database import Database
 from boligradar.app.settings import Settings
 from boligradar.app.site_store import SiteCheck
+from boligradar.model import HomeType
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.datafordeler import Datafordeler
@@ -28,6 +29,11 @@ _MAPS_GOOD_FOR = timedelta(days=30)
 _FACTS_GOOD_FOR = timedelta(days=30)
 
 
+WITH_BUILDING = frozenset(one for one in HomeType if one.has_building)
+WITH_OWN_PROPERTY = frozenset(one for one in HomeType if one.has_own_property)
+WITH_PRICE_INDEX = WITH_BUILDING & WITH_OWN_PROPERTY
+
+
 class Registers(NamedTuple):
     addresses: Addresses
     borders: Borders
@@ -36,15 +42,15 @@ class Registers(NamedTuple):
 
 def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
     return [
-        SiteCheck("property", CadastreRegister(service), _FACTS_GOOD_FOR),
-        SiteCheck("buildings", BuildingRegister(service), _FACTS_GOOD_FOR),
+        SiteCheck("property", CadastreRegister(service), _FACTS_GOOD_FOR, WITH_OWN_PROPERTY),
+        SiteCheck("buildings", BuildingRegister(service), _FACTS_GOOD_FOR, WITH_BUILDING),
         SiteCheck("plans", PlanRegister(settings.surroundings.proposals_within), _PLANS_GOOD_FOR),
         SiteCheck("heritage", HeritageRegister(), _MAPS_GOOD_FOR),
         SiteCheck("water", WaterRegister(), _MAPS_GOOD_FOR),
         SiteCheck("soil", SoilRegister(service), _FACTS_GOOD_FOR),
         SiteCheck("noise", NoiseRegister(), _FACTS_GOOD_FOR),
-        SiteCheck("valuation", ValuationRegister(service), _FACTS_GOOD_FOR),
-        SiteCheck("price_index", PriceIndexRegister(), _FACTS_GOOD_FOR),
+        SiteCheck("valuation", ValuationRegister(service), _FACTS_GOOD_FOR, WITH_OWN_PROPERTY),
+        SiteCheck("price_index", PriceIndexRegister(), _FACTS_GOOD_FOR, WITH_PRICE_INDEX),
     ]
 
 

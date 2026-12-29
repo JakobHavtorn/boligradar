@@ -5,8 +5,10 @@ import { missingFields, upperFirst, whyNoAmount } from "./unknown";
 /** The monthly cost by part, and what is behind the loan and the maintenance. */
 export function CostSection({ home, fields }: { home: House; fields: Map<string, Field> }) {
   const { costs } = home;
+  const has = (cost: string) => !home.not_applicable.includes(cost);
   const missing = costs.monthly_missing.length > 0;
-  const isWithoutHeating = !costs.monthly.some(({ needs }) => needs === "heating_cost");
+  const isWithoutHeating =
+    has("heating_cost") && !costs.monthly.some(({ needs }) => needs === "heating_cost");
   const known = `${kr(costs.monthly_known)} a month`;
   return (
     <section>
@@ -25,14 +27,14 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
       </div>
       <table className="lines">
         <tbody>
-          {costs.monthly.map(({ label, amount, needs, is_estimate }) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
+          {costs.monthly.map((part) => (
+            <tr key={part.label}>
+              <th scope="row">{part.label}</th>
               <td>
-                {amount === null ? (
-                  <span className="unknown">{whyNoAmount(needs, home)}</span>
+                {part.amount === null ? (
+                  <span className="unknown">{whyNoAmount(part, home)}</span>
                 ) : (
-                  <span className={is_estimate ? "estimate" : undefined}>{kr(amount)}</span>
+                  <span className={part.is_estimate ? "estimate" : undefined}>{kr(part.amount)}</span>
                 )}
               </td>
             </tr>
@@ -61,7 +63,7 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
           <summary>The loan of {kr(costs.loan)}</summary>
           <Lines
             lines={[
-              ["Mortgage", costs.mortgage],
+              [mortgageLabel(costs.mortgage_share), costs.mortgage],
               ["Bank loan", costs.bank_loan],
             ]}
           />
@@ -72,19 +74,26 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
         </details>
       )}
       {costs.owner_cost.length > 0 && <Estimate name="Owner cost" lines={costs.owner_cost} missing="" />}
-      <Estimate
-        name="Maintenance"
-        lines={costs.maintenance}
-        missing={missingFields(costs.maintenance_missing, home, fields)}
-      />
-      <Estimate
-        name="Heating and hot water"
-        lines={costs.heating}
-        missing={missingFields(costs.heating_missing, home, fields)}
-      />
+      {has("maintenance") && (
+        <Estimate
+          name="Maintenance"
+          lines={costs.maintenance}
+          missing={missingFields(costs.maintenance_missing, home, fields)}
+        />
+      )}
+      {has("heating_cost") && (
+        <Estimate
+          name="Heating and hot water"
+          lines={costs.heating}
+          missing={missingFields(costs.heating_missing, home, fields) || (home.reasons.heating_cost ?? "")}
+        />
+      )}
     </section>
   );
 }
+
+const mortgageLabel = (share: number | null) =>
+  share ? `Mortgage, at most ${formatNumber(share * 100)}% of the price` : "Mortgage, not for a share";
 
 /** How we got to an estimate. `missing` names what we did not know, and it can be empty. */
 const Estimate = ({ name, lines, missing }: { name: string; lines: EstimateLine[]; missing: string }) => (

@@ -4,32 +4,40 @@ import { RegisterPart } from "./RegisterPart";
 
 /** What the registers say about the home itself: its buildings, and its land. */
 export function PropertySection({ house }: { house: House }) {
-  const { can_check, property, buildings, valuation } = house.surroundings;
+  const { can_check, has_building, has_own_property, property, buildings, valuation } = house.surroundings;
   if (!can_check) return null; // "Plans and risks" says why.
   return (
     <section aria-labelledby="property">
       <h2 id="property">Building and land</h2>
-      <RegisterPart title="Buildings" answer={buildings}>
-        {buildings?.found ? (
-          <BuildingFacts
-            found={buildings.found}
-            isApartment={house.home_type === "apartment"}
-            plot={property?.found?.has_own_land ? sum(property.found.parcels) : 0}
-          />
-        ) : (
-          <p>The register has no dwelling at this address, or it has several.</p>
-        )}
-      </RegisterPart>
-      <RegisterPart title="Property" answer={property}>
-        {property?.found ? <Land property={property.found} /> : <p>The register has no land here.</p>}
-      </RegisterPart>
-      <RegisterPart title="Public valuation" answer={valuation}>
-        {valuation?.found ? (
-          <Valuation valuation={valuation.found} />
-        ) : (
-          <p>The register has no valuation of this home alone.</p>
-        )}
-      </RegisterPart>
+      {has_building && (
+        <RegisterPart title="Buildings" answer={buildings}>
+          {buildings?.found ? (
+            <BuildingFacts
+              found={buildings.found}
+              isShared={["apartment", "cooperative_home"].includes(house.home_type)}
+              plot={property?.found?.has_own_land ? sum(property.found.parcels) : 0}
+            />
+          ) : (
+            <p>The register has no dwelling at this address, or it has several.</p>
+          )}
+        </RegisterPart>
+      )}
+      {has_own_property ? (
+        <>
+          <RegisterPart title="Property" answer={property}>
+            {property?.found ? <Land property={property.found} /> : <p>The register has no land here.</p>}
+          </RegisterPart>
+          <RegisterPart title="Public valuation" answer={valuation}>
+            {valuation?.found ? (
+              <Valuation valuation={valuation.found} />
+            ) : (
+              <p>The register has no valuation of this home alone.</p>
+            )}
+          </RegisterPart>
+        </>
+      ) : (
+        <p>The association owns the land. So the home has no property number and no valuation of its own.</p>
+      )}
     </section>
   );
 }
@@ -53,11 +61,11 @@ const areaOrNone = (value: number) => (value > 0 ? area(value) : "None registere
 
 function BuildingFacts({
   found: { unit, main, others, ...floors },
-  isApartment,
+  isShared,
   plot,
 }: {
   found: Buildings;
-  isApartment: boolean;
+  isShared: boolean;
   /** The size of the home's own land. 0 when we do not know it. */
   plot: number;
 }) {
@@ -85,8 +93,8 @@ function BuildingFacts({
   return (
     <>
       <p>The owner reports these facts, so they can be old or wrong.</p>
-      <Facts name={isApartment ? "The apartment" : null} facts={dwelling} />
-      <Facts name={isApartment ? "The whole building" : null} facts={building} />
+      <Facts name={isShared ? "The home" : null} facts={dwelling} />
+      <Facts name={isShared ? "The whole building" : null} facts={building} />
       {others.length > 0 && <p>Other buildings: {others.map(describe).join("; ")}.</p>}
       {plot > 0 && builtOn > 0 && (
         <p>

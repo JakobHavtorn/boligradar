@@ -86,7 +86,8 @@ export function HomeCard(props: CardProps) {
         {picks && <PickBox home={row} picks={picks} />}
       </span>
       <small>
-        {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()}, {show("living_area")}
+        {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()},{" "}
+        {show(row.home_type === "plot" ? "plot_size" : "living_area")}
       </small>
       <span className="row spread">
         <b>{show("price")}</b>

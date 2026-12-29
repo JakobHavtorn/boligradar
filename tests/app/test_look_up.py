@@ -4,9 +4,22 @@ from tests.registers.map_answers import SITE
 
 from boligradar.app.look_up import site_checks
 from boligradar.app.settings import Settings
-from boligradar.model import Surroundings
+from boligradar.model import HomeType, Surroundings
 from boligradar.registers.base import Unavailable
 from boligradar.registers.datafordeler import Datafordeler
+
+
+def test_each_register_is_asked_about_the_types_that_it_knows():
+    checks = site_checks(Settings(), Datafordeler(lambda: "invented-key"))
+    not_asked = {
+        one.kind: set(HomeType) - one.home_types for one in checks if one.home_types != set(HomeType)
+    }
+    assert not_asked == {
+        "property": {HomeType.COOPERATIVE_HOME},
+        "valuation": {HomeType.COOPERATIVE_HOME},
+        "buildings": {HomeType.PLOT},
+        "price_index": {HomeType.COOPERATIVE_HOME, HomeType.PLOT},
+    }
 
 
 @pytest.fixture

@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
-from boligradar.model import Home, HomeType, Sale
+from boligradar.model import Home, Sale
 
 _DAYS_IN_YEAR = Decimal("365.25")
 
@@ -46,8 +46,7 @@ def _market(home: Home, since: date) -> tuple[Decimal | None, str | None]:
     answer = home.surroundings.price_index
     if answer is None or answer.found is None:
         return None, None
-    is_apartment = home.home_type is HomeType.APARTMENT
-    index: Mapping[str, Decimal] = answer.found.apartments if is_apartment else answer.found.houses
+    index: Mapping[str, Decimal] = answer.found.of(home.home_type)
     then, newest = index.get(quarter_of(since)), max(index, default=None)
     if not then or newest is None:
         return None, None

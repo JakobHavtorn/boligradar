@@ -33,11 +33,14 @@ from boligradar.sources.values import (
     street_in,
 )
 
-# The sitemap files of each home type. Cooperative homes have a file of their own, which we do not read.
+# The sitemap files of each home type.
 _SITEMAPS = {
     HomeType.HOUSE: ("cases-villa.xml",),
     HomeType.TERRACED_HOUSE: ("cases-terracedhouse.xml",),
     HomeType.APARTMENT: ("cases-condo.xml", "cases-villaapartment.xml"),
+    HomeType.HOLIDAY_HOME: ("cases-vacationhousing.xml",),
+    HomeType.COOPERATIVE_HOME: ("cases-housingcooperative.xml",),
+    HomeType.PLOT: ("cases-allyearroundplot.xml", "cases-vacationplot.xml"),
 }
 _LISTING_PAGE = "the listing page"
 _YEARS = re.compile(r"(\d{4})?\s*(?:/\s*(\d{4})?)?")
@@ -61,7 +64,9 @@ _HOME_LABELS = frozenset(
 _ECONOMY_LABELS = frozenset(
     {
         "Kontantpris",
+        "Teknisk pris",
         "Ejerudgift pr. md.",
+        "Boligydelse pr. md.",
         "Udbetaling",
         "Brutto ekskl. ejerudgift",
         "Netto ekskl. ejerudgift",
@@ -204,9 +209,15 @@ class _Page(NamedTuple):
         row = self.row(self.form.home, label, is_optional=is_optional)
         return row.text(strip=True) if row is not None else None
 
-    def cost(self, label: str) -> str | None:
-        row = self.row(self.form.economy, label)
+    def cost(self, label: str, *, is_optional: bool = False) -> str | None:
+        row = self.row(self.form.economy, label, is_optional=is_optional)
         return row.text(strip=True) if row is not None else None
+
+
+def _owner_cost(page: _Page) -> Decimal | None:
+    """The page of a cooperative home has the fee to the association in its place."""
+    fee = page.cost("Boligydelse pr. md.", is_optional=True)
+    return stated_number(fee or page.cost("Ejerudgift pr. md."))
 
 
 def _floor(page: _Page) -> int | None:
@@ -282,7 +293,8 @@ def _photos(page: _Page) -> tuple[Photo, ...]:
 # fact.
 _FACTS: dict[str, Callable[[_Page], object]] = {
     "price": lambda page: stated_number(page.cost("Kontantpris")),
-    "owner_cost": lambda page: stated_number(page.cost("Ejerudgift pr. md.")),
+    "technical_price": lambda page: stated_number(page.cost("Teknisk pris", is_optional=True)),
+    "owner_cost": _owner_cost,
     "living_area": lambda page: stated_number(page.about_home("Boligareal")),
     "plot_size": _plot_size,
     "rooms": _rooms,

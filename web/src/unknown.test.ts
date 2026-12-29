@@ -18,8 +18,11 @@ it("puts fields with the same reason together", () => {
   );
 });
 
+const part = (needs: string | null, why_unknown = "") => ({ needs, why_unknown });
+
 it("says whether an amount without a field can still be on the page", () => {
-  expect(whyNoAmount("heating", row(1, { reasons }))).toBe("not checked yet");
-  expect(whyNoAmount(null, row(1, { is_read: false }))).toBe("not read yet");
-  expect(whyNoAmount(null, row(1, { is_read: true }))).toBe("not found");
+  expect(whyNoAmount(part("heating"), row(1, { reasons }))).toBe("not checked yet");
+  expect(whyNoAmount(part(null), row(1, { is_read: false }))).toBe("not read yet");
+  expect(whyNoAmount(part(null), row(1, { is_read: true }))).toBe("not found");
+  expect(whyNoAmount(part(null, "no house yet"), row(1, { is_read: true }))).toBe("no house yet");
 });

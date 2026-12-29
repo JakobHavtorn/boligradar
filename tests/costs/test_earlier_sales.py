@@ -11,6 +11,7 @@ TODAY = date(2026, 6, 1)
 INDEX = PriceIndex(
     houses={"2016K2": Decimal(80), "2026K1": Decimal(120)},
     apartments={"2016K2": Decimal(50), "2026K1": Decimal(100)},
+    holiday_homes={"2016K2": Decimal(40), "2026K1": Decimal(100)},
 )
 
 
@@ -32,7 +33,12 @@ def test_compares_with_the_last_normal_sale():
 
 @pytest.mark.parametrize(
     ("home_type", "rise"),
-    [(HomeType.HOUSE, "0.5"), (HomeType.TERRACED_HOUSE, "0.5"), (HomeType.APARTMENT, "1")],
+    [
+        (HomeType.HOUSE, "0.5"),
+        (HomeType.TERRACED_HOUSE, "0.5"),
+        (HomeType.APARTMENT, "1"),
+        (HomeType.HOLIDAY_HOME, "1.5"),
+    ],
 )
 def test_the_prices_around_the_home_are_those_of_its_type(home_type, rise):
     found = compare(sale(2016, 2_000_000), home_type=home_type)
@@ -48,6 +54,11 @@ def test_nothing_to_compare_without_a_price_or_a_normal_sale():
     assert compare(sale(2016, 2_000_000), price=None) is None
     assert compare(sale(2016, 2_000_000, is_normal=False)) is None
     assert compare() is None
+
+
+@pytest.mark.parametrize("home_type", [HomeType.COOPERATIVE_HOME, HomeType.PLOT])
+def test_no_index_follows_the_prices_of_shares_and_plots(home_type):
+    assert compare(sale(2016, 2_000_000), home_type=home_type).market is None
 
 
 def test_a_sale_before_the_index_has_no_market():

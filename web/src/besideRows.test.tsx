@@ -40,3 +40,13 @@ it("puts the trips and the nearest places of the homes beside each other", () =>
   const all = sectionsOf(houses, fields).find(({ title }) => title === "All values");
   expect(all?.rows.map(({ label }) => label)).not.toContain("Distance to supermarket");
 });
+
+it("says beside each other why a cost that is in no listing is unknown", () => {
+  const plot = home(1, {}, null);
+  const part = { label: "The house to build", amount: null, needs: null, is_estimate: false };
+  plot.costs = { ...plot.costs, monthly: [{ ...part, why_unknown: "no house yet" }] };
+  const costs = sectionsOf([plot, home(2, {}, null)], fields).flatMap(({ rows }) => rows);
+  const cells = costs.find(({ label }) => label === "The house to build")?.cells;
+  expect(cells?.[0]).toMatchObject({ state: "unknown", content: { props: { children: "no house yet" } } });
+  expect(cells?.[1]?.state).toBe("not_applicable");
+});

@@ -5,15 +5,15 @@ import pytest
 from boligregner.engine import calculate
 from boligregner.models import CalculatorInput, FinancingAlternative, TaxDeduction
 
-from boligradar.costs.financing import MORTGAGE_SHARE, LoanTerms, PurchaseRates, finance, loan_specs
-from boligradar.model import LoanChoice, LoanType
+from boligradar.costs.financing import LoanTerms, PurchaseRates, finance, loan_specs
+from boligradar.model import HomeType, LoanChoice, LoanType
 
 RATES = PurchaseRates()
 TERMS = LoanTerms()
 
 
-def buy(price=3_000_000, cash=600_000, terms=TERMS):
-    return finance(Decimal(price), Decimal(cash), terms, RATES)
+def buy(price=3_000_000, cash=600_000, terms=TERMS, home_type=HomeType.HOUSE):
+    return finance(home_type, Decimal(price), Decimal(cash), terms, RATES)
 
 
 @pytest.mark.parametrize("cash", [0, 100_000, 600_000, 900_000, 2_900_000])
@@ -41,6 +41,36 @@ def test_a_bank_covers_what_the_mortgage_may_not():
     assert small_cash.bank_loan > 0
     assert large_cash.mortgage < Decimal(2_400_000)
     assert large_cash.bank_loan == 0
+
+
+@pytest.mark.parametrize(
+    ("home_type", "most"),
+    [
+        (HomeType.HOUSE, 2_400_000),
+        (HomeType.TERRACED_HOUSE, 2_400_000),
+        (HomeType.APARTMENT, 2_400_000),
+        (HomeType.HOLIDAY_HOME, 2_250_000),
+        (HomeType.PLOT, 1_200_000),
+        (HomeType.COOPERATIVE_HOME, 0),
+    ],
+)
+def test_the_type_decides_how_much_a_mortgage_covers(home_type, most):
+    result = buy(cash=0, home_type=home_type)
+    assert result.mortgage == most
+    assert result.bank_loan == result.loan - most > 0
+
+
+def test_a_share_has_one_bank_loan_and_no_deed():
+    """300,000 kr. of loan, with one registration of 1,825 kr. and 1.25%, and one fee."""
+    result = buy(price=1_000_000, cash=700_000, home_type=HomeType.COOPERATIVE_HOME)
+    costs = {cost.label: cost.amount for cost in result.costs}
+    assert costs.keys() == {"Lawyer", "Survey", "Registration of the loans", "Loan fees"}
+    assert costs["Registration of the loans"] == pytest.approx(1825 + result.loan * Decimal("0.0125"))
+    assert costs["Loan fees"] == RATES.bank_loan_fee
+
+
+def test_a_plot_has_nothing_to_survey():
+    assert "Survey" not in {cost.label for cost in buy(home_type=HomeType.PLOT).costs}
 
 
 @pytest.mark.parametrize("cash", [3_032_850, 9_000_000])
@@ -75,9 +105,12 @@ def test_one_person_reaches_the_limit_before_a_couple():
 @pytest.mark.parametrize("loan_type", LoanType)
 @pytest.mark.parametrize("tax_deduction", ["one_person", "couple"])
 @pytest.mark.parametrize("cash", [0, 400_000, 2_000_000])
-def test_the_payment_agrees_with_asking_the_calculator_for_this_home(cash, tax_deduction, loan_type):
+@pytest.mark.parametrize("home_type", [HomeType.HOUSE, HomeType.HOLIDAY_HOME, HomeType.PLOT])
+def test_the_payment_agrees_with_asking_the_calculator_for_this_home(
+    home_type, cash, tax_deduction, loan_type
+):
     terms = TERMS.model_copy(update={"tax_deduction": tax_deduction, "type": loan_type})
-    result = buy(cash=cash, terms=terms)
+    result = buy(cash=cash, terms=terms, home_type=home_type)
     mortgage, bank_loan = loan_specs(terms, result.mortgage / result.loan)
     if loan_type is LoanType.FIXED:
         # The calculator subtracts a kursfradrag of 0.10, which our purchase costs have already. At this kurs
@@ -94,15 +127,25 @@ def test_the_payment_agrees_with_asking_the_calculator_for_this_home(cash, tax_d
     assert float(result.payment) == pytest.approx(float(answer.monthly_ydelse_after_tax), abs=10)
 
 
+def test_the_loan_for_a_share_agrees_with_the_calculator():
+    result = buy(cash=1_000_000, home_type=HomeType.COOPERATIVE_HOME)
+    # The calculator wants a mortgage in every loan, so it gets a very small one.
+    question = CalculatorInput(
+        desired_provenu=result.loan,
+        alternatives=[FinancingAlternative(label="Loan", components=loan_specs(TERMS, Decimal("0.001")))],
+        start_date=date(2026, 1, 1),
+        tax_rate=TERMS.tax_rate / 100,
+        tax_deduction=TaxDeduction(TERMS.tax_deduction),
+    )
+    [answer] = calculate(question).alternatives
+    assert float(result.payment) == pytest.approx(float(answer.monthly_ydelse_after_tax), abs=10)
+
+
 def test_the_kursfradrag_is_not_counted_twice():
     fixed, flexible = (
         buy(terms=TERMS.model_copy(update={"type": one})) for one in (LoanType.FIXED, LoanType.F5)
     )
     assert float(fixed.payment) == pytest.approx(float(flexible.payment), abs=0.01)
-
-
-def test_the_mortgage_share_is_the_one_for_a_home():
-    assert Decimal("0.80") == MORTGAGE_SHARE
 
 
 def test_a_search_changes_only_what_it_chooses():

@@ -233,6 +233,9 @@ _TYPES = {
     HomeType.HOUSE: "detached house (villa)",
     HomeType.TERRACED_HOUSE: "terraced house (rækkehus)",
     HomeType.APARTMENT: "apartment (ejerlejlighed)",
+    HomeType.HOLIDAY_HOME: "holiday home (fritidsbolig)",
+    HomeType.COOPERATIVE_HOME: "cooperative home (andelsbolig)",
+    HomeType.PLOT: "plot without a building (byggegrund)",
 }
 
 

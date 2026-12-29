@@ -2,7 +2,8 @@ import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient }
 
 import type { HomeDocument } from "./documents";
 
-export type HomeType = "house" | "terraced_house" | "apartment";
+export type HomeType =
+  "house" | "terraced_house" | "apartment" | "holiday_home" | "cooperative_home" | "plot";
 export type Kind = "number" | "category" | "yes_no";
 export type Group = "home" | "costs" | "location" | "condition";
 export type Op = "=" | "<=" | ">=" | "in" | "not_in";
@@ -32,6 +33,8 @@ export interface Field {
   note: string;
   /** Whether only a model that reads a text can give the value. */
   only_in_text: boolean;
+  /** Whether only one type of home can have a value, such as the technical price of a cooperative home. */
+  is_of_one_type: boolean;
   /** For a value from a model: how often it is right, or that nobody has measured it. */
   accuracy: string[];
   /** Whether a limit on it can easily hide a home by mistake. */
@@ -208,7 +211,8 @@ export interface Neighbour {
   postcode: string;
   city: string;
   home_type: HomeType;
-  living_area: number;
+  /** The living area, or the size of a plot. */
+  area: number;
   price_per_m2: number;
 }
 
@@ -274,6 +278,8 @@ export interface Amount {
   amount: number | null;
   /** The field without which the amount is unknown. */
   needs: string | null;
+  /** Why the amount is unknown, when no field explains it. */
+  why_unknown: string;
   is_estimate: boolean;
 }
 
@@ -314,6 +320,8 @@ export interface Costs {
   loan: number | null;
   purchase: Amount[];
   mortgage: number | null;
+  /** The most that a mortgage may cover, as a part of the price. */
+  mortgage_share: number | null;
   bank_loan: number | null;
 }
 
@@ -407,6 +415,9 @@ export interface NoiseLevel {
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
   can_check: boolean;
+  /** Whether the registers can say something about this home alone. */
+  has_building: boolean;
+  has_own_property: boolean;
   property: Checked<{
     /** The property number (BFE). `null` when several dwellings share the address. */
     number: number | null;

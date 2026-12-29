@@ -27,6 +27,13 @@ class FactKind(StrEnum):
     YEAR = "year"
 
 
+_WITH_BUILDING = frozenset(one for one in HomeType if one.has_building)
+_SHARED = frozenset(one for one in HomeType if one.is_shared)
+_HOUSES = _WITH_BUILDING - _SHARED
+# A cooperative home can be a terraced house with a garden.
+_WITH_GARDEN = _HOUSES | {HomeType.COOPERATIVE_HOME}
+
+
 @dataclass(frozen=True)
 class Option:
     """One value of a category."""
@@ -56,14 +63,12 @@ class FactType:
     words: str = ""
     denied_by: str = ""  # What proves a "no", beside a word such as "ikke" or "without". A pattern too.
     options: tuple[Option, ...] = ()
-    home_types: frozenset[HomeType] = field(default_factory=lambda: frozenset(HomeType))
+    home_types: frozenset[HomeType] = field(default_factory=lambda: _WITH_BUILDING)
     in_photos: Sight | None = None  # None when no photo can show it
     in_text: bool = True  # whether we look for it in a text
     is_own: bool = False  # whether the household asks it. Then `ask` is its question.
 
 
-_HOUSES = frozenset({HomeType.HOUSE, HomeType.TERRACED_HOUSE})
-_APARTMENTS = frozenset({HomeType.APARTMENT})
 _DIRECTIONS = (
     Option("North", words=r"\bnord(?!øst|vest)|\bnorth(?!-?(east|west))"),
     Option("North-east", words=r"nord-?øst|north-?east"),
@@ -99,7 +104,7 @@ def _seen(
     ask: str,
     options: tuple[Option, ...],
     captions: str = "",
-    home_types: frozenset[HomeType] = frozenset(HomeType),
+    home_types: frozenset[HomeType] = _WITH_BUILDING,
     *,
     needs_floor_plan: bool = False,
 ) -> FactType:
@@ -229,7 +234,7 @@ FACTS: Mapping[str, FactType] = {
             "The direction that the garden or its terrace faces. Sunny alone says no direction.",
             r"have|terrasse|garden|gård|terrace",
             options=_DIRECTIONS,
-            home_types=_HOUSES,
+            home_types=_WITH_GARDEN,
         ),
         FactType(
             "private_garden",
@@ -238,7 +243,7 @@ FACTS: Mapping[str, FactType] = {
             "Whether others cannot look into the garden.",
             r"ugener|privat|indkig|indblik|lukket|secluded|private|overlooked",
             r"indkig|indblik|overlooked",
-            home_types=_HOUSES,
+            home_types=_WITH_GARDEN,
             in_photos=Sight(
                 "Whether hedges, walls or trees around the garden keep others from looking in.",
                 r"have|terrasse|gård|luftfoto|drone",
@@ -273,6 +278,7 @@ FACTS: Mapping[str, FactType] = {
                 ),
             ),
             words=r"udsigt|kig|udsyn|view",
+            home_types=frozenset(HomeType),
             in_photos=Sight(
                 "What the home looks out on, seen from a window, a balcony or a terrace. A photo from the "
                 "air or of the neighbourhood does not show it.",
@@ -285,7 +291,7 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether the apartment has a balcony or a terrace of its own.",
             r"altan|terrasse|balcon|terrace",
-            home_types=_APARTMENTS,
+            home_types=_SHARED,
             in_photos=Sight(
                 "Whether a photo from the home or the floor plan shows a balcony or terrace of its own.",
                 r"altan|terrasse|plan",
@@ -298,7 +304,7 @@ FACTS: Mapping[str, FactType] = {
             "The direction that the balcony faces.",
             r"altan|terrasse|balcon|terrace",
             options=_DIRECTIONS,
-            home_types=_APARTMENTS,
+            home_types=_SHARED,
         ),
         FactType(
             "has_lift",
@@ -306,7 +312,7 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether the building has a lift.",
             r"elevator|\blift",
-            home_types=_APARTMENTS,
+            home_types=_SHARED,
         ),
         FactType(
             "without_liability",
@@ -389,7 +395,8 @@ def own_fact(name: str, question: str) -> FactType:
     """A question of the household. The same question has the same key everywhere."""
     text = " ".join(question.split())
     key = f"own_{hashlib.sha256(text.casefold().encode()).hexdigest()[:10]}"
-    return FactType(key, name, FactKind.YES_NO, text, in_photos=Sight(text), is_own=True)
+    every = frozenset(HomeType)
+    return FactType(key, name, FactKind.YES_NO, text, home_types=every, in_photos=Sight(text), is_own=True)
 
 
 def text_facts(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> dict[str, FactType]:
