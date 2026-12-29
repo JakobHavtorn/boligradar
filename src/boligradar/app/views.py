@@ -48,6 +48,7 @@ class FieldView(BaseModel):
     is_whole: bool
     compared_with: Basis | None  # for a percentage above or below other homes
     note: str
+    register_part: str | None  # For a value that only a public register gives: which one, as in `checked`.
 
     @classmethod
     def of(cls, field: Field) -> FieldView:
@@ -67,6 +68,7 @@ class FieldView(BaseModel):
             is_whole=field.is_whole,
             compared_with=field.compared_with,
             note=field.note,
+            register_part=field.register,
         )
 
 
@@ -141,6 +143,7 @@ class HomeView(BaseModel):
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
     red_flags: list[RedFlagView]
+    checked: list[str]  # the parts of `Surroundings` for which a register has answered
 
     @classmethod
     def of(cls, subject: Subject) -> HomeView:
@@ -167,6 +170,9 @@ class HomeView(BaseModel):
                 if field.compared_with and (found := subject.market.compare(home, field.compared_with))
             },
             red_flags=[RedFlagView(**flag._asdict()) for flag in red_flags(home)],
+            checked=[
+                part for part in type(home.surroundings).model_fields if getattr(home.surroundings, part)
+            ],
         )
 
 

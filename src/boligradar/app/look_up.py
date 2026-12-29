@@ -11,6 +11,7 @@ from boligradar.app.border_store import Borders, look_up_borders
 from boligradar.app.database import Database
 from boligradar.app.settings import Settings
 from boligradar.app.site_store import SiteCheck
+from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.datafordeler import Datafordeler
 from boligradar.registers.heritage import HeritageRegister
@@ -32,6 +33,7 @@ class Registers(NamedTuple):
 def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
     return [
         SiteCheck("property", CadastreRegister(service), _FACTS_GOOD_FOR),
+        SiteCheck("buildings", BuildingRegister(service), _FACTS_GOOD_FOR),
         SiteCheck("plans", PlanRegister(settings.surroundings.proposals_within), _PLANS_GOOD_FOR),
         SiteCheck("heritage", HeritageRegister(), _MAPS_GOOD_FOR),
         SiteCheck("water", WaterRegister(), _MAPS_GOOD_FOR),

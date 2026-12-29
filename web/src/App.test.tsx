@@ -580,6 +580,7 @@ describe("a home", () => {
         surroundings: {
           can_check: true,
           property: null,
+          buildings: null,
           plans: null,
           heritage: null,
           water: null,
@@ -614,6 +615,7 @@ describe("a home", () => {
       surroundings: {
         can_check: true,
         property: null,
+        buildings: null,
         plans: {
           ...checked,
           found: {
@@ -638,12 +640,38 @@ describe("a home", () => {
     );
   });
 
-  it("shows the land, and what a register says beside the listing", async () => {
-    const parcels = [{ number: "12a", district: "Prøveby", area: "640" }];
+  it("shows the buildings and the land, and what a register says beside the listing", async () => {
+    const parcels = [{ number: "12a", district: "Prøveby", area: 640 }];
     const found = { number: 7, land_number: 7, has_own_land: true, parcels };
     const property = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit", found };
+    const building = {
+      kind: "home",
+      build_year: 1972,
+      rebuilt_year: null,
+      area: 120,
+      living_area: 120,
+      footprint: 120,
+      garage: null,
+      carport: null,
+      floors: 1,
+      walls: "Brick",
+      roof: "Clay tiles",
+      heating: "Heat pump",
+      extra_heating: null,
+    };
+    const buildings = {
+      ...property,
+      found: {
+        unit: { living_area: 120, rooms: 5, bathrooms: 2, toilets: 2 },
+        main: building,
+        basement: 0,
+        basement_to_live_in: 0,
+        used_attic: 40,
+        others: [{ ...building, kind: "garage", footprint: 40, build_year: 1980 }],
+      },
+    };
     fakeApi([search()], undefined, {
-      surroundings: { can_check: true, property, plans: null, heritage: null, water: null },
+      surroundings: { can_check: true, property, buildings, plans: null, heritage: null, water: null },
       stated: {
         living_area: [
           { source: "danbolig", value: 145, since: "2026-12-01T12:00:00Z" },
@@ -654,6 +682,10 @@ describe("a home", () => {
     show("/searches/1/homes/1");
     const section = within(await screen.findByRole("region", { name: "Building and land" }));
     expect(section.getByText("Property number (BFE) 7.")).toBeTruthy();
+    expect(section.getByText("Other buildings: Garage, 40 m², from 1980.")).toBeTruthy();
+    expect(section.getByText(/^Buildings cover 160 m² of the 640 m², or 25%/)).toBeTruthy();
+    expect(section.getByRole("row", { name: "Basement None registered" })).toBeTruthy();
+    expect(section.queryByText("Rebuilt or extended")).toBeNull();
     expect(section.getByText("Land (matrikel): 12a Prøveby, 640 m².")).toBeTruthy();
     expect(screen.getByText(/^Matriklen says 140 m², read 28 Dec 2026/)).toBeTruthy();
   });

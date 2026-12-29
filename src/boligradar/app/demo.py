@@ -14,8 +14,12 @@ from boligradar.model import (
     Area,
     AreaKind,
     Border,
+    Building,
+    BuildingKind,
+    Buildings,
     CoveredParking,
     Frozen,
+    Heating,
     Heritage,
     Hollow,
     HomeType,
@@ -30,7 +34,9 @@ from boligradar.model import (
     Polygon,
     Property,
     RegisteredAddress,
+    Roof,
     Site,
+    Unit,
     Water,
     WaterThreat,
 )
@@ -173,6 +179,7 @@ def invented_site_checks() -> list[SiteCheck]:
     good_for = timedelta(days=7)
     return [
         SiteCheck("property", InventedPlaces(_property), good_for),
+        SiteCheck("buildings", InventedPlaces(_buildings), good_for),
         SiteCheck("plans", InventedPlaces(_plans), good_for),
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
@@ -188,6 +195,42 @@ def _property(chance: random.Random) -> Property:
     )
     has_own_land = chance.random() < 0.9
     return Property(number=number, land_number=number, has_own_land=has_own_land, parcels=(parcel,))
+
+
+def _buildings(chance: random.Random) -> Buildings | None:
+    if chance.random() < 0.05:
+        return None
+    area, built = Decimal(chance.randrange(70, 230)), chance.randrange(1890, 2024)
+
+    def building(kind: BuildingKind, size: Decimal, roof: Roof, heating: Heating | None = None) -> Building:
+        return Building(
+            kind=kind,
+            build_year=built,
+            rebuilt_year=None,
+            area=size,
+            living_area=size if kind is BuildingKind.HOME else None,
+            footprint=size,
+            garage=None,
+            carport=None,
+            floors=1,
+            walls="Brick",
+            roof=roof,
+            can_have_asbestos_roof=roof is Roof.FIBRE_CEMENT,
+            heating=heating,
+            extra_heating=None,
+        )
+
+    heating = chance.choice([Heating.DISTRICT, Heating.DISTRICT, Heating.HEAT_PUMP, Heating.GAS])
+    roof = chance.choice([Roof.CLAY, Roof.CLAY, Roof.FELT, Roof.CONCRETE, Roof.FIBRE_CEMENT])
+    kinds = (BuildingKind.GARAGE, BuildingKind.OUTBUILDING)
+    return Buildings(
+        unit=Unit(living_area=area, rooms=max(2, int(area) // 28), bathrooms=1, toilets=2),
+        main=building(BuildingKind.HOME, area, roof, heating),
+        basement=Decimal(chance.choice([0, 0, 45, 80])),
+        basement_to_live_in=Decimal(0),
+        used_attic=Decimal(chance.choice([0, 0, 40])),
+        others=tuple(building(one, Decimal(20), Roof.FELT) for one in kinds if chance.random() < 0.5),
+    )
 
 
 def _plans(chance: random.Random) -> Plans:
