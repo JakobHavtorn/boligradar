@@ -17,7 +17,7 @@ from boligradar.model import HomeType
 # Change the first with each change to what we look for in a text or to the form of the answer, and the second
 # with each change about photos, so that results stay comparable. The model then reads every home again.
 SCHEMA_VERSION = "1"
-PHOTO_SCHEMA_VERSION = "1"
+PHOTO_SCHEMA_VERSION = "2"
 
 
 class FactKind(StrEnum):
@@ -176,6 +176,14 @@ FACTS: Mapping[str, FactType] = {
             FactKind.COUNT,
             "The number of bedrooms. Rooms (værelser) in general are not bedrooms.",
             r"sove|børneværelse|bedroom",
+            in_photos=Sight(
+                "The number of bedrooms on the floor plans of all floors together. A room named værelse, "
+                "vær., soveværelse or kammer counts. A stue, a kontor or a room without a name does not. "
+                "First follow each stair on the plans. When one leads to a floor that no picture shows, a "
+                "plan is missing, so give null. Also give null when you cannot read the names, or when the "
+                "count does not fit the rooms that the listing states.",
+                needs_floor_plan=True,
+            ),
         ),
         FactType(
             "home_office",
@@ -183,6 +191,11 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether a room is an office, or is offered as one.",
             r"kontor|arbejdsværelse|hjemmearbejd|office|study",
+            in_photos=Sight(
+                "Whether a floor plan names a room as an office (kontor), or a photo shows a room that is "
+                "set up as one. A desk in a bedroom or a living room is not enough.",
+                r"kontor|arbejdsværelse|værelse|plan",
+            ),
         ),
         FactType(
             "guest_room",
@@ -211,6 +224,11 @@ FACTS: Mapping[str, FactType] = {
             FactKind.YES_NO,
             "Whether there is a utility or laundry room (bryggers, vaskerum) in the home.",
             r"bryggers|vaskerum|grovkøkken|utility|laundry",
+            in_photos=Sight(
+                "Whether a floor plan names a utility room (bryggers), or a photo shows a room of its own "
+                "for the laundry. A washing machine in a kitchen or a bathroom is not enough.",
+                r"bryggers|vaskerum|plan",
+            ),
         ),
         FactType(
             "on_one_floor",

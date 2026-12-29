@@ -108,6 +108,7 @@ flowchart LR
     t20 --> t22["22 Read documents by itself"]
     t10 --> t23["23 A question can look at the photos"]
     t6 --> t23
+    t6 --> t24["24 More facts from the photos"]
     t19["19 Get condition reports"] --> t21["21 Reports with fewer steps"]
     t8 --> t21
 ```

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, Literal, NamedTuple
+from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
@@ -18,6 +18,7 @@ from boligradar.model import Confidence, FactValue, Photo
 # Change it with each change to a prompt or to the choice of the photos, so that results stay comparable.
 PROMPT_VERSION = "2"
 _MOST_PLANS = 3
+_MOST_ROOMS = 30
 
 # What each model must know that looks at the photos of an agent.
 NOT_REAL = """\
@@ -159,8 +160,10 @@ def _value_type(fact: FactType, sight: Sight) -> Any:
             return bool if sight.can_show_no else Literal[True]
         case FactKind.CATEGORY:
             return Literal[tuple(option.value for option in fact.options)]
+        case FactKind.COUNT:
+            return Annotated[int, Field(ge=1, le=_MOST_ROOMS)]
         case _:
-            raise ValueError(f"a photo cannot show a number such as {fact.key}")
+            raise ValueError(f"a photo cannot show a year such as {fact.key}")
 
 
 def _ask(fact: FactType, sight: Sight) -> str:
