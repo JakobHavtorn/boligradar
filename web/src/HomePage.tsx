@@ -28,6 +28,7 @@ import { ScoreDetails } from "./ScoreDetails";
 import { useShortcuts } from "./shortcuts";
 import { PropertySection } from "./PropertySection";
 import { SurroundingsSection } from "./SurroundingsSection";
+import { ViewingSection } from "./ViewingSection";
 
 interface Props {
   /** The search that the user looks from. Its budget decides the loan, and its order the next home. */
@@ -107,6 +108,7 @@ function Sections({ search, house, fields, onOpen }: SectionsProps) {
             fields={fields}
             notes={notes}
           />
+          <ViewingSection key={`viewing ${house.id}`} search={search.id} house={house} notes={notes} />
           <CostSection home={house} fields={fields} />
           <ComparisonSection house={house} fields={fields} onOpen={onOpen} />
           <ReadingSection house={house} fields={fields} />

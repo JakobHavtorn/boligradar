@@ -161,6 +161,25 @@ def suggest_for_invented_text(question: Question, _: Report) -> Json:
     return answer
 
 
+def prepare_invented_viewing(question: Question, _: Report) -> Json:
+    """Repeats the first points of each kind."""
+    points = re.findall(r"^(p\d+) \((\w+)(?:, side: (\w+))?\): (.*)$", question.prompt, re.MULTILINE)
+
+    def said(*kinds: str) -> list[Json]:
+        return [{"point": key, "text": text} for key, kind, side, text in points if {kind, side} & {*kinds}]
+
+    return {
+        "reasons_for": said("for"),
+        "reasons_against": said("against"),
+        "disagreements": said("disagreement"),
+        "claims": [],
+        "questions": [
+            {"danish": "Hvornår er taget skiftet?", "english": "When was the roof replaced?"},
+            {"danish": "Hvorfor er arealet et andet i BBR?", "english": "Why does BBR have another area?"},
+        ],
+    }
+
+
 type Answerer = Callable[[Question, Report], Json]
 
 
@@ -173,6 +192,7 @@ class InventedModel:
         self._answerers = {
             "HomeFacts": read_invented_text,
             "HomeAnswer": answer_invented_question,
+            "ViewingNotes": prepare_invented_viewing,
             "SearchSuggestions": suggest_for_invented_text,
         } | dict(answerers or {})
 

@@ -4,6 +4,7 @@ import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
 import type { Suggestions } from "../editor/DescribeBox";
+import type { Preparation } from "../ViewingSection";
 import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, ModelState } from "../model";
 import type { RoadState } from "../roads";
@@ -276,6 +277,11 @@ export function fakeApi(
     answer: { suggestions: [], not_expressible: [], left_to_user: [], refused: 0 } as Suggestions,
     asked: [] as object[],
   };
+  const viewing = {
+    last: null as Preparation | null,
+    next: null as Preparation | null,
+    asked: [] as object[],
+  };
   const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
@@ -355,6 +361,13 @@ export function fakeApi(
         own.questions = [...own.questions, { ...added, yes: 0, no: 0, not_stated: 0, waiting: 0 }];
       }
       return [method === "POST" ? 201 : 204];
+    }
+    if (path.endsWith("/viewing")) {
+      if (method === "POST") {
+        viewing.asked.push(body);
+        viewing.last = viewing.next;
+      }
+      return [200, viewing.last];
     }
     if (path.endsWith("/questions/current")) {
       asking.exchanges = asking.exchanges.map((one) => ({ ...one, state: "stopped" }));
@@ -454,6 +467,7 @@ export function fakeApi(
     asking,
     own,
     described,
+    viewing,
     corrections,
     autoReading,
     routes,
