@@ -1725,6 +1725,11 @@ th .help > button {
   white-space: nowrap;
 }
 
+/* A reason can be a whole sentence. */
+.lines td .unknown {
+  white-space: normal;
+}
+
 .lines tr:hover {
   background: none;
 }
