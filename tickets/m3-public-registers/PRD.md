@@ -56,6 +56,7 @@ flowchart LR
     t1 --> t8["08 Valuation and tax"]
     t1 --> t9["09 Earlier sales by hand"]
     t9 --> t10["10 Earlier sales from the register"]
+    t12["12 Company for the ownership register"] --> t10
     t2 --> t11["11 Acceptance"]
     t4 --> t11
     t6 --> t11
@@ -64,7 +65,7 @@ flowchart LR
     t9 --> t11
 ```
 
-01 and 05 can start at the same time. Acceptance does not wait for 10.
+01 and 05 can start at the same time. Acceptance does not wait for 10 and 12.
 
 ## What the user must do
 
