@@ -56,6 +56,16 @@ class ReadingStore:
             )
         return dict(found)
 
+    def homes_since(self, moment: datetime) -> int:
+        """How many homes a model has read since then."""
+        with self._database.connect() as db:
+            row = db.execute(
+                """SELECT count(DISTINCT home_id) FROM readings JOIN listings ON listings.id = listing_id
+                WHERE julianday(at) >= julianday(?)""",
+                (moment.isoformat(),),
+            ).fetchone()
+        return int(row[0])
+
     def add(self, listing_id: int, text: str, model: str, reading: TextReading, at: datetime) -> None:
         found = TextFacts(
             facts=reading.facts,

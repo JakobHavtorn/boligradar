@@ -2,7 +2,7 @@ import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
-import type { ModelState } from "../model";
+import type { AutoReading, ModelState } from "../model";
 import type { RoadState } from "../roads";
 import { vi } from "vitest";
 
@@ -119,6 +119,7 @@ export const search = (changes: Partial<Search> = {}): Search => ({
     loan: { type: null, term_years: null, interest_rate: null, interest_rate_entered: null, tax_rate: null },
   },
   travel: { places: [], trips: [], bike_max_km: 6, bike_speed: 18, car_overhead_min: 5 },
+  reads_texts: false,
   sort: { field: "price", descending: false },
   ...changes,
 });
@@ -262,6 +263,15 @@ export function fakeApi(
   const apart: string[] = [];
   /** The places that the user chose for a home, and the legs on its map. */
   const chosen: [place: string, body: unknown][] = [];
+  const autoReading: AutoReading = {
+    waiting: 0,
+    skipped: 0,
+    is_reading: false,
+    read_today: 0,
+    limit: 50,
+    problem: null,
+    until: null,
+  };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
   const drawings = {
@@ -335,6 +345,7 @@ export function fakeApi(
       const home = rows.find((one) => one.id === (sameAs[id] ?? id));
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
+    if (path.endsWith("/readings")) return [200, autoReading];
     if (path.startsWith("/api/model")) {
       if (method === "PUT") model.is_on = true;
       if (method === "DELETE") model.is_on = false;
@@ -412,6 +423,7 @@ export function fakeApi(
     apart,
     chosen,
     corrections,
+    autoReading,
     routes,
     mapFile,
     roads,

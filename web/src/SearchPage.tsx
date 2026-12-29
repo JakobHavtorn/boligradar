@@ -8,6 +8,7 @@ import { GroupsView } from "./GroupsView";
 import { MapPanel } from "./map/MapPanel";
 import type { Picks } from "./picks";
 import { goTo, type Route } from "./route";
+import { ReadingBar } from "./ReadingBar";
 import { useShortcuts } from "./shortcuts";
 import { moveTo, ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
@@ -151,6 +152,7 @@ export function SearchPage(props: Props) {
         <section className="live" aria-label="Homes">
           {heading}
           <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
+          <ReadingBar id={props.id} search={search} onChange={onChange} />
           {error && <p role="alert">{error.message}</p>}
           <SortChoice
             fields={fields}
@@ -195,6 +197,7 @@ export function SearchPage(props: Props) {
         onShow={setShow}
         onOpen={onOpen}
       />
+      <ReadingBar id={props.id} search={search} onChange={onChange} />
       {nothing}
     </>
   );

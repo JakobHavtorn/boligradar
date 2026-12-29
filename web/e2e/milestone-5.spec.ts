@@ -27,3 +27,24 @@ test("a model reads the text of a home", async ({ page, request }) => {
   await expect(section.locator("q").first()).toBeVisible();
   await expect(section).toContainText("Not in the text:");
 });
+
+test("a model reads the homes of a search by itself", async ({ page, request }) => {
+  const search = { name: "By itself", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}`);
+  const box = page.getByRole("checkbox", { name: /reads the texts of these homes by itself/ });
+  await box.press("Space");
+  await expect(box).toBeChecked();
+  // The demo has more homes than the daily limit.
+  const state = page.getByRole("status").filter({ hasText: "read today" });
+  await expect(state).toContainText("50 read today, at most 50 a day. It goes on tomorrow", {
+    timeout: 60_000,
+  });
+  await box.press("Space");
+  await expect(box).not.toBeChecked();
+});

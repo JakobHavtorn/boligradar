@@ -147,6 +147,8 @@ export interface Search {
   budget: Budget;
   travel: Travel;
   sort: { field: string; descending: boolean };
+  /** Whether a model reads its homes without a press. */
+  reads_texts: boolean;
 }
 
 export interface StoredSearch {

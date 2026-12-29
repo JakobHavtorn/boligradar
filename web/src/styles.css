@@ -1645,3 +1645,7 @@ mark {
   justify-content: flex-end;
   margin-top: 6px;
 }
+
+.reading-bar {
+  margin: 6px 0;
+}

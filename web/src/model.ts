@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { send } from "./api";
 
@@ -40,4 +41,40 @@ export function useModelSwitch() {
     },
     onError: () => client.invalidateQueries({ queryKey: MODEL }),
   });
+}
+
+/** How far the readings without a press are, for one search. */
+export interface AutoReading {
+  waiting: number;
+  /** Homes whose reading failed, or that the user stopped. They do not count as waiting. */
+  skipped: number;
+  is_reading: boolean;
+  /** For all searches together. */
+  read_today: number;
+  limit: number;
+  problem: string | null;
+  until: string | null;
+}
+
+const READS_EVERY = 5_000;
+
+/** The readings of a search. While it is on, it asks again, and the homes follow. */
+export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean) {
+  const client = useQueryClient();
+  const key = ["readings", search, isOn];
+  const { data: state } = useQuery({
+    queryKey: key,
+    queryFn: () => send<AutoReading>(`/api/searches/${search}/readings`),
+    enabled: isModelOn,
+    refetchInterval: isOn ? READS_EVERY : false,
+  });
+  const waiting = state?.waiting;
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey: ["evaluation"] });
+  }, [client, waiting]);
+  const { mutate } = useMutation({
+    mutationFn: () => send(`/api/searches/${search}/readings`, "POST"),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+  return { state, tryAgain: mutate };
 }
