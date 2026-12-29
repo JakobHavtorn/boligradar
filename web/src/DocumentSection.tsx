@@ -54,7 +54,11 @@ export function DocumentSection({ house }: { house: House }) {
       {house.documents.map((document) => (
         <Document key={document.id} document={document} actions={actions} isModelOn={!!model?.is_on} />
       ))}
-      <AddForm actions={actions} provider={model?.account?.provider ?? "the provider of the model"} />
+      <AddForm
+        actions={actions}
+        provider={model?.account?.provider ?? "the provider of the model"}
+        isModelOn={!!model?.is_on}
+      />
       {advice.size > 0 && (
         <small>
           This is no {[...advice].join(" or ")} advice. A model can miss something, so read the document
@@ -78,7 +82,8 @@ function stateOf(documents: HomeDocument[]): "checked" | "partly checked" | "not
   return isWhole ? "checked" : "partly checked";
 }
 
-function AddForm({ actions, provider }: { actions: Actions; provider: string }) {
+function AddForm(props: { actions: Actions; provider: string; isModelOn: boolean }) {
+  const { actions, provider, isModelOn } = props;
   const [kind, setKind] = useState<string>(DOCUMENT_KINDS[0].kind);
   const { mutate, isPending, error } = actions.add;
   return (
@@ -86,7 +91,10 @@ function AddForm({ actions, provider }: { actions: Actions; provider: string }) 
       <p>
         <small>
           Such papers can name people, such as the seller, the inspector or a neighbour. The file stays on
-          this computer. When you let the model read it, its text goes to {provider}.
+          this computer.{" "}
+          {isModelOn
+            ? `The model is on, so it reads each file that you add, and the text goes to ${provider}.`
+            : `The model is off. When you switch it on, it reads each file here, and the text goes to ${provider}.`}
         </small>
       </p>
       <p className="row">

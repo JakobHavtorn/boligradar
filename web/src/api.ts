@@ -840,7 +840,7 @@ export const houseQuery = (search: number, home: number) =>
       data &&
       (data.is_calculating ||
         data.reading.state !== "idle" ||
-        data.documents.some(({ is_reading: isReading }) => isReading))
+        data.documents.some((one) => one.is_reading || (!one.reading && !one.problem)))
         ? CALCULATES_EVERY
         : false,
   });

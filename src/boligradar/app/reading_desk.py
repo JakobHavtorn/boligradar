@@ -239,10 +239,14 @@ _TYPES = {
 }
 
 
+def known_type(home: Home) -> str:
+    return f"type: {_TYPES[home.home_type]}"
+
+
 def known_fields(home: Home) -> str:
     """The fields that help to understand the text. The address and the price do not."""
     fields = home.fields
-    lines = [f"type: {_TYPES[home.home_type]}"]
+    lines = [known_type(home)]
     for label, value, unit in [
         ("living area", fields.living_area, " m²"),
         ("rooms", fields.rooms, ""),

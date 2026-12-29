@@ -97,7 +97,10 @@ function Switch({ model }: { model: ModelState }) {
           <ul>
             <li>When a home is read: the text of its listings, and what is known about the home.</li>
             <li>For what no text states: some photos of the listing, without the address of the home.</li>
-            <li>When you let it read a document: its text, and pictures of its pages if you allow them.</li>
+            <li>
+              By itself: the text of each document of a home, which you added or Boligradar fetched. A report
+              can name people. Pictures of its pages go only when you allow them.
+            </li>
             <li>When you ask a question: the question, and what the model looks up to answer it.</li>
           </ul>
           <p>

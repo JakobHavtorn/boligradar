@@ -24,6 +24,7 @@ from boligradar.app.database import Database
 from boligradar.app.document_api import document_routes
 from boligradar.app.document_desk import DocumentDesk
 from boligradar.app.document_files import DOCUMENTS_FOLDER, DocumentFiles
+from boligradar.app.document_reader import DocumentReader
 from boligradar.app.document_store import DocumentStore
 from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.exchange_store import ExchangeStore
@@ -151,6 +152,8 @@ def create_api(
         is_on=settings.is_enabled(local_plans.NAME),
     )
 
+    document_reader = DocumentReader(database, homes, documents, model, settings.model.plans_per_day)
+
     def after_collecting() -> None:
         desk.photos.tidy()
         auto.wake()
@@ -163,6 +166,7 @@ def create_api(
         collector.collect_due(searches.wanted())
         auto.wake()
         plans.start()
+        document_reader.start()
         yield
 
     api = FastAPI(
