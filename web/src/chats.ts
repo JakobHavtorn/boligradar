@@ -1,0 +1,97 @@
+import { useMemo, useSyncExternalStore } from "react";
+
+/** What a conversation is about: a home as a search sees it, or with `null` all homes of the search. */
+export interface Subject {
+  search: number;
+  home: number | null;
+}
+
+/** A conversation with a place in the bar. The server keeps the questions and the answers. */
+export interface Chat extends Subject {
+  /** What the user typed and did not send. */
+  draft: string;
+  /** The time of the newest question whose answer is not new. It is empty without one, and `null` until we know. */
+  seen: string | null;
+}
+
+export interface Chats {
+  /** In the order of the bar. */
+  all: Chat[];
+  /** The one in the box, or `null` when no box is open. */
+  open: string | null;
+  isLarge: boolean;
+}
+
+const KEY = "boligradar:chats";
+const CHANGED = "boligradar:chats";
+const NONE: Chats = { all: [], open: null, isLarge: false };
+
+export const keyOf = ({ search, home }: Subject) => (home === null ? `${search}` : `${search}/${home}`);
+export const isSame = (one: Subject, other: Subject) => keyOf(one) === keyOf(other);
+
+const parse = (text: string | null): Chats => (text === null ? NONE : (JSON.parse(text) as Chats));
+
+function change(changed: (chats: Chats) => Partial<Chats>) {
+  const chats = parse(sessionStorage.getItem(KEY));
+  sessionStorage.setItem(KEY, JSON.stringify({ ...chats, ...changed(chats) }));
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+const changeOne = (subject: Subject, changes: Partial<Chat>) => {
+  change(({ all }) => ({ all: all.map((one) => (isSame(one, subject) ? { ...one, ...changes } : one)) }));
+};
+
+/** Opens the box with this conversation. A new one gets the last place. */
+export function openChat({ search, home }: Subject) {
+  const subject = { search, home };
+  change(({ all }) => ({
+    open: keyOf(subject),
+    all: all.some((one) => isSame(one, subject)) ? all : [...all, { ...subject, draft: "", seen: null }],
+  }));
+}
+
+/** Closes the box. The conversation keeps its place in the bar. */
+export function makeSmall() {
+  change(() => ({ open: null }));
+}
+
+/** Takes a conversation out of the bar. The server keeps it. */
+export function closeChat(subject: Subject) {
+  change(({ all, open }) => ({
+    all: all.filter((one) => !isSame(one, subject)),
+    open: open === keyOf(subject) ? null : open,
+  }));
+}
+
+/** For a search that is gone, with its conversations. */
+export function closeChatsOf(search: number) {
+  for (const one of parse(sessionStorage.getItem(KEY)).all) if (one.search === search) closeChat(one);
+}
+
+export function setLarge(isLarge: boolean) {
+  change(() => ({ isLarge }));
+}
+
+export function writeDraft(subject: Subject, draft: string) {
+  changeOne(subject, { draft });
+}
+
+export function markSeen(subject: Subject, at: string) {
+  changeOne(subject, { seen: at });
+}
+
+function subscribe(listener: () => void) {
+  window.addEventListener(CHANGED, listener);
+  return () => {
+    window.removeEventListener(CHANGED, listener);
+  };
+}
+
+/**
+ * The conversations in the bar. They come back after a reload.
+ * Each tab of the browser has its own, so that one tab never changes what another one asks about.
+ */
+export function useChats(): Chats {
+  const text = useSyncExternalStore(subscribe, () => sessionStorage.getItem(KEY));
+  return useMemo(() => parse(text), [text]);
+}

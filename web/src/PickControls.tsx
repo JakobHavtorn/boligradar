@@ -55,7 +55,7 @@ export function PickBar({ picks, onCompare }: { picks: Picks; onCompare: () => v
   const count = picks.homes.length;
   if (count === 0) return null;
   return (
-    <footer className="picks" aria-label="Picked homes">
+    <section className="picks" aria-label="Picked homes">
       <span role="status">
         <b>
           {count} {count === 1 ? "home" : "homes"} picked
@@ -74,6 +74,6 @@ export function PickBar({ picks, onCompare }: { picks: Picks; onCompare: () => v
       >
         Clear
       </button>
-    </footer>
+    </section>
   );
 }

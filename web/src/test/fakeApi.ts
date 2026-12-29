@@ -307,6 +307,7 @@ export function fakeApi(
     next: null as Preparation | null,
     asked: [] as object[],
   };
+  /** Every conversation has the same questions. */
   const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
@@ -589,6 +590,7 @@ export function fakeApi(
     described,
     viewing,
     corrections,
+    notes: () => details.notes,
     autoReading,
     routes,
     mapFile,

@@ -64,9 +64,16 @@ function queryOf(groupBy: GroupBy | null = null, only: string | null = null): st
   return `?by=${groupBy.by}${borders}${only === null ? "" : `&only=${only}`}`;
 }
 
-/** With `replaces`, the browser's back button skips the view that the user leaves. */
-export function goTo(route: Route, { replaces = false } = {}) {
-  window.history[replaces ? "replaceState" : "pushState"](null, "", pathOf(route));
+interface Going {
+  /** The browser's back button then skips the view that the user leaves. */
+  replaces?: boolean;
+  /** The id of the part of the page to start at. */
+  part?: string | undefined;
+}
+
+export function goTo(route: Route, { replaces = false, part }: Going = {}) {
+  const address = pathOf(route) + (part ? `#${part}` : "");
+  window.history[replaces ? "replaceState" : "pushState"](null, "", address);
   window.dispatchEvent(new Event(CHANGED));
 }
 
