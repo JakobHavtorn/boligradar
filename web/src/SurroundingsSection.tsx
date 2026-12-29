@@ -140,20 +140,29 @@ function Noise({ noise: { road, all_roads_mapped, rail, airport } }: { noise: No
     <>
       <ul className="plans">
         <li>Roads: {describeNoise(road, quietRoad)}</li>
-        <li>Railways: {describeNoise(rail, "nothing from the large railways")}</li>
+        <li>
+          Railways:{" "}
+          {describeNoise(rail, rail.nearby === null ? "nothing from the large railways" : "below 55 dB")}
+        </li>
         <li>Copenhagen Airport: {describeNoise(airport, "below 55 dB")}</li>
       </ul>
       <p>
-        Calculated for 2022, outside at the loudest side of the home. The limits for homes are 58 dB from
-        roads, 64 dB from railways and 55 dB from airports.
+        Calculated for 2022, outside, at most 10 m from the address point of the home. A barrier or a railway
+        that lies lower can keep loud noise away from the house. The limits for homes are 58 dB from roads, 64
+        dB from railways and 55 dB from airports.
       </p>
     </>
   );
 }
 
-function describeNoise({ day, night }: NoiseLevel, nothing: string): string {
-  if (day === null) return nothing;
-  return `${noiseStep(day)} over a day, ${night === null ? "below 50 dB" : noiseStep(night)} at night`;
+function describeNoise({ day, night, nearby }: NoiseLevel, quiet: string): string {
+  const atHome =
+    day === null && night === null
+      ? quiet
+      : `${day === null ? "below 55 dB" : noiseStep(day)} over a day, ${night === null ? "below 50 dB" : noiseStep(night)} at night`;
+  return nearby !== null && nearby > (day ?? 0)
+    ? `${atHome}. The loudest spot within 50 m: ${noiseStep(nearby)}`
+    : atHome;
 }
 
 /** The map has steps of 5 dB, and the last one has no end. */

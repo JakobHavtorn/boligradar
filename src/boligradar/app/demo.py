@@ -325,11 +325,11 @@ def _soil(chance: random.Random) -> Soil:
 
 def _noise(chance: random.Random) -> Noise:
     road = chance.choice([None, None, None, 55, 60, 65])
-    quiet = NoiseLevel(day=None, night=None)
+    quiet = NoiseLevel(day=None, night=None, nearby=None)
     return Noise(
-        road=NoiseLevel(day=road, night=road - 5 if road else None),
+        road=NoiseLevel(day=road, night=road - 5 if road else None, nearby=road),
         all_roads_mapped=chance.random() < 0.8,
-        rail=NoiseLevel(day=55, night=50) if chance.random() < 0.1 else quiet,
+        rail=NoiseLevel(day=55, night=50, nearby=65) if chance.random() < 0.1 else quiet,
         airport=quiet,
     )
 

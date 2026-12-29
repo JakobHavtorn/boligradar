@@ -727,12 +727,16 @@ describe("a home", () => {
     expect(await section({ soil: { ...checked, found: { ...nothing, cases } } })).toMatch(
       /on this land:Opdigtet renseri documented \(V2\), case 751-1, F2.*within 100 m:.*751-2, 12 m away/,
     );
-    const quiet = { day: null, night: null };
+    const quiet = { day: null, night: null, nearby: null };
     const noise = { road: quiet, all_roads_mapped: true, rail: quiet, airport: quiet };
     expect(await section({ noise: { ...checked, found: noise } })).toContain("Roads: below 55 dB");
-    const elsewhere = { ...noise, all_roads_mapped: false, rail: { day: 75, night: 65 } };
+    const elsewhere = { ...noise, all_roads_mapped: false, rail: { day: 75, night: 65, nearby: 75 } };
     expect(await section({ noise: { ...checked, found: elsewhere } })).toMatch(
-      /Roads: not known.*Railways: 75 dB or more over a day, 65 to 70 dB at night/,
+      /Roads: not known.*Railways: 75 dB or more over a day, 65 to 70 dB at nightCopenhagen/,
+    );
+    const shielded = { ...noise, rail: { day: null, night: 50, nearby: 70 } };
+    expect(await section({ noise: { ...checked, found: shielded } })).toContain(
+      "Railways: below 55 dB over a day, 50 to 55 dB at night. The loudest spot within 50 m: 70 to 75 dB",
     );
   });
 

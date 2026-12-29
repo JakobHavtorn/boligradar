@@ -60,8 +60,8 @@ def test_warns_of_registered_soil_on_the_plot_only():
 
 def test_warns_of_noise_from_the_step_above_the_limit():
     def noise(**sources):
-        levels = {name: NoiseLevel(day=day, night=None) for name, day in sources.items()}
-        quiet = dict.fromkeys(("road", "rail", "airport"), NoiseLevel(day=None, night=None))
+        levels = {name: NoiseLevel(day=day, night=None, nearby=day) for name, day in sources.items()}
+        quiet = dict.fromkeys(("road", "rail", "airport"), NoiseLevel(day=None, night=None, nearby=None))
         return Noise(**(quiet | levels), all_roads_mapped=True)
 
     assert flags(noise=noise(road=60, rail=60)) == []
