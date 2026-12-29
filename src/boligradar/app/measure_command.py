@@ -47,9 +47,7 @@ def _show(model: str, medium: Medium, measured: Measured, facts: Mapping[str, Fa
     count = measured.trials
     if measured.waiting:
         labels = count + measured.waiting
-        print(
-            f"\n{model} was not tried on {measured.waiting} of {labels} {more}, so these counts can mislead."
-        )
+        print(f"\n{model} was not tried on {measured.waiting} of {labels} {more}. These counts can mislead.")
     if not count:
         return
     cost = "the cost is unknown" if measured.cost is None else f"${measured.cost / count:.4f} each"

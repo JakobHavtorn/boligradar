@@ -8,10 +8,10 @@ import tomllib
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 import platformdirs
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.heating import HeatingRates
@@ -174,12 +174,15 @@ proposals_within = {surroundings.proposals_within}
 # The language model that reads listings and answers questions. It is off until you switch it on, on the page
 # under "Model". That page also shows which account gets the data.
 [model]
-# The program that runs the model. "claude-code" needs Claude Code on this computer.
+# The program that runs the model, which must be on this computer: "claude-code" or "opencode".
 harness = "{model.harness}"
 # The folder with the sign-in of that program. Empty is its usual one. Set it when you have several accounts,
 # such as one of your own and one of your employer.
+# For opencode, it is a folder with an "opencode.json" that describes providers of your own, such as a model
+# on this computer. The sign-ins of `opencode auth login` work without it.
 config_folder = "{model.config_folder}"
-# The model that reads homes, and the one that answers your questions.
+# The model that reads homes, and the one that answers your questions. For opencode, name the provider
+# too, such as "openai/gpt-5". Both must have the same provider, because you allow one account.
 reading = "{model.reading}"
 assistant = "{model.assistant}"
 # How many homes Boligradar may read by itself each day.
@@ -209,12 +212,23 @@ class SurroundingsSettings(BaseModel):
 class ModelSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    harness: Literal["claude-code"] = "claude-code"
+    harness: Literal["claude-code", "opencode"] = "claude-code"
     config_folder: str = ""
     reading: str = "claude-haiku-5-5"
     assistant: str = "claude-opus-5-5"
     readings_per_day: Annotated[int, Field(ge=0, le=2_000)] = 50
     photos_per_home: Annotated[int, Field(ge=0, le=30)] = 12
+
+    @model_validator(mode="after")
+    def _names_one_provider(self) -> Self:
+        if self.harness == "opencode":
+            names = [one.split("/", 1) for one in (self.reading, self.assistant)]
+            if any(len(one) < 2 for one in names) or names[0][0] != names[1][0]:
+                raise ValueError(
+                    'with opencode, "reading" and "assistant" must name one provider and a model, '
+                    'such as "openai/gpt-5"'
+                )
+        return self
 
 
 class Settings(BaseModel):

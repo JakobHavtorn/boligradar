@@ -84,3 +84,25 @@ def test_the_page_says_why_there_is_no_model(database):
     api.include_router(model_routes(ModelDesk(database, harness, SETTINGS), SETTINGS))
     state = TestClient(api).get("/api/model").json()
     assert (state["account"], state["fault"], state["problem"]) == (None, "signed_out", "Sign in first.")
+
+
+@pytest.mark.parametrize(
+    ("name", "answer", "is_kept"),
+    [
+        ("ea", "stort areal", True),
+        ("Provider", "It names Provider.", True),
+        ("ea@example.com", "Write to EA@example.com.", False),
+        ("Ea Prøve", "The agent is ea prøve", False),
+        ("prøve", "Prøvevej 1", True),
+    ],
+)
+def test_a_name_counts_only_as_whole_words_that_mean_the_account(database, name, answer, is_kept):
+    harness = FakeHarness({"note": answer})
+    harness.signed_in = Account("Provider", name)
+    desk = ModelDesk(database, harness, SETTINGS)
+    desk.switch_on(harness.account())
+    if is_kept:
+        assert desk.ask(Purpose.READING, QUESTION, VERSIONS).answer == {"note": answer}
+    else:
+        with pytest.raises(HarnessError, match="named your account"):
+            desk.ask(Purpose.READING, QUESTION, VERSIONS)

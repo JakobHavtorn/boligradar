@@ -4,7 +4,7 @@
 
 **Blocked by:** m5-01. Nothing waits for it
 
-**Status:** ready-for-agent
+**Status:** done
 
 Tried with opencode 2.6.7 against a local stand-in for a provider:
 
@@ -13,8 +13,14 @@ Tried with opencode 2.6.7 against a local stand-in for a provider:
 - Without `--title`, it sends the prompt a second time to make one.
 - It adds the instructions of the user to the prompt, unless it gets its own configuration folder.
 
-- [ ] First: does the sign-in work with a separate configuration folder? If not, this ticket says so and stops
-- [ ] It runs with `--standalone`, `--title`, the rule against all tools, its own configuration folder, and without the instructions of Claude Code
-- [ ] The stored session is removed after each call
-- [ ] The reply is checked against the schema, and asked again at most twice
-- [ ] The user names the provider and the model. There is no default, because a program can have several providers, such as one of an employer
+- [x] First: does the sign-in work with a separate configuration folder? If not, this ticket says so and stops
+- [x] It runs with `--standalone`, `--title`, the rule against all tools, its own configuration folder, and without the instructions of Claude Code
+- [x] The stored session is removed after each call
+- [x] The reply is checked against the schema, and asked again at most twice
+- [x] The user names the provider and the model. There is no default, because a program can have several providers, such as one of an employer
+
+## Answers
+
+- The sign-in works with a separate configuration folder. opencode keeps the result of `opencode auth login` in its data folder. Providers and plugins that the user describes in `opencode.json` do not come along. So `config_folder` names the folder with that file, and we copy only the providers.
+- The two models must have the same provider, and the harness refuses a model of any other. The user allows one account.
+- A test command without `--standalone` talks to the background service, which has the settings of the user. Such a test says nothing about ours.

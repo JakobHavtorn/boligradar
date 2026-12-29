@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 import contextlib
 import functools
+import json
 import os
 import queue
 import signal
@@ -15,7 +16,7 @@ import time
 from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 
-from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.extraction.harness import Fault, HarnessError, Json
 
 # What a program needs to run and to find its own sign-in. All else stays out: a key or an address in the
 # shell that starts Boligradar must never decide which account gets the data.
@@ -37,6 +38,7 @@ _PASSED_ON = (
     "NODE_EXTRA_CA_CERTS",
 )
 _LOOK_EVERY = 0.2  # seconds
+_LAST_WORK = 2  # seconds that a program gets to end after its last line
 
 
 def environment(**own: str) -> dict[str, str]:
@@ -45,8 +47,10 @@ def environment(**own: str) -> dict[str, str]:
 
 def lines_of(
     command: Sequence[str], text: str, folder: Path, env: Mapping[str, str], timeout: float
-) -> Generator[str | None]:
+) -> Generator[str | None, None, int | None]:
     """Each line that the program writes, and None while it is silent. The program ends with the iterator.
+
+    The iterator returns the exit code, or None for a program that goes on after its last line.
 
     Raises HarnessError when the program is missing or takes too long.
     """
@@ -96,7 +100,9 @@ def lines_of(
                 yield None
             else:
                 if line is None:
-                    return
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        return program.wait(_LAST_WORK)
+                    return None
                 yield line
             if time.monotonic() > end:
                 raise HarnessError(Fault.TIME_UP, f"The model had no answer after {timeout:.0f} seconds.")
@@ -106,6 +112,29 @@ def lines_of(
         for thread in threads:
             thread.join(1)
         taken.close()
+
+
+def output_of(
+    command: Sequence[str], folder: Path, env: Mapping[str, str], timeout: float
+) -> tuple[str, int | None]:
+    """All that a program writes, and its exit code. Raises HarnessError, as `lines_of` does."""
+    written, lines = [], lines_of(command, "", folder, env, timeout)
+    while True:
+        try:
+            written.append(next(lines) or "")
+        except StopIteration as end:
+            return "".join(written), end.value
+
+
+def entry_of(line: str | None) -> Json | None:
+    """The JSON object in a line, if the line is one."""
+    if not line or not line.startswith("{"):
+        return None
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return None
+    return entry if isinstance(entry, dict) else None
 
 
 def _end(program: subprocess.Popen[str]) -> None:
