@@ -21,6 +21,7 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
       <Conversation
         subject={{ search, home }}
         name={name}
+        isReady={house !== undefined}
         example="What if we put in 200,000 kr. more?"
         nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
         showPart={(part) =>

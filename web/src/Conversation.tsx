@@ -10,6 +10,8 @@ export interface ConversationProps {
   subject: Subject;
   /** The address of the home, or the name of the search. */
   name: string;
+  /** Whether `showPart` can show the parts already. */
+  isReady?: boolean;
   /** A question to show before the first one. */
   example: string;
   /** Says what a tool looks at. */
@@ -23,14 +25,15 @@ export interface ConversationProps {
 
 /** The questions and answers of one conversation, with the box for the next question. */
 export function Conversation(props: ConversationProps) {
-  const { subject, name, example, nameOf, showPart, showMore, onModel } = props;
+  const { subject, name, isReady = true, example, nameOf, showPart, showMore, onModel } = props;
   const { data: model } = useModel();
-  const { exchanges, error, ask, stop, forget } = useConversation(subject);
+  const { exchanges: stored, error, ask, stop, forget } = useConversation(subject);
+  const exchanges = isReady ? stored : [];
   const text = useChats().all.find((one) => keyOf(one) === keyOf(subject))?.draft ?? "";
   const [isPrivateOpen, setIsPrivateOpen] = usePrivacy();
   const isOff = model?.is_on === false;
   const last = exchanges.at(-1);
-  const isWaiting = last?.state === "answering" || ask.isPending;
+  const isWaiting = stored.at(-1)?.state === "answering" || ask.isPending;
   const newest = useRef<HTMLDivElement>(null);
   // The newest question goes to the top. The user then reads the answer from its start while it grows.
   useEffect(() => {
@@ -76,7 +79,7 @@ export function Conversation(props: ConversationProps) {
             </button>
           </div>
         ) : (
-          !error && <small>Such as: {example}</small>
+          isReady && !error && <small>Such as: {example}</small>
         )}
       </div>
       <form

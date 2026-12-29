@@ -10,7 +10,7 @@ export interface Subject {
 export interface Chat extends Subject {
   /** What the user typed and did not send. */
   draft: string;
-  /** The time of the newest question whose answer the user saw. */
+  /** The time of the newest question whose answer is not new. It is empty without one, and `null` until we know. */
   seen: string | null;
 }
 

@@ -138,6 +138,16 @@ it("shows that the model answers, and says a new answer once", async () => {
   });
 });
 
+it("does not call an answer new that was there before", async () => {
+  const { user } = show("/searches/1/homes/1", [exchange()]);
+  await heading("Prøvevej 1");
+  await user.keyboard("a{Escape}");
+  await waitFor(() => {
+    expect(sessionStorage.getItem("boligradar:chats")).toContain(exchange().at);
+  });
+  expect(place("Prøvevej 1")).toBeTruthy();
+});
+
 it("goes from an answer to the part of the page of its home, and stays open", async () => {
   const { user } = show("/searches/1/homes/1", [exchange()]);
   await heading("Prøvevej 1");

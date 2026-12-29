@@ -58,7 +58,7 @@ export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[]
   const talks = chats.map((chat, at): Talk => {
     const exchanges = conversations[at]?.data;
     const last = exchanges?.at(-1);
-    const isUnseen = last !== undefined && last.at !== chat.seen;
+    const isUnseen = last !== undefined && chat.seen !== null && last.at !== chat.seen;
     const key = keyOf(chat);
     return {
       ...topicOf(chat, houses[at]?.data, searches),
@@ -70,10 +70,15 @@ export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[]
       last,
     };
   });
-  const shown = talks.findIndex(({ isOpen, state }) => isOpen && state === "new");
-  const [subject, at] = [chats[shown], talks[shown]?.last?.at];
+  // The box shows an answer, so the user saw it. An answer from before the conversation got its place is not new.
+  const at = talks.findIndex(
+    ({ isOpen, isLoaded, state }, index) =>
+      (isOpen && state === "new") || (isLoaded && chats[index]?.seen === null),
+  );
+  const [subject, talk] = [chats[at], talks[at]];
+  const seen = talk?.state === "answering" ? "" : (talk?.last?.at ?? "");
   useEffect(() => {
-    if (subject && at) markSeen(subject, at);
+    if (subject) markSeen(subject, seen);
   });
   return talks;
 }
