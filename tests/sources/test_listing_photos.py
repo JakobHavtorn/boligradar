@@ -104,3 +104,22 @@ def test_a_page_gives_its_photos_and_marks_the_floor_plans(read, expected):
 def test_only_the_known_servers_of_the_agents_count(url):
     good = Photo(url=f"{SERVER}/a.jpg")
     assert photos([Photo(url=url), good, good]) == (good,)
+
+
+@pytest.mark.parametrize(
+    ("caption", "is_kept"),
+    [
+        ("Visualisering af køkken", False),
+        ("Køkken, illustration", False),
+        ("Eksempel på indretning", False),
+        ("AI-genereret billede", False),
+        ("Virtuelt møbleret stue", False),
+        ("Virtuel fremvisning", True),
+        ("Køkken i hvid", True),
+    ],
+)
+def test_a_caption_can_say_that_a_picture_does_not_show_the_home(caption, is_kept):
+    one = Photo(url=f"{SERVER}/one", caption=caption)
+    assert (photos([one]) == (one,)) is is_kept
+    plan = one.model_copy(update={"is_floor_plan": True})  # A plan is always a drawing.
+    assert photos([plan]) == (plan,)

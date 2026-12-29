@@ -64,7 +64,7 @@ def filled(answer):
     def run(question, _):
         lists: dict[str, list[str]] = {
             key: []
-            for key in ("parking", "questions_for_agent", "more_floor_plans")
+            for key in ("parking", "questions_for_agent", "more_floor_plans", "not_real")
             if key in question.schema["properties"]
         }
         return dict.fromkeys(question.schema["properties"]) | lists | answer

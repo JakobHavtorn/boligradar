@@ -13,8 +13,12 @@ _SERVERS = re.compile(
     r"[a-z0-9-]+\.mindworking\.eu|cdn\.danbolig\.dk|billeder\.edc\.dk|lokalbolig\.io"
     r"|mediaserver\.prod\.realequity\.dk"
 )
-# Several agents show rooms that a computer furnished, and mark them so. They do not show the home.
-_COMPUTER_MADE = re.compile(r"visualiser|\bvisual\b|illustration|\bAI\b", re.IGNORECASE)
+# Captions of pictures that show how the home could look, such as rooms that a computer furnished.
+_NOT_REAL = re.compile(
+    r"visualis|\bvisual\b|illustration|render|computer ?gener|\bAI\b|\beksempe?l|\bexample|inspiration"
+    r"|manipuler|virtuel\w* (?:indret|møbl|stag)|virtual(?:ly)? stag|\b3D\b",
+    re.IGNORECASE,
+)
 _WIDTH = 1200
 
 
@@ -28,7 +32,9 @@ def _checked(found: Iterable[Photo]) -> Iterator[Photo]:
     for photo in found:
         parts = urlsplit(photo.url)
         is_known = parts.scheme == "https" and _SERVERS.fullmatch(parts.netloc)
-        if is_known and photo.url not in seen and not _COMPUTER_MADE.search(photo.caption or ""):
+        # A floor plan is always a drawing.
+        is_real = photo.is_floor_plan or not _NOT_REAL.search(photo.caption or "")
+        if is_known and is_real and photo.url not in seen:
             seen.add(photo.url)
             yield photo
 

@@ -24,7 +24,7 @@ def look(answer, facts=FACTS, shown=(KITCHEN, PLAN)):
 
     def ask(question):
         asked.append(question)
-        empty: dict[str, object] = dict.fromkeys(facts) | {"more_floor_plans": []}
+        empty: dict[str, object] = dict.fromkeys(facts) | {"more_floor_plans": [], "not_real": []}
         return Reply(empty | answer, "small", 1.0, None)
 
     pictures = [ShownPhoto(one, Picture(b"", "image/jpeg")) for one in shown]
@@ -48,6 +48,20 @@ def test_the_layout_needs_a_floor_plan():
     assert look(layout)[0] == {}
     # The page can forget to say that a picture is a plan, and then the model says it.
     assert look(layout | {"more_floor_plans": [1]})[0] == {"bedroom_layout": ("Together", KITCHEN)}
+
+
+def test_a_picture_of_how_the_home_could_look_proves_nothing():
+    other = photo("other")
+    answer = {
+        "kitchen_state": claim("New", 1),
+        "bathroom_state": claim("Dated", 2),
+        "on_one_floor": claim(True, 3),
+        "not_real": [1, 3],
+    }
+    found, question = look(answer, shown=(photo("staged"), other, PLAN))
+    # A floor plan is a drawing, and it counts all the same.
+    assert found == {"bathroom_state": ("Dated", other), "on_one_floor": (True, PLAN)}
+    assert "visualisering" in question.system
 
 
 @pytest.mark.parametrize(
