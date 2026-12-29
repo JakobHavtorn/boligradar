@@ -61,6 +61,7 @@ from boligradar.app.sign_ins import SignIns
 from boligradar.app.suggestion_api import suggestion_routes
 from boligradar.app.viewing_api import viewing_routes
 from boligradar.app.viewing_desk import ViewingDesk
+from boligradar.app.work_api import work_routes
 from boligradar.sources import local_plans
 from boligradar.sources.local_plans import LocalPlanClient
 from boligradar.sources.photos import SERVERS as PHOTO_SERVERS
@@ -221,6 +222,9 @@ def create_api(
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
     api.include_router(suggestion_routes(desk.questions, model))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
+    api.include_router(
+        work_routes(collector, plans, reader, auto, documents, document_reader, questions, maps, roads, homes)
+    )
     if backups:
         api.include_router(backup_routes(backups))
 

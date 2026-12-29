@@ -19,6 +19,7 @@ from boligradar.app.reading_store import ReadingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.travel_desk import TravelDesk
+from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.facts import own_fact
 from boligradar.search.search import Limit, Op, Search, Wish
@@ -194,3 +195,15 @@ def test_a_new_question_of_the_household_reads_the_homes_again(database, save):
     setup.questions.add(own_fact("Bike", "Is there room for a cargo bike?"), now())
     assert len(setup.work()) == 2 * before
     assert len(setup.work()) == 2 * before  # All are up to date.
+
+
+def test_the_waiting_homes_count_once_and_have_a_reason(setup):
+    for _ in range(2):
+        setup.search()
+    assert setup.auto.queue() == Queue(2)
+    setup.auto.limit = 0
+    assert setup.auto.queue() == Queue(2, "The limit of 0 homes for today is reached")
+    setup.is_collecting = True
+    assert setup.auto.queue() == Queue(2, AFTER_COLLECTING)
+    setup.model.switch_off()
+    assert setup.auto.queue() == Queue()

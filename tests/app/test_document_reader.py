@@ -10,6 +10,7 @@ from boligradar.app.document_reader import DocumentReader
 from boligradar.app.document_store import DocumentStore
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk
+from boligradar.app.work import Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings
 
@@ -139,10 +140,12 @@ def test_it_goes_on_when_the_limit_of_the_subscription_ends(setup):
     setup.add(1)
     until = setup.time + timedelta(hours=3)
     assert setup.work(HarnessError(Fault.LIMIT_REACHED, "No more.", until)) == 1
+    assert setup.reader.queue() == Queue(1, "No more.", until)
     setup.time += timedelta(hours=2)
     assert setup.work() == 0
     setup.time += timedelta(hours=2)
     assert setup.work(NOTHING) == 1
+    assert setup.reader.queue() == Queue()
 
 
 def test_a_plan_that_fails_or_is_stopped_does_not_block_the_others(setup):

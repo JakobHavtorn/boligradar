@@ -14,6 +14,7 @@ from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.reading_desk import ReadingDesk, Stopped, texts_of, to_read
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.search_store import SearchStore
+from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import Home, Status
 from boligradar.search.search import Search
@@ -92,6 +93,21 @@ class AutoReader:
             [home.id for home in homes if not self._is_skipped(home)],
             [home.id for home in homes if self._is_skipped(home)],
         )
+
+    def queue(self) -> Queue:
+        """The homes of all searches that wait, and why none of them is next."""
+        searches = {key: search for key, search in self._searches.all().items() if search.reads_texts}
+        if not searches or not self._is_on():
+            return Queue()
+        waiting = {home for key, search in searches.items() for home in self.unread(key, search).waiting}
+        if not waiting:
+            return Queue()
+        if self.pause:
+            return Queue(len(waiting), self.pause.reason, self.pause.until)
+        if self._is_collecting():
+            return Queue(len(waiting), AFTER_COLLECTING)
+        reached = f"The limit of {self.limit} homes for today is reached"
+        return Queue(len(waiting), reached if self.read_today() >= self.limit else None)
 
     def next(self) -> int | None:
         """The home to read now. None while something else comes first, or the limit of today is reached."""

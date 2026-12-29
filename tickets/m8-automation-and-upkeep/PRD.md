@@ -44,6 +44,7 @@ flowchart LR
     t2 --> t5["05 Installable app"]
     t2 --> t6["06 Choose the account"]
     t7["07 Review the home page"]
+    t8["08 Show all that runs"]
 ```
 
 Order that the user chose: 01, 02, then `m5-20`, then 05. 03 and 04 are small and can come between them. Only 01 can start before the PRs of milestones 3 to 6 are merged.

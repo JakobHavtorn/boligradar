@@ -85,6 +85,11 @@ class DocumentDesk:
         with self._lock:
             return self._progress.get(document_id, DocumentProgress())
 
+    def reading(self) -> dict[int, int]:
+        """The documents that the model reads now, and how many pages of each it has read."""
+        with self._lock:
+            return {one: self._progress[one].pages for one in self._stops}
+
     def read(self, document_id: int, *, has_pictures: bool) -> None:
         """Start to read. `has_pictures` allows pictures of the pages, where the text does not help.
 

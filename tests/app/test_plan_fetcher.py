@@ -25,6 +25,7 @@ from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
 from boligradar.app.travel_desk import TravelDesk
+from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.model import Checked, DocumentKind, LocalPlan, Plans, Surroundings
 from boligradar.search.search import Limit, Op, Search
 from boligradar.sources.base import FileRefused, SourceBlocked, SourceUnavailable
@@ -324,3 +325,11 @@ def test_the_page_can_follow_stop_and_go_on(database, tmp_path):
     }
     assert client.delete("/api/local-plans").json()["is_stopped"]
     assert not client.post("/api/local-plans").json()["is_stopped"]
+
+
+def test_the_waiting_files_have_a_reason(setup):
+    setup.is_collecting = True
+    setup.fetcher.work()
+    assert setup.fetcher.queue() == Queue(1, AFTER_COLLECTING)
+    setup.fetcher.stop()
+    assert setup.fetcher.queue() == Queue(1, "You stopped it")

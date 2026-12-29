@@ -1534,6 +1534,29 @@ dialog dl > div {
   gap: 16px;
 }
 
+dialog.activity {
+  width: 620px;
+}
+
+dialog.activity section {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0;
+}
+
+dialog.activity .row {
+  justify-content: space-between;
+}
+
+dialog.activity .row > span {
+  flex: 1;
+}
+
+.reason {
+  margin: 0;
+  color: var(--brick);
+}
+
 dialog.keys {
   width: 680px;
 }

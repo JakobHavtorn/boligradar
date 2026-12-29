@@ -10,6 +10,7 @@ import type { Preparation } from "../ViewingSection";
 import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, Consent, ModelState, Offer } from "../model";
 import type { RoadState } from "../roads";
+import type { Job } from "../work";
 import { vi } from "vitest";
 
 import type {
@@ -341,6 +342,8 @@ export function fakeApi(
   };
   // What the service says about the next key that it gets.
   const keyService = { says: "works" as Key["state"] };
+  const work: Job[] = [];
+  const stopped: string[] = []; // the paths of all DELETE requests
   const backup: Backup = {
     last_made: "2026-06-01T12:00:00Z",
     problem: null,
@@ -468,6 +471,7 @@ export function fakeApi(
       const home = rows.find((one) => one.id === (sameAs[id] ?? id));
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
+    if (path === "/api/work") return [200, work];
     if (path === "/api/backup") return [200, backup];
     if (path.endsWith("/readings")) return [200, autoReading];
     if (path === "/api/model/accounts") return [200, accounts];
@@ -551,6 +555,7 @@ export function fakeApi(
     return method === "GET" ? [200, stored] : [204];
   };
   vi.stubGlobal("fetch", (path: string, options: RequestInit = {}) => {
+    if (options.method === "DELETE") stopped.push(path);
     const body = typeof options.body === "string" ? (JSON.parse(options.body) as Search) : search();
     const [status, reply] = answer(path, options.method ?? "GET", body);
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
@@ -573,6 +578,8 @@ export function fakeApi(
     routes,
     mapFile,
     backup,
+    work,
+    stopped,
     roads,
     drawings,
     places,
