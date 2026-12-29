@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
 import { useSyncExternalStore } from "react";
 
 import { send, type Value } from "./api";
 
 /** What is wrong with a part of an answer. */
-export type Doubt = "no_such_quote" | "no_basis" | "unknown_number";
+export type Doubt = "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home";
 
 /** A part of an answer after the checks. */
 export interface AnswerPart {
@@ -20,6 +19,10 @@ export interface AnswerPart {
   numbers: string[];
   /** A fact that the quote proves. The user can save it. */
   fact: { key: string; value: Value } | null;
+  /** Those that the part is about, in an answer about all homes of a search. */
+  homes: { id: number; address: string }[];
+  /** The one whose text has the quote. */
+  quoted_home: number | null;
 }
 
 /** A question and its answer, as far as it is there. */
@@ -31,6 +34,8 @@ export interface Exchange {
   problem: string | null;
   looked_up: string[];
   parts: AnswerPart[];
+  /** How many homes state a fact that the answer is about. */
+  remarks: string[];
   question_for_agent: string | null;
   model: string | null;
   /** Whether the data that the answer rests on has changed since. */
@@ -44,10 +49,10 @@ export interface Asked {
 
 const ASKS_EVERY = 500;
 
-/** The conversation about a home. While the model answers, it asks again. */
-export function useConversation(search: number, home: number) {
+/** The conversation about one home, or about all homes of the search. While the model answers, it asks again. */
+export function useConversation(search: number, home: number | null) {
   const client = useQueryClient();
-  const path = `/api/searches/${search}/homes/${home}/questions`;
+  const path = `/api/searches/${search}${home === null ? "" : `/homes/${home}`}/questions`;
   const key = ["questions", search, home];
   const { data: exchanges = [] } = useQuery({
     queryKey: key,
@@ -60,6 +65,14 @@ export function useConversation(search: number, home: number) {
   const forget = useMutation({ mutationFn: () => send(path, "DELETE"), onSettled });
   return { exchanges, ask, stop, forget };
 }
+
+/** What each tool looks up in all homes of a search. */
+export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
+  find_homes: "The homes of this search",
+  listing_texts: "The listing texts",
+  home: "All fields of a home",
+  household: "Your search",
+};
 
 /** What each tool looks up, and the part of the page that shows the same. */
 export const LOOKED_UP: Partial<Record<string, { name: string; section: string }>> = {

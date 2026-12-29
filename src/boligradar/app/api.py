@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -20,10 +20,9 @@ from boligradar.app.collector import Collector
 from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.database import Database
 from boligradar.app.drawing_api import Postcodes, drawing_routes
-from boligradar.app.exchange_store import ExchangeStore, LookUp
+from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_tools import HomeTools
 from boligradar.app.key_api import KeyCheck, key_routes
 from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
@@ -34,6 +33,7 @@ from boligradar.app.own_question_api import own_question_routes
 from boligradar.app.place_api import place_routes
 from boligradar.app.question_api import question_routes
 from boligradar.app.question_desk import QuestionDesk
+from boligradar.app.question_topics import Topics
 from boligradar.app.reading_api import auto_reading_routes, fact_routes, reading_routes
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.road_api import road_routes
@@ -43,10 +43,9 @@ from boligradar.app.sale_api import sale_routes
 from boligradar.app.search_api import search_routes
 from boligradar.app.settings import Settings
 from boligradar.app.suggestion_api import suggestion_routes
-from boligradar.app.tool_server import command_for
 from boligradar.app.viewing_api import viewing_routes
 from boligradar.app.viewing_desk import ViewingDesk
-from boligradar.extraction.harness import Harness, ToolServer
+from boligradar.extraction.harness import Harness
 
 PAGE_FOLDER = Path(__file__).parent / "page"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
@@ -116,15 +115,6 @@ def create_api(
     )
     collector.on_done = auto.wake
 
-    def tools_for(home_id: int, search_id: int, is_private_open: bool) -> ToolServer:
-        return command_for(
-            database.folder, home_id, search_id, is_private_open=is_private_open, is_demo=is_demo
-        )
-
-    def fingerprint(home_id: int, search_id: int, is_private_open: bool, look_ups: Iterable[LookUp]) -> str:
-        tools = HomeTools(desk, home_id, search_id, is_private_open=is_private_open)
-        return tools.fingerprint(look_ups)
-
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
         collector.collect_due(searches.wanted())
@@ -149,7 +139,8 @@ def create_api(
         search_routes(searches, homes, settings, assessor, news, collector, desk.travel, desk.questions)
     )
     api.include_router(home_routes(database, desk, news, reader, settings.people))
-    questions = QuestionDesk(ExchangeStore(database), desk.questions, model, tools_for, fingerprint)
+    topics = Topics(desk, database.folder, is_demo=is_demo)
+    questions = QuestionDesk(ExchangeStore(database), model, topics.of, topics.fingerprint)
     api.include_router(question_routes(searches, homes, questions))
     api.include_router(viewing_routes(searches, homes, ViewingDesk(database, desk, model)))
     api.include_router(sale_routes(homes, desk.sales))

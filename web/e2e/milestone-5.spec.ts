@@ -143,3 +143,29 @@ test("a page for a viewing opens, and its questions join the list", async ({ pag
   await expect(sheet.getByRole("heading", { name: "Questions for the agent" })).toBeVisible();
   await expect(sheet.locator("body")).toContainText("When was the roof replaced?");
 });
+
+test("a question about all homes gives links, and picks homes to compare", async ({ page, request }) => {
+  const search = { name: "All homes", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}`);
+  await page.locator("summary", { hasText: "Ask about these homes" }).press("Enter");
+  const box = page.getByRole("region", { name: "Ask about these homes" });
+  await box.getByRole("textbox", { name: "Your question" }).fill("Which are the largest?");
+  await box.getByRole("textbox", { name: "Your question" }).press("Enter");
+  const homes = box.getByRole("list", { name: "Homes in this answer" });
+  await expect(homes.getByRole("listitem")).toHaveCount(3, { timeout: 30_000 });
+  await expect(box).toContainText("The model named a home that it did not find in this search");
+  await expect(box).toContainText(/Roof replaced: known for \d+ of \d+ homes/);
+  await homes.getByRole("button").nth(0).press("Enter");
+  await homes.getByRole("button").nth(1).press("Enter");
+  await expect(page.getByText("2 homes picked")).toBeVisible();
+
+  await box.getByRole("link").first().press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/searches/${id}/homes/\\d+$`));
+  await page.goBack();
+  await expect(box.getByRole("heading", { name: "Which are the largest?" })).toBeVisible();
+});

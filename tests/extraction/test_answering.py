@@ -4,7 +4,15 @@ from decimal import Decimal
 
 import pytest
 
-from boligradar.extraction.answering import Doubt, Earlier, Evidence, question_about, read_answer, read_draft
+from boligradar.extraction.answering import (
+    Doubt,
+    Earlier,
+    Evidence,
+    homes_question_about,
+    question_about,
+    read_answer,
+    read_draft,
+)
 from boligradar.extraction.harness import HarnessError, ToolServer
 from boligradar.facts import facts_for
 from boligradar.model import HomeType
@@ -12,9 +20,9 @@ from boligradar.model import HomeType
 EVIDENCE = Evidence(
     "What if we put in 200,000 kr. more?",
     {"danbolig": "Taget er fra 2015. Haven er stor.", "home": "Der er 12 m til skoven."},
-    {"costs", "listing_texts"},
-    [Decimal(16_450)],
     facts_for(HomeType.HOUSE),
+    {"costs", "listing_texts"},
+    {Decimal(16_450)},
 )
 
 
@@ -91,3 +99,54 @@ def test_the_model_gets_the_conversation_and_the_facts():
     prompt = question_about("And the roof?", tools, date(2026, 1, 1), EVIDENCE.facts, before).prompt
     assert prompt.index("How old is it?") < prompt.index("from 1965") < prompt.index("And the roof?")
     assert "- roof_year: Roof replaced. a year" in prompt
+
+
+def many():
+    """What the tools say about two homes of a search."""
+    evidence = Evidence("Which three have the best garden?")
+    homes = [
+        {"id": 7, "address": "Prøvevej 7, 8000 Aarhus C", "values": {"plot_size": 812}},
+        {"id": 9, "address": "Prøvevej 9, 8000 Aarhus C", "values": {"plot_size": 455}},
+    ]
+    found = {"pass_your_limits": 23, "remarks": ["Garden: known for 2 of 23 homes."], "homes": homes}
+    evidence.add("find_homes", json.dumps(found))
+    evidence.add("find_homes", json.dumps(found))
+    texts = [
+        {"id": 7, "address": "Prøvevej 7, 8000 Aarhus C", "texts": {"danbolig": "Haven er fra 1987."}},
+        {"id": 9, "address": "Prøvevej 9, 8000 Aarhus C", "texts": {"danbolig": "Der er en gynge."}},
+    ]
+    evidence.add("listing_texts", json.dumps({"homes": texts}))
+    return evidence
+
+
+def check_many(text, homes, quote=None):
+    part = {"text": text, "quote": quote, "tool": "find_homes", "homes": homes}
+    [[checked], _] = read_answer({"parts": [part]}, many())
+    return checked
+
+
+def test_a_part_names_only_homes_that_a_tool_returned():
+    assert many().remarks == ["Garden: known for 2 of 23 homes."]
+    part = check_many("Both are good.", [7, 8, 7])
+    assert ([one.address for one in part.homes], part.doubts) == (
+        ["Prøvevej 7, 8000 Aarhus C"],
+        (Doubt.NO_SUCH_HOME,),
+    )
+
+
+def test_a_number_and_a_quote_belong_to_their_own_home():
+    assert check_many("The plot at Prøvevej 7 is 812 m².", [7]).doubts == ()
+    assert check_many("The plot at Prøvevej 9 is 812 m².", [9]).numbers == ("812",)
+    assert check_many("Of 23 homes, the largest plot is 812 m².", []).doubts == ()
+    part = check_many("It has a swing.", [7, 9], "Der er en gynge")
+    assert (part.source, part.quoted_home, part.doubts) == ("danbolig", 9, ())
+    assert check_many("It has a swing.", [7], "Der er en gynge").doubts == (Doubt.NO_SUCH_QUOTE,)
+    assert check_many("The garden is from 1987.", [7]).numbers == ("1987",)
+
+
+def test_an_answer_about_many_homes_has_its_own_form():
+    question = homes_question_about("Why?", ToolServer("x", ("run",), ("a",)), date(2026, 1, 2), "- price")
+    assert question.schema["title"] == "HomesAnswer"
+    assert question.schema["required"] == ["parts"]
+    assert question.schema["$defs"]["_Part"]["required"] == ["text", "quote", "tool", "homes"]
+    assert "- price" in question.prompt

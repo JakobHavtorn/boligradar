@@ -1,9 +1,10 @@
-"""Stores the conversations with the model about homes."""
+"""Stores the conversations with the model."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import NamedTuple
 
 from boligradar.app.database import Database
 from boligradar.app.home_store import MEMBERS, first_id
@@ -17,6 +18,13 @@ class State(StrEnum):
     DONE = "done"
     STOPPED = "stopped"
     FAILED = "failed"
+
+
+class About(NamedTuple):
+    """What a question is about: a home as a search sees it, or all homes of the search."""
+
+    search_id: int
+    home_id: int | None = None
 
 
 class LookUp(Frozen):
@@ -37,6 +45,7 @@ class Exchange(Frozen):
     problem: str | None = None
     looked_up: tuple[LookUp, ...] = ()
     parts: tuple[Part, ...] = ()
+    remarks: tuple[str, ...] = ()  # of the tools, about how much is known
     question_for_agent: str | None = None
     model: str | None = None
 
@@ -45,26 +54,32 @@ class ExchangeStore:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def of_home(self, search_id: int, home_id: int) -> list[Exchange]:
+    def of(self, about: About) -> list[Exchange]:
         """The oldest comes first. Those of all homes that are combined with this one are in it."""
         with self._database.connect() as db:
             rows = db.execute(
-                f"SELECT body FROM exchanges WHERE search_id = ? AND home_id IN {MEMBERS} ORDER BY id",
-                (search_id, home_id),
+                f"SELECT body FROM exchanges WHERE {_ABOUT} ORDER BY id", _given(about)
             ).fetchall()
         return [Exchange.model_validate_json(row["body"]) for row in rows]
 
-    def add(self, search_id: int, home_id: int, exchange: Exchange) -> None:
+    def add(self, about: About, exchange: Exchange) -> None:
         """Nothing happens when the search is gone by now."""
         with self._database.connect() as db:
+            home_id = None if about.home_id is None else first_id(db, about.home_id)
             db.execute(
                 """INSERT INTO exchanges (search_id, home_id, body)
                 SELECT id, ?, ? FROM searches WHERE id = ?""",
-                (first_id(db, home_id), exchange.model_dump_json(), search_id),
+                (home_id, exchange.model_dump_json(), about.search_id),
             )
 
-    def delete(self, search_id: int, home_id: int) -> None:
+    def delete(self, about: About) -> None:
         with self._database.connect() as db:
-            db.execute(
-                f"DELETE FROM exchanges WHERE search_id = ? AND home_id IN {MEMBERS}", (search_id, home_id)
-            )
+            db.execute(f"DELETE FROM exchanges WHERE {_ABOUT}", _given(about))
+
+
+# Without a home, it finds the questions about all homes of the search.
+_ABOUT = f"search_id = ? AND (home_id IN {MEMBERS} OR (home_id IS NULL AND ? IS NULL))"
+
+
+def _given(about: About) -> tuple[int, int | None, int | None]:
+    return about.search_id, about.home_id, about.home_id

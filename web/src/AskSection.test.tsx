@@ -28,6 +28,8 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   doubts: [],
   numbers: [],
   fact: null,
+  homes: [],
+  quoted_home: null,
   ...changes,
 });
 
@@ -39,6 +41,7 @@ const exchange = (changes: Partial<Exchange>): Exchange => ({
   problem: null,
   looked_up: [],
   parts: [],
+  remarks: [],
   question_for_agent: null,
   model: "large",
   is_old: false,

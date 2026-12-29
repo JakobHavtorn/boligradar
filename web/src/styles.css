@@ -1654,6 +1654,36 @@ mark {
   text-align: left;
 }
 
+.ask-homes[open] {
+  max-width: 70ch;
+  padding-bottom: 12px;
+}
+
+.ask-homes > section {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+/* The words that open the section are its title already. Only a screen reader needs the heading. */
+.ask-homes h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.ask-homes h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.ask-homes .questions {
+  display: grid;
+  gap: 4px;
+  max-width: 42ch;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
 .answer .part {
   margin: 0 0 10px;
 }
