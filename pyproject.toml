@@ -14,11 +14,13 @@ dependencies = [
     "dk-mortgage-calculator",
     "fastapi>=0.115",
     "httpx2>=2.18.2",
+    "osmium>=4",
     "pillow>=13.0.0",
     "platformdirs>=4.3",
     "pmtiles>=3.8",
     "pydantic>=2.10",
     "pyproj>=3.7",
+    "pyvalhalla>=3.9.3",
     "rapidfuzz>=3.10",
     "selectolax>=1.0.2",
     "uvicorn>=0.32",
@@ -58,6 +60,11 @@ untyped_calls_exclude = ["pmtiles"]
 # The calculator has type hints, but does not declare them.
 module = "boligregner.*"
 follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+# The route planner has no type hints.
+module = "valhalla.*"
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "tests.*"

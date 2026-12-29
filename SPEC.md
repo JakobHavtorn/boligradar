@@ -691,7 +691,7 @@ Found while researching, to be confirmed against the official documentation befo
 | Addresses, buildings, valuations, plans, environment | Own integrations | See "Public data". |
 | Earlier sales | By hand from OIS, or the ownership register (EJF) | See "Public data". Sold prices of homes nearby are an open question. |
 | Energy label | The listing | Agents must show it in advertisements. The official source needs an agreement. |
-| Bike, car, walking | OpenStreetMap with Valhalla | Runs on this computer, inside the program. |
+| Bike, car, walking | OpenStreetMap from Geofabrik, with the route planner Valhalla | Runs inside the program. Ask for single routes, because its matrix gives other times. |
 | Public transport | Rejseplanen API 2.0 | Apply for access. 50,000 free non-commercial calls a month. |
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
