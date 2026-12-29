@@ -1,0 +1,77 @@
+import type { PlaceKind, StopPlace, Travel, TravelMode, Trip } from "./api";
+import { isNameFree, withNumber } from "./names";
+
+/** The stop that is the home itself. */
+export const HOME = "home";
+
+export const KIND_NAMES: Record<PlaceKind, string> = {
+  shop: "Supermarket",
+  school: "School",
+  daycare: "Daycare",
+  station: "Station",
+};
+
+export const MODE_NAMES: Record<TravelMode, string> = {
+  auto: "By bike, or by car when it is far",
+  bike: "By bike",
+  car: "By car",
+  walk: "On foot",
+};
+
+/** Whether a place can have this name. `at` is the place itself, if it is there already. */
+export const canBeCalled = (places: StopPlace[], name: string, at: number | null = null) =>
+  name !== "" && name.toLowerCase() !== HOME && name.length <= 40 && isNameFree(places, name, at);
+
+/** The trips that stop at a place. */
+export const tripsTo = ({ trips }: Travel, place: string) =>
+  trips.filter((trip) => trip.stops.includes(place));
+
+/** Changes a place. The trips follow its name. */
+export function changePlace(travel: Travel, at: number, changed: StopPlace): Travel {
+  const old = travel.places[at]?.name;
+  const rename = (stop: string) => (stop === old ? changed.name : stop);
+  return {
+    ...travel,
+    places: travel.places.with(at, changed),
+    trips: travel.trips.map((trip) => ({ ...trip, stops: trip.stops.map(rename) })),
+  };
+}
+
+/** Removes a place, and with it the trips that stop there. */
+export const removePlace = (travel: Travel, place: string): Travel => ({
+  ...travel,
+  places: travel.places.filter((one) => one.name !== place),
+  trips: travel.trips.filter((trip) => !trip.stops.includes(place)),
+});
+
+/** A first trip: from the home to a place. Null when there is nowhere to go, or nobody to go there. */
+export function newTrip(travel: Travel, people: string[]): Trip | null {
+  const place = travel.places.find(({ name }) => tripsTo(travel, name).length === 0) ?? travel.places[0];
+  const [person] = people;
+  if (!place || person === undefined) return null;
+  return {
+    name: withNumber(travel.trips, `Home to ${place.name}`),
+    people: [person],
+    stops: [HOME, place.name],
+    times_per_week: 5,
+    mode: "auto",
+    bike_max_km: null,
+  };
+}
+
+/** The same trip in the other direction. */
+export const wayBack = (travel: Travel, trip: Trip): Trip => ({
+  ...trip,
+  name: withNumber(travel.trips, `${trip.name}, back`),
+  stops: trip.stops.toReversed(),
+});
+
+/** Where a trip can stop at one point of the way: not where it is just before or after. */
+export const stopsFor = (travel: Travel, stops: string[], at: number): string[] =>
+  [HOME, ...travel.places.map(({ name }) => name)].filter(
+    (name) => name !== stops[at - 1] && name !== stops[at + 1],
+  );
+
+/** Whether the trip still makes sense without one of its stops. */
+export const canLeaveOut = (stops: string[], at: number) =>
+  stops.length > 2 && (at === 0 || at === stops.length - 1 || stops[at - 1] !== stops[at + 1]);

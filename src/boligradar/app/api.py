@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from boligradar.app.address_store import Addresses
 from boligradar.app.assess import Assessor
 from boligradar.app.border_store import BorderStore
 from boligradar.app.collection_api import collection_routes
@@ -24,6 +26,7 @@ from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
 from boligradar.app.news import NewsDesk
 from boligradar.app.note_store import NoteStore
+from boligradar.app.place_api import place_routes
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
@@ -64,14 +67,21 @@ def is_local_request(host: str, origin: str | None) -> bool:
     return origin is None or urlsplit(origin).netloc.lower() == host.lower()
 
 
+class Services(NamedTuple):
+    """The public registers that the page asks while the user waits."""
+
+    addresses: Addresses
+    postcodes: Postcodes
+    key: KeyCheck
+
+
 def create_api(
     database: Database,
     settings: Settings,
     collector: Collector,
     maps: MapStore,
     roads: Roads,
-    postcodes: Postcodes,
-    key: KeyCheck,
+    services: Services,
     page_folder: Path = PAGE_FOLDER,
 ) -> FastAPI:
     searches, homes = SearchStore(database), HomeStore(database)
@@ -118,10 +128,11 @@ def create_api(
     api.include_router(sale_routes(homes, sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
-    api.include_router(drawing_routes(postcodes, homes, collector))
-    api.include_router(key_routes(key, collector))
+    api.include_router(drawing_routes(services.postcodes, homes, collector))
+    api.include_router(key_routes(services.key, collector))
     api.include_router(map_routes(BorderStore(database), maps))
     api.include_router(road_routes(roads))
+    api.include_router(place_routes(services.addresses))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

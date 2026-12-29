@@ -36,6 +36,8 @@ export interface Catalogue {
   fields: Field[];
   municipalities: Record<string, string>;
   loan: LoanDefaults;
+  /** The names of the household, from the settings. */
+  people: string[];
 }
 
 export interface Region {

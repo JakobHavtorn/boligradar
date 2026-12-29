@@ -399,6 +399,47 @@ tbody tr:focus-visible {
   white-space: nowrap;
 }
 
+.travel-roads {
+  display: grid;
+  gap: 4px;
+  padding: 8px 14px 0;
+}
+
+.stops {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.trips .effect .number-field,
+.trips .often .number-field {
+  margin: 0;
+}
+
+.place-finder {
+  display: grid;
+  gap: 5px;
+}
+
+.place-finder .street {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.place-finder .postcode {
+  width: 62px;
+}
+
+.place-map {
+  width: min(900px, 92vw);
+}
+
+.place-map .map-canvas {
+  height: min(560px, 65vh);
+  margin-block: 10px;
+}
+
 .box > .effect .link {
   min-height: 0;
 }

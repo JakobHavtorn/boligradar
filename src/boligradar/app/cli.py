@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uvicorn
 
-from boligradar.app.api import PAGE_FOLDER, create_api
+from boligradar.app.api import PAGE_FOLDER, Services, create_api
 from boligradar.app.collector import Activity, Collector, collect_round
 from boligradar.app.combine import combine_homes
 from boligradar.app.database import AlreadyCollecting, Database
@@ -209,8 +209,9 @@ def main(arguments: list[str] | None = None) -> int:
                 collector,
                 maps,
                 InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER),
-                InventedPostcodes() if options.demo else PostcodeRegister(service),
-                InventedKey() if options.demo else service,
+                Services(InventedRegister(), InventedPostcodes(), InventedKey())
+                if options.demo
+                else Services(AddressRegister(service), PostcodeRegister(service), service),
             )
             uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
         case "demo":

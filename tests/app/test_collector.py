@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
-from boligradar.app.api import create_api
+from boligradar.app.api import Services, create_api
 from boligradar.app.collector import Collector
 from boligradar.app.demo import (
     InventedBorders,
@@ -78,8 +78,7 @@ def client(database, collector, tmp_path):
         collector,
         MapStore(tmp_path / "map"),
         InventedRoads(),
-        InventedPostcodes(),
-        InventedKey(),
+        Services(InventedRegister(), InventedPostcodes(), InventedKey()),
         tmp_path / "no-page",
     )
     return TestClient(api, base_url="http://localhost:8765")
@@ -262,8 +261,7 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
         collector,
         MapStore(tmp_path / "map"),
         InventedRoads(),
-        InventedPostcodes(),
-        InventedKey(),
+        Services(InventedRegister(), InventedPostcodes(), InventedKey()),
         tmp_path / "no-page",
     )
     client = TestClient(api, base_url="http://localhost:8765")

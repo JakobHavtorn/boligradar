@@ -82,6 +82,7 @@ export const CATALOGUE: Catalogue = {
     tax_rate: 33.6,
     tax_deduction: "couple",
   },
+  people: ["Ea", "Bo"],
 };
 
 export const SHAPE: [number, number][] = [
@@ -263,6 +264,7 @@ export function fakeApi(
       unplaced: 1,
     } as CheckedDrawing,
   };
+  const places = { refusal: null as string | null };
   const key = { state: "works" as RegisterKey["state"], renewed: false };
   const mapFile: MapState = { installed: null, download: null, problem: null };
   const roads: RoadState = { installed: null, download: null, problem: null, credit: "© OpenStreetMap" };
@@ -300,6 +302,9 @@ export function fakeApi(
       if (method === "POST" && key.renewed) key.state = "works";
       const { state } = key;
       return [200, { state, account_url: "https://account.example/", guide_url: "https://guide.example/" }];
+    }
+    if (path === "/api/places/find") {
+      return places.refusal ? [404, { detail: places.refusal }] : [200, { point: [10.2, 56.15] }];
     }
     if (path === "/api/drawings") {
       if (method === "GET") return [200, { problem: drawings.problem }];
@@ -366,6 +371,7 @@ export function fakeApi(
     mapFile,
     roads,
     drawings,
+    places,
     key,
     asked: () => asked,
   };

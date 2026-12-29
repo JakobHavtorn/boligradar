@@ -872,6 +872,63 @@ describe("the editor", () => {
     expect(await screen.findByRole("button", { name: "Download the road network" })).toBeTruthy();
   });
 
+  it("adds a place by its address, a trip to it, and the way back", async () => {
+    const { stored, places } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    const add = await screen.findByRole("combobox", { name: "Add a place" });
+    expect(screen.queryByRole("button", { name: "Add a trip" })).toBeNull();
+    await user.selectOptions(add, "A fixed place, such as work");
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name of the new place" }));
+    await user.keyboard("Office{Tab}{Tab}Prøvegade 1{Tab}8000");
+    places.refusal = "The address register does not know this address.";
+    await user.keyboard("{Enter}");
+    expect(await box("New place").findByText(places.refusal)).toBeTruthy();
+    places.refusal = null;
+    await user.click(box("New place").getByRole("button", { name: "Find" }));
+    expect((await screen.findByRole("group", { name: "Place Office" })).textContent).toContain(
+      "Prøvegade 1, 8000",
+    );
+    expect(screen.getByText("The exported file holds the addresses of your places.")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Add a trip" }));
+    const trip = box("Trip Home to Office");
+    await user.click(trip.getByRole("button", { name: "Bo" }));
+    await user.selectOptions(trip.getByRole("combobox", { name: "How" }), "By car");
+    await user.click(trip.getByRole("button", { name: "Add the way back" }));
+    expect(screen.getByRole("group", { name: "Trip Home to Office, back" })).toBeTruthy();
+    await waitFor(() => {
+      expect(stored[0]?.search.travel).toMatchObject({
+        places: [{ name: "Office", address: "Prøvegade 1, 8000", point: [10.2, 56.15], kind: null }],
+        trips: [
+          { stops: ["home", "Office"], people: ["Ea", "Bo"], times_per_week: 5, mode: "car" },
+          { stops: ["Office", "home"], people: ["Ea", "Bo"] },
+        ],
+      });
+    });
+  });
+
+  it("chooses a place for each home, and warns before a place takes its trips with it", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a place" }), "Daycare");
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Which daycare" }),
+      "The best on the way",
+    );
+    await user.click(screen.getByRole("button", { name: "Add a trip" }));
+    const place = box("Place Daycare");
+    await user.click(place.getByRole("button", { name: "Remove the place Daycare" }));
+    expect(place.getByRole("alert").textContent).toContain("“Home to Daycare” stops here, and goes too");
+    await waitFor(() => {
+      expect(stored[0]?.search.travel.places[0]).toMatchObject({ kind: "daycare", on_the_way: true });
+      expect(stored[0]?.search.travel.trips).toHaveLength(1);
+    });
+    await user.click(place.getByRole("button", { name: "Remove all" }));
+    await waitFor(() => {
+      expect(stored[0]?.search.travel).toMatchObject({ places: [], trips: [] });
+    });
+  });
+
   it("asks for the homes again when the road network has arrived", async () => {
     const { roads, evaluated } = fakeApi([search()]);
     const user = show("/searches/1/edit");
