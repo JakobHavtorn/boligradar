@@ -8,6 +8,7 @@ it.each<Route>([
   { view: "list", search: 1, groupBy: { by: "region", borders: [] }, only: "unknown" },
   { view: "edit", search: 1 },
   { view: "home", search: 1, home: 7 },
+  { view: "label", search: 1, home: 7 },
   { view: "groups", search: 1, groupBy: null },
   { view: "groups", search: 1, groupBy: { by: "price_vs_similar", borders: [-10, 0, 10] } },
   { view: "homes", search: 1, homes: [3, 7] },

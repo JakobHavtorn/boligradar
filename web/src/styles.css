@@ -1805,3 +1805,51 @@ mark {
   max-width: 100%;
   border: 1px solid var(--line);
 }
+
+.label-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2rem;
+}
+.label-part > div:first-child {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+.label-part thead th:not(:first-child) {
+  text-align: end;
+}
+.label-question {
+  margin-bottom: 0.8rem;
+}
+.label-question label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.label-question select,
+.label-question input {
+  width: 55%;
+}
+.label-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.label-photos img {
+  width: 100%;
+}
+@media (max-width: 50rem) {
+  .label-part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .label-part > div:first-child {
+    position: static;
+    max-height: none;
+  }
+}

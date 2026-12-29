@@ -4,6 +4,7 @@ import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
+import { LabelPage } from "./LabelPage";
 import { HomesPage } from "./HomesPage";
 import { ModelDialog } from "./ModelDialog";
 import { PickBar } from "./PickControls";
@@ -137,9 +138,23 @@ export function App() {
             goBack();
           }}
           onOpen={openHome}
+          onLabel={() => {
+            goFurther({ view: "label", search: chosen.id, home: route.home });
+          }}
           onMove={(home, index) => {
             setPlace(moveTo(place, home, index));
             goTo({ view: "home", search: chosen.id, home }, { replaces: true });
+          }}
+        />
+      )}
+      {chosen && route.view === "label" && (
+        <LabelPage
+          home={route.home}
+          onBack={() => {
+            goTo({ view: "home", search: chosen.id, home: route.home });
+          }}
+          onNext={(home) => {
+            goTo({ view: "label", search: chosen.id, home }, { replaces: true });
           }}
         />
       )}
@@ -157,7 +172,7 @@ export function App() {
           onOpen={openHome}
         />
       )}
-      {chosen && catalogue && route.view !== "home" && route.view !== "homes" && (
+      {chosen && catalogue && route.view !== "home" && route.view !== "label" && route.view !== "homes" && (
         <SearchPage
           key={chosen.id}
           id={chosen.id}
@@ -191,7 +206,7 @@ export function App() {
           }}
         />
       )}
-      {chosen && route.view !== "edit" && route.view !== "homes" && (
+      {chosen && route.view !== "edit" && route.view !== "label" && route.view !== "homes" && (
         <PickBar picks={picks} onCompare={compare} />
       )}
       {showModel && (

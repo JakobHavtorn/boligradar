@@ -31,8 +31,12 @@ from boligradar.app.exchange_store import About
 from boligradar.app.harness_list import harness_of
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
+from boligradar.app.label_store import LabelStore
 from boligradar.app.look_up import Registers, look_up_all, site_checks
 from boligradar.app.map_store import MapStore
+from boligradar.app.measure_command import measure_models
+from boligradar.app.measure_desk import MeasureDesk
+from boligradar.app.model_desk import ModelDesk
 from boligradar.app.question_topics import tools_about
 from boligradar.app.road_store import RoadStore, daycares_of
 from boligradar.app.settings import (
@@ -90,6 +94,12 @@ def _parser() -> argparse.ArgumentParser:
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
     network = commands.add_parser("roads", help="the roads on this computer, to calculate travel times")
     network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
+    measure = commands.add_parser(
+        "measure", help="ask a model about the homes that you have labelled, and count what is right"
+    )
+    measure.add_argument(
+        "--model", action="append", default=[], dest="models", help="default: the one in the settings"
+    )
     # Only the program of the model starts this one, so it is not in the help.
     tools = commands.add_parser("tools")
     tools.add_argument("--home", type=int)  # all homes of the search without it
@@ -190,6 +200,14 @@ def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) 
     return 0
 
 
+def _measure(models: list[str], database: Database, settings: Settings) -> int:
+    """Ask each model about each label that it has not seen, and print the counts."""
+    model = ModelDesk(database, harness_of(settings.model), settings.model)
+    desk = HomeDesk.of(database, settings, RoadStore(database.folder / ROADS_FOLDER))
+    measuring = MeasureDesk(LabelStore(database), desk.homes, desk.questions, desk.photos, model)
+    return measure_models(measuring, models or [model.reading_model], desk.questions.facts())
+
+
 def _invented(count: int) -> Sources:
     return Sources(
         {
@@ -212,6 +230,8 @@ def main(arguments: list[str] | None = None) -> int:
     if options.command == "roads":
         return _download_roads(folder / ROADS_FOLDER, service)
     database = Database(folder / DATABASE_FILE)
+    if options.command == "measure":
+        return _measure(options.models, database, settings)
     registers = Registers(AddressRegister(service), BorderRegister(service), site_checks(settings, service))
     invented_registers = Registers(InventedRegister(), InventedBorders(), invented_site_checks())
     match options.command:

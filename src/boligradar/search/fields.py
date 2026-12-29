@@ -336,14 +336,8 @@ def _with_fact(key: str, stated: Stated | None = None) -> Callable[[Subject], Va
     return value
 
 
-_NOTE_OF_FACTS = (
-    "A model reads this in the text of the listing, and nobody has measured how often it is right. A limit "
-    "can hide a home by mistake."
-)
-_NOTE_OF_SIGHTS = (
-    "A model sees this in the photos of the listing. That is less certain than a text, and nobody has "
-    "measured how often it is right. A limit can hide a home by mistake."
-)
+_NOTE_OF_FACTS = "A model reads this in the text of the listing, so it can be wrong."
+_NOTE_OF_SIGHTS = "A model sees this in the photos of the listing. That is less certain than a text."
 _FACTS_ABOUT_CONDITION = {
     "condition",
     "kitchen_state",

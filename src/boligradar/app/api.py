@@ -28,8 +28,11 @@ from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.key_api import KeyCheck, key_routes
+from boligradar.app.label_api import label_routes
+from boligradar.app.label_store import LabelStore
 from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
+from boligradar.app.measure_desk import MeasureDesk
 from boligradar.app.model_api import model_routes
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.news import NewsDesk
@@ -113,6 +116,7 @@ def create_api(
     documents = DocumentDesk(
         homes, DocumentStore(database), DocumentFiles(database.folder / DOCUMENTS_FOLDER), model
     )
+    measuring = MeasureDesk(LabelStore(database), homes, desk.questions, desk.photos, model)
     auto = AutoReader(
         homes,
         searches,
@@ -153,7 +157,9 @@ def create_api(
         return await call_next(request)
 
     api.include_router(
-        search_routes(searches, homes, settings, assessor, news, collector, desk.travel, desk.questions)
+        search_routes(
+            searches, homes, settings, assessor, news, collector, desk.travel, desk.questions, measuring
+        )
     )
     api.include_router(home_routes(database, desk, news, reader, documents, settings.people))
     topics = Topics(desk, database.folder, is_demo=is_demo)
@@ -171,6 +177,7 @@ def create_api(
     api.include_router(model_routes(model, settings.model))
     api.include_router(reading_routes(homes, reader))
     api.include_router(photo_routes(desk.photos.files))
+    api.include_router(label_routes(homes, measuring, desk.photos.files))
     api.include_router(document_routes(homes, documents))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))

@@ -22,8 +22,8 @@ from boligradar.extraction.reading import PROMPT_VERSION, read_text
 from boligradar.facts import PHOTO_SCHEMA_VERSION, SCHEMA_VERSION, FactType, text_facts
 from boligradar.model import Home, HomeType, Listing, ParkingKind
 
-_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
-_PHOTO_VERSIONS = Versions(PHOTO_PROMPT_VERSION, PHOTO_SCHEMA_VERSION)
+TEXT_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
+PHOTO_VERSIONS = Versions(PHOTO_PROMPT_VERSION, PHOTO_SCHEMA_VERSION)
 
 
 class State(StrEnum):
@@ -160,7 +160,7 @@ class ReadingDesk:
                 models: list[str] = []
 
                 def ask(question: Question, models: list[str] = models) -> Reply:
-                    reply = self._model.ask(Purpose.READING, question, _VERSIONS, report=self._look)
+                    reply = self._model.ask(Purpose.READING, question, TEXT_VERSIONS, report=self._look)
                     models.append(reply.model)
                     return reply
 
@@ -184,9 +184,7 @@ class ReadingDesk:
             self._photos.look(
                 unseen,
                 known_fields(home),
-                lambda question: self._model.ask(
-                    Purpose.PHOTOS, question, _PHOTO_VERSIONS, report=self._look
-                ),
+                lambda question: self._model.ask(Purpose.PHOTOS, question, PHOTO_VERSIONS, report=self._look),
                 lambda: self._look(StillWorking()),
             )
 

@@ -101,6 +101,14 @@ On the page of a home, you can also ask it a question, such as "what if we put i
 
 You can add papers of a home as PDF files: the condition report, the electrical report, the local plan, the energy label report, and the papers of the association or the sale. The model finds the remarks and the rules that matter, each with its page. The files stay on your computer, and a model gets one only when you press the button for it.
 
+How often is it right? Open a home that the model has read, and press "Label this home". You say what the text and the photos state, before you see what the model says. Then count, also for two models:
+
+```bash
+uv run boligradar measure --model claude-haiku-5-5 --model claude-sonnet-5-5
+```
+
+With 10 homes that state a fact, the page shows the count beside each limit on it.
+
 It needs [Claude Code](https://code.claude.com), signed in. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 
 ## Compare

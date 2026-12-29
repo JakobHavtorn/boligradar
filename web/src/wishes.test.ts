@@ -19,6 +19,8 @@ const field = (changes: Partial<Field>): Field => ({
   compared_with: null,
   note: "",
   only_in_text: false,
+  accuracy: [],
+  is_uncertain: false,
   is_estimate: false,
   needs: [],
   ...changes,

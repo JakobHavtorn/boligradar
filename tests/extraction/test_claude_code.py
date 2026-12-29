@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 from tests.extraction.fake_claude import FakeClaude, result, stream
@@ -133,7 +134,7 @@ def test_a_missing_program_and_a_slow_one(claude):
     assert raised.value.fault is Fault.TIME_UP
 
 
-def test_a_report_can_stop_it(claude):
+def test_a_report_can_stop_it(claude, monkeypatch):
     class Stopped(Exception):
         pass
 
@@ -141,8 +142,19 @@ def test_a_report_can_stop_it(claude):
         raise Stopped
 
     claude.says(then_wait=30)
-    with pytest.raises(Stopped):
+    started = []
+    start = subprocess.Popen
+
+    def note(*given, **more):
+        started.append(start(*given, **more))
+        return started[-1]
+
+    monkeypatch.setattr(subprocess, "Popen", note)
+    # `stopped` holds the frames of the call, so only an explicit end stops the program.
+    with pytest.raises(Stopped) as stopped:
         ClaudeCode(program=claude.program).run(QUESTION, "small", report=stop)
+    assert stopped.value
+    assert started[0].poll() is not None
 
 
 def test_it_names_the_account(claude):

@@ -8,6 +8,7 @@ import re
 import tempfile
 import time
 from collections.abc import Iterator
+from contextlib import closing
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -62,7 +63,9 @@ class ClaudeCode:
         started = time.monotonic()
         with tempfile.TemporaryDirectory() as empty:  # So it finds no project and no instructions.
             command = [self._program, *_arguments(question, model)]
-            result = _follow(lines_of(command, _message(question), Path(empty), self._env, timeout), report)
+            # When `report` raises, because the user stops the answer, the program must end now.
+            with closing(lines_of(command, _message(question), Path(empty), self._env, timeout)) as lines:
+                result = _follow(lines, report)
         answer = result.get("structured_output")
         if not isinstance(answer, dict):
             raise HarnessError(Fault.BAD_REPLY, "The model gave no answer in the form that we asked for.")

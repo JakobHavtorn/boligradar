@@ -97,7 +97,7 @@ class PhotoStore:
     def wanted_since(self, moment: datetime) -> set[str]:
         """The addresses of the photos of homes that are for sale, or that something changed about since then.
 
-        A photo that proves a fact counts too, also when the page no longer has it.
+        A photo counts too when it proves a fact or has a label, also when the page no longer has it.
         """
         with self._database.connect() as db:
             listing_ids = [
@@ -116,7 +116,10 @@ class PhotoStore:
         proofs = {
             one.photo for look in self.last_looks(listing_ids).values() for one in look.found.facts.values()
         }
-        return offered | proofs
+        with self._database.connect() as db:  # A label is of no use without its photos.
+            labels = db.execute("SELECT material FROM labels WHERE medium = 'photos'").fetchall()
+        labelled = {one["url"] for row in labels for one in json.loads(row["material"])}
+        return offered | proofs | labelled
 
     def _rows(self, query: str, listing_ids: Iterable[int]) -> list[sqlite3.Row]:
         """The rows of these listings. `query` has a place for the condition."""

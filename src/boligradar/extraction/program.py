@@ -12,7 +12,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 
 from boligradar.extraction.harness import Fault, HarnessError
@@ -45,7 +45,7 @@ def environment(**own: str) -> dict[str, str]:
 
 def lines_of(
     command: Sequence[str], text: str, folder: Path, env: Mapping[str, str], timeout: float
-) -> Iterator[str | None]:
+) -> Generator[str | None]:
     """Each line that the program writes, and None while it is silent. The program ends with the iterator.
 
     Raises HarnessError when the program is missing or takes too long.
