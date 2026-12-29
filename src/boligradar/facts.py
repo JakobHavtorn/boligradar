@@ -374,7 +374,7 @@ FACTS: Mapping[str, FactType] = {
         _seen(
             "floor_covering",
             "Floors in the rooms",
-            "What covers the floor in most of the living rooms and bedrooms. Kitchens, bathrooms, basements and "
+            "What covers most floors of the living rooms and bedrooms. Kitchens, bathrooms, basements and "
             "loose rugs do not count. Null if the photos show fewer than two such rooms.",
             (
                 Option("Wood", "planks, parquet or another floor of real wood"),
