@@ -217,9 +217,7 @@ export function App() {
             if (isEditing) goFurther({ view: "edit", search: chosen.id });
             else goBack();
           }}
-          onCopy={() =>
-            void addAndEdit({ ...chosen.search, name: `${chosen.search.name}, copy`, reads_texts: false })
-          }
+          onCopy={() => void addAndEdit({ ...chosen.search, name: `${chosen.search.name}, copy` })}
           onDelete={() => {
             if (!window.confirm(`Delete the search "${chosen.search.name}"?`)) return;
             void changes.remove(chosen.id).then(() => {

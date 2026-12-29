@@ -74,8 +74,8 @@ class Setup:
 
     def search(self, **changes):
         cheaper = Wish(field="price", ideal=Decimal(0), worst=Decimal(4_000_000))
-        search = Search(name="A", must=(CHEAP,), wishes=(cheaper,), **{"reads_texts": True} | changes)
-        return self.searches.add(search)
+        search = Search(name="A", must=(CHEAP,), wishes=(cheaper,))
+        return self.searches.add(search.model_copy(update=changes))
 
     def work(self):
         self.auto.wake()
@@ -93,7 +93,7 @@ def setup(database, save):
     return Setup(database, save)
 
 
-def test_it_reads_nothing_until_a_search_asks_for_it(setup):
+def test_it_leaves_out_the_homes_of_a_search_that_does_not_want_it(setup):
     setup.search(reads_texts=False)
     assert setup.work() == []
 
@@ -118,6 +118,25 @@ def test_it_stops_at_the_limit_of_the_day_and_goes_on_the_next(database, save):
     assert setup.work() == [2]
     setup.time += timedelta(days=1)
     assert setup.work() == [2, 1]
+
+
+def test_the_user_allows_as_many_again_for_one_day(database, save):
+    setup = Setup(database, save, limit=1)
+    setup.search(must=())
+    assert setup.work() == [2]
+    setup.auto.allow_more()
+    setup.auto.allow_more()  # a second press before the limit adds nothing
+    assert setup.auto.limit == 2
+    assert setup.work() == [2, 1]
+    setup.time += timedelta(days=1)
+    assert setup.auto.limit == 1
+
+
+def test_the_best_scores_of_all_searches_come_first(setup):
+    setup.search(wishes=())  # its homes have no score
+    dear = Wish(field="price", ideal=Decimal(3_000_000), worst=Decimal(0))
+    setup.search(must=(), wishes=(dear,))
+    assert setup.work() == [3, 1, 2]
 
 
 def test_it_waits_for_a_collection(setup):
@@ -201,7 +220,7 @@ def test_the_waiting_homes_count_once_and_have_a_reason(setup):
     for _ in range(2):
         setup.search()
     assert setup.auto.queue() == Queue(2)
-    setup.auto.limit = 0
+    setup.auto.per_day = 0
     assert setup.auto.queue() == Queue(2, "The limit of 0 homes for today is reached")
     setup.is_collecting = True
     assert setup.auto.queue() == Queue(2, AFTER_COLLECTING)

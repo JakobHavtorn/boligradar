@@ -49,7 +49,12 @@ from boligradar.app.plan_fetcher import PlanClient, PlanFetcher
 from boligradar.app.question_api import question_routes
 from boligradar.app.question_desk import QuestionDesk
 from boligradar.app.question_topics import Topics
-from boligradar.app.reading_api import auto_reading_routes, fact_routes, reading_routes
+from boligradar.app.reading_api import (
+    auto_reading_routes,
+    fact_routes,
+    more_reading_routes,
+    reading_routes,
+)
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
@@ -219,6 +224,7 @@ def create_api(
     api.include_router(document_routes(homes, documents))
     api.include_router(local_plan_routes(plans))
     api.include_router(auto_reading_routes(searches, auto, reader))
+    api.include_router(more_reading_routes(auto))
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
     api.include_router(suggestion_routes(desk.questions, model))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
