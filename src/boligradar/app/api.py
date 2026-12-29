@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from boligradar.app.address_store import Addresses
 from boligradar.app.assess import Assessor
 from boligradar.app.border_store import BorderStore
+from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
 from boligradar.app.database import Database
@@ -87,7 +88,8 @@ def create_api(
     searches, homes = SearchStore(database), HomeStore(database)
     ratings = RatingStore(database, settings.people)
     travel = TravelDesk(roads)
-    assessor = Assessor(settings, ratings, homes, searches, travel)
+    choices = ChoiceStore(database)
+    assessor = Assessor(settings, ratings, homes, searches, travel, choices)
     news = NewsDesk(database, homes, assessor)
 
     @asynccontextmanager
@@ -122,6 +124,7 @@ def create_api(
             assessor,
             news,
             travel,
+            choices,
             settings.people,
         )
     )

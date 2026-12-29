@@ -13,6 +13,7 @@ import type {
   Grouping,
   HomeGroup,
   Region,
+  RouteLine,
   Row,
   Search,
   StoredSearch,
@@ -198,6 +199,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     valuation: null,
   },
   near: [],
+  travel: null,
   is_calculating: false,
   stated: {},
   neighbours: {},
@@ -253,6 +255,9 @@ export function fakeApi(
   const coverage: RegionCoverage[] = [];
   /** The homes that the user took apart, and those that the user allowed again. */
   const apart: string[] = [];
+  /** The places that the user chose for a home, and the legs on its map. */
+  const chosen: [place: string, body: unknown][] = [];
+  const routes: RouteLine[] = [];
   const drawings = {
     problem: null as string | null,
     refusal: null as string | null,
@@ -290,6 +295,11 @@ export function fakeApi(
     if (path === "/api/sales/read") {
       return [200, [{ date: "2015-03-02", price: 2_000_000, is_normal: true, note: "" }]];
     }
+    if (path.includes("/places/") && method === "PUT") {
+      chosen.push([decodeURIComponent(path.split("/").at(-1) ?? ""), body]);
+      return [204];
+    }
+    if (path.endsWith("/routes")) return [200, routes];
     if (path.endsWith("/notes")) {
       details.notes = body as unknown as Notes;
       return [204];
@@ -368,6 +378,8 @@ export function fakeApi(
     collection,
     coverage,
     apart,
+    chosen,
+    routes,
     mapFile,
     roads,
     drawings,

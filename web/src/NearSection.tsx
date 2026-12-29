@@ -1,14 +1,23 @@
 import type { Field, House } from "./api";
 import { formatNumber } from "./format";
+import { TripSection } from "./TripSection";
 import { upperFirst, whyUnknown } from "./unknown";
 
-/** The nearest place of each kind, with its name. */
-export function NearSection({ house, fields }: { house: House; fields: Map<string, Field> }) {
+interface Props {
+  search: number;
+  house: House;
+  fields: Map<string, Field>;
+}
+
+/** The trips from this home, and the nearest place of each kind. */
+export function NearSection({ search, house, fields }: Props) {
   const kinds = [...fields.values()].filter(({ key }) => key.endsWith("_distance"));
   if (kinds.length === 0) return null;
   return (
     <section aria-labelledby="near">
-      <h2 id="near">Places nearby</h2>
+      <h2 id="near">Places and trips</h2>
+      <TripSection search={search} house={house} />
+      {house.travel && <h3>The nearest places</h3>}
       <table className="lines">
         <tbody>
           {kinds.map((field) => {

@@ -662,11 +662,74 @@ describe("a home", () => {
     const shop = { field: "shop_distance", name: "Prøvekøb", km: 0.85, walk: 10.2, bike: 3.4, ferry: false };
     fakeApi([search()], [home], { near: [shop] });
     show("/searches/1/homes/1");
-    const near = within(await screen.findByRole("region", { name: "Places nearby" }));
+    const near = within(await screen.findByRole("region", { name: "Places and trips" }));
     expect(
       near.getByRole("row", { name: /Supermarket.*Prøvekøb.*0,85 km.*10 min on foot, 3 min by bike/ }),
     ).toBeTruthy();
     expect(near.getByRole("row", { name: /Park.*Being calculated/ })).toBeTruthy();
+  });
+
+  it("shows each trip with both modes, and lets the user choose another place", async () => {
+    const bike = { mode: "bike" as const, minutes: 21.4, km: 6.1, ferry: false };
+    const option = { name: "Prøvehuset", point: [10.1, 56.1] as [number, number], difference: 34.2 };
+    const { chosen } = fakeApi([search()], undefined, {
+      travel: {
+        trips: [
+          {
+            name: "Out",
+            people: ["Ea", "Bo"],
+            stops: ["home", "Daycare", "Office"],
+            times_per_week: 5,
+            chosen_mode: "auto",
+            way: { mode: "car", minutes: 14, km: 7.25, ferry: true },
+            other: bike,
+            weekly: 140,
+          },
+          {
+            name: "Lost",
+            people: ["Ea"],
+            stops: ["home", "Office"],
+            times_per_week: 1,
+            chosen_mode: "bike",
+            way: null,
+            other: null,
+            weekly: 0,
+          },
+        ],
+        chosen: [
+          {
+            place: "Daycare",
+            kind: "daycare",
+            name: "",
+            point: [10, 56],
+            reason: "by_user",
+            options: [option],
+          },
+        ],
+        spots: [],
+      },
+    });
+    const user = show("/searches/1/homes/1");
+    const near = within(await screen.findByRole("region", { name: "Places and trips" }));
+    const row = near.getByRole("row", { name: /^Out/ }).textContent;
+    expect(row).toMatch(
+      /The home, Daycare, Office.*14 min by car.*7,25 km, 5 times a week, 2 people: 140 min/,
+    );
+    expect(row).toMatch(/With a ferry. The wait is not counted.*21 min by bike/);
+    expect(near.getByRole("row", { name: /Lost.*No route/ })).toBeTruthy();
+    expect(near.getByText("Times by car are without queues.")).toBeTruthy();
+    const place = within(near.getByRole("group", { name: "Daycare" }));
+    expect(place.getByText("A place without a name")).toBeTruthy();
+    expect(place.getByText(/not guaranteed/)).toBeTruthy();
+    expect(place.getByText("34 min a week more")).toBeTruthy();
+    await user.click(place.getByRole("button", { name: "Use this one" }));
+    await user.click(place.getByRole("button", { name: "Let Boligradar choose" }));
+    await waitFor(() => {
+      expect(chosen).toEqual([
+        ["Daycare", { chosen: { name: option.name, point: option.point } }],
+        ["Daycare", { chosen: null }],
+      ]);
+    });
   });
 
   it("shows the plans, the protection and the warnings with their reasons", async () => {

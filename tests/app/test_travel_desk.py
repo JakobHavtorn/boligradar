@@ -2,6 +2,7 @@ import threading
 import time
 from decimal import Decimal
 
+import pytest
 from tests.homes import subject
 
 from boligradar.app.demo import InventedRoads, InventedRouter
@@ -162,6 +163,36 @@ def test_a_change_without_a_new_route_has_its_answer_at_once():
     desk.wait(10)
 
 
+def test_a_fault_of_the_route_planner_leaves_the_rest_of_a_home_alone():
+    class Breaks(InventedRouter):
+        broken = False
+
+        def legs(self, pairs, *how):
+            if self.broken:
+                raise RuntimeError("broken")
+            return super().legs(pairs, *how)
+
+        def line(self, start, *how):
+            if start != (10.2, 56.15):
+                raise RuntimeError("broken")
+            return super().line(start, *how)
+
+    router = Breaks()
+    desk, place = TravelDesk(Roads(router)), home(1, **AARHUS)
+    desk.look([place], travel(), 1)
+    desk.wait(10)
+    [found] = desk.look([place], travel(), 1).values()
+    assert not isinstance(found.near, str)
+    assert desk.explain(place, travel(), {}) is not None
+    assert len(desk.lines(place, travel(), {})) == 1  # of two
+    router.broken = True
+    # The user looks at another version of the search, so the answers need new routes.
+    faster = travel(bike_speed=Decimal(25))
+    assert desk.explain(place, faster, {}) is None
+    assert desk.lines(place, faster, {}) == []
+    assert desk.by_bike(place, found.near, faster) == {}
+
+
 def test_a_newer_version_of_a_search_takes_the_place_of_the_old_one(monkeypatch):
     desk, homes = TravelDesk(Roads(InventedRouter())), [home(1, **AARHUS)]
     monkeypatch.setattr(desk, "_thread", object())  # So nothing runs yet.
@@ -206,3 +237,67 @@ def test_a_person_outside_the_household_is_refused(client):
     answer = client.post("/api/searches", json={"name": "Test", "travel": body})
     assert answer.status_code == 422
     assert "Nobody in the trip To work is not one of the people in the settings" in answer.json()["detail"]
+
+
+@pytest.fixture
+def daycare_search(client, save):
+    """A stored search with a trip, and a function that waits for the answer about a home."""
+    for number in (1, 2):
+        save(number, fields=ListingFields(price=Decimal(3_000_000), **AARHUS))
+    body = {"name": "Test", "travel": travel().model_dump(mode="json")}
+    url = f"/api/searches/{client.post('/api/searches', json=body).json()['id']}/homes"
+
+    def read(home=1):
+        while (house := client.get(f"{url}/{home}").json())["is_calculating"]:
+            time.sleep(0.01)
+        return house
+
+    return url, read
+
+
+def test_the_page_of_a_home_explains_its_trips(client, daycare_search):
+    url, read = daycare_search
+    shown = read()["travel"]
+    [trip] = shown["trips"]
+    assert trip["stops"] == ["home", "daycare", "work"]
+    assert {trip["way"]["mode"], trip["other"]["mode"]} == {"bike", "car"}
+    assert trip["weekly"] == pytest.approx(5 * trip["way"]["minutes"], abs=0.5)
+    [place] = shown["chosen"]
+    assert (place["place"], place["reason"], len(place["options"])) == ("daycare", "on_the_way", 2)
+    assert [spot["name"] for spot in shown["spots"]] == ["work", place["name"]]
+    routes = client.get(f"{url}/1/routes").json()
+    assert [route["points"][-1] for route in routes] == [place["point"], [10.25, 56.15]]
+
+
+def test_the_user_can_choose_another_place_and_take_it_back(client, daycare_search):
+    url, read = daycare_search
+    before = read()
+    option = before["travel"]["chosen"][0]["options"][0]
+    chosen = {"name": option["name"], "point": option["point"]}
+    assert client.put(f"{url}/1/places/daycare", json={"chosen": chosen}).status_code == 204
+    after = read()
+    [place] = after["travel"]["chosen"]
+    assert (place["name"], place["reason"]) == (option["name"], "by_user")
+    more = after["values"]["weekly_travel"] - before["values"]["weekly_travel"]
+    assert more == pytest.approx(option["difference"], abs=1)
+    assert read(2)["travel"]["chosen"][0]["reason"] == "on_the_way"
+    assert client.put(f"{url}/1/places/daycare", json={"chosen": None}).status_code == 204
+    assert read()["travel"] == before["travel"]
+
+
+def test_a_choice_stays_when_the_home_is_combined_with_another(client, database, daycare_search):
+    url, read = daycare_search
+    option = read(2)["travel"]["chosen"][0]["options"][0]
+    chosen = {"name": option["name"], "point": option["point"]}
+    client.put(f"{url}/2/places/daycare", json={"chosen": chosen})
+    with database.connect() as db:
+        db.execute("UPDATE homes SET same_as = 1 WHERE id = 2")
+    assert read(1)["travel"]["chosen"][0]["name"] == option["name"]
+    client.put(f"{url}/1/places/daycare", json={"chosen": None})
+    assert read(1)["travel"]["chosen"][0]["reason"] == "on_the_way"
+
+
+def test_only_an_automatic_place_of_the_search_can_be_chosen(client, daycare_search):
+    url, _ = daycare_search
+    for path in ("1/places/work", "1/places/school", "9/places/daycare"):
+        assert client.put(f"{url}/{path}", json={"chosen": None}).status_code == 404

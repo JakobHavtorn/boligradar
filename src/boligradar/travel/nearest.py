@@ -7,10 +7,9 @@ from dataclasses import dataclass
 
 from boligradar.model import VISITED, PlaceKind, Point
 from boligradar.travel.places import NearPlace, Place, Places
-from boligradar.travel.router import Mode, Router
+from boligradar.travel.router import ANY_BIKE, Mode, Router
 
 MOST_TRIES = 40  # places for each kind. It ends the search of a home on an island without a road.
-_ANY_BIKE = 18.0  # The speed of a bike changes nothing for a walk.
 
 type Nearest = dict[PlaceKind, NearPlace | None]  # None when we found no way to any of them
 
@@ -56,7 +55,7 @@ def nearest(starts: Sequence[Point], places: Places, router: Router) -> list[Nea
     ]
     # One place for each hunt at a time, so that the route planner always has many questions.
     while round_ := [(hunt, place) for hunt in hunts if (place := hunt.next())]:
-        legs = router.legs([(hunt.start, place.point) for hunt, place in round_], Mode.WALK, _ANY_BIKE)
+        legs = router.legs([(hunt.start, place.point) for hunt, place in round_], Mode.WALK, ANY_BIKE)
         for (hunt, place), leg in zip(round_, legs, strict=True):
             if leg:
                 hunt.add(NearPlace(place.name, leg.km, leg.minutes, place.point, leg.ferry))

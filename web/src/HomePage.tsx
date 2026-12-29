@@ -94,10 +94,10 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onO
               <PriceHistory house={home} />
               <SalesSection key={`sales ${home.id}`} house={home} />
               <PropertySection house={home} />
-              <NearSection house={home} fields={fields} />
+              <NearSection search={search.id} house={home} fields={fields} />
               <SurroundingsSection house={home} />
               <AddressSection house={home} />
-              <HomeMap house={home} />
+              <HomeMap search={search.id} house={home} />
             </div>
             <div>
               <Ratings search={search.id} house={home} />

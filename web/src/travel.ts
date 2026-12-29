@@ -1,4 +1,4 @@
-import type { PlaceKind, StopPlace, Travel, TravelMode, Trip } from "./api";
+import type { PlaceKind, StopPlace, Travel, TravelMode, Trip, WayMode } from "./api";
 import { isNameFree, withNumber } from "./names";
 
 /** The stop that is the home itself. */
@@ -17,6 +17,11 @@ export const MODE_NAMES: Record<TravelMode, string> = {
   car: "By car",
   walk: "On foot",
 };
+
+/** What the route planner knows. */
+export const WAY_NAMES: Record<WayMode, string> = { bike: "by bike", car: "by car", walk: "on foot" };
+
+export const nameOfStop = (stop: string) => (stop === HOME ? "the home" : stop);
 
 /** Whether a place can have this name. `at` is the place itself, if it is there already. */
 export const canBeCalled = (places: StopPlace[], name: string, at: number | null = null) =>

@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
+from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.home_store import HomeStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
@@ -120,8 +121,10 @@ class Assessor:
         homes: HomeStore,
         searches: SearchStore,
         travel: TravelDesk,
+        choices: ChoiceStore,
     ) -> None:
         self._travel = travel
+        self._choices = choices
         self._settings = settings
         self._ratings = ratings
         self._homes = homes
@@ -133,7 +136,8 @@ class Assessor:
         today = date.today()
         rated = {} if search_id is None else self._ratings.averages(search_id)
         market, homes = self.market(), list(homes)
-        found = self._travel.look(homes, search.travel, search_id)
+        chosen = self._choices.all(search_id) if search_id is not None and search.travel.trips else {}
+        found = self._travel.look(homes, search.travel, search_id, chosen)
         return [
             assess(home, search.budget, self._settings, today, rated.get(home.id), market, found[home.id])
             for home in homes

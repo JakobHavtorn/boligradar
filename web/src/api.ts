@@ -446,6 +446,54 @@ export interface Surroundings {
   }> | null;
 }
 
+export type WayMode = "bike" | "car" | "walk";
+
+/** A whole trip with one mode. */
+export interface Way {
+  mode: WayMode;
+  /** With the minutes to park. */
+  minutes: number;
+  km: number;
+  ferry: boolean;
+}
+
+export interface TripOfHome {
+  name: string;
+  people: string[];
+  stops: string[];
+  times_per_week: number;
+  chosen_mode: TravelMode;
+  /** Null when there is no route. */
+  way: Way | null;
+  /** With the other mode, when Boligradar chose. */
+  other: Way | null;
+  /** What it adds to the week, in minutes for all people. */
+  weekly: number;
+}
+
+/** The real place behind an automatic one, such as "daycare". A name is empty when the map has none. */
+export interface ChosenPlace {
+  place: string;
+  kind: PlaceKind;
+  name: string;
+  point: [number, number];
+  reason: "closest" | "on_the_way" | "by_user";
+  /** The next best ones, with the minutes a week that each adds. */
+  options: { name: string; point: [number, number]; difference: number | null }[];
+}
+
+export interface TravelOfHome {
+  trips: TripOfHome[];
+  chosen: ChosenPlace[];
+  spots: { name: string; point: [number, number] }[];
+}
+
+/** One leg on the map. */
+export interface RouteLine {
+  mode: WayMode;
+  points: [number, number][];
+}
+
 export interface House extends Home {
   /** Each garage and carport that the listing states. */
   covered_parking: { kind: "garage" | "carport"; area: number | null }[];
@@ -492,6 +540,8 @@ export interface House extends Home {
   };
   surroundings: Surroundings;
   near: NearPlace[];
+  /** Null without trips, or while we calculate. */
+  travel: TravelOfHome | null;
   /** Whether some distances follow, so that the page asks again. */
   is_calculating: boolean;
   /**
@@ -664,6 +714,29 @@ export const houseQuery = (search: number, home: number) =>
     queryKey: ["house", search, home],
     queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
     refetchInterval: ({ state }) => (state.data?.is_calculating ? CALCULATES_EVERY : false),
+  });
+
+/** Uses another place for this home. Null lets Boligradar choose again. */
+export function usePlaceChoice(search: number, home: number, place: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (chosen: { name: string; point: [number, number] } | null) =>
+      send(`/api/searches/${search}/homes/${home}/places/${encodeURIComponent(place)}`, "PUT", { chosen }),
+    onSettled: () =>
+      Promise.all(
+        ["house", "evaluation", "groups", "routes"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
+
+/** The ways of all trips from a home, to draw them on its map. */
+export const useRoutes = (search: number, house: House) =>
+  useQuery({
+    queryKey: ["routes", search, house.id, house.travel],
+    queryFn: () => send<RouteLine[]>(`/api/searches/${search}/homes/${house.id}/routes`),
+    enabled: house.travel !== null,
   });
 
 export const useHouse = (search: number, home: number) => useQuery(houseQuery(search, home));
