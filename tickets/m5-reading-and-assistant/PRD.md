@@ -103,7 +103,13 @@ flowchart LR
     t10 --> t14["14 Before a viewing"]
     t4 --> t16["16 Measure"]
     t6 & t9 & t13 & t14 & t15 & t16 --> t17["17 Acceptance"]
+    t18["18 Get local plans"] --> t20["20 Fetch local plans"]
+    t9 --> t20
+    t19["19 Get condition reports"] --> t21["21 Reports with fewer steps"]
+    t8 --> t21
 ```
+
+18 and 19 are investigations. Acceptance does not wait for 18 to 21.
 
 ## What the user must do
 
