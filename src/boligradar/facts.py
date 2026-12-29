@@ -372,6 +372,32 @@ FACTS: Mapping[str, FactType] = {
             r"\bbad|toilet",
         ),
         _seen(
+            "floor_covering",
+            "Floors in the rooms",
+            "What covers the floor in most of the living rooms and bedrooms. Kitchens, bathrooms, basements and "
+            "loose rugs do not count. Null if the photos show fewer than two such rooms.",
+            (
+                Option("Wood", "planks, parquet or another floor of real wood"),
+                Option("Tiles or stone", "tiles, stone, terrazzo or concrete"),
+                Option("Laminate or vinyl", "a printed pattern, or linoleum"),
+                Option("Carpet", "carpet from wall to wall"),
+            ),
+            r"stue|værelse|alrum",
+        ),
+        _seen(
+            "finish",
+            "Finish",
+            "The quality of the materials and the work in the kitchen, the bathrooms and the rooms together, "
+            "whatever their age. Judge what is fixed: cabinets, worktops, tiles, floors, doors and lamps in "
+            "the ceiling. Furniture and the light in the photo do not count. Null if the rooms do not agree.",
+            (
+                Option("High", "materials such as stone, solid wood or built-in cabinets, and exact joints"),
+                Option("Normal", "the usual materials of a kitchen or bathroom chain, put in well"),
+                Option("Simple", "the cheapest materials, or visible pipes, gaps and patches"),
+            ),
+            r"køkken|bad|alrum|stue",
+        ),
+        _seen(
             "roof_state",
             "State of the roof",
             "How the covering of the roof looks. Null unless a photo shows it from near.",

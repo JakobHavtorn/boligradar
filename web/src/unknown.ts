@@ -23,9 +23,12 @@ export function unknownByReason(keys: string[], home: Home, fields: Map<string, 
 /** Why no register says anything about a home. */
 export const NOT_FOUND_IN_REGISTER = "Not checked, because the address register has not found this home.";
 
-/** Whether a field says how the home itself is. The ratings are what people think of it. */
+/** The assessments show the rating, and the garage and the carport have a line each. */
+const SHOWN_ELSEWHERE = ["own_rating", "covered_parking_area"];
+
+/** Whether a field says how the home itself is, and needs a line of its own. */
 export const isFactOfHome = ({ key, group }: Pick<Field, "key" | "group">) =>
-  (group === "home" || group === "condition") && key !== "own_rating";
+  (group === "home" || group === "condition") && !SHOWN_ELSEWHERE.includes(key);
 
 /** Why a part of the monthly cost has no amount. A cost that is in no listing says so itself. */
 export const whyNoAmount = (

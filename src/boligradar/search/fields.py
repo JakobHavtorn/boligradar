@@ -365,6 +365,8 @@ _FACTS_ABOUT_CONDITION = {
     "kitchen_state",
     "bathroom_state",
     "roof_state",
+    "floor_covering",
+    "finish",
     "roof_year",
     "windows_year",
     "kitchen_year",
@@ -591,6 +593,17 @@ FIELDS: dict[str, Field] = {
                 applies_when=_has_building,
             )
             for kind, label in [(ParkingKind.GARAGE, "Garage"), (ParkingKind.CARPORT, "Carport")]
+        ),
+        _number(
+            "covered_parking_area",
+            "Garage and carport together",
+            Group.HOME,
+            "m²",
+            (0, 80),
+            5,
+            stated=lambda fields: fields.parking_area(),
+            facts=("covered_parking",),
+            applies_when=_has_building,
         ),
         _number(
             "build_year",

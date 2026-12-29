@@ -172,6 +172,7 @@ def test_a_field_in_a_changed_part_is_unreadable_only_while_it_is_unknown(client
         "has_covered_parking",
         "garage_area",
         "carport_area",
+        "covered_parking_area",
     ]
 
 

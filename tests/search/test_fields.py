@@ -11,18 +11,20 @@ from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
 
 @pytest.mark.parametrize(
-    ("parking", "garages", "carports"),
+    ("parking", "garages", "carports", "together"),
     [
-        (None, None, None),
-        ((garage(20), garage(15), carport(18)), Decimal(35), Decimal(18)),
-        ((garage(20),), Decimal(20), None),
-        ((garage(20), garage()), None, None),
+        (None, None, None, None),
+        ((garage(20), garage(15), carport(18)), Decimal(35), Decimal(18), Decimal(53)),
+        ((garage(20),), Decimal(20), None, Decimal(20)),
+        ((carport(33),), None, Decimal(33), Decimal(33)),
+        ((garage(20), garage()), None, None, None),
     ],
 )
-def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carports):
+def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carports, together):
     home = subject(covered_parking=parking)
     assert FIELDS["garage_area"].read(home) == garages
     assert FIELDS["carport_area"].read(home) == carports
+    assert FIELDS["covered_parking_area"].read(home) == together
 
 
 # The fields of a cooperative home or a plot only.
