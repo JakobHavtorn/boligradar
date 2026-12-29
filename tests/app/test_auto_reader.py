@@ -205,6 +205,8 @@ def test_the_page_sees_how_many_homes_wait(client, save, database):
     view = client.get(f"/api/searches/{search_id}/readings").json()
     assert (view["waiting"], view["read_today"], view["limit"], view["problem"]) == (1, 0, 50, None)
     assert client.get("/api/searches/9/readings").status_code == 404
+    # The model is off, so no home waits for it.
+    assert client.get("/api/readings").json() == {"waiting": 0, "read_today": 0, "limit": 50, "per_day": 50}
 
 
 def test_a_new_question_of_the_household_reads_the_homes_again(database, save):

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Dialog } from "./Dialog";
-import { useAccounts, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
+import { useAccounts, useDayOfReading, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
+import { ReadMore } from "./ReadMore";
 
 const PROGRAMS: Record<string, string> = { "claude-code": "Claude Code", opencode: "opencode" };
 
@@ -11,10 +12,6 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog onClose={onClose} aria-labelledby="model-title" className="model">
       <h2 id="model-title">Model</h2>
-      <p>
-        A language model can read what no field and no register says. It is off until you switch it on. All
-        else works without it.
-      </p>
       {error && <p role="alert">{error.message}</p>}
       {model && <Switch model={model} />}
       <form method="dialog">
@@ -33,16 +30,35 @@ function Switch({ model }: { model: ModelState }) {
   const offers = found ?? (present ? [present] : []);
   const offer = picked ?? offers.find((one) => one.sign_in === sign_in);
   const isPresent = offer?.sign_in === sign_in && offer.reading === reading && offer.assistant === assistant;
+  const isInUse = model.is_on && isPresent;
   return (
     <>
+      <div className="model-state">
+        {model.is_on ? (
+          <>
+            <p role="status">The model is on, with {account?.name}.</p>
+            <button
+              disabled={change.isPending}
+              onClick={() => {
+                change.mutate(null);
+              }}
+            >
+              Switch the model off
+            </button>
+          </>
+        ) : (
+          <p>The model is off. It can read what no field and no register says. All else works without it.</p>
+        )}
+      </div>
       {model.problem && <p role="alert">{model.problem}</p>}
+      {model.is_on && <Today model={model} />}
       {isPending && <p role="status">Looking for accounts on this computer…</p>}
       {error && <p role="alert">{error.message}</p>}
-      {(offers.length > 1 || (!account && offers.length > 0)) && (
+      {offers.length > 0 && (
         <fieldset>
           <legend>Account</legend>
           {offers.map((one) => (
-            <label key={one.sign_in}>
+            <label key={one.sign_in} className="model-account">
               <input
                 type="radio"
                 name="account"
@@ -51,28 +67,20 @@ function Switch({ model }: { model: ModelState }) {
                   setPicked(one);
                 }}
               />
-              {one.account.name} <small>{through(one)}</small>
+              <span>
+                {one.account.name}
+                <small>
+                  To {one.account.provider}, through {through(one)}
+                </small>
+              </span>
             </label>
           ))}
+          <small>To use another account, sign in with its own program and open this window again.</small>
         </fieldset>
       )}
       {offer && (
         <>
-          <dl>
-            <div>
-              <dt>Goes to</dt>
-              <dd>{offer.account.provider}</dd>
-            </div>
-            <div>
-              <dt>Account</dt>
-              <dd>{offer.account.name}</dd>
-            </div>
-            <div>
-              <dt>Through</dt>
-              <dd>{PROGRAMS[offer.harness] ?? offer.harness}</dd>
-            </div>
-          </dl>
-          <div className="row">
+          <section className="model-choices" aria-label="Models">
             <ModelChoice
               label="Reads homes"
               models={offer.models}
@@ -89,67 +97,83 @@ function Switch({ model }: { model: ModelState }) {
                 setPicked({ ...offer, assistant: name });
               }}
             />
-          </div>
-          <h3>What goes there</h3>
-          <ul>
-            <li>When a home is read: the text of its listings, and what is known about the home.</li>
-            <li>For what no text states: some photos of the listing, without the address of the home.</li>
-            <li>
-              By itself: the homes of your searches, the best scores first, up to a limit each day. A search
-              can leave its homes out.
-            </li>
-            <li>
-              By itself: the text of each document of a home, which you added or Boligradar fetched. A report
-              can name people. Pictures of its pages go only when you allow them.
-            </li>
-            <li>When you ask a question: the question, and what the model looks up to answer it.</li>
-          </ul>
-          <p>
-            <small>
-              With an account of an employer, the employer may see it. Sign in to another account with its own
-              program, and open this window again.
-            </small>
-          </p>
-          <div className="row">
-            {!(model.is_on && isPresent) && (
-              <button
-                className="primary"
-                disabled={change.isPending || !offer.reading || !offer.assistant}
-                onClick={() => {
-                  const { account: allowed, sign_in, reading, assistant } = offer;
-                  change.mutate({ ...allowed, sign_in, reading, assistant });
-                }}
-              >
-                {model.is_on
-                  ? "Allow this account, and use it"
-                  : "Allow this account, and switch the model on"}
-              </button>
-            )}
-            {model.is_on && (
-              <button
-                disabled={change.isPending}
-                onClick={() => {
-                  change.mutate(null);
-                }}
-              >
-                Switch the model off
-              </button>
-            )}
-            {model.is_on && <span role="status">The model is on, with {account?.name}.</span>}
-          </div>
+          </section>
+          {/* Nobody allows an account before this has been on the screen. */}
+          <details open={!isInUse} key={String(isInUse)}>
+            <summary>What the model gets to see</summary>
+            <WhatGoesThere />
+          </details>
+          {!isInUse && (
+            <button
+              className="primary"
+              disabled={change.isPending || !offer.reading || !offer.assistant}
+              onClick={() => {
+                const { account: allowed, sign_in, reading, assistant } = offer;
+                change.mutate({ ...allowed, sign_in, reading, assistant });
+              }}
+            >
+              {model.is_on ? "Allow this account, and use it" : "Allow this account, and switch the model on"}
+            </button>
+          )}
         </>
       )}
       {change.error && <p role="alert">{change.error.message}</p>}
-      {model.calls_today > 0 && (
-        <p>
-          Today: {model.calls_today} {model.calls_today === 1 ? "call" : "calls"}, for{" "}
-          {model.cost_today.toLocaleString("da-DK", { maximumFractionDigits: 3 })} dollars at list price. A
-          subscription has no price for each call. They count towards its limit.
-        </p>
-      )}
     </>
   );
 }
+
+/** What the model did today, and the way to let it read more. */
+function Today({ model: { is_on: isOn, calls_today: calls, cost_today: cost } }: { model: ModelState }) {
+  const { data: day } = useDayOfReading(isOn);
+  const title = useId();
+  const dollars = cost.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (
+    <section aria-labelledby={title}>
+      <h3 id={title}>Today</h3>
+      {day && (
+        <div className="model-state">
+          <p>
+            {day.read_today} of {day.limit} homes read
+            {day.waiting > 0 && `, ${day.waiting} ${day.waiting === 1 ? "waits" : "wait"}`}
+          </p>
+          <ReadMore day={day} />
+        </div>
+      )}
+      {calls > 0 && (
+        <small>
+          {calls} {calls === 1 ? "call" : "calls"}, worth {dollars} dollars at list price. With a subscription
+          they count towards its limit instead.
+        </small>
+      )}
+    </section>
+  );
+}
+
+const WhatGoesThere = () => (
+  <dl>
+    <div>
+      <dt>Homes</dt>
+      <dd>
+        The listing texts and the known facts. Some photos too, without the address. It reads the best scores
+        first, by itself.
+      </dd>
+    </div>
+    <div>
+      <dt>Documents</dt>
+      <dd>
+        The text of each one, by itself. A report can name people. Pictures go only when you allow them.
+      </dd>
+    </div>
+    <div>
+      <dt>Questions</dt>
+      <dd>Your question, and what the model looks up to answer it.</dd>
+    </div>
+    <div>
+      <dt>Who sees it</dt>
+      <dd>The company behind the model. With an account from work, your employer may see it too.</dd>
+    </div>
+  </dl>
+);
 
 /** The sign-in of an account, such as "Claude Code, ~/.claude-own". */
 function through({ harness, sign_in }: Offer) {
@@ -166,7 +190,7 @@ function ModelChoice(props: {
   const { label, models, value, onChange } = props;
   return (
     <label>
-      {label}
+      <span>{label}</span>
       <select
         value={value}
         onChange={(event) => {

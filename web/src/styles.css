@@ -2363,13 +2363,82 @@ kbd {
   }
 }
 
-.model fieldset label {
+dialog.model {
+  width: 540px;
+  padding: 22px 26px;
+}
+
+dialog.model[open] {
+  display: grid;
+  gap: 18px;
+}
+
+.model p,
+.model dl {
+  margin: 0;
+}
+
+.model section {
+  display: grid;
+  gap: 6px;
+}
+
+.model-state {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.model-state button {
+  flex: none;
+}
+
+.model fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.model legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.model-account {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+
+.model-account small {
   display: block;
-  margin-block: 4px;
+}
+
+.model-choices label {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+}
+
+.model summary {
+  cursor: pointer;
+}
+
+.model details dl {
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.model > .primary {
+  justify-self: start;
 }
 
 .model form {
-  margin-top: 14px;
+  justify-self: end;
 }
 
 /* A model read this. It looks different from a known value, as an estimate does. */
