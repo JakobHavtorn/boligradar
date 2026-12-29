@@ -337,7 +337,8 @@ def _describe(file: Path, at: datetime, reason: Reason) -> Contents:
             reason=reason,
             version=_count(db, "PRAGMA user_version"),
             searches=_count(db, "SELECT count(*) FROM searches"),
-            rated_homes=_count(db, "SELECT count(DISTINCT home_id) FROM ratings"),
+            rated_homes=_count(db, "SELECT count(DISTINCT home_id) FROM assessments")
+            or _count(db, "SELECT count(DISTINCT home_id) FROM ratings"),  # a copy from before version 33
         )
 
 

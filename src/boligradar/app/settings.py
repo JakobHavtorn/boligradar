@@ -32,7 +32,7 @@ REGISTER_KEY_FILE = "datafordeler-key"
 TEMPLATE = """\
 # Settings for Boligradar. This file stays on this computer. Restart Boligradar after a change.
 
-# The people in the household. Ratings refer to these names.
+# The people in the household. A trip names them, and the page offers their names for an assessment.
 people = ["Person 1", "Person 2"]
 
 # Each source of homes has a switch. The terms that we looked for, and what we found, stand beside it.

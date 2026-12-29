@@ -9,6 +9,7 @@ import pytest
 from tests.app.fake_source import AREA, listing
 
 from boligradar.app import backup, cli
+from boligradar.app.assessment_store import AssessmentStore, NewAssessment
 from boligradar.app.backup import (
     RUNNING_LOCK,
     BackupError,
@@ -23,7 +24,6 @@ from boligradar.app.backup_keeper import BackupKeeper
 from boligradar.app.database import Database, migrations
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.note_store import Notes, NoteStore
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import DATABASE_FILE, MAP_FILE, REGISTER_KEY_FILE, SETTINGS_FILE
 from boligradar.search.search import Search
@@ -47,7 +47,7 @@ def fill(database):
     homes.save_ref(listing(1, price=2_000_000), AREA, NOW - timedelta(days=9))
     homes.save_ref(listing(1, price=1_900_000), AREA, NOW - timedelta(days=2))
     [home] = homes.all()
-    RatingStore(database, ["Ea"]).rate(search, home.id, "Ea", 2)
+    AssessmentStore(database).add(search, home.id, NewAssessment(person="Ea", rating=2))
     NoteStore(database).save(home.id, Notes(text="By the sea"))
 
 
@@ -105,7 +105,7 @@ def test_the_way_back_gives_all_again_and_keeps_what_was_there(file):
     made = back_up(file, Reason.ASKED, NOW)
 
     with Database(file).connect() as db:
-        for table in ("searches", "ratings", "notes", "snapshots"):
+        for table in ("searches", "assessments", "notes", "snapshots"):
             db.execute(f"DELETE FROM {table}")
     SearchStore(Database(file)).add(Search(name="Later"))
     (data / SETTINGS_FILE).write_text("people = ['Bo']")
@@ -117,7 +117,7 @@ def test_the_way_back_gives_all_again_and_keeps_what_was_there(file):
     assert prices(file) == [2_000_000, 1_900_000]
     [home] = HomeStore(Database(file)).all()
     [search] = SearchStore(Database(file)).all()
-    assert RatingStore(Database(file), ["Ea"]).of_home(search, home.id) == {"Ea": 2}
+    assert [one.rating for one in AssessmentStore(Database(file)).of_home(search, home.id)] == [2]
     assert NoteStore(Database(file)).get(home.id).text == "By the sea"
     assert "Ea" in (data / SETTINGS_FILE).read_text()
     assert {one.name: one.read_text() for one in (data / "documents").iterdir()} == {"1.pdf": "report"}

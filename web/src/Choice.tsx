@@ -27,6 +27,7 @@ export function Choice<T>({ label, className = "", options, value, onChange }: P
       {options.map((option, index) => (
         <button
           key={index}
+          type="button" // so that a choice in a form does not send it
           role="radio"
           aria-checked={index === chosen}
           aria-label={option.label}

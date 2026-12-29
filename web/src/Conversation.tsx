@@ -87,7 +87,7 @@ export function Conversation(props: Props) {
               setIsPrivateOpen(!isPrivateOpen);
             }}
           />{" "}
-          The model may see your budget, places, wishes, notes and ratings
+          The model may see your budget, places, wishes, notes and assessments
         </label>
       ) : (
         <small>The model is off. Switch it on under Model, at the top.</small>

@@ -73,7 +73,7 @@ class HomeTools(Tools):
     SCOPE = "It is about one home only."
 
     def __init__(self, desk: HomeDesk, home_id: int, search_id: int, *, is_private_open: bool) -> None:
-        """Without `is_private_open`, the model gets no budget, places, limits, wishes, notes or ratings."""
+        """Without `is_private_open`, the model gets nothing that the household wants or wrote."""
         home, search = desk.homes.get(home_id), desk.searches.get(search_id)
         # The questions of the household say what it wishes.
         self._questions = desk.questions.all() if is_private_open else {}
@@ -333,15 +333,19 @@ class HomeTools(Tools):
         return tidy(answer)
 
     def household(self) -> Json:
-        """What the household wants: budget, limits, wishes, the score of the home, ratings and notes."""
+        """What the household wants: budget, limits, wishes, the score of the home, assessments and notes."""
         if not self._is_private_open:
-            raise Refused("The household keeps its budget, places, notes and ratings private.")
+            raise Refused("The household keeps its budget, places, notes and assessments private.")
         view = self._view
         return wanted(self._search, self._fields) | tidy(
             {
                 "limits_that_the_home_breaks": view.failures,
                 "score_of_100": view.score,
-                "ratings_from_0_no_to_2_yes": view.ratings,
+                "assessments_newest_first": [
+                    one.model_dump(include={"person", "text", "written"})
+                    | {"rating_from_0_no_to_2_yes": one.rating}
+                    for one in view.assessments
+                ],
                 "notes": view.notes,
             }
         )

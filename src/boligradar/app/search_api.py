@@ -106,7 +106,7 @@ def search_routes(
     ) -> EvaluationView:
         """Apply a search that the user may still be editing, without storing it.
 
-        The ratings and the news belong to the stored search `search_id`.
+        The assessments and the news belong to the stored search `search_id`.
         """
         fields = check(search)
         answered = travel.answered

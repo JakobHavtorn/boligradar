@@ -6,6 +6,7 @@ from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
 from boligradar.app.assess import Assessor
+from boligradar.app.assessment_store import AssessmentStore
 from boligradar.app.auto_reader import AutoReader
 from boligradar.app.choice_store import ChoiceStore
 from boligradar.app.demo import InventedRoads
@@ -13,7 +14,6 @@ from boligradar.app.demo_model import read_invented_text
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.search_store import SearchStore
@@ -39,7 +39,7 @@ class Setup:
         self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, photos, self.clock)
         assessor = Assessor(
             Settings(),
-            RatingStore(database, []),
+            AssessmentStore(database),
             self.homes,
             self.searches,
             TravelDesk(InventedRoads()),
