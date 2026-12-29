@@ -2,7 +2,7 @@
 
 **What to build:** The tool fills in the earlier sales itself.
 
-**Blocked by:** m3-09, and an approval that only the user can get
+**Blocked by:** m3-09, m3-12, and an approval that only the user can get
 
 **Status:** needs-detail
 
