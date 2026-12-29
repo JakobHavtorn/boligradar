@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_tools import HomeTools, Refused, Shown, Tools, named_texts, tidy, wanted
-from boligradar.extraction.answering import ECHO
+from boligradar.extraction.answering import ECHO, SCORE
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, Status, plain_number
 from boligradar.search.evaluate import Match, Verdict, evaluate, is_considered, judge
@@ -201,7 +201,7 @@ class SearchTools(Tools):
                 values[key] = _plain(value)
         row = _head(match.subject.home) | {"values": values, "unknown": unknown}
         if match.score and match.score.value is not None:
-            row["score_of_100"] = match.score.value * 100
+            row[SCORE] = round(match.score.value * 100)  # as the page shows it
         return row
 
 

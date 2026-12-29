@@ -1,10 +1,18 @@
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useConversation, usePrivacy, type AnswerPart, type Exchange } from "./ask";
 import { keyOf, useChats, writeDraft, type Subject } from "./chats";
 import { formatDate } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
+import { useSources, type SourceOf } from "./Sources";
+
+/** A part of an answer, with the number of its source for the end of its text. */
+export interface ShownPart {
+  part: AnswerPart;
+  exchange: Exchange;
+  mark: ReactNode;
+}
 
 export interface ConversationProps {
   subject: Subject;
@@ -16,7 +24,8 @@ export interface ConversationProps {
   example: string;
   /** Says what a tool looks at. */
   nameOf: (tool: string) => string;
-  showPart: (part: AnswerPart) => ReactNode;
+  sourceOf: SourceOf;
+  showPart: (shown: ShownPart) => ReactNode;
   /** What stands below an answer. */
   showMore: (exchange: Exchange) => ReactNode;
   /** Opens the window that switches the model on. */
@@ -25,7 +34,7 @@ export interface ConversationProps {
 
 /** The questions and answers of one conversation, with the box for the next question. */
 export function Conversation(props: ConversationProps) {
-  const { subject, name, isReady = true, example, nameOf, showPart, showMore, onModel } = props;
+  const { subject, name, isReady = true, example, nameOf, sourceOf, showPart, showMore, onModel } = props;
   const { data: model } = useModel();
   const { exchanges: stored, error, ask, stop, forget } = useConversation(subject);
   const exchanges = isReady ? stored : [];
@@ -54,6 +63,7 @@ export function Conversation(props: ConversationProps) {
       key={exchange.at}
       exchange={exchange}
       nameOf={nameOf}
+      sourceOf={sourceOf}
       showPart={showPart}
       showMore={showMore}
       onStop={() => {
@@ -135,7 +145,7 @@ export function Conversation(props: ConversationProps) {
                   setIsPrivateOpen(!isPrivateOpen);
                 }}
               />{" "}
-              The model may see your budget, places, wishes, notes and assessments
+              The model may see what you entered
             </label>
           </small>
         )}
@@ -143,8 +153,9 @@ export function Conversation(props: ConversationProps) {
           <small>
             Questions go to {model.account.provider}. The model can be wrong.
             <Help of="what goes to the model">
-              Your question and the data that it needs go there. Boligradar checks each quote and each number
-              of the answer.
+              Your question and the data that it needs go there. With the tick above, that can also be your
+              budget, places, wishes, notes and assessments. Boligradar checks each quote and each number of
+              the answer.
             </Help>
           </small>
         )}
@@ -153,20 +164,25 @@ export function Conversation(props: ConversationProps) {
   );
 }
 
-type AnswerProps = Pick<ConversationProps, "nameOf" | "showPart" | "showMore"> & {
+type AnswerProps = Pick<ConversationProps, "nameOf" | "sourceOf" | "showPart" | "showMore"> & {
   exchange: Exchange;
   onStop: () => void;
 };
 
-function Answer({ exchange, nameOf, showPart, showMore, onStop }: AnswerProps) {
+function Answer({ exchange, nameOf, sourceOf, showPart, showMore, onStop }: AnswerProps) {
   const { question, state, parts, remarks, problem } = exchange;
+  const sources = useSources(parts, sourceOf);
   const names = exchange.looked_up.map((tool) => nameOf(tool).toLowerCase());
   return (
     <div className="answer">
       <h3>{question}</h3>
       {parts.map((part, index) => (
-        <Fragment key={index}>{showPart(part)}</Fragment>
+        <div key={index} className="part">
+          {showPart({ part, exchange, mark: sources.markOf(index) })}
+          <Doubts part={part} />
+        </div>
       ))}
+      {sources.list}
       {remarks.map((remark) => (
         <small key={remark}>{remark}</small>
       ))}
@@ -189,7 +205,7 @@ function Answer({ exchange, nameOf, showPart, showMore, onStop }: AnswerProps) {
 }
 
 /** What is wrong with a part of an answer. */
-export function Doubts({ part: { doubts, numbers } }: { part: AnswerPart }) {
+function Doubts({ part: { doubts, numbers } }: { part: AnswerPart }) {
   return (
     <>
       {doubts.includes("unknown_number") && (

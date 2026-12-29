@@ -19,6 +19,7 @@ const part = (text: string, tool = "costs"): AnswerPart => ({
   photo: null,
   homes: [],
   quoted_home: null,
+  table: null,
 });
 
 const exchange = (changes: Partial<Exchange> = {}): Exchange => ({
@@ -153,10 +154,10 @@ it("goes from an answer to the part of the page of its home, and stays open", as
   const { user } = show("/searches/1/homes/1", [exchange()]);
   await heading("Prøvevej 1");
   await user.keyboard("a");
-  await screen.findByRole("link", { name: "the costs" });
+  await user.click(await screen.findByRole("button", { name: "Source 1" }));
   await user.click(screen.getByRole("button", { name: "Next" }));
   await heading("Prøvevej 2");
-  await user.click(screen.getByRole("link", { name: "the costs" }));
+  await user.click(screen.getByRole("link", { name: "The costs" }));
   await heading("Prøvevej 1");
   expect(window.location.hash).toBe("#costs");
   expect(screen.getByRole("region", { name: "Prøvevej 1" })).toBeTruthy();
@@ -169,7 +170,8 @@ it("opens the proof of an answer, which is folded", async () => {
   const { user } = show("/searches/1/homes/1", [exchange({ parts: [quoted] })], { reading });
   await heading("Prøvevej 1");
   await user.keyboard("a");
-  await user.click(await screen.findByRole("link", { name: /^the text of/ }));
+  await user.click(await screen.findByRole("button", { name: "Source 1" }));
+  await user.click(screen.getByRole("link", { name: /^The text of/ }));
   expect(document.getElementById("proof")?.closest("details")?.open).toBe(true);
 });
 

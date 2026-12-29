@@ -7,6 +7,17 @@ import type { Subject } from "./chats";
 /** What is wrong with a part of an answer. */
 export type Doubt = "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home" | "no_such_photo";
 
+export interface NamedHome {
+  id: number;
+  address: string;
+}
+
+/** Homes beside each other, with a value for each field. Null is unknown. */
+export interface AnswerTable {
+  fields: string[];
+  rows: { home: NamedHome; values: (Value | null)[] }[];
+}
+
 /** A part of an answer after the checks. */
 export interface AnswerPart {
   text: string;
@@ -23,9 +34,10 @@ export interface AnswerPart {
   /** The photo that shows it, which is less certain than a text. */
   photo: { url: string; caption: string | null } | null;
   /** Those that the part is about, in an answer about all homes of a search. */
-  homes: { id: number; address: string }[];
+  homes: NamedHome[];
   /** The one whose text has the quote. */
   quoted_home: number | null;
+  table: AnswerTable | null;
 }
 
 /** A question and its answer, as far as it is there. */

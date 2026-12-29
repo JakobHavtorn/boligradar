@@ -45,7 +45,7 @@ export function PickButton({ home, picks, isInList = false }: Props & { isInList
         picks.toggle(home.id);
       }}
     >
-      {isPicked ? "Picked" : "Pick to compare"}
+      {isInList ? home.street : isPicked ? "Picked" : "Pick to compare"}
     </button>
   );
 }

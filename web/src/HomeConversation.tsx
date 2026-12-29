@@ -1,6 +1,6 @@
 import { useCorrection, useHouse, type Field, type House, type Value } from "./api";
 import { LOOKED_UP, type AnswerPart } from "./ask";
-import { Conversation, Doubts, type ConversationProps } from "./Conversation";
+import { Conversation, type ConversationProps, type ShownPart } from "./Conversation";
 import { formatValue, sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
 import { useNoteBook } from "./noteBook";
@@ -15,6 +15,20 @@ type Props = Pick<ConversationProps, "name" | "onModel"> & {
 /** The questions about one home. Each part of an answer shows what it rests on. */
 export function HomeConversation({ search, home, name, fields, onModel, onOpen }: Props) {
   const { data: house, error } = useHouse(search, home);
+  /** Only this code makes links, and only to parts of the page of this home. */
+  const sourceOf = ({ source, tool }: AnswerPart) => {
+    const basis = tool ? LOOKED_UP[tool] : undefined;
+    const [section, text] = source
+      ? ["proof", `The text of ${sourceName(source)}`]
+      : [basis?.section, basis?.name];
+    if (!section) return null;
+    const name = (
+      <HomeLink search={search} home={home} part={section} onOpen={onOpen}>
+        {text}
+      </HomeLink>
+    );
+    return { key: source ?? section, name };
+  };
   return (
     <>
       {error && <p role="alert">Cannot open this home. {error.message}</p>}
@@ -24,9 +38,8 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
         isReady={house !== undefined}
         example="What if we put in 200,000 kr. more?"
         nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
-        showPart={(part) =>
-          house && <PartOfAnswer part={part} search={search} house={house} fields={fields} onOpen={onOpen} />
-        }
+        sourceOf={sourceOf}
+        showPart={(shown) => house && <PartOfAnswer {...shown} house={house} fields={fields} />}
         showMore={({ question_for_agent: question }) =>
           question && house && <ForAgent question={question} house={house} />
         }
@@ -60,26 +73,16 @@ function ForAgent({ question, house }: { question: string; house: House }) {
   );
 }
 
-type PartProps = Pick<Props, "search" | "fields" | "onOpen"> & { part: AnswerPart; house: House };
+type PartProps = Pick<Props, "fields"> & ShownPart & { house: House };
 
-/** The text stays plain text. Only this code makes links, and only to parts of the page of this home. */
-function PartOfAnswer({ part, search, house, fields, onOpen }: PartProps) {
-  const { text, quote, source, tool, fact, photo } = part;
+function PartOfAnswer({ part: { text, fact, photo }, mark, house, fields }: PartProps) {
   const field = fact ? fields.get(fact.key) : undefined;
-  const link = (section: string, text: string) => (
-    <HomeLink search={search} home={house.id} part={section} onOpen={onOpen}>
-      {text}
-    </HomeLink>
-  );
-  const basis = tool ? LOOKED_UP[tool] : undefined;
   return (
-    <div className="part">
-      <p>{text}</p>
-      {quote && (
-        <q lang="da" className="evidence">
-          {quote}
-        </q>
-      )}
+    <>
+      <p>
+        {text}
+        {mark}
+      </p>
       {photo && (
         <figure className="seen-photo">
           <a href={photo.url} target="_blank" rel="noreferrer">
@@ -95,17 +98,8 @@ function PartOfAnswer({ part, search, house, fields, onOpen }: PartProps) {
           </figcaption>
         </figure>
       )}
-      {(source ?? basis) && (
-        <small>
-          From{" "}
-          {source
-            ? link("proof", `the text of ${sourceName(source)}`)
-            : basis && link(basis.section, basis.name.toLowerCase())}
-        </small>
-      )}
       {fact && field && <SaveFact house={house} field={field} value={fact.value} />}
-      <Doubts part={part} />
-    </div>
+    </>
   );
 }
 

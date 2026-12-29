@@ -164,7 +164,7 @@ class QuestionDesk:
             topic = self._topic_of(about, is_open)
             evidence.texts, evidence.facts, evidence.photos = topic.texts, topic.facts, topic.photos
             evidence.values.update(values_in(topic.notes))
-            before = [Earlier(one.question, " ".join(part.text for part in one.parts)) for one in earlier]
+            before = [Earlier(one.question, " ".join(part.said for part in one.parts)) for one in earlier]
             question = topic.ask(asked.question, today=asked.at.date(), earlier=before)
             reply = self._model.ask(Purpose.ASSISTANT, question, _VERSIONS, _TIMEOUT, report)
             parts, for_agent = read_answer(reply.answer, evidence)

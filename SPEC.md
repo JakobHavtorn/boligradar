@@ -446,6 +446,8 @@ An assistant in a box at the bottom of each page answers questions about one hom
 - **Evidence:** a statement about the listing carries a quote or a photo number. Code checks the quotes in the same way as for facts.
 - **Many homes:** the same box answers questions about all homes of a search.
 - **Subject:** the title of the box is the address of the home or the name of the search. A conversation never changes its subject. When the page shows something else, the box says so, and one press opens the conversation about the page.
+- **Sources:** a small number behind a part leads to one list of sources below the answer, with the quotes.
+- **Tables:** the assistant can put homes beside each other. It chooses the homes and the fields, and Boligradar fills in the values that the tools gave.
 - **Unknown:** when the listing does not say, the assistant says so and offers to add the question to the list for the estate agent.
 - **Saving:** the user can save an answer as a fact, if it passes the same check and answers a field in the schema.
 - **Privacy:** the page says that questions go to the model provider. A switch leaves out budget and places.

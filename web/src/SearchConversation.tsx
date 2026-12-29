@@ -1,76 +1,104 @@
-import { LOOKED_UP_IN_ALL, type AnswerPart, type Exchange } from "./ask";
-import { Conversation, Doubts, type ConversationProps } from "./Conversation";
+import { AnswerTable } from "./AnswerTable";
+import type { Field } from "./api";
+import { LOOKED_UP_IN_ALL, type AnswerPart, type Exchange, type NamedHome } from "./ask";
+import { Conversation, type ConversationProps, type ShownPart } from "./Conversation";
 import { sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
+import { NamedText, splitAtStreets, streetOf } from "./NamedText";
 import { PickButton } from "./PickControls";
 import { usePicks } from "./picks";
 
-type Props = Pick<ConversationProps, "name" | "onModel"> & { search: number; onOpen: OpenHome };
+type Props = Pick<ConversationProps, "name" | "onModel"> & {
+  search: number;
+  fields: Map<string, Field>;
+  onOpen: OpenHome;
+};
 
 /** The questions about all homes of a search. */
-export function SearchConversation({ search, name, onModel, onOpen }: Props) {
+export function SearchConversation({ search, name, fields, onModel, onOpen }: Props) {
   return (
     <Conversation
       subject={{ search, home: null }}
       name={name}
       example="Which three have the best garden for children, and why?"
       nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
-      showPart={(part) => <PartAboutHomes part={part} search={search} onOpen={onOpen} />}
+      sourceOf={sourceOf}
+      showPart={(shown) => <PartAboutHomes {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={(exchange) => <HomesOfAnswer exchange={exchange} search={search} />}
       onModel={onModel}
     />
   );
 }
 
-type PartProps = Pick<Props, "search" | "onOpen"> & { part: AnswerPart };
+function sourceOf({ source, homes, quoted_home: quoted }: AnswerPart) {
+  if (!source) return null;
+  const home = homes.find((one) => one.id === quoted);
+  return {
+    key: `${source} ${quoted}`,
+    name: `The text of ${sourceName(source)}${home ? ` about ${streetOf(home)}` : ""}`,
+  };
+}
 
-/** The text stays plain text. Only this code makes links, and only to homes of this search. */
-function PartAboutHomes({ part, search, onOpen }: PartProps) {
-  const { text, quote, source, homes, quoted_home: quoted } = part;
-  const of = homes.length > 1 ? homes.find((one) => one.id === quoted) : undefined;
+/** Each home of an answer once, in the order of the answer. */
+const homesOf = ({ parts }: Exchange): NamedHome[] => [
+  ...new Map(
+    parts
+      .flatMap(({ homes, table }) => [...homes, ...(table?.rows.map((row) => row.home) ?? [])])
+      .map((home) => [home.id, home]),
+  ).values(),
+];
+
+type PartProps = Pick<Props, "search" | "fields" | "onOpen"> & ShownPart;
+
+function PartAboutHomes({ part, exchange, mark, search, fields, onOpen }: PartProps) {
+  const { text, homes, table } = part;
+  const all = homesOf(exchange);
+  const isNamed = ({ id }: NamedHome) =>
+    exchange.parts.some(
+      (one) =>
+        one.table?.rows.some(({ home }) => home.id === id) ||
+        splitAtStreets(one.text, all).some(({ home }) => home?.id === id),
+    );
+  const unnamed = homes.filter((home) => !isNamed(home));
   return (
-    <div className="part">
-      <p>{text}</p>
-      {quote && (
-        <q lang="da" className="evidence">
-          {quote}
-        </q>
-      )}
-      {source && (
+    <>
+      <p>
+        {/* The homes of this part come first, for when two homes have the same street and number. */}
+        <NamedText text={text} homes={[...homes, ...all]} search={search} onOpen={onOpen} />
+        {mark}
+      </p>
+      {unnamed.length > 0 && (
         <small>
-          From the text of {sourceName(source)}
-          {of && ` about ${streetOf(of)}`}
-        </small>
-      )}
-      {homes.length > 0 && (
-        <small className="row">
-          {homes.map((home) => (
-            <HomeLink key={home.id} search={search} home={home.id} onOpen={onOpen}>
-              {streetOf(home)}
-            </HomeLink>
+          {unnamed.map((home, at) => (
+            <span key={home.id}>
+              {at > 0 && ", "}
+              <HomeLink search={search} home={home.id} onOpen={onOpen}>
+                {streetOf(home)}
+              </HomeLink>
+            </span>
           ))}
         </small>
       )}
-      <Doubts part={part} />
-    </div>
+      {table && <AnswerTable table={table} search={search} fields={fields} onOpen={onOpen} />}
+    </>
   );
 }
 
 /** Lets the user pick the homes of an answer, to see them beside each other. */
 function HomesOfAnswer({ exchange, search }: { exchange: Exchange; search: number }) {
   const picks = usePicks(search);
-  const homes = new Map(exchange.parts.flatMap((part) => part.homes).map((home) => [home.id, home]));
-  if (exchange.state !== "done" || homes.size === 0) return null;
+  const homes = homesOf(exchange);
+  if (exchange.state !== "done" || homes.length === 0) return null;
   return (
-    <ul className="questions" aria-label="Homes in this answer">
-      {[...homes.values()].map((home) => (
-        <li key={home.id}>
-          <span>{streetOf(home)}</span>
-          <PickButton isInList home={{ id: home.id, street: streetOf(home) }} picks={picks} />
-        </li>
-      ))}
-    </ul>
+    <div className="answer-picks">
+      <small>Pick to compare</small>
+      <ul aria-label="Homes in this answer">
+        {homes.map((home) => (
+          <li key={home.id}>
+            <PickButton isInList home={{ id: home.id, street: streetOf(home) }} picks={picks} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
-
-const streetOf = (home: { address: string }) => home.address.split(",")[0] ?? home.address;
