@@ -19,38 +19,39 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
   const known = new Set([...(catalogue?.people ?? []), ...house.assessments.map((one) => one.person)]);
   const error = add.error ?? change.error ?? remove.error;
   return (
-    <section aria-labelledby="assessment">
-      <h2 id="assessment">Assessment</h2>
+    <>
       {house.assessments.length === 0 && <p>Nobody has assessed this home yet.</p>}
-      <ul className="assessments">
-        {house.assessments.map((one) => (
-          <li key={one.id}>
-            {changing === one.id ? (
-              <OpinionForm
-                first={one}
-                action="Save"
-                onDone={(opinion) => {
-                  change.mutate({ id: one.id, ...opinion });
-                  setChanging(undefined);
-                }}
-                onCancel={() => {
-                  setChanging(undefined);
-                }}
-              />
-            ) : (
-              <Written
-                one={one}
-                onChange={() => {
-                  setChanging(one.id);
-                }}
-                onRemove={() => {
-                  if (window.confirm(`Remove this assessment by ${one.person}?`)) remove.mutate(one.id);
-                }}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
+      {house.assessments.length > 0 && (
+        <ul className="assessments">
+          {house.assessments.map((one) => (
+            <li key={one.id}>
+              {changing === one.id ? (
+                <OpinionForm
+                  first={one}
+                  action="Save"
+                  onDone={(opinion) => {
+                    change.mutate({ id: one.id, ...opinion });
+                    setChanging(undefined);
+                  }}
+                  onCancel={() => {
+                    setChanging(undefined);
+                  }}
+                />
+              ) : (
+                <Written
+                  one={one}
+                  onChange={() => {
+                    setChanging(one.id);
+                  }}
+                  onRemove={() => {
+                    if (window.confirm(`Remove this assessment by ${one.person}?`)) remove.mutate(one.id);
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <OpinionForm
         key={house.assessments.length}
         first={NOTHING}
@@ -80,7 +81,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
         </datalist>
       </OpinionForm>
       {error && <p role="alert">Cannot store the assessment. {error.message}</p>}
-    </section>
+    </>
   );
 }
 

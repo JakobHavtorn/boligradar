@@ -51,6 +51,12 @@ h3 {
   font-weight: 800;
 }
 
+h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
 a {
   color: var(--deep);
 }
@@ -1260,7 +1266,7 @@ tbody tr.group-row:hover {
 }
 
 .home-map .map-canvas {
-  height: 260px;
+  height: 380px;
 }
 
 /* The controls of the map library, in the look of the page. */
@@ -1297,18 +1303,343 @@ tbody tr.group-row:hover {
   gap: 18px;
 }
 
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-  gap: 18px 40px;
+.home-page {
+  max-width: 1420px;
 }
 
-.columns > div,
+/* A list of contents, and the parts beside it. */
+.with-contents {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 44px;
+}
+
+.contents {
+  position: sticky;
+  top: 14px;
+  align-self: start;
+  display: grid;
+}
+
+.contents a {
+  position: relative;
+  display: grid;
+  padding: 7px 10px 7px 14px;
+  border-inline-start: 3px solid var(--line);
+  border-radius: 0 5px 5px 0;
+  color: var(--mute);
+  text-decoration: none;
+  transition:
+    color 0.25s,
+    background-color 0.25s;
+}
+
+.contents a:hover {
+  color: var(--ink);
+}
+
+.contents a.shown {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+/* As long as the share of the part that the window shows. The script moves it with the page. */
+.contents a::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -3px;
+  top: calc(var(--from, 0) * 100%);
+  bottom: calc((1 - var(--to, 0)) * 100%);
+  width: 3px;
+  background: var(--signal);
+}
+
+.contents .warned {
+  color: var(--brick);
+  font-weight: 700;
+}
+
+.stacked,
+.stacked section,
 .columns section,
 .house-head {
   display: grid;
   align-content: start;
   gap: 8px;
+}
+
+.stacked {
+  gap: 24px;
+}
+
+.home-page .page-part {
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.page-part > h2 {
+  font-size: 20px;
+  scroll-margin-top: 14px;
+}
+
+.home-page h3 {
+  scroll-margin-top: 14px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  align-items: start;
+  gap: 24px 40px;
+}
+
+.key-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.key-facts dt {
+  color: var(--mute);
+}
+
+.key-facts dd {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.key-facts dd small {
+  display: block;
+  font-weight: 400;
+}
+
+.key-facts dd .unknown {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.home-page .lines caption {
+  color: var(--mute);
+  font-weight: 700;
+  text-align: start;
+}
+
+.risks {
+  max-width: 760px;
+}
+
+.more-line {
+  border-bottom: 1px solid var(--line);
+}
+
+div.more-line,
+.more-line > summary {
+  display: flex;
+  gap: 16px;
+  padding: 6px 0;
+  font-weight: 400;
+}
+
+.more-line > summary {
+  list-style: none;
+}
+
+.more-line > summary::-webkit-details-marker {
+  display: none;
+}
+
+div.more-line > :last-child,
+.more-line > summary > :last-child {
+  margin-inline-start: auto;
+  font-weight: 700;
+  text-align: end;
+}
+
+.more-line .unknown {
+  font-weight: 400;
+}
+
+/* A line without details keeps the place of the sign, so that the values stay under each other. */
+div.more-line::after,
+.more-line > summary::after {
+  content: "";
+  flex: none;
+  width: 12px;
+  color: var(--deep);
+  font-weight: 800;
+  text-align: center;
+}
+
+.more-line > summary::after {
+  content: "+";
+}
+
+.more-line[open] > summary::after {
+  content: "–";
+}
+
+.more-line > div {
+  display: grid;
+  gap: 8px;
+  max-width: 75ch;
+  padding: 4px 28px 14px 16px;
+}
+
+.sign {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 4px;
+  border: 1.5px solid var(--deep);
+  border-radius: 50%;
+}
+
+.sign.warning {
+  border-color: var(--brick);
+  border-radius: 2px;
+  background: var(--brick);
+}
+
+.sign.unknown {
+  border-color: var(--mute);
+  background: var(--hatch);
+}
+
+.help {
+  position: relative;
+  display: inline-block;
+  margin-inline-start: 5px;
+  font-weight: 400;
+}
+
+.help > button,
+th .help > button {
+  border: 1px solid var(--line);
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--mute);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* A larger spot to tap than the sign itself. */
+.help > button::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.help > [role="tooltip"] {
+  position: absolute;
+  top: 100%;
+  left: -8px;
+  z-index: 20;
+  width: max-content;
+  max-width: min(290px, 90vw);
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: start;
+  white-space: normal;
+}
+
+.help > [hidden] {
+  display: none;
+}
+
+.help q {
+  display: block;
+  margin-top: 4px;
+}
+
+.quiet {
+  color: var(--mute);
+  font-weight: 400;
+}
+
+.nearest tr.pointed {
+  background: var(--soft);
+}
+
+.histogram {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+  margin: 0;
+}
+
+.histogram .plot {
+  position: relative;
+  padding-top: 40px;
+}
+
+.histogram .bars {
+  align-items: stretch;
+  gap: 2px;
+  height: 90px;
+  border-bottom: 1px solid var(--mute);
+}
+
+.histogram .bars span {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.histogram .bars i {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--deep);
+  opacity: 0.55;
+}
+
+.histogram .bars span:hover i {
+  opacity: 1;
+}
+
+.histogram .line {
+  position: absolute;
+  bottom: 0;
+  border-inline-start: 2px solid var(--ink);
+  pointer-events: none;
+}
+
+.histogram .line b {
+  position: absolute;
+  top: -2px;
+  padding: 0 5px;
+  font-size: 12.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.histogram .to-the-left b {
+  right: 0;
+}
+
+.histogram .own {
+  top: 2px;
+  border-color: var(--signal);
+}
+
+.histogram .median {
+  top: 22px;
+  border-inline-start-style: dashed;
+}
+
+.histogram figcaption {
+  display: flex;
+  justify-content: space-between;
 }
 
 .photos {
@@ -1349,18 +1680,10 @@ tbody tr.group-row:hover {
   object-fit: contain;
 }
 
-.columns > div {
-  gap: 24px;
-}
-
 .house .tools .first {
   margin-inline-end: auto;
 }
 
-.asking-price {
-  font-size: 20px;
-  font-weight: 800;
-}
 /* What another source says stands on a line of its own, below the value that counts. */
 .other-value {
   display: block;
@@ -1487,7 +1810,13 @@ textarea {
   gap: 6px;
 }
 
+.questions li > button {
+  flex: none;
+  align-self: start;
+}
+
 .questions li {
+  margin-bottom: 6px;
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -2003,5 +2332,49 @@ mark {
   .label-part > div:first-child {
     position: static;
     max-height: none;
+  }
+}
+
+/* In a narrow window, the list of contents is one row at the top. */
+@media (max-width: 60rem) {
+  .with-contents {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .contents {
+    top: 0;
+    z-index: 10;
+    display: flex;
+    overflow-x: auto;
+    background: var(--land);
+  }
+
+  .contents a {
+    flex: none;
+    padding: 9px 12px;
+    border: 0;
+    border-bottom: 3px solid var(--line);
+    border-radius: 0;
+  }
+
+  .contents a.shown {
+    border-color: var(--signal);
+  }
+
+  .contents a::before,
+  .contents small {
+    display: none;
+  }
+
+  .page-part > h2,
+  .home-page h3 {
+    scroll-margin-top: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.contents) {
+    scroll-behavior: smooth;
   }
 }

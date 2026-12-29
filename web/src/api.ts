@@ -746,6 +746,8 @@ export interface NearPlace {
   bike: number | null;
   /** Whether the way has a ferry. The minutes leave out the wait. */
   ferry: boolean;
+  /** Longitude and latitude. For an area, the nearest spot of its edge. `null` when the home lies in it. */
+  point: [number, number] | null;
 }
 
 /** The homes for which distances are calculated now. While it is there, the page asks again. */

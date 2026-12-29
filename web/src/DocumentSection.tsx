@@ -33,8 +33,7 @@ export function DocumentSection({ house }: { house: House }) {
   const partly = states.filter(({ state }) => state === "partly checked");
   const advice = new Set(house.documents.filter(({ reading }) => reading).map((one) => one.advice));
   return (
-    <section aria-labelledby="documents">
-      <h2 id="documents">Documents</h2>
+    <>
       {missing.length > 0 && (
         <p>
           <span className="unknown">Serious remarks are not checked:</span>{" "}
@@ -65,7 +64,7 @@ export function DocumentSection({ house }: { house: House }) {
           yourself before you buy.
         </small>
       )}
-    </section>
+    </>
   );
 }
 

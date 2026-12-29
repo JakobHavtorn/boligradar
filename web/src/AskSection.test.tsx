@@ -102,10 +102,7 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
   expect(screen.getByText(/does not know this number: 700/)).toBeTruthy();
   expect(screen.getByText(/does not say where this is from/)).toBeTruthy();
   // The answer cannot make a link. Those that show lead to parts of this page.
-  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-    "#reading",
-    "#costs",
-  ]);
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#proof", "#costs"]);
 });
 
 it("says what the model looks at, and can stop it", async () => {

@@ -1,21 +1,32 @@
-import type { EstimateLine, Field, House } from "./api";
+import type { ReactNode } from "react";
+
+import type { Amount, EstimateLine, Field, House } from "./api";
+import { FieldValue } from "./FieldValue";
 import { formatNumber } from "./format";
+import { Help } from "./Help";
+import { KEY_FACTS } from "./KeyFacts";
+import { MoreLine } from "./MoreLine";
+import { Origin } from "./Origin";
+import { OtherValues } from "./OtherValues";
 import { missingFields, upperFirst, whyNoAmount } from "./unknown";
 
-/** The monthly cost by part, and what is behind the loan and the maintenance. */
-export function CostSection({ home, fields }: { home: House; fields: Map<string, Field> }) {
+interface Props {
+  home: House;
+  fields: Map<string, Field>;
+}
+
+/** The monthly cost by part. Each part opens to show what is behind it. */
+export function CostSection({ home, fields }: Props) {
   const { costs } = home;
-  const has = (cost: string) => !home.not_applicable.includes(cost);
-  const missing = costs.monthly_missing.length > 0;
   const isWithoutHeating =
-    has("heating_cost") && !costs.monthly.some(({ needs }) => needs === "heating_cost");
-  const known = `${kr(costs.monthly_known)} a month`;
+    !home.not_applicable.includes("heating_cost") &&
+    !costs.monthly.some(({ needs }) => needs === "heating_cost");
   return (
-    <section>
-      <h2 id="costs">
-        {missing ? `At least ${known}` : known}
+    <section aria-labelledby="monthly">
+      <h3 id="monthly">
+        {upperFirst(monthlyTotal(home))} a month
         {isWithoutHeating && ", without heating"}
-      </h2>
+      </h3>
       <div className="stack" aria-hidden="true">
         {costs.monthly.map(({ label, amount }) => (
           <i
@@ -25,99 +36,165 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
           />
         ))}
       </div>
-      <table className="lines">
-        <tbody>
-          {costs.monthly.map((part) => (
-            <tr key={part.label}>
-              <th scope="row">{part.label}</th>
-              <td>
-                {part.amount === null ? (
-                  <span className="unknown">{whyNoAmount(part, home)}</span>
-                ) : (
-                  <span className={part.is_estimate ? "estimate" : undefined}>{kr(part.amount)}</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {costs.remarks.length > 0 && (
-        <dl className="remarks">
-          {costs.remarks.map(({ label, text, quotes }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>
-                {text}
-                {quotes.map((quote) => (
-                  <q key={quote} lang="da">
-                    {quote}
-                  </q>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {costs.loan !== null && (
-        <details>
-          <summary>The loan of {kr(costs.loan)}</summary>
-          <Lines
-            lines={[
-              [mortgageLabel(costs.mortgage_share), costs.mortgage],
-              ["Bank loan", costs.bank_loan],
-            ]}
-          />
-          <p>
-            It pays the price and these purchase costs, after your cash. The rates come from the settings.
-          </p>
-          <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
-        </details>
-      )}
-      {costs.owner_cost.length > 0 && <Estimate name="Owner cost" lines={costs.owner_cost} missing="" />}
-      {has("maintenance") && (
-        <Estimate
-          name="Maintenance"
-          lines={costs.maintenance}
-          missing={missingFields(costs.maintenance_missing, home, fields)}
-        />
-      )}
-      {has("heating_cost") && (
-        <Estimate
-          name="Heating and hot water"
-          lines={costs.heating}
-          missing={missingFields(costs.heating_missing, home, fields) || (home.reasons.heating_cost ?? "")}
-        />
-      )}
+      <div>
+        {costs.monthly.map((part) => (
+          <CostPart key={part.label} part={part} home={home} fields={fields} />
+        ))}
+      </div>
+      <Remarks remarks={costs.remarks} />
+      <OtherAmounts home={home} fields={fields} />
     </section>
   );
 }
 
-const mortgageLabel = (share: number | null) =>
-  share ? `Mortgage, at most ${formatNumber(share * 100)}% of the price` : "Mortgage, not for a share";
+/** Such as "at least 14.000 kr.", when a part is unknown. */
+export const monthlyTotal = ({ costs }: House) =>
+  `${costs.monthly_missing.length > 0 ? "at least " : ""}${kr(costs.monthly_known)}`;
 
-/** How we got to an estimate. `missing` names what we did not know, and it can be empty. */
-const Estimate = ({ name, lines, missing }: { name: string; lines: EstimateLine[]; missing: string }) => (
-  <details open>
-    <summary>{name}, an estimate per year</summary>
-    {lines.length === 0 && <p>We cannot estimate it.</p>}
+function CostPart({ part, home, fields }: Props & { part: Amount }) {
+  const field = part.needs === "owner_cost" ? fields.get(part.needs) : undefined;
+  const isStated = field !== undefined && !part.is_estimate;
+  const { details, missing } = behind(part, home, fields);
+  return (
+    <>
+      <MoreLine
+        name={
+          <>
+            {part.label}
+            {isStated && <Origin field={field} house={home} />}
+          </>
+        }
+        value={
+          part.amount === null ? (
+            <span className="unknown">{whyNoAmount(part, home)}</span>
+          ) : (
+            <span className={part.is_estimate ? "estimate" : undefined}>{kr(part.amount)}</span>
+          )
+        }
+      >
+        {details}
+      </MoreLine>
+      {isStated && <OtherValues field={field} house={home} />}
+      {missing && part.amount !== null && <small className="unknown">{upperFirst(missing)}.</small>}
+    </>
+  );
+}
+
+/** What an amount of a month consists of, and the names of what we did not know for it. */
+function behind(
+  { needs, amount }: Amount,
+  home: House,
+  fields: Map<string, Field>,
+): { details: ReactNode; missing: string } {
+  const { costs } = home;
+  const lines = (all: EstimateLine[], names: string[] = []) => ({
+    details: all.length > 0 && <Estimate lines={all} />,
+    missing: missingFields(names, home, fields),
+  });
+  switch (needs) {
+    case "price":
+      return { details: amount !== null && costs.loan !== null && <Loan costs={costs} />, missing: "" };
+    case "owner_cost":
+      return lines(costs.owner_cost);
+    case "living_area":
+      return lines(costs.maintenance, costs.maintenance_missing);
+    case "heating_cost":
+      return lines(costs.heating, costs.heating_missing);
+    default:
+      return lines([]);
+  }
+}
+
+const Loan = ({ costs }: { costs: House["costs"] }) => (
+  <>
+    <Lines
+      lines={[
+        ["The loan", costs.loan],
+        [mortgageLabel(costs.mortgage_share), costs.mortgage],
+        ["Bank loan", costs.bank_loan],
+      ]}
+    />
+    <p>It pays the price and these purchase costs, after your cash. The rates come from the settings.</p>
+    <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
+  </>
+);
+
+/** How we got to an estimate. */
+const Estimate = ({ lines }: { lines: EstimateLine[] }) => (
+  <table className="lines">
+    <caption>Our estimate per year</caption>
+    <tbody>
+      {lines.map(({ label, yearly, reason }) => (
+        <tr key={label}>
+          <th scope="row">
+            {label}
+            {reason && <Help of={label}>{reason}</Help>}
+          </th>
+          <td>
+            <span className="estimate">{kr(yearly)}</span>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
+
+function Remarks({ remarks }: { remarks: House["costs"]["remarks"] }) {
+  if (remarks.length === 0) return null;
+  return (
+    <dl className="remarks">
+      {remarks.map(({ label, text, quotes }) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            {text}
+            {quotes.map((quote) => (
+              <q key={quote} lang="da">
+                {quote}
+              </q>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// These stand in the parts of the monthly cost.
+const IN_THE_PARTS = ["monthly_cost", "loan", "owner_cost", "maintenance", "heating_cost"];
+
+/** The other amounts that only some homes have, such as the technical price of a cooperative home. */
+function OtherAmounts({ home, fields }: Props) {
+  const others = [...fields.values()].filter(
+    ({ key, group, compared_with: basis }) =>
+      group === "costs" &&
+      !basis &&
+      !home.not_applicable.includes(key) &&
+      ![...KEY_FACTS, ...IN_THE_PARTS].includes(key),
+  );
+  if (others.length === 0) return null;
+  return (
     <table className="lines">
       <tbody>
-        {lines.map(({ label, yearly, reason }) => (
-          <tr key={label}>
+        {others.map((field) => (
+          <tr key={field.key}>
             <th scope="row">
-              {label}
-              <small>{reason}</small>
+              {field.label}
+              <Origin field={field} house={home} />
             </th>
             <td>
-              <span className="estimate">{kr(yearly)}</span>
+              <FieldValue field={field} home={home} isInWords />
+              <OtherValues field={field} house={home} />
             </td>
           </tr>
         ))}
       </tbody>
     </table>
-    {missing && <p>{upperFirst(missing)}.</p>}
-  </details>
-);
+  );
+}
+
+const mortgageLabel = (share: number | null) =>
+  share ? `Mortgage, at most ${formatNumber(share * 100)}% of the price` : "Mortgage, not for a share";
 
 const Lines = ({ lines }: { lines: [label: string, amount: number | null][] }) => (
   <table className="lines">

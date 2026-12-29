@@ -18,6 +18,7 @@ export function AskSection({ search, house, fields, notes }: Props) {
       search={search}
       home={house.id}
       title="Ask about this home"
+      heading="h3"
       example="What if we put in 200,000 kr. more?"
       nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
       showPart={(part) => <PartOfAnswer part={part} house={house} fields={fields} />}
@@ -88,7 +89,7 @@ function PartOfAnswer({ part, house, fields }: PartProps) {
         <small>
           From{" "}
           {source ? (
-            <a href="#reading">the text of {sourceName(source)}</a>
+            <a href="#proof">the text of {sourceName(source)}</a>
           ) : (
             basis && <a href={`#${basis.section}`}>{basis.name.toLowerCase()}</a>
           )}

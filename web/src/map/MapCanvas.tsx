@@ -37,6 +37,9 @@ const NO_SPOTS: Spot[] = [];
 const NO_ROUTES: RouteLine[] = [];
 const FIT = { padding: 40, maxZoom: 15 };
 
+/** What the map shows: the homes, or also one of the places, or everything with the ways. */
+export type Fit = "homes" | "all" | { spot: string };
+
 export interface CanvasProps {
   label: string;
   places: Placed[];
@@ -45,8 +48,10 @@ export interface CanvasProps {
   spots?: Spot[] | undefined;
   /** The ways of trips. */
   routes?: RouteLine[] | undefined;
-  /** What the map shows: the homes, or also the places and the ways. A change moves the map. */
-  fits?: "homes" | "all";
+  /** The place that stands out. */
+  pointedSpot?: string | null;
+  /** A change moves the map. */
+  fits?: Fit;
   /** The home that stands out. The map moves to it when it is out of sight. */
   chosen: number | null;
   /** Another home to mark, without moving the map. */
@@ -62,6 +67,8 @@ export interface CanvasProps {
   onChoose?: (home: number) => void;
   /** The user opened a group of homes that stand on the same spot. */
   onSameSpot?: (homes: number[]) => void;
+  /** The pointer came to a place, or left it. */
+  onPointSpot?: (spot: string | null) => void;
   /** The user clicked beside the homes. */
   onSpot?: (point: Point) => void;
   /** While this is here, the user draws and does not move the map. It gets the corners of the drawing. */
@@ -90,6 +97,7 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
 
   const choose = useEffectEvent((id: number) => props.onChoose?.(id));
   const sameSpot = useEffectEvent((ids: number[]) => props.onSameSpot?.(ids));
+  const pointSpot = useEffectEvent((id: string | null) => props.onPointSpot?.(id));
   const spot = useEffectEvent((point: Point) => props.onSpot?.(point));
   const open = useEffectEvent((container: HTMLDivElement) => {
     const made = openMap(container, props, theme);
@@ -111,6 +119,13 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
       made.on("mouseenter", layer, () => (made.getCanvas().style.cursor = "pointer"));
       made.on("mouseleave", layer, () => (made.getCanvas().style.cursor = ""));
     }
+    made.on("mousemove", "spots", ({ features }) => {
+      const id: unknown = features?.[0]?.properties.id;
+      if (typeof id === "string") pointSpot(id);
+    });
+    made.on("mouseleave", "spots", () => {
+      pointSpot(null);
+    });
     return made;
   });
 
@@ -141,6 +156,10 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
   useEffect(() => {
     void map?.getSource<GeoJSONSource>("spots")?.setData(spotFeatures(spots));
   }, [map, spots]);
+  const pointedSpot = props.pointedSpot ?? null;
+  useEffect(() => {
+    map?.setFilter("pointed-spot", ["==", ["get", "id"], pointedSpot]);
+  }, [map, pointedSpot]);
   useEffect(() => {
     void map?.getSource<GeoJSONSource>("routes")?.setData(routeFeatures(routes));
   }, [map, routes]);
@@ -149,8 +168,9 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
     void map?.getSource<GeoJSONSource>("chosen")?.setData(home ? homeFeatures([home]) : NO_HOME);
   }, [map, places, marked]);
 
-  const fit = useEffectEvent((opened: MapLibre, what: "homes" | "all") => {
-    const points = [...places, ...(what === "all" ? spots : [])].map(({ point }) => point);
+  const fit = useEffectEvent((opened: MapLibre, what: Fit) => {
+    const near = spots.filter(({ id }) => what === "all" || (typeof what === "object" && what.spot === id));
+    const points = [...places, ...near].map(({ point }) => point);
     if (what === "all") points.push(...routes.flatMap((route) => route.points));
     const bounds = boundsOf(points);
     if (bounds) opened.fitBounds(bounds, FIT);
@@ -253,6 +273,13 @@ function addLayers(map: MapLibre) {
     paint: { "line-color": deep, "line-width": 3.5, "line-opacity": 0.75 },
   });
   map.addSource("spots", { type: "geojson", data: spotFeatures([]) });
+  map.addLayer({
+    id: "pointed-spot",
+    type: "circle",
+    source: "spots",
+    filter: ["==", ["get", "id"], null],
+    paint: { "circle-radius": 13, "circle-color": signal },
+  });
   map.addLayer({
     id: "spots",
     type: "circle",

@@ -78,13 +78,13 @@ export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
 
 /** What each tool looks up, and the part of the page that shows the same. */
 export const LOOKED_UP: Partial<Record<string, { name: string; section: string }>> = {
-  home: { name: "All fields", section: "fields" },
-  listing_texts: { name: "The listing text", section: "reading" },
+  home: { name: "All fields", section: "the-home" },
+  listing_texts: { name: "The listing text", section: "proof" },
   photos: { name: "The photos", section: "photos" },
   costs: { name: "The costs", section: "costs" },
   documents: { name: "The documents", section: "documents" },
-  registers: { name: "Building, land, plans and risks", section: "surroundings" },
-  distances: { name: "Places and trips", section: "near" },
+  registers: { name: "Building, land, plans and risks", section: "risks" },
+  distances: { name: "The neighbourhood", section: "neighbourhood" },
   similar_homes: { name: "Similar homes", section: "similar" },
   household: { name: "Your search and notes", section: "notes" },
 };

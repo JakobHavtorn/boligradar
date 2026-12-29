@@ -25,11 +25,13 @@ test("a home shows its registers, its warning and an earlier sale", async ({ pag
 
   await page.goto(`/searches/${id}/homes/${home.id}`);
   await expect(page.getByText(home.red_flags[0]?.label ?? "").first()).toBeVisible();
-  const risks = page.getByRole("region", { name: "Plans and risks" });
+  const risks = page.getByRole("region", { name: "Risks and rules" });
   await expect(risks).not.toContainText("Not checked yet");
   await expect(risks).toContainText("Støjkortlægning 2022");
-  await expect(page.getByRole("region", { name: "Building and land" })).toContainText("Public valuation");
-  await expect(page.getByRole("row", { name: /^Heating / }).first()).toContainText("kr.");
+  await expect(page.getByRole("region", { name: "The home" })).toContainText("Bygnings- og Boligregistret");
+  const costs = page.getByRole("region", { name: "Costs" });
+  await expect(costs).toContainText("Public valuation");
+  await expect(costs.locator("summary").filter({ hasText: /^Heating/ })).toContainText("kr.");
 
   const sales = page.getByRole("region", { name: "Earlier sales" });
   await sales.getByText("Copy the sales from OIS").click();

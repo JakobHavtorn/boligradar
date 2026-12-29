@@ -9,7 +9,7 @@ export function PriceHistory({ house }: { house: House }) {
   }));
   return (
     <section>
-      <h2>Price history</h2>
+      <h3>Price history</h3>
       <table className="lines">
         <tbody>
           {lines.reverse().map(({ since, price, what }) => (

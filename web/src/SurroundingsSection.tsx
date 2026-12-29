@@ -1,42 +1,60 @@
+import type { ReactNode } from "react";
+
 import type { House, LocalPlan, NoiseLevel, PlanRules, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
 import { PlanDocuments } from "./LocalPlans";
-import { RegisterPart } from "./RegisterPart";
+import { MoreLine } from "./MoreLine";
+import { RedFlagList } from "./RedFlags";
+import { risksOf, STATE_NAMES, type Risk } from "./risks";
+import { noiseStep } from "./noise";
+import { NOT_FOUND_IN_REGISTER } from "./unknown";
 
-/** What the registers say about the place of a home: its plans, its protection, water, soil and noise. */
+/** The warnings, and what the registers say about the place of a home. Each line opens to show the details. */
 export function SurroundingsSection({ house }: { house: House }) {
-  const { can_check, plans, heritage, water, soil, noise } = house.surroundings;
-  if (!can_check) {
-    return (
-      <section>
-        <h2>Plans and risks</h2>
-        <p>Not checked, because the address register has not found this home.</p>
-      </section>
-    );
-  }
-  return (
-    <section aria-labelledby="surroundings">
-      <h2 id="surroundings">Plans and risks</h2>
-      <RegisterPart title="Water" answer={water}>
-        {water?.found && <Water water={water.found} />}
-      </RegisterPart>
-      <RegisterPart title="Contaminated soil" answer={soil}>
-        {soil?.found && <Soil soil={soil.found} />}
-      </RegisterPart>
-      <RegisterPart title="Noise" answer={noise}>
-        {noise?.found && <Noise noise={noise.found} />}
-      </RegisterPart>
-      <RegisterPart title="Local plans" answer={plans}>
-        {plans?.found && <Plans plans={plans.found} />}
-        {plans?.found?.adopted.some(({ url }) => url) && (
+  const { surroundings, red_flags: flags } = house;
+  const { plans, heritage, water, soil, noise } = surroundings;
+  const details: Record<Risk["key"], ReactNode> = {
+    water: water?.found && <Water water={water.found} />,
+    soil: soil?.found && <Soil soil={soil.found} />,
+    noise: noise?.found && <Noise noise={noise.found} />,
+    plans: plans?.found && (
+      <>
+        <Plans plans={plans.found} />
+        {plans.found.adopted.some(({ url }) => url) && (
           <PlanDocuments plans={plans.found.adopted} documents={house.documents} />
         )}
-        {plans?.found?.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
-      </RegisterPart>
-      <RegisterPart title="Protection" answer={heritage}>
-        <p>{describeHeritage(heritage?.found ?? null)}</p>
-      </RegisterPart>
-    </section>
+        {plans.found.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
+      </>
+    ),
+    heritage: heritage?.found && <p>{describeHeritage(heritage.found)}</p>,
+  };
+  const answers = [water, soil, noise, plans, heritage].filter((answer) => answer !== null);
+  return (
+    <>
+      <RedFlagList flags={flags} />
+      {!surroundings.can_check && <p>{NOT_FOUND_IN_REGISTER}</p>}
+      <div className="risks">
+        {risksOf(house).map(({ key, name, state, short }) => (
+          <MoreLine
+            key={key}
+            name={
+              <>
+                <i className={`sign ${state}`} role="img" aria-label={STATE_NAMES[state]} /> {name}
+              </>
+            }
+            value={<span className={state === "unknown" ? "unknown" : undefined}>{short}</span>}
+          >
+            {details[key] && (
+              <>
+                {details[key]}
+                <small>Read {formatDate(surroundings[key]?.looked_up ?? "")}.</small>
+              </>
+            )}
+          </MoreLine>
+        ))}
+      </div>
+      {answers.length > 0 && <small>{[...new Set(answers.map(({ credit }) => credit))].join(". ")}</small>}
+    </>
   );
 }
 
@@ -165,9 +183,6 @@ function describeNoise({ day, night, nearby }: NoiseLevel, quiet: string): strin
     : atHome;
 }
 
-/** The map has steps of 5 dB, and the last one has no end. */
-const noiseStep = (from: number) => (from >= 75 ? `${from} dB or more` : `${from} to ${from + 5} dB`);
-
 type PlansFound = NonNullable<NonNullable<Surroundings["plans"]>["found"]>;
 
 function Plans({ plans: { adopted, proposed, nearby, near } }: { plans: PlansFound }) {
@@ -277,8 +292,7 @@ function describePlan({ use, since, until }: LocalPlan): string {
   return [use, hearing ?? (since && `from ${formatDate(since)}`)].filter(Boolean).join(", ");
 }
 
-function describeHeritage(found: { is_listed: boolean; preservation_value: number | null } | null): string {
-  if (!found) return "The register has no building with this address.";
+function describeHeritage(found: { is_listed: boolean; preservation_value: number | null }): string {
   const value =
     found.preservation_value === null
       ? "It has no preservation value in the register."

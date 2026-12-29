@@ -24,7 +24,9 @@ test("a model reads the text of a home", async ({ page, request }) => {
   await page.keyboard.press("Escape");
 
   const section = page.getByRole("region", { name: "What the text and the photos say" });
+  const proof = section.getByText("Each fact with the words or the photo behind it");
   await section.getByRole("button", { name: "Read this home" }).press("Enter");
+  await proof.click();
   await expect(section.locator("q").first()).toBeVisible();
   await expect(section).toContainText("Not in the text:");
 });
@@ -54,7 +56,9 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   await page.goto(`/searches/${id}/homes/${await withPhotos()}`);
 
   const section = page.getByRole("region", { name: "What the text and the photos say" });
+  const proof = section.getByText("Each fact with the words or the photo behind it");
   await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
+  await proof.click();
   const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
   await expect(fact).toContainText("Good", { timeout: 20_000 });
   // The picture comes from this computer, and it has loaded.

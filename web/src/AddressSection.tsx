@@ -7,7 +7,7 @@ export function AddressSection({ house: { address } }: { house: House }) {
   const read = looked_up && `${register_name}, read ${formatDate(looked_up)}`;
   return (
     <section>
-      <h2>Address</h2>
+      <h3>Address</h3>
       {state === "found" && (
         <p>
           Found in the address register{municipality && `, in ${municipality} municipality`}.{" "}
@@ -27,7 +27,6 @@ export function AddressSection({ house: { address } }: { house: House }) {
       )}
       {state === "not_looked_up" && <p>Not looked up in the address register yet.</p>}
       {position?.source && <p>We use the position that {sourceName(position.source)} states.</p>}
-      {!position && <p>We do not know where the home is on a map.</p>}
     </section>
   );
 }

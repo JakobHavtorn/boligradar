@@ -35,7 +35,10 @@ test("holiday homes, cooperative homes and plots have their own costs", async ({
     await page.goto(`/searches/${id}/homes/${home?.id}`);
     await expect(page.getByText(`, ${name.toLowerCase()}`).first()).toBeVisible();
     await expect(page.getByText(says, { exact: true })).toBeVisible();
-    await page.getByText(/^The loan of/).click();
+    await page
+      .locator("summary")
+      .filter({ hasText: /^Loan after tax/ })
+      .click();
     await expect(page.getByRole("row", { name: mortgage })).toBeVisible();
   }
 });

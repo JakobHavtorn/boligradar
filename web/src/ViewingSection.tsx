@@ -55,7 +55,7 @@ export function ViewingSection({ search, house, notes }: Props) {
   if (!model) return null;
   return (
     <section aria-labelledby="viewing">
-      <h2 id="viewing">Prepare a viewing</h2>
+      <h3 id="viewing">Prepare a viewing</h3>
       <p>
         <small>
           One page with what speaks for and against this home, where the sources disagree, and what to ask.

@@ -12,7 +12,7 @@ interface Props {
 }
 
 export const spotsOf = (places: StopPlace[]): Spot[] =>
-  places.flatMap(({ name, point }) => (point ? [{ name, point }] : []));
+  places.flatMap(({ name, point }) => (point ? [{ id: name, name, point }] : []));
 
 /** A map in a dialog, where the user clicks on a place. */
 export function PlaceMap({ places, onChoose, onClose }: Props) {

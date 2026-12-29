@@ -73,11 +73,18 @@ test("two different searches, from the first region to the news of a later run",
     await expect(page.getByRole("heading", { level: 1, name: street })).toBeVisible();
     await expect(page.getByRole("heading", { name: /^Why it scores \d+$/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: /kr\. a month$/ })).toBeVisible();
-    await expect(
-      page.getByRole("row", { name: /^Price\s*(Invented source|Eksempelmægleren), read/ }),
-    ).toBeVisible();
-    const places = page.getByRole("region", { name: "Plans and risks" });
-    await expect(places.getByRole("heading", { name: "Water" })).toBeVisible();
+    await page.getByRole("button", { name: "About Price", exact: true }).focus();
+    await expect(page.getByRole("tooltip")).toHaveText(/^(Invented source|Eksempelmægleren), read/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toBeHidden();
+    const contents = page.getByRole("navigation", { name: "Parts of the page" });
+    await contents.getByRole("link", { name: "Risks and rules" }).click();
+    const risks = page.getByRole("region", { name: "Risks and rules" });
+    await expect(risks.getByRole("heading", { name: "Risks and rules" })).toBeInViewport();
+    await expect(risks.getByText("Water")).toBeVisible();
+    // The list marks all parts that the window shows, and only those.
+    await expect(contents.getByRole("link", { name: "Risks and rules" })).toHaveClass(/shown/);
+    await expect(contents.getByRole("link", { name: "Sources" })).not.toHaveClass(/shown/);
     await page.getByRole("textbox", { name: "Notes" }).fill("Look at the roof");
     const own = page.getByRole("region", { name: "Assessment" });
     await own.getByRole("combobox", { name: "Your name" }).fill("Ea");
@@ -187,11 +194,7 @@ test("two different searches, from the first region to the news of a later run",
     );
     await page.getByRole("button", { name: /^Hide the .* equal$/ }).click();
     await page.getByRole("columnheader").first().getByRole("button").first().click();
-    await expect(page.getByRole("heading", { name: "The price beside other homes" })).toBeVisible();
-    await page
-      .getByText(/^Show the \d+ homes$/)
-      .last()
-      .click();
+    await expect(page.getByRole("heading", { name: /^The price beside similar homes/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.getByText("2 homes picked")).toBeVisible();
