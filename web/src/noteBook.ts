@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useNotes, type House, type Notes } from "./api";
 import { useDelayed } from "./useDelayed";
@@ -11,18 +11,22 @@ export interface NoteBook {
   error: Error | null;
 }
 
-/** The notes about a home. They are stored a moment after each change. */
+/**
+ * The notes about a home. They are stored a moment after each change.
+ * The page and a conversation can both change them, so what is not stored yet is in one place for both.
+ */
 export function useNoteBook(house: House): NoteBook {
-  const [draft, setDraft] = useState({ home: house.id, notes: house.notes });
-  const notes = draft.home === house.id ? draft.notes : house.notes;
+  const client = useQueryClient();
+  const key = ["notes", house.id];
+  const { data: notes = house.notes } = useQuery<Notes>({ queryKey: key, queryFn: skipToken, gcTime: 0 });
   const { keep, store, error } = useNotes(house.id);
   const { later } = useDelayed();
   const change = (changed: Partial<Notes>) => {
     const all = { ...notes, ...changed };
-    setDraft({ home: house.id, notes: all });
+    client.setQueryData(key, all);
     keep(all);
     later(house.id, () => {
-      store(all);
+      store(client.getQueryData<Notes>(key) ?? all);
     });
   };
   const addQuestions = (texts: string[]) => {

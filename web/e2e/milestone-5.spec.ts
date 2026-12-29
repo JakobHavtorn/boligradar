@@ -57,7 +57,10 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
 
   const section = page.getByRole("region", { name: "What the text and the photos say" });
   const proof = section.getByText("Each fact with the words or the photo behind it");
-  await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
+  // It waits for the state of the model, and a press before that does nothing.
+  const read = section.getByRole("button", { name: /^Read this home/ });
+  await expect(read).toBeEnabled();
+  await read.press("Enter");
   await proof.click();
   const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
   await expect(fact).toContainText("Good", { timeout: 20_000 });
@@ -167,12 +170,17 @@ test("a model answers a question about a home with the numbers of the page", asy
   await request.put("/api/model/consent", { data: account });
 
   await page.goto(`/searches/${id}/homes/1`);
+  const street = await page.getByRole("heading", { level: 1 }).innerText();
+  await page.keyboard.press("a");
   const box = page.getByRole("textbox", { name: "Your question" });
+  await expect(box).toBeFocused();
   await box.fill("What if we put in 200,000 kr. more?");
   await box.press("Enter");
-  const answer = page.getByRole("region", { name: "Ask about this home" });
+  const answer = page.getByRole("region", { name: street, exact: true });
   await expect(answer.getByText(/^The monthly cost that we know is/)).toBeVisible({ timeout: 30_000 });
-  await expect(answer.getByRole("link", { name: "the costs" })).toBeVisible();
+  await answer.getByRole("link", { name: "the costs" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Costs", exact: true })).toBeInViewport();
+  await expect(answer).toBeVisible();
   await expect(answer.getByText(/does not know this number: 12,345/)).toBeVisible();
   await answer.getByRole("button", { name: "Add to your questions" }).press("Enter");
   await expect(page.getByRole("checkbox", { name: "Hvor gammelt er vandrøret?" })).toBeVisible();
@@ -182,9 +190,52 @@ test("a model answers a question about a home with the numbers of the page", asy
   await expect(answer.getByRole("heading", { name: "What if we put in 200,000 kr. more?" })).toBeVisible();
   await box.fill("And the roof?");
   await box.press("Enter");
-  await expect(answer.getByText("Earlier questions (1)")).toBeVisible();
+  await expect(answer.getByRole("heading", { level: 3 })).toHaveText([
+    "What if we put in 200,000 kr. more?",
+    "And the roof?",
+  ]);
   await answer.getByRole("button", { name: "Delete this conversation" }).press("Enter");
   await expect(answer.getByRole("heading", { name: "And the roof?" })).toBeHidden();
+});
+
+test("a conversation stays with its home, and its answer waits in the bar", async ({ page, request }) => {
+  const search = { name: "Chat box", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/homes/1`);
+  const title = page.getByRole("heading", { level: 1 });
+  const first = await title.innerText();
+  await page.getByRole("button", { name: "Ask about this home" }).press("Enter");
+  await page.keyboard.type("Is it next to a park?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: `${first}, the model answers` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Ask about this home" })).toBeFocused();
+  await page.getByRole("button", { name: `${first}, new answer` }).press("Enter", { timeout: 30_000 });
+  const box = page.getByRole("region", { name: first, exact: true });
+  await expect(box.getByRole("heading", { name: "Is it next to a park?" })).toBeVisible();
+
+  // A click on the page leaves the box open, and so does another home.
+  await title.click();
+  await page.goto(`/searches/${id}/homes/2`);
+  await expect(title).not.toHaveText(first);
+  const second = await title.innerText();
+  await expect(box).toContainText(`The page shows ${second}`);
+  await box.getByRole("button", { name: `Ask about ${second}` }).press("Enter");
+  await expect(page.getByRole("region", { name: second, exact: true })).toBeVisible();
+  await expect(box).toBeHidden();
+
+  // The box stands above the bar, and the page scrolls far enough to show its end above the box.
+  await page.evaluate(() => {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+  });
+  const end = await page.getByRole("region", { name: "Sources" }).boundingBox();
+  const top = (await page.getByRole("region", { name: second, exact: true }).boundingBox())?.y ?? 0;
+  expect((end?.y ?? 0) + (end?.height ?? 0)).toBeLessThanOrEqual(top);
 });
 
 test("the household asks its own question of every home", async ({ page, request }) => {
@@ -242,7 +293,9 @@ test("a page for a viewing opens, and its questions join the list", async ({ pag
 
   await page.goto(`/searches/${id}/homes/1`);
   const section = page.getByRole("region", { name: "Prepare a viewing" });
-  await section.getByRole("button", { name: "Prepare a viewing" }).press("Enter");
+  const prepare = section.getByRole("button", { name: "Prepare a viewing" });
+  await expect(prepare).toBeEnabled();
+  await prepare.press("Enter");
   await expect(section).toContainText("2 questions");
   await expect(page.getByRole("region", { name: "Your notes" })).toContainText("Hvornår er taget skiftet?");
 
@@ -261,8 +314,8 @@ test("a question about all homes gives links, and picks homes to compare", async
   await request.put("/api/model/consent", { data: account });
 
   await page.goto(`/searches/${id}`);
-  await page.locator("summary", { hasText: "Ask about these homes" }).press("Enter");
-  const box = page.getByRole("region", { name: "Ask about these homes" });
+  await page.getByRole("button", { name: "Ask about these homes" }).press("Enter");
+  const box = page.getByRole("region", { name: "All homes" });
   await box.getByRole("textbox", { name: "Your question" }).fill("Which are the largest?");
   await box.getByRole("textbox", { name: "Your question" }).press("Enter");
   const homes = box.getByRole("list", { name: "Homes in this answer" });
