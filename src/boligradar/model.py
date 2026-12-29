@@ -117,6 +117,31 @@ class Site(Frozen):
     postcode: str
     municipality: str  # the official code
     point: Point  # the point of the address register
+    register_id: str  # the ID in the address register
+    is_house_number: bool  # whether that ID names a house number, and not one dwelling
+
+
+class Parcel(Frozen):
+    """A piece of land (matrikel)."""
+
+    number: str
+    district: str  # ejerlav
+    area: Decimal  # m²
+
+
+class Property(Frozen):
+    """What the cadastre says about the property of a home."""
+
+    number: int | None  # The property number (BFE). None when several dwellings share the address.
+    land_number: int  # the number of the property that has the land. It can be another one.
+    # False for a condominium, and for a building on the land of another. Then the parcels are not its own.
+    has_own_land: bool
+    parcels: tuple[Parcel, ...]
+
+    @property
+    def plot_size(self) -> Decimal | None:
+        """None when the home has no land of its own."""
+        return sum((one.area for one in self.parcels), Decimal(0)) or None if self.has_own_land else None
 
 
 class LocalPlan(Frozen):
@@ -170,8 +195,9 @@ class Checked[T](Frozen):
 
 
 class Surroundings(Frozen):
-    """What the registers say about the place of a home. None means "not checked", never "no risk"."""
+    """What the registers say about a home and its place. None means "not checked", never "no risk"."""
 
+    property: Checked[Property] | None = None
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None
@@ -228,6 +254,14 @@ class ListingFields(Frozen):
         areas = [one.area for one in self.covered_parking or () if one.kind is kind]
         known = [area for area in areas if area is not None]
         return sum(known, Decimal(0)) if areas and len(known) == len(areas) else None
+
+
+class RegisterFacts(Frozen):
+    """The facts of a home that a public register states, in the form of a listing."""
+
+    register_name: str
+    looked_up: datetime
+    fields: ListingFields
 
 
 class ListingId(Frozen):
@@ -360,6 +394,8 @@ class Home(Frozen):
             postcode=self.address.postcode,
             municipality=found.municipality,
             point=(found.longitude, found.latitude),
+            register_id=found.register_id,
+            is_house_number=found.is_house_number,
         )
 
     @cached_property
@@ -369,11 +405,23 @@ class Home(Frozen):
 
     @cached_property
     def fields(self) -> ListingFields:
-        """Each value from the first listing that states it."""
+        """Each value from the first listing that states it, or else from a public register."""
         fields = ListingFields()
         for listing in self.ranked:
             fields = fields.completed_by(listing.fields)
+        for facts in self.registered:
+            fields = fields.completed_by(facts.fields)
         return fields
+
+    @cached_property
+    def registered(self) -> tuple[RegisterFacts, ...]:
+        """What the public registers state about the facts that a listing can have."""
+        facts = []
+        land = self.surroundings.property
+        if land and land.found and (plot_size := land.found.plot_size):
+            fields = ListingFields(plot_size=plot_size)
+            facts.append(RegisterFacts(register_name="Matriklen", looked_up=land.looked_up, fields=fields))
+        return tuple(facts)
 
     def stated_by(self, read: Callable[[ListingFields], object]) -> Listing | None:
         """The listing whose value counts. `read` takes the value from the fields of a listing."""

@@ -277,10 +277,19 @@ export interface Checked<T> {
   credit: string;
 }
 
-/** What the registers say about the place of a home. `null` is "not checked", and never "no risk". */
+/** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
   can_check: boolean;
+  property: Checked<{
+    /** The property number (BFE). `null` when several dwellings share the address. */
+    number: number | null;
+    /** The number of the property that has the land. */
+    land_number: number;
+    /** False for a condominium, and for a building on the land of another. */
+    has_own_land: boolean;
+    parcels: { number: string; district: string; area: string }[];
+  }> | null;
   plans: Checked<{
     adopted: LocalPlan[];
     proposed: LocalPlan[];

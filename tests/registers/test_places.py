@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from tests.registers.map_answers import SITE, MapAnswers
 
-from boligradar.model import Heritage, Site, WaterThreat
+from boligradar.model import Heritage, WaterThreat
 from boligradar.registers.base import Found, NotFound, Unavailable
 from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.plans import PlanRegister
@@ -145,16 +145,22 @@ def test_an_unknown_kind_of_mark_is_not_read_as_no_mark():
     assert isinstance(answer, Unavailable)
 
 
+def place(street, postcode, point):
+    """A public place in Copenhagen."""
+    known = {"street": street, "postcode": postcode, "municipality": "101", "point": point}
+    return SITE.model_copy(update=known)
+
+
 @pytest.mark.skipif(LIVE not in os.environ, reason=f"set {LIVE} to call the real services")
 def test_the_real_services_still_answer_as_expected():
     """Public buildings and places only."""
     # The church Nikolaj Kunsthal in Copenhagen is listed.
-    church = Site(street="Nikolaj Plads 10", postcode="1067", municipality="101", point=(12.5813, 55.6786))
+    church = place("Nikolaj Plads 10", "1067", (12.5813, 55.6786))
     listed = church.model_copy(update={"street": "Nikolaj Plads 11"})
     [heritage] = HeritageRegister().lookup([listed])
     assert heritage.value.is_listed
     # The town hall square of Copenhagen has a large hollow, and Jernbanegade beside it a local plan.
-    square = Site(street="Rådhuspladsen 1", postcode="1550", municipality="101", point=(12.5697, 55.6757))
+    square = place("Rådhuspladsen 1", "1550", (12.5697, 55.6757))
     [plans], [water] = PlanRegister(1_500).lookup([square]), WaterRegister().lookup([square])
     assert isinstance(plans, Found)
     assert isinstance(water, Found)

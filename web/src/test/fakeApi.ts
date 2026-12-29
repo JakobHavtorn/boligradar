@@ -174,7 +174,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     credit: "Address credit",
     position: null,
   },
-  surroundings: { can_check: false, plans: null, heritage: null, water: null },
+  surroundings: { can_check: false, property: null, plans: null, heritage: null, water: null },
   stated: {},
   neighbours: {},
   prices: [],

@@ -18,7 +18,8 @@ _FAULTS_IN_A_ROW = 3
 
 
 class SiteCheck(NamedTuple):
-    kind: Literal["plans", "heritage", "water"]  # the part of `Surroundings` that the answer fills
+    # The part of `Surroundings` that the answer fills.
+    kind: Literal["property", "plans", "heritage", "water"]
     register: PublicRegister[Site, Any]
     good_for: timedelta
 
