@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
+import { Dialog } from "./Dialog";
 import type { House, ListingPhoto } from "./api";
 
 /** The photos of the listing. The browser gets them from the site of the agent when the user opens the home. */
@@ -58,11 +59,7 @@ function LargePhoto({
   first: number;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [at, setAt] = useState(first);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const shown = Math.min(at, photos.length - 1);
   const photo = photos[shown];
   const step = (by: number) => {
@@ -83,7 +80,7 @@ function LargePhoto({
     };
   }, []);
   return (
-    <dialog ref={dialog} className="large-photo" aria-label="Photo" onClose={onClose}>
+    <Dialog className="large-photo" aria-label="Photo" onClose={onClose}>
       {photo && <img src={photo.url} alt={nameOf(photo, shown)} referrerPolicy="no-referrer" />}
       <form method="dialog" className="row">
         <span role="status">
@@ -108,7 +105,7 @@ function LargePhoto({
         </button>
         <button>Close</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

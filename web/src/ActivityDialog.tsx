@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-
+import { Dialog } from "./Dialog";
 import type { Area } from "./collection";
 import { formatMoment, formatNumber, sourceName } from "./format";
 import { stopPath, useStop, useWork, type Job, type WorkItem } from "./work";
@@ -30,15 +29,11 @@ interface Props {
 
 /** All that the tool fetches, asks and reads now, and what waits. */
 export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { data: jobs, error } = useWork({ isOpen: true });
   const { mutate: stop, isPending, error: stopError } = useStop();
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const nameOf = ({ kind, code }: Area) => (kind === "postcode" ? code : (municipalities[code] ?? code));
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="activity-title" className="activity">
+    <Dialog onClose={onClose} aria-labelledby="activity-title" className="activity">
       <h2 id="activity-title">Activity</h2>
       {[error, stopError].map(
         (one, at) =>
@@ -99,7 +94,7 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
       <form method="dialog">
         <button className="primary">Close</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

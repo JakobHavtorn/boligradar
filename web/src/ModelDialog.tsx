@@ -1,18 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
+import { Dialog } from "./Dialog";
 import { useAccounts, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
 
 const PROGRAMS: Record<string, string> = { "claude-code": "Claude Code", opencode: "opencode" };
 
 /** Says which account gets which data, and switches the model on and off. */
 export function ModelDialog({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { data: model, error } = useModel();
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="model-title" className="model">
+    <Dialog onClose={onClose} aria-labelledby="model-title" className="model">
       <h2 id="model-title">Model</h2>
       <p>
         A language model can read what no field and no register says. It is off until you switch it on. All
@@ -23,7 +20,7 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
       <form method="dialog">
         <button>Close</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

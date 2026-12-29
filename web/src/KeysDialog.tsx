@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
+import { Dialog } from "./Dialog";
 import { formatDate, formatMoment } from "./format";
 import { useKeyChange, useKeys, type Key, type KeyState } from "./keys";
 
@@ -13,13 +14,9 @@ const RESULTS: Record<KeyState, string> = { ...STATES, unknown: "The service doe
 
 /** Shows each key that Boligradar can use, and adds, tests and removes them. */
 export function KeysDialog({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { data: keys, error } = useKeys();
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="keys-title" className="keys">
+    <Dialog onClose={onClose} aria-labelledby="keys-title" className="keys">
       <h2 id="keys-title">Keys</h2>
       <p>
         Some services give their data only to people with a key. Boligradar works without them, but shows
@@ -32,7 +29,7 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
       <form method="dialog">
         <button>Close</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

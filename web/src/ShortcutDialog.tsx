@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Dialog } from "./Dialog";
 
 const SHORTCUTS: [keys: string, action: string][] = [
   ["1 to 9", "Open a search"],
@@ -19,12 +19,8 @@ const SHORTCUTS: [keys: string, action: string][] = [
 ];
 
 export function ShortcutDialog({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby="shortcuts-title">
+    <Dialog onClose={onClose} aria-labelledby="shortcuts-title">
       <h2 id="shortcuts-title">Keyboard</h2>
       <dl>
         {SHORTCUTS.map(([keys, action]) => (
@@ -39,6 +35,6 @@ export function ShortcutDialog({ onClose }: { onClose: () => void }) {
       <form method="dialog">
         <button className="primary">Close</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
