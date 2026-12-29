@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from boligradar.app.address_store import Addresses
 from boligradar.app.auto_reader import AutoReader
+from boligradar.app.backup_keeper import BackupKeeper, backup_routes
 from boligradar.app.border_store import BorderStore
 from boligradar.app.collection_api import collection_routes
 from boligradar.app.collector import Collector
@@ -106,6 +107,7 @@ def create_api(
     page_folder: Path = PAGE_FOLDER,
     *,
     is_demo: bool = False,
+    backups: BackupKeeper | None = None,
 ) -> FastAPI:
     """`is_demo` gives the tools of the model the invented roads too."""
     desk = HomeDesk.of(database, settings, roads, services.photo_client)
@@ -183,6 +185,8 @@ def create_api(
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
     api.include_router(suggestion_routes(desk.questions, model))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
+    if backups:
+        api.include_router(backup_routes(backups))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

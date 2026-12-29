@@ -122,6 +122,28 @@ uv run boligradar orders --model claude-haiku-5-5
 
 It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.ai), signed in. `settings.toml` names the program and the models. opencode can also use a model that runs on your own computer. When you have several accounts, `settings.toml` names the folder with the sign-in to use. Everything else works without a model.
 
+## Backups
+
+Boligradar keeps copies of your searches, ratings, notes, documents, settings and old prices. It makes one each day that you use it and something has changed, and one before a new version changes the database. They lie in the folder `backups` in your data folder. It keeps the last 14 days with a copy, and the last 5 copies from before a change. The top of the page says when the last one was made.
+
+To make one now, or to go back to one, stop `serve` first for `restore`:
+
+```bash
+uv run boligradar backup
+uv run boligradar restore                    # shows the list, and asks which one
+```
+
+What you had before you went back is kept too, so you can undo it in the same way.
+
+A copy on the same disk does not help when the disk breaks. So name a second folder in `settings.toml`, such as one that iCloud keeps. The copies there have your budgets, notes and documents in them.
+
+```toml
+[backup]
+second_folder = "~/Library/Mobile Documents/com~apple~CloudDocs"
+```
+
+On a new computer, `uv run boligradar restore --from <that folder>` brings your data back. Keys, the map and the roads are in no backup, so add them again.
+
 ## Compare
 
 Press "Compare" or the key `s` to see groups of homes side by side: regions, or groups by any field, such as build year. To see single homes side by side, pick 2 to 4 of them with the box on each home or the key `x`, and press `v`.

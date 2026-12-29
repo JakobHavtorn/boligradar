@@ -783,6 +783,13 @@ flowchart TD
 - Only `app` reads and writes the database.
 - The API rejects a request with a foreign `Host` or `Origin` header. Without this, a website in the user's browser could read the budget from localhost.
 
+### Backups
+
+- The tool copies the database with SQLite, with the settings and the documents of the user: once a day after a change, and before each migration. Without a copy, no migration runs.
+- A copy counts only when it is whole. It is written under another name, checked and then renamed.
+- The user can go back to a copy. What was there is copied first, also when it is damaged.
+- A second folder is off until the user names one. Keys are never in a copy.
+
 ### Why one repository, and what may leave it
 
 Boligradar is one package, and `dk-mortgage-calculator` stays its own repository.

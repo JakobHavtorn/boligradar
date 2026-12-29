@@ -1,5 +1,6 @@
 import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
+import type { Backup } from "../backup";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
@@ -317,6 +318,15 @@ export function fakeApi(
   };
   const places = { refusal: null as string | null };
   const key = { state: "works" as RegisterKey["state"], renewed: false };
+  const backup: Backup = {
+    last_made: "2026-06-01T12:00:00Z",
+    problem: null,
+    is_late: false,
+    has_second: false,
+    second_made: null,
+    second_problem: null,
+    second_is_late: false,
+  };
   const mapFile: MapState = { installed: null, download: null, problem: null };
   const model: ModelState = {
     harness: "claude-code",
@@ -406,6 +416,7 @@ export function fakeApi(
       const home = rows.find((one) => one.id === (sameAs[id] ?? id));
       return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
     }
+    if (path === "/api/backup") return [200, backup];
     if (path.endsWith("/readings")) return [200, autoReading];
     if (path.startsWith("/api/model")) {
       if (method === "PUT") model.is_on = true;
@@ -491,6 +502,7 @@ export function fakeApi(
     autoReading,
     routes,
     mapFile,
+    backup,
     roads,
     drawings,
     places,

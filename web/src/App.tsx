@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
+import { BackupNotice, BackupTime } from "./BackupNotice";
 import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
 import { KeyNotice } from "./KeyNotice";
@@ -98,8 +99,9 @@ export function App() {
           </nav>
         )}
         {searches && searches.length > 0 && <div className="row start">{start}</div>}
+        <BackupTime />
         <button
-          className="link last"
+          className="link"
           onClick={() => {
             setShowModel(true);
           }}
@@ -116,6 +118,7 @@ export function App() {
         </button>
       </header>
       <KeyNotice />
+      <BackupNotice />
       {error && <Alert>{error.message}</Alert>}
       {searches?.length === 0 && (
         <main>

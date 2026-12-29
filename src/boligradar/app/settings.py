@@ -190,6 +190,12 @@ readings_per_day = {model.readings_per_day}
 # How many photos of a home the model gets at most, for the facts that no text states. 0 sends none.
 # Boligradar gets them from the site of the agent, one each 3 seconds.
 photos_per_home = {model.photos_per_home}
+
+# Boligradar keeps copies of your data in the folder "backups", beside this file. See README.md.
+[backup]
+# A second folder for the same copies, such as one that iCloud keeps, or one on another disk. It must exist.
+# The copies have your searches, budgets, notes and documents in them. Empty means no second folder.
+second_folder = ""
 """
 
 
@@ -231,6 +237,16 @@ class ModelSettings(BaseModel):
         return self
 
 
+class BackupSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    second_folder: str = ""
+
+    @property
+    def second(self) -> Path | None:
+        return Path(self.second_folder).expanduser() if self.second_folder.strip() else None
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -243,6 +259,7 @@ class Settings(BaseModel):
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
     model: ModelSettings = ModelSettings()
+    backup: BackupSettings = BackupSettings()
 
     def is_enabled(self, source: str) -> bool:
         chosen = self.sources.get(source)
