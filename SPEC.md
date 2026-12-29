@@ -36,7 +36,7 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 - "Not stated" is a valid answer. The tool never treats it as "no".
 - Every extracted fact carries evidence that code can check.
 - All searches share listings and facts. Criteria, places, trips, budget, weights and assessments belong to one search.
-- Extraction never sees the search criteria. The model reads a home once, and each search judges it separately. Only the assistant on the house page may see the search, because its answers belong to that search.
+- Extraction never sees the search criteria. The model reads a home once, and each search judges it separately. Only the assistant may see the search, because its answers belong to that search.
 - The tool is useful without a model. Extraction adds detail.
 - Every estimate is labelled as an estimate and shows its parts.
 
@@ -437,13 +437,14 @@ A real quote can still fail to support the value, and showing similar passages m
 
 ### Asking about a home
 
-An assistant on the house page answers questions about one home. It uses the same model and harness as extraction, and it arrives in the same milestone.
+An assistant in a box at the bottom of each page answers questions about one home, or about all homes of a search. It uses the same model and harness as extraction, and it arrives in the same milestone.
 
 - **Knows:** listing text and photos, all fields and facts, cost parts, register data, and the search with its budget and places.
 - **Tools:** a small local MCP server with read-only tools, such as get a home, calculate the cost with other inputs, and find similar homes. Both harnesses can use it. The assistant gets no shell, file access or web access.
 - **Numbers:** it never calculates. A question such as "what if we put in 200,000 kr. more?" calls the cost module, so the answer matches the page.
 - **Evidence:** a statement about the listing carries a quote or a photo number. Code checks the quotes in the same way as for facts.
-- **Many homes:** the same box on the page of a search answers questions about all its homes.
+- **Many homes:** the same box answers questions about all homes of a search.
+- **Subject:** the title of the box is the address of the home or the name of the search. A conversation never changes its subject. When the page shows something else, the box says so, and one press opens the conversation about the page.
 - **Unknown:** when the listing does not say, the assistant says so and offers to add the question to the list for the estate agent.
 - **Saving:** the user can save an answer as a fact, if it passes the same check and answers a field in the schema.
 - **Privacy:** the page says that questions go to the model provider. A switch leaves out budget and places.
@@ -817,13 +818,16 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
   - The borders of postcodes and municipalities come from Datafordeler. We simplify them, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
-- **The page of a home:** the photos and the key facts come first. Then the parts stand under each other: the home, risks and rules, costs, neighbourhood, assessment, ask and prepare, documents and sources. A list beside them has the same names, a short answer for each, and a mark on every part that the window shows. Each fact stands in one place, and values that differ stand there together. An explanation opens from a small sign. A warning, and what is unknown or not checked, always stays in view.
+- **The page of a home:** the photos and the key facts come first. Then the parts stand under each other: the home, risks and rules, costs, neighbourhood, assessment, prepare a viewing, documents and sources. A list beside them has the same names, a short answer for each, and a mark on every part that the window shows. Each fact stands in one place, and values that differ stand there together. An explanation opens from a small sign. A warning, and what is unknown or not checked, always stays in view.
+- **The bar:** it stands at the bottom of every page. It holds "Activity", a place for each open conversation with the model, and the button to ask about the page.
+  - **The box** of a conversation opens above the bar at the right. It is a part of the page: a click on the page leaves it open, and at most one is open. A normal box stands on the page, which scrolls far enough to show all. A large box stands beside the page, which gets narrower. In a narrow window, the box fills the window, and it gets small when the user follows a link of an answer.
+  - **A place** shows that the model answers, or that a new answer waits. A press opens its box, and the next press makes it small. Each tab of the browser has its own places and its own box, and a reload keeps them. The server keeps the conversations.
 - **Compare:** groups side by side, such as regions, with their medians and best homes, or two to four picked homes side by side. The user picks homes in the list, in the table, on the map or on the page of a home. A bar counts them on every page, also when a limit hides them or they are sold. The address holds what stands side by side.
 - **Search editor:** create, edit, copy, delete, export and import. It is closed when a search is set up, and one line sums up the search. When open, it fills the page except for the ranked list beside it, so the user sees the homes re-rank. The map is hidden meanwhile, and drawing a region goes to the map and back.
   - The sections stack at full width: "Budget", "Places and trips", limits ("Must have"), wishes ("Nice to have", by group) and red flags.
   - In "Places and trips", a fixed place gets its position from the official address register, after the user presses "Find", or from a click on the map. The way back is a trip of its own, and a button makes it.
   - Each limit and wish has its own box. All boxes share one grid and one style.
-- **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", the assistant, a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
+- **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Assessments:** a home has any number of them. Each has the name of its writer, a date, and a rating, a text or both. One person can write several, such as one before and one after a viewing. Each has a random ID, so that two copies of the database can become one later.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 7.
 

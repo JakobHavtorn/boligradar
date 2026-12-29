@@ -5,12 +5,13 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { Field } from "./api";
 import type { AnswerPart, Exchange } from "./ask";
-import { AskSection } from "./AskSection";
-import type { NoteBook } from "./noteBook";
-import { fakeApi, house, row, search } from "./test/fakeApi";
+import { openChat } from "./chats";
+import { HomeConversation } from "./HomeConversation";
+import { fakeApi, search } from "./test/fakeApi";
 
 afterEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 const FIELDS = new Map([
@@ -50,28 +51,30 @@ const exchange = (changes: Partial<Exchange>): Exchange => ({
 });
 
 function show(answers: Exchange[], isOn = true) {
-  const { model, asking, corrections } = fakeApi([search()]);
+  const { model, asking, corrections, notes } = fakeApi([search()]);
   model.is_on = isOn;
   asking.exchanges = answers;
-  const addQuestions = vi.fn();
-  const notes: NoteBook = {
-    notes: { text: "", questions: [] },
-    change: vi.fn(),
-    addQuestions,
-    error: null,
-  };
+  const [onOpen, onModel] = [vi.fn(), vi.fn()];
+  openChat({ search: 1, home: 1 });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AskSection search={1} house={house(row(1))} fields={FIELDS} notes={notes} />
+      <HomeConversation
+        search={1}
+        home={1}
+        name="Prøvevej 1"
+        fields={FIELDS}
+        onOpen={onOpen}
+        onModel={onModel}
+      />
     </QueryClientProvider>,
   );
-  return { user: userEvent.setup(), asking, corrections, addQuestions };
+  return { user: userEvent.setup(), asking, corrections, notes, onOpen, onModel };
 }
 
 it("asks by keyboard, with the budget only while the switch is on", async () => {
   const { user, asking } = show([]);
   await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Why?{Enter}");
-  await user.click(screen.getByRole("checkbox", { name: /may see your budget/ }));
+  await user.click(await screen.findByRole("checkbox", { name: /may see your budget/ }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Why not?{Enter}");
   expect(asking.asked).toEqual([
     { text: "Why?", is_private_open: true },
@@ -80,7 +83,7 @@ it("asks by keyboard, with the budget only while the switch is on", async () => 
 });
 
 it("shows each part with what it rests on, and with what is in doubt", async () => {
-  show([
+  const { user, onOpen } = show([
     exchange({
       parts: [
         part({
@@ -101,8 +104,13 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
   expect((await screen.findByText("Taget er fra 2015")).tagName).toBe("Q");
   expect(screen.getByText(/does not know this number: 700/)).toBeTruthy();
   expect(screen.getByText(/does not say where this is from/)).toBeTruthy();
-  // The answer cannot make a link. Those that show lead to parts of this page.
-  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#proof", "#costs"]);
+  // The answer cannot make a link. Those that show lead to parts of the page of this home.
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+    "/searches/1/homes/1#proof",
+    "/searches/1/homes/1#costs",
+  ]);
+  await user.click(screen.getByRole("link", { name: "the costs" }));
+  expect(onOpen).toHaveBeenCalledWith(1, "costs");
 });
 
 it("says what the model looks at, and can stop it", async () => {
@@ -114,21 +122,26 @@ it("says what the model looks at, and can stop it", async () => {
 });
 
 it("adds a question that nobody can answer to the list for the agent", async () => {
-  const { user, addQuestions } = show([exchange({ question_for_agent: "Hvor gammelt er taget?" })]);
+  const { user, notes } = show([exchange({ question_for_agent: "Hvor gammelt er taget?" })]);
   await user.click(await screen.findByRole("button", { name: "Add to your questions" }));
-  expect(addQuestions).toHaveBeenCalledWith(["Hvor gammelt er taget?"]);
+  expect(await screen.findByText("It is on your list.")).toBeTruthy();
+  await waitFor(() => {
+    expect(notes()?.questions).toEqual([{ text: "Hvor gammelt er taget?", is_answered: false }]);
+  });
 });
 
 it("asks nothing while the model is off", async () => {
-  show([], false);
+  const { user, onModel } = show([], false);
   expect(await screen.findByText(/The model is off/)).toBeTruthy();
-  expect(screen.getByRole<HTMLInputElement>("textbox").disabled).toBe(true);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Open Model" }));
+  expect(onModel).toHaveBeenCalled();
 });
 
 it("keeps the conversation, says what is old, and forgets it", async () => {
   const first = exchange({ question: "The first?", at: "2026-12-01T10:00:00Z", is_old: true });
   const { user } = show([first, exchange({ question: "The second?" })]);
-  await user.click(await screen.findByText("Earlier questions (1)"));
+  expect(await screen.findByRole("heading", { name: "The first?" })).toBeTruthy();
   expect(screen.getByText(/The data has changed since/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Delete this conversation" }));
   await waitFor(() => {
@@ -154,5 +167,7 @@ it("shows the photo that an answer rests on, as less certain", async () => {
   expect(image.getAttribute("src")).toBe(photo.url);
   expect(image.getAttribute("referrerpolicy")).toBe("no-referrer");
   expect(screen.getByText(/less certain than a text/)).toBeDefined();
-  expect(screen.getByRole("link", { name: "the photos" }).getAttribute("href")).toBe("#photos");
+  expect(screen.getByRole("link", { name: "the photos" }).getAttribute("href")).toBe(
+    "/searches/1/homes/1#photos",
+  );
 });
