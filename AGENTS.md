@@ -55,7 +55,7 @@ npm --prefix web run build && npm --prefix web run e2e    # needs Chrome
 Some tests call the real address service, for public buildings only. They run only when you name a file with a key:
 
 ```bash
-BOLIGRADAR_LIVE_ADDRESS_KEY_FILE=<file> uv run pytest tests/registers -k real_service
+BOLIGRADAR_LIVE_REGISTER_KEY_FILE=<file> uv run pytest tests/registers -k real_service
 ```
 
 The open map services need no key. This test asks about public places:

@@ -3,12 +3,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from boligradar.app.settings import (
-    ADDRESS_KEY_FILE,
     DATA_FOLDER_VARIABLE,
+    REGISTER_KEY_FILE,
     SETTINGS_FILE,
     data_folder,
     load_settings,
-    read_address_key,
+    read_register_key,
 )
 from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
@@ -77,7 +77,7 @@ def test_an_older_file_without_a_switch_for_edc_leaves_it_off(tmp_path):
 
 def test_the_address_key_has_its_own_file(tmp_path):
     load_settings(tmp_path)
-    assert read_address_key(tmp_path) is None
-    (tmp_path / ADDRESS_KEY_FILE).write_text(" key \n")
-    assert read_address_key(tmp_path) == "key"
+    assert read_register_key(tmp_path) is None
+    (tmp_path / REGISTER_KEY_FILE).write_text(" key \n")
+    assert read_register_key(tmp_path) == "key"
     assert "key" not in (tmp_path / SETTINGS_FILE).read_text()

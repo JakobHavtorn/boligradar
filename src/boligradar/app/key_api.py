@@ -1,4 +1,4 @@
-"""The endpoint that tells the page whether the key for the address service works."""
+"""The endpoint that tells the page whether the key for the public registers works."""
 
 from __future__ import annotations
 
@@ -8,11 +8,12 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from boligradar.app.collector import Collector
-from boligradar.registers.bifrost import KeyState
+from boligradar.registers.datafordeler import KeyState
 
-# After the login, the menu has "API-nøgler".
-_ACCOUNT = "https://dataforsyningen.dk/profile"
-_GUIDE = "https://docs.dataforsyningen.dk/brugerstyring/brugerkonto#opret-en-api-nøgle"
+_ACCOUNT = "https://portal.datafordeler.dk/hjem"
+_GUIDE = (
+    "https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf"
+)
 
 
 class KeyCheck(Protocol):
@@ -26,7 +27,7 @@ class KeyView(BaseModel):
 
 
 def key_routes(key: KeyCheck, collector: Collector) -> APIRouter:
-    routes = APIRouter(prefix="/api/address-key")
+    routes = APIRouter(prefix="/api/register-key")
 
     @routes.get("")
     def get_state() -> KeyView:

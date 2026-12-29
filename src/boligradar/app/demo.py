@@ -33,7 +33,7 @@ from boligradar.model import (
     WaterThreat,
 )
 from boligradar.registers.base import Answer, Found, NotFound
-from boligradar.registers.bifrost import KeyState
+from boligradar.registers.datafordeler import KeyState
 from boligradar.sources.base import TermsCheck
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}

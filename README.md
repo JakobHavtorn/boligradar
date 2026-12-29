@@ -32,21 +32,22 @@ A search has houses and terraced houses until you choose other types. Press "Apa
 
 Your data lives in a folder outside this repository. `serve` prints where. Set `BOLIGRADAR_DATA` or `--data` to move it.
 
-## Addresses
+## The key for public registers
 
-Boligradar finds each home in the official address register, to know where it is. This needs a free key. Without one, everything else works.
+Boligradar finds each home in the official address register, to know where it is. This needs a free key for [Datafordeler](https://datafordeler.dk), where the state gives out its registers. Without a key, everything else works.
 
-1. Create an account and an API key on [Dataforsyningen](https://docs.dataforsyningen.dk/brugerstyring/brugerkonto).
-2. Save the key as the only text in a file with the name `dataforsyningen-key`, in the data folder that `serve` prints. Never save it in this repository.
-3. Press "Collect now", or restart.
+1. Create a user on [portal.datafordeler.dk](https://portal.datafordeler.dk/hjem). An e-mail address is enough. The [official guide](https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf) shows each step.
+2. Create an IT-system there, and an API key for it. Copy the key at once, because the site shows it only one time.
+3. Save the key as the only text in a file with the name `datafordeler-key`, in the data folder that `serve` prints. Never save it in this repository.
+4. Wait 15 minutes, because a new key does not work before that. Then press "Collect now", or restart.
 
-A key on a personal account lasts at most 14 days. You can renew it there, and the key stays the same. A key from an organisation can last 2 years. When the key no longer works, the page says so, with a link to the page that renews it. Press "Check again" afterwards.
+A key lasts 2 years. You can renew it before it ends. When it no longer works, the page says so, with a link to the site. Press "Check again" afterwards.
 
-The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. The service gets the addresses of the homes, the postcodes and municipalities of your searches, and the shapes that you draw. It gets no budget, limit or score.
+The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. Datafordeler gets the postcodes and municipalities of your searches, the roads where the homes are, and the shapes that you draw. It gets no budget, limit or score.
 
 ## Plans and risks
 
-After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "Addresses".
+After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "The key for public registers".
 
 The page of a home shows its local plans, proposals nearby, its preservation value, and whether rain or the sea can be a problem. A home can also have a warning in the list. "Not checked" never means "no risk".
 

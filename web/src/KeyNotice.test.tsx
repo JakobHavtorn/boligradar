@@ -15,14 +15,14 @@ function show() {
   );
   return { user: userEvent.setup(), unmount };
 }
-const notice = () => screen.queryByRole("region", { name: "Key for addresses" });
+const notice = () => screen.queryByRole("region", { name: "Key for public registers" });
 
 it("leads to the page that renews a key, and goes away when the key works again", async () => {
   const { key, collection } = fakeApi([search()]);
   key.state = "refused";
   collection.register_problem = "The address service refused the key.";
   const { user } = show();
-  const link = await screen.findByRole("link", { name: "Renew it at Dataforsyningen" });
+  const link = await screen.findByRole("link", { name: "Look at it on Datafordeler" });
   expect(link.getAttribute("href")).toBe("https://account.example/");
   await screen.findByRole("button", { name: "Collect now" });
   // One message about one fault.

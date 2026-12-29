@@ -9,7 +9,7 @@ from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
 from boligradar.app.settings import Settings
 from boligradar.app.source_list import Sources
-from boligradar.registers.bifrost import KeyState
+from boligradar.registers.datafordeler import KeyState
 
 
 class Key:
@@ -25,10 +25,10 @@ def test_a_key_that_works_again_looks_up_what_had_to_wait(database, tmp_path):
     api = create_api(database, Settings(), collector, maps, InventedPostcodes(), Key(), tmp_path / "no-page")
     client = TestClient(api, base_url="http://localhost:8765")
     HomeStore(database).save_ref(listing(1), AREA, now())
-    first = client.get("/api/address-key").json()
+    first = client.get("/api/register-key").json()
     assert first["state"] == "refused"
-    assert first["account_url"].startswith("https://dataforsyningen.dk/")
-    assert client.post("/api/address-key/check").json()["state"] == "works"
+    assert first["account_url"].startswith("https://portal.datafordeler.dk/")
+    assert client.post("/api/register-key/check").json()["state"] == "works"
     collector.wait(5)
     [home] = HomeStore(database).all()
     assert home.address_lookup is not None
