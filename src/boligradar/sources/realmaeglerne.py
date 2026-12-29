@@ -13,9 +13,18 @@ from typing import NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from boligradar.model import Address, CoveredParking, ListingDetails, ListingFields, ListingRef, ParkingKind
+from boligradar.model import (
+    Address,
+    CoveredParking,
+    ListingDetails,
+    ListingFields,
+    ListingRef,
+    ParkingKind,
+    Photo,
+)
 from boligradar.sources.base import PageChanged, PageMissing, TermsCheck, WrongPage
 from boligradar.sources.page_facts import read_facts
+from boligradar.sources.photos import photos, realequity_photo
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient
 from boligradar.sources.values import (
@@ -35,6 +44,7 @@ from boligradar.sources.values import (
 SITE = "https://www.realmaeglerne.dk"
 _LISTING_PAGE = "RealMæglerne's listing page"
 _YEARS = re.compile(r"(\d{4})?\s*(?:/\s*(\d{4})?)?")
+_PLANS = ".blueprint-content"
 _PARKING_WORDS = {"garage": ParkingKind.GARAGE, "carport": ParkingKind.CARPORT}
 
 
@@ -45,7 +55,7 @@ class RealMaeglerne:
         result="No terms for use of the website found, through the links on its front page. "
         "robots.txt allows everything except PDF files.",
     )
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -72,8 +82,10 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     if not is_this_home:
         raise WrongPage("RealMæglerne's page shows another home")
     read, problems = read_facts(page, _FACTS)
-    body = read.pop("text", None)
-    return ListingDetails(fields=ListingFields(**read), text=body, url=url, problems=problems)
+    body, pictures = read.pop("text", None), read.pop("photos", ())
+    return ListingDetails(
+        fields=ListingFields(**read), text=body, photos=pictures, url=url, problems=problems
+    )
 
 
 class _Page(NamedTuple):
@@ -142,6 +154,18 @@ def _covered_parking(page: _Page) -> tuple[CoveredParking, ...] | None:
     return tuple(found) or None
 
 
+def _photos(page: _Page) -> tuple[Photo, ...]:
+    """The window with the photos has a part for the plans. A page without that window has no photos."""
+    return photos(
+        Photo(url=realequity_photo(image.attributes["data-src"] or ""), is_floor_plan=is_plan)
+        for part, is_plan in (
+            (".images-content .image-gallery:not(.large-images)", False),
+            (".blueprint-content", True),
+        )
+        for image in page.tree.css(f"{part} img[data-src]")
+    )
+
+
 def _text(page: _Page) -> str | None:
     body = page.tree.css_first(".text-wrapper .text-full")
     if body is None:
@@ -149,8 +173,8 @@ def _text(page: _Page) -> str | None:
     return plain_text(body.html)
 
 
-# How to read each listing field, and the text. The page states no bathrooms, toilets, coordinates or date,
-# and we have not seen how it marks a home that is sold.
+# How to read each listing field, the text and the photos. The page states no bathrooms, toilets, coordinates
+# or date, and we have not seen how it marks a home that is sold.
 _FACTS: dict[str, Callable[[_Page], object]] = {
     "price": lambda page: stated_number(page.cost("Kontantpris")),
     "owner_cost": lambda page: stated_number(page.cost("Ejerudgift")),
@@ -164,4 +188,5 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "energy_label": _energy_label,
     "covered_parking": _covered_parking,
     "text": _text,
+    "photos": _photos,
 }

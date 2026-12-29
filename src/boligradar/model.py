@@ -545,12 +545,38 @@ class ListingReading(Frozen):
     is_old: bool = False  # Whether the agent has changed the text since. Then some facts can be gone.
 
 
+class Seen(Frozen):
+    """What a model saw in a photo. It is less certain than what it read in a text."""
+
+    value: FactValue
+    photo: str  # the address of the photo that shows it
+    confidence: Confidence
+
+
+class PhotoFacts(Frozen):
+    """What a model saw in the photos of one listing."""
+
+    facts: dict[str, Seen]  # by the keys of `FACTS` in `facts.py`
+    asked: tuple[str, ...]  # the keys of all facts that it looked for
+    missed: tuple[str, ...] = ()  # the addresses of photos that we could not get then, but perhaps later
+
+
+class PhotoReading(Frozen):
+    """The last time that a model looked at the photos of a listing."""
+
+    at: datetime
+    model: str
+    shown: int  # how many photos it got
+    found: PhotoFacts
+
+
 class Fact(Frozen):
     """A fact about a home that counts, from a model or from the user."""
 
     value: FactValue
-    source: str | None  # the source whose text states it. None when the user says it.
+    source: str | None  # the source whose text or photo states it. None when the user says it.
     at: datetime
+    photo: str | None = None  # the address of the photo that shows it. None when a text or the user says it.
 
 
 class ListingFields(Frozen):
@@ -671,11 +697,20 @@ class Problem(Frozen):
     facts: tuple[str, ...]  # the names of the listing fields that the part gives, or "text"
 
 
+class Photo(Frozen):
+    """A picture on a listing page. We store its address, and get the file only to read it."""
+
+    url: str
+    caption: str | None = None  # what the page says that it shows
+    is_floor_plan: bool = False
+
+
 class ListingDetails(Frozen):
     """What the selling agent's page about a home states."""
 
     fields: ListingFields
     text: str | None = None
+    photos: tuple[Photo, ...] = ()
     url: str | None = None  # the link of the page, when it is not the link in the result list
     is_sold: bool | None = None  # None when the page does not say
     problems: tuple[Problem, ...] = ()
@@ -710,6 +745,7 @@ class Listing(Frozen):
     is_read: bool
     unreadable: frozenset[str] = frozenset()  # the facts in changed parts of that page
     reading: ListingReading | None = None  # what a model read in the text. None until one has.
+    photo_reading: PhotoReading | None = None  # what a model saw in the photos. None until one has looked.
     first_seen: datetime
     updated: datetime  # when a stored value last changed
 
@@ -804,31 +840,63 @@ class Home(Frozen):
 
     @cached_property
     def facts(self) -> dict[str, Fact]:
-        """Each fact from the user, or else from the first text that states it."""
+        """Each fact from the user, or else from the first text that states it, or else from a photo."""
         found = {
-            key: Fact(value=quoted.value, source=listing.source, at=listing.reading.at)
-            for listing in reversed(self.ranked)
-            if listing.reading
-            for key, quoted in listing.reading.found.facts.items()
+            key: Fact(value=seen.value, source=listing.source, at=look.at, photo=seen.photo)
+            for listing, look in self._look
+            for key, seen in look.found.facts.items()
         }
+        for listing in reversed(self.ranked):
+            if listing.reading:
+                read = {key: quoted.value for key, quoted in listing.reading.found.facts.items()}
+                for one in reversed(listing.reading.found.parking):
+                    if one.placement:
+                        read["garage_placement"] = str(one.placement.value).capitalize()
+                for key, value in read.items():
+                    found[key] = Fact(value=value, source=listing.source, at=listing.reading.at)
         for key, correction in self.corrections.items():
             found.pop(key, None)
             if correction.value is not None:
                 found[key] = Fact(value=correction.value, source=None, at=correction.at)
         return found
 
-    def is_read_for(self, key: str, *, is_own: bool = False) -> bool:
-        """Whether a model has looked for this fact in a text. The household can add a question later."""
-        readings = [listing.reading.found for listing in self.listings if listing.reading]
-        return any(not is_own or key in found.own_questions for found in readings)
+    @property
+    def photo_look(self) -> PhotoReading | None:
+        """The look at the photos that counts. That of an earlier agent can show the home as it was."""
+        return next((look for _, look in self._look), None)
 
-    def why_no_fact(self, key: str, *, is_own: bool = False) -> str:
+    @property
+    def _look(self) -> list[tuple[Listing, PhotoReading]]:
+        return [(one, one.photo_reading) for one in self.ranked if one.photo_reading][:1]
+
+    def is_looked_for(self, key: str) -> bool:
+        """Whether a model has looked for this fact in the photos."""
+        return self.photo_look is not None and key in self.photo_look.found.asked
+
+    def is_read_for(self, key: str, *, is_own: bool = False, in_text: bool = True) -> bool:
+        """Whether a model has looked for this fact. The household can add a question later.
+
+        `in_text` is False for a fact that only a photo shows.
+        """
+        readings = [listing.reading.found for listing in self.listings if listing.reading and in_text]
+        return self.is_looked_for(key) or any(not is_own or key in found.own_questions for found in readings)
+
+    def why_no_fact(self, key: str, *, is_own: bool = False, in_text: bool = True) -> str:
         """Why we do not know a fact, in words for the user.
 
         The household can add an own question after a reading. That reading then says nothing about it.
         """
         if key in self.corrections:
             return "you rejected what the model read"
+        look = self.photo_look
+        not_seen = "none of the photos that we could get shows it" if look and look.found.missed else ""
+        not_seen = not_seen or "no photo shows it"
+        if not in_text:
+            return not_seen if self.is_looked_for(key) else "no model has looked at the photos"
+        reason = self._why_not_in_text(key, is_own=is_own)
+        return f"{reason}, and {not_seen}" if self.is_looked_for(key) else reason
+
+    def _why_not_in_text(self, key: str, *, is_own: bool) -> str:
         readings = [listing.reading for listing in self.listings if listing.reading]
         if is_own:
             readings = [one for one in readings if key in one.found.own_questions]

@@ -172,6 +172,8 @@ export interface Home {
   estimated: string[];
   /** The fields whose value a model read in a text. */
   from_model: string[];
+  /** Those of them that the model saw in a photo, which is less certain. */
+  from_photo: string[];
   /** The fields that this home cannot have, such as a plot for an apartment. */
   not_applicable: string[];
   /** For each field that compares the home with others. */
@@ -274,7 +276,8 @@ export interface Stated {
   /** `null` when the user says it. */
   source: string | null;
   /** Whether a model read it in the text of this source. */
-  is_from_text: boolean;
+  /** `null` when the source states it in a field. */
+  model_found_it_in: "text" | "photo" | null;
   value: Value;
   /** When we first read this value. */
   since: string;
@@ -537,10 +540,37 @@ export interface ReadText {
   changes: { since: string; removed: string[]; added: string[] }[];
 }
 
+/** What a model saw in one photo. */
+export interface SeenFact {
+  key: string;
+  label: string;
+  value: Value;
+  confidence: "high" | "medium" | "low";
+  /** The path of the file. `null` when it is gone. */
+  photo: string | null;
+  /** What the agent calls the photo. */
+  caption: string | null;
+  /** Whether nothing better states the fact. */
+  counts: boolean;
+}
+
+export interface Photos {
+  /** How many the listing has, and how many the model got. */
+  offered: number;
+  shown: number;
+  looked: string | null;
+  model: string | null;
+  seen: SeenFact[];
+  not_seen: string[];
+  /** Whether the model can still learn something from them. */
+  has_new: boolean;
+}
+
 export interface Reading {
   state: "idle" | "waiting" | "reading";
   problem: string | null;
   has_new_text: boolean;
+  photos: Photos;
   texts: ReadText[];
   /** What the user says about the facts. `null` only rejects what the model read. */
   corrections: { key: string; label: string; value: Value | null }[];

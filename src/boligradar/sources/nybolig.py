@@ -16,7 +16,7 @@ class Nybolig(NykreditChain):
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows the listing pages and the sitemaps.",
     )
-    reader_version = 2
+    reader_version = 3
     site_name = "nybolig"
     form = PageForm(
         home=home_table(rows=".case-facts__box-inner-wrap", cells="span"),

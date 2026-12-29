@@ -10,6 +10,12 @@ LINK = f"https://www.lokalbolig.dk/bolig/villa/aarhus-c/8000/pr%C3%B8vevej-7a/{C
 LONG_TEXT = "Et dejligt hus.\n1:Med æbletræer i haven."
 
 
+def _picture(name, order, title, **parts):
+    url = f"https://lokalbolig.io/e/1200w/https://photos.example/{name}.jpg"
+    usual = {"url": url, "order": order, "title": title, "aiContent": "none", "mimeType": "image/jpeg"}
+    return usual | parts
+
+
 def case(**parts):
     """The data of one case. `parts` replaces values, by path with "__" between the names."""
     data: dict[str, Any] = {
@@ -47,6 +53,15 @@ def case(**parts):
         },
         "monthlyOwnerCosts": 2841,
         "cashPrice": 2_195_000,
+        "pictures": [
+            _picture("one", 1, "Køkken"),
+            _picture("one-upright", 1, "Køkken"),
+            _picture("sofa", 2, "Stue", aiContent="staged"),
+        ],
+        "floorplans": [
+            _picture("plan", 1, "Stueplan"),
+            _picture("drawing", 2, "1. sal", mimeType="image/svg+xml"),
+        ],
     }
     return replaced(data, parts)
 

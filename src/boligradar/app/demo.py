@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import random
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date, timedelta
@@ -9,6 +10,7 @@ from decimal import Decimal
 from uuid import UUID
 
 import shapely
+from PIL import Image, ImageDraw
 
 from boligradar.app.download import Download
 from boligradar.app.road_store import OpenNetwork
@@ -37,6 +39,7 @@ from boligradar.model import (
     NoiseLevel,
     Parcel,
     ParkingKind,
+    Photo,
     PlaceKind,
     PlanRules,
     Plans,
@@ -503,6 +506,7 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
     )
     latitude, longitude = _CENTRES[postcode]
     details = ListingDetails(
+        photos=_photos(number),
         text=f"{street} is an invented home of {area} m². "
         f"It has a garden and a shed. {_invented_facts(number)}",
         fields=ListingFields(
@@ -519,6 +523,42 @@ def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDet
         ),
     )
     return ref, details
+
+
+_ROOMS = ("Facade", "Køkken", "Stue", "Badeværelse", "Have", "Garage")
+
+
+def _photos(number: int) -> tuple[Photo, ...]:
+    """Every third home has none."""
+    if number % 3 == 0:
+        return ()
+    url = f"https://photos.example/{number}"
+    rooms = (Photo(url=f"{url}/{at}", caption=room) for at, room in enumerate(_ROOMS))
+    return (*rooms, Photo(url=f"{url}/plan", caption="Stueplan", is_floor_plan=True))
+
+
+class InventedPhotos:
+    """Draws a simple picture for each photo. It sends no request."""
+
+    def __init__(self, site: str) -> None:
+        self._site = site
+
+    def download(self, path: str) -> bytes:
+        number, _, name = path.removeprefix(f"{self._site}/").partition("/")
+        chance = random.Random(number)
+        picture = Image.new("RGB", (600, 400), "white" if name == "plan" else "#cfe3ee")
+        draw = ImageDraw.Draw(picture)
+        if name == "plan":
+            for box in ((60, 60, 300, 340), (300, 60, 540, 200), (300, 200, 540, 340)):
+                draw.rectangle(box, outline="black", width=6)
+        else:
+            draw.rectangle((0, 280, 600, 400), fill=chance.choice(["#9c7b58", "#7d9c5b", "#8d8d8d"]))
+            wall = chance.choice(["#d9a441", "#b5533c", "#f3efe4"])
+            draw.rectangle((150, 130, 450, 300), fill=wall, outline="black", width=3)
+            draw.polygon([(130, 130), (300, 40), (470, 130)], fill="#5b3a29")
+        file = io.BytesIO()
+        picture.save(file, "PNG")
+        return file.getvalue()
 
 
 def _price(chance: random.Random, postcode: str, area: int) -> Decimal:

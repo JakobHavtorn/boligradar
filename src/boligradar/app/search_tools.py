@@ -184,10 +184,12 @@ class SearchTools(Tools):
         known = sum(value is not None for value, _ in able)
         if not field.is_fact or known == len(able):
             return None
-        read = sum(subject.home.is_read_for(key, is_own=field.is_own) for _, subject in able)
-        return (
-            f"{field.label}: known for {known} of {len(able)} homes. The model has read the texts of {read}."
+        read = sum(
+            subject.home.is_read_for(key, is_own=field.is_own, in_text=field.is_in_text)
+            for _, subject in able
         )
+        work = "read the texts" if field.is_in_text else "looked at the photos"
+        return f"{field.label}: known for {known} of {len(able)} homes. The model has {work} of {read}."
 
     def _row(self, match: Match, keys: list[str]) -> Json:
         values, unknown = {}, []

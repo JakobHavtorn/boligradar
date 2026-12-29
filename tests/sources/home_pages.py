@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 CASE = "1230004567"
+MEDIA = "https://home.mindworking.eu/api/mediaData"
 LINK = f"https://home.dk/salg/huse-villaer/proevevej-7a-8000-aarhus-c/sag-{CASE}/"
 
 
@@ -53,6 +54,11 @@ def case(number=CASE, **parts):
         "listingDate": "2026-12-08T13:49:50.4377225Z",
         "subHeadline": None,
         "headline": "Hus med have",
+        "presentationMedia": [
+            {"url": f"{MEDIA}/one?x=1", "description": "Køkken", "mediaType": "Billede"},
+            {"url": f"{MEDIA}/film", "description": "", "mediaType": "Video"},
+        ],
+        "floorPlanMedia": [{"url": f"{MEDIA}/plan", "description": "", "mediaType": "Plantegning"}],
     }
     return replaced(data, parts)
 

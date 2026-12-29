@@ -18,6 +18,7 @@ from boligradar.app.demo import (
     InventedAgent,
     InventedBorders,
     InventedKey,
+    InventedPhotos,
     InventedPostcodes,
     InventedRegister,
     InventedRoads,
@@ -234,7 +235,7 @@ def main(arguments: list[str] | None = None) -> int:
                 collector,
                 maps,
                 InventedRoads() if options.demo else RoadStore(folder / ROADS_FOLDER, daycares_of(service)),
-                Services(InventedRegister(), InventedPostcodes(), InventedKey())
+                Services(InventedRegister(), InventedPostcodes(), InventedKey(), InventedPhotos)
                 if options.demo
                 else Services(AddressRegister(service), PostcodeRegister(service), service),
                 InventedModel() if options.demo else harness_of(settings.model),

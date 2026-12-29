@@ -95,9 +95,9 @@ def assess(
 
 
 def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:
-    """Why each fact is unknown that only a text can state."""
+    """Why each fact is unknown that only a text or a photo can state."""
     return {
-        key: home.why_no_fact(key, is_own=field.is_own)
+        key: home.why_no_fact(key, is_own=field.is_own, in_text=field.is_in_text)
         for key, field in fields.items()
         if field.is_fact and field.stated is None and key not in home.facts
     }

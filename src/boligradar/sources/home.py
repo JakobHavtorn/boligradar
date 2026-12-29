@@ -21,6 +21,7 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     ParkingKind,
+    Photo,
     Problem,
     UnreadableEntry,
 )
@@ -40,6 +41,7 @@ from boligradar.sources.home_places import (
     towns_by_postcode,
 )
 from boligradar.sources.nuxt import Node, page_data
+from boligradar.sources.photos import photos, smaller
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
@@ -91,7 +93,7 @@ class HomeAgent:
         result="No terms for use of the website found, by a web search and through the links on its pages. "
         "robots.txt allows everything on home.dk.",
     )
-    reader_version = 4
+    reader_version = 5
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -302,6 +304,7 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
         except UNEXPECTED_FORM:
             problems.append(Problem(part=f"the value for {fact.replace('_', ' ')}", facts=(fact,)))
     body = is_sold = None
+    pictures: tuple[Photo, ...] = fields.pop("photos", ())
     try:
         body = _text(page)
     except (PageChanged, *UNEXPECTED_FORM):
@@ -311,7 +314,12 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     except (PageChanged, *UNEXPECTED_FORM):
         problems.append(Problem(part='"isSold"', facts=()))
     return ListingDetails(
-        fields=ListingFields(**fields), text=body, url=url, is_sold=is_sold, problems=tuple(problems)
+        fields=ListingFields(**fields),
+        text=body,
+        photos=pictures,
+        url=url,
+        is_sold=is_sold,
+        problems=tuple(problems),
     )
 
 
@@ -379,9 +387,20 @@ def _text(page: Node) -> str | None:
     return "\n\n".join(part for part in parts if part) or None
 
 
-# How to read each listing field. The page shows the number that its data calls "bathrooms" as "Antal
-# toiletter". So it counts the toilets, and the page does not state the number of bathrooms.
+def _photos(page: Node) -> tuple[Photo, ...]:
+    return photos(
+        Photo(url=smaller(one.get("url")), caption=one.get("description") or None, is_floor_plan=is_plan)
+        for name, is_plan in (("presentationMedia", False), ("floorPlanMedia", True))
+        if page.get(name)
+        for one in page.objects(name)
+        if one.get("mediaType") in ("Billede", "Plantegning")
+    )
+
+
+# How to read each listing field, and the photos. The page shows the number that its data calls "bathrooms"
+# as "Antal toiletter". So it counts the toilets, and the page does not state the number of bathrooms.
 _FACTS: dict[str, Callable[[Node], object]] = {
+    "photos": _photos,
     "price": lambda page: json_number(page.get("offer.cashPrice.amount")),
     "owner_cost": lambda page: json_number(page.get("offer.ownerCostsTotalMonthlyAmount.amount")),
     "living_area": lambda page: json_number(page.get("stats.floorArea")),

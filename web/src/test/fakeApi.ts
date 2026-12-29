@@ -144,6 +144,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   },
   estimated: [],
   from_model: [],
+  from_photo: [],
   not_applicable: [],
   comparisons: { price_vs_similar: { others: 14 } },
   reasons: {},
@@ -172,7 +173,15 @@ export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup 
 /** What the page of a home shows, on top of its row. */
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
-  reading: { state: "idle", problem: null, has_new_text: false, texts: [], corrections: [], questions: [] },
+  reading: {
+    state: "idle",
+    problem: null,
+    has_new_text: false,
+    photos: { offered: 0, shown: 0, looked: null, model: null, seen: [], not_seen: [], has_new: false },
+    texts: [],
+    corrections: [],
+    questions: [],
+  },
   score_groups: [],
   covered_parking: [],
   listing: {

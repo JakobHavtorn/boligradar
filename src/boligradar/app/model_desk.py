@@ -32,6 +32,7 @@ _KNOWN_FOR = 60  # seconds that an answer about the account stays good
 
 class Purpose(StrEnum):
     READING = "reading"
+    PHOTOS = "photos"
     ASSISTANT = "assistant"
 
 
@@ -133,7 +134,7 @@ class ModelDesk:
                 raise _names_account()
             report(event)
 
-        model = self._settings.reading if purpose is Purpose.READING else self._settings.assistant
+        model = self._settings.assistant if purpose is Purpose.ASSISTANT else self._settings.reading
         started, cost = time.monotonic(), None
         fault: str | None = "stopped"
         try:

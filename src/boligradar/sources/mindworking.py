@@ -21,10 +21,12 @@ from boligradar.model import (
     ListingFields,
     ListingRef,
     ParkingKind,
+    Photo,
     Problem,
 )
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.page_facts import read_facts
+from boligradar.sources.photos import photos, smaller
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
@@ -54,7 +56,7 @@ class MindworkingAgent:
         result="No terms for use of the website found, through the links on its pages and in its sitemap. "
         "robots.txt allows the listing pages and the sitemap.",
     )
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: PageClient | None = None) -> None:
         self._client: PageClient = client or PoliteClient(self.site)
@@ -115,13 +117,18 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     if not is_this_home:
         raise WrongPage("the page shows another home")
     read, problems = read_facts(page, _FACTS)
-    body, is_sold = read.pop("text", None), None
+    body, pictures, is_sold = read.pop("text", None), read.pop("photos", ()), None
     try:
         is_sold = yes_or_no(page.get("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
         problems += (Problem(part='"isSold"', facts=()),)
     return ListingDetails(
-        fields=ListingFields(**read), text=body, url=url, is_sold=is_sold, problems=problems
+        fields=ListingFields(**read),
+        text=body,
+        photos=pictures,
+        url=url,
+        is_sold=is_sold,
+        problems=problems,
     )
 
 
@@ -163,6 +170,14 @@ def _has_lift(page: _Case) -> bool | None:
     return True if value else None
 
 
+def _photos(page: _Case) -> tuple[Photo, ...]:
+    return photos(
+        Photo(url=smaller(one["url"]), caption=one["description"] or None, is_floor_plan=is_plan)
+        for name, is_plan in (("imagesDefault", False), ("imagesPlan", True))
+        for one in page.get(name) or ()
+    )
+
+
 def _coordinate(page: _Case, name: str) -> float | None:
     number = json_number(page.get(name))
     return None if number is None else float(number)
@@ -178,7 +193,7 @@ def _text(page: _Case) -> str | None:
     return "\n\n".join(part for part in parts if part) or None
 
 
-# How to read each listing field, and the text.
+# How to read each listing field, the text and the photos.
 _FACTS: dict[str, Callable[[_Case], object]] = {
     "price": lambda page: json_number(page.get("priceSale")),
     "owner_cost": lambda page: json_number(page.get("ownerSpendingPerMonth")),
@@ -198,4 +213,5 @@ _FACTS: dict[str, Callable[[_Case], object]] = {
     "posted": _posted,
     "covered_parking": _covered_parking,
     "text": _text,
+    "photos": _photos,
 }

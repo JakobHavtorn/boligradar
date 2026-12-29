@@ -3,6 +3,7 @@ import { FactForm } from "./FactForm";
 import { formatDate, formatNumber, formatValue, sourceName } from "./format";
 import { markedParts } from "./marks";
 import { useModel } from "./model";
+import { SeenFacts } from "./SeenFacts";
 import { lowerFirst } from "./unknown";
 
 interface Props {
@@ -10,17 +11,18 @@ interface Props {
   fields: Map<string, Field>;
 }
 
-/** What a model read in the text of the listing. Each fact shows the words that prove it. */
+/** What a model read in the text and saw in the photos. Each fact shows the words or the photo behind it. */
 export function ReadingSection({ house, fields }: Props) {
   const { reading } = house;
   const { data: model } = useModel();
   const { mutate, isPending, error } = useReading(house.id);
   const isBusy = reading.state !== "idle";
-  const isRead = reading.texts.some(({ read }) => read);
+  const isRead = reading.texts.some(({ read }) => read) || reading.photos.looked !== null;
+  const hasNew = reading.has_new_text || reading.photos.has_new;
   const problem = error?.message ?? reading.problem;
   return (
     <section aria-labelledby="reading">
-      <h2 id="reading">What the text says</h2>
+      <h2 id="reading">What the text and the photos say</h2>
       {reading.texts.length === 0 && <p>No listing of this home has a text that we have read.</p>}
       {reading.texts.map((text) => (
         <TextFacts
@@ -31,6 +33,7 @@ export function ReadingSection({ house, fields }: Props) {
           isOnly={reading.texts.length === 1}
         />
       ))}
+      <SeenFacts house={house} fields={fields} />
       <Corrections house={house} fields={fields} />
       {isBusy && (
         <p className="row" role="status">
@@ -44,7 +47,7 @@ export function ReadingSection({ house, fields }: Props) {
           </button>
         </p>
       )}
-      {!isBusy && reading.has_new_text && (
+      {!isBusy && hasNew && (
         <p className="row">
           <button
             disabled={isPending || !model?.is_on}
@@ -59,7 +62,10 @@ export function ReadingSection({ house, fields }: Props) {
       )}
       {problem && <p role="alert">{problem}</p>}
       {isRead && (
-        <small>A model read this, and it can be wrong. Boligradar checked that each quote is real.</small>
+        <small>
+          A model read this, and it can be wrong. Boligradar checked that each quote is real. Nothing checks
+          what a model sees in a photo, so look at the photo too.
+        </small>
       )}
     </section>
   );

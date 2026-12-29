@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from tests.app.fake_harness import FakeHarness
+from tests.app.fake_photos import photo_desk
 
 from boligradar.app.assess import Assessor
 from boligradar.app.auto_reader import AutoReader
@@ -33,7 +34,8 @@ class Setup:
         self.model = ModelDesk(database, self.harness, ModelSettings(), self.clock)
         self.model.switch_on(self.model.account())
         self.questions = OwnQuestionStore(database)
-        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, self.clock)
+        photos = photo_desk(database, clock=self.clock)
+        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, photos, self.clock)
         assessor = Assessor(
             Settings(),
             RatingStore(database, []),
@@ -49,6 +51,7 @@ class Setup:
             self.searches,
             assessor,
             self.readings,
+            photos,
             self.questions,
             self.model,
             self.desk,

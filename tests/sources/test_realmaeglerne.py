@@ -8,6 +8,7 @@ from boligradar.sources.base import PageMissing, WrongPage
 from boligradar.sources.realmaeglerne import RealMaeglerne, parse_listing
 
 CASE = "12345678"
+MEDIA = "https://mediaserver.prod.realequity.dk/images"
 ADDRESS = Address(street="Prøvevej 7", postcode="8000", city="Aarhus C")
 LINK = "https://www.realmaeglerne.dk/bolig/12345678-proevevej-7"
 FACTS = {
@@ -37,6 +38,10 @@ def page(street="Prøvevej 7, ", postcode="8000", owner_cost="Ejerudgift", text=
         <div class="table-wrapper js-table-wrapper">{rows(FACTS | facts)}
         <div class="table-item"><div>Energimærke</div><div data-energylabel="D"></div></div>
         </div><div class="table-wrapper">{rows(costs)}</div>
+        <div class="image-gallery large-images"><img data-src="{MEDIA}/1/one.jpg/xl"></div>
+        <div class="images-content"><div class="image-gallery large-images"></div>
+        <div class="image-gallery"><img src="/none.png" data-src="{MEDIA}/1/one.jpg/lg"></div></div>
+        <div class="blueprint-content"><img data-src="{MEDIA}/2/plan.jpg/xl"></div>
         <div class="text-wrapper"><div class="text-full">{text}</div></div></html>"""
 
 

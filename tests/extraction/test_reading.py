@@ -4,13 +4,13 @@ import pytest
 
 from boligradar.extraction.harness import Fault, HarnessError, Reply
 from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text, still_said
-from boligradar.facts import FACTS, FactKind, facts_for, own_fact
+from boligradar.facts import FACTS, FactKind, own_fact, text_facts
 from boligradar.model import HomeType, TextFacts
 
 # Invented listing text.
 TEXT = """Villa i god stand med 6 værelser. Taget er fra 2023. Til huset hører en integreret garage med
 plads til 2 biler og en carport. Der er fire gode soveværelser og en have mod sydvest."""
-HOUSE = facts_for(HomeType.HOUSE)
+HOUSE = text_facts(HomeType.HOUSE)
 
 
 def claim(value, quote, confidence="high"):
@@ -87,7 +87,7 @@ def test_a_claim_without_proof_never_becomes_a_fact(key, wrong, reason):
 def test_the_quote_must_prove_this_value(home_type, key, value, quote, is_proven):
     wrong = claim(value, quote)
     again = {"fact_0": wrong}
-    found = read_text(quote, "", facts_for(home_type), Model({key: wrong}, again, again))
+    found = read_text(quote, "", text_facts(home_type), Model({key: wrong}, again, again))
     assert (key in found.facts) is is_proven
     assert found.unverified == (frozenset() if is_proven else {key})
 
@@ -194,7 +194,7 @@ def test_an_answer_in_another_form_is_a_fault():
 
 
 def test_each_home_type_has_its_own_facts():
-    apartment = facts_for(HomeType.APARTMENT)
+    apartment = text_facts(HomeType.APARTMENT)
     assert {"balcony_direction", "has_lift"} <= set(apartment) - set(HOUSE)
     assert {"unused_attic", "garden_direction"} <= set(HOUSE) - set(apartment)
 

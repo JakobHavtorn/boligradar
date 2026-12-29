@@ -26,6 +26,13 @@ ECONOMY = {
 TEXT = "Et <b>dejligt</b> hus.<br />Med garage &amp; have på række 5:T3."
 
 
+def _picture(name, *widths):
+    sources = [
+        {"src": f"https://billeder.edc.dk/edcmedia/{name}_{width}.jpg", "width": width} for width in widths
+    ]
+    return {"kind": "image", "sources": sources, "alt": "Prøvevej 7A"}
+
+
 def view(**changes):
     """What the page knows about the home. `changes` replaces values."""
     return {
@@ -37,6 +44,8 @@ def view(**changes):
         "city": "Aarhus C",
         "isSold": False,
         "geoCoordinates": {"latitude": 56.15, "longitude": 10.2},
+        "images": [_picture("one", 100, 1080, 3000), _picture("two", 100, 620)],
+        "bluePrints": [_picture("plan", 1920)],
     } | changes
 
 

@@ -14,7 +14,7 @@ from boligradar.app.question_desk import Topic
 from boligradar.app.search_tools import SearchTools
 from boligradar.app.tool_server import command_for
 from boligradar.extraction.answering import homes_question_about, question_about
-from boligradar.facts import facts_for
+from boligradar.facts import text_facts
 from boligradar.model import Home
 from boligradar.search.fields import explain
 
@@ -49,7 +49,7 @@ class Topics:
             return Topic(partial(homes_question_about, tools=server, fields=described), notes=notes)
         home = self._desk.homes.get(about.home_id or 0)
         assert home
-        facts = facts_for(home.home_type, self._desk.questions.facts())
+        facts = text_facts(home.home_type, self._desk.questions.facts())
         if not is_private_open:  # The questions of the household say what it wishes.
             facts = {key: fact for key, fact in facts.items() if not fact.is_own}
         return Topic(partial(question_about, tools=server, facts=facts), named_texts(home), facts)

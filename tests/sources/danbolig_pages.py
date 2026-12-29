@@ -73,12 +73,32 @@ def _facilities(names):
     return f"<table><tr><th>Faciliteter</th></tr><tr><td colspan=2><ul>{tags}</ul></td></tr></table>"
 
 
+def _picture(name, says):
+    return {"description": says, "url": f"https://cdn.danbolig.dk/?image=/properties/{name}.jpg"}
+
+
+# The attributes of these elements hold JSON, with quotes in the form of HTML.
+PHOTOS = "".join(
+    f"<{tag} {name}='{json.dumps(pictures)}'></{tag}>"
+    for tag, name, pictures in (
+        ("o-property-details", ":images", [_picture("one", "Terrasse"), _picture("two", "")]),
+        ("o-property-details", ":images", []),
+        (
+            "o-property-floorplan",
+            ":floorplan2d",
+            [{"description": "Stueplan", "url": "https://danbolig.mindworking.eu/api/plan/true?deviceid=x"}],
+        ),
+    )
+)
+
+
 def listing_page(
     facts=FACTS,
     economy=ECONOMY,
     text="Et <b>dejligt</b> hus.<br><br>Med garage &amp; have.",
     url=URL,
     facilities=(),
+    photos=PHOTOS,
 ):
     blocks = [
         {"@type": ["product"], "description": text},
@@ -89,4 +109,4 @@ def listing_page(
     tables = _table("Boligfakta", facts) + (_table("Økonomi", economy) if economy else "")
     tables += _facilities(facilities) if facilities else ""
     link = f'<link rel="canonical" href="{url}" />'
-    return f"<html>{link}{scripts}{tables}</html>"
+    return f"<html>{link}{scripts}{tables}{photos}</html>"

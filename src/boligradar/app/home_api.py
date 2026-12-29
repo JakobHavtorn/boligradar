@@ -50,8 +50,10 @@ def home_routes(
         search, home = searches.get(search_id), homes.get(home_id)
         if search is None or home is None:
             raise HTTPException(404, "There is no such home.")
-        changes = news.of(search_id).get(home.id, [])
-        return desk.view(home, search, search_id, changes, reader.progress(home.id))
+        # A reading can end now. The home comes after the progress, so "idle" never shows the facts of before.
+        progress = reader.progress(home.id)
+        home = homes.get(home_id) or home
+        return desk.view(home, search, search_id, news.of(search_id).get(home.id, []), progress)
 
     @routes.get("/searches/{search_id}/homes/{home_id}/routes")
     def get_routes(search_id: int, home_id: int) -> list[RouteView]:

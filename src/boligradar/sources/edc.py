@@ -12,10 +12,11 @@ from typing import Any, NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser
 
-from boligradar.model import Address, ListingDetails, ListingFields, ListingRef, Problem
+from boligradar.model import Address, ListingDetails, ListingFields, ListingRef, Photo, Problem
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.nextjs import NextData, next_data, objects_in
 from boligradar.sources.page_facts import read_facts
+from boligradar.sources.photos import photos
 from boligradar.sources.polite import PoliteClient
 from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
@@ -46,7 +47,7 @@ class Edc:
         f"They stand at {SITE}/om-edc/politikker/ansvarsfraskrivelse/. "
         "robots.txt allows the listing pages and the sitemaps.",
     )
-    reader_version = 1
+    reader_version = 2
 
     def __init__(self, client: PageClient | None = None, today: Callable[[], date] = date.today) -> None:
         self._client: PageClient = client or PoliteClient(SITE)
@@ -72,14 +73,19 @@ def parse_listing(text: str, url: str, case: str, address: Address, read_on: dat
     if not page.is_at(address):
         raise WrongPage("EDC's page shows another home")
     read, problems = read_facts(page, _FACTS)
-    body = read.pop("text", None)
+    body, pictures = read.pop("text", None), read.pop("photos", ())
     is_sold = None
     try:
         is_sold = yes_or_no(page.value("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
         problems += (Problem(part='"isSold"', facts=()),)
     return ListingDetails(
-        fields=ListingFields(**read), text=body, url=url, is_sold=is_sold, problems=problems
+        fields=ListingFields(**read),
+        text=body,
+        photos=pictures,
+        url=url,
+        is_sold=is_sold,
+        problems=problems,
     )
 
 
@@ -114,6 +120,22 @@ _KNOWN_ROWS = _OPTIONAL_ROWS | {
     "cashPriceChange",
     "priceHistoryLink",
 }
+
+
+_WIDE_ENOUGH = 1000
+
+
+def _photos(page: _Page) -> tuple[Photo, ...]:
+    """The page offers each photo in several sizes, and does not say what a photo shows."""
+    found = []
+    for name, is_plan in (("images", False), ("bluePrints", True)):
+        for one in page.value(name) or ():
+            if one["kind"] != "image":
+                continue
+            sizes = sorted(one["sources"], key=lambda size: size["width"])
+            size = next((size for size in sizes if size["width"] >= _WIDE_ENOUGH), sizes[-1])
+            found.append(Photo(url=size["src"], is_floor_plan=is_plan))
+    return photos(found)
 
 
 class _Page(NamedTuple):
@@ -201,8 +223,8 @@ def _text(page: _Page) -> str | None:
     return "\n\n".join(part for part in parts if part) or None
 
 
-# How to read each listing field, and the text. The page has no row for bathrooms or toilets, and we have not
-# seen one for a garage or carport. The text and the photos can name one, but that is not a fact.
+# How to read each listing field, the text and the photos. The page has no row for bathrooms or toilets, and
+# we have not seen one for a garage or carport. The text and the photos can name one, but that is not a fact.
 _FACTS: dict[str, Callable[[_Page], object]] = {
     "price": lambda page: stated_number(page.row("price")),
     "owner_cost": lambda page: stated_number(page.row("ownerExpensesTotalMonthly")),
@@ -219,4 +241,5 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "longitude": lambda page: _coordinate(page, "longitude"),
     "posted": _posted,
     "text": _text,
+    "photos": _photos,
 }
