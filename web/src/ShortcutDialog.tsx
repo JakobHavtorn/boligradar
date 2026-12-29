@@ -8,13 +8,14 @@ const SHORTCUTS: [keys: string, action: string][] = [
   ["s", "Compare groups of homes side by side"],
   ["x", "Pick a home to compare, or take it away"],
   ["v", "Compare the picked homes side by side"],
+  ["a", "Ask the model about the home or the search on the page"],
   ["c", "Collect the homes again"],
   ["g", "Go to the list of homes"],
   ["↑ ↓ or j k", "Move through the homes"],
   ["Enter", "Open the home"],
   ["← → or k j", "On the page of a home: the previous or next home"],
   ["↑ ↓", "In a number field: change the number. With Shift: ten steps"],
-  ["Esc", "Back to where you came from"],
+  ["Esc", "Back to where you came from. In a conversation: make it small"],
   ["?", "Show this list"],
 ];
 

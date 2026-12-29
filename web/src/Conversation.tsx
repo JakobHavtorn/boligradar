@@ -1,36 +1,51 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 
 import { useConversation, usePrivacy, type AnswerPart, type Exchange } from "./ask";
+import { keyOf, useChats, writeDraft, type Subject } from "./chats";
 import { formatDate } from "./format";
+import { Help } from "./Help";
 import { useModel } from "./model";
 
-interface Props {
-  search: number;
-  /** `null` for all homes of the search. */
-  home: number | null;
-  title: string;
-  /** The level of the title, for where it stands on the page. */
-  heading?: "h2" | "h3";
-  /** A question to show in the empty box. */
+export interface ConversationProps {
+  subject: Subject;
+  /** The address of the home, or the name of the search. */
+  name: string;
+  /** A question to show before the first one. */
   example: string;
   /** Says what a tool looks at. */
   nameOf: (tool: string) => string;
   showPart: (part: AnswerPart) => ReactNode;
   /** What stands below an answer. */
   showMore: (exchange: Exchange) => ReactNode;
+  /** Opens the window that switches the model on. */
+  onModel: () => void;
 }
 
-/** The questions about one home or about all homes of a search, with the box for the next one. */
-export function Conversation(props: Props) {
-  const { search, home, title, heading: Heading = "h2", example, nameOf, showPart, showMore } = props;
+/** The questions and answers of one conversation, with the box for the next question. */
+export function Conversation(props: ConversationProps) {
+  const { subject, name, example, nameOf, showPart, showMore, onModel } = props;
   const { data: model } = useModel();
-  const { exchanges, ask, stop, forget } = useConversation(search, home);
-  const [text, setText] = useState("");
+  const { exchanges, error, ask, stop, forget } = useConversation(subject);
+  const text = useChats().all.find((one) => keyOf(one) === keyOf(subject))?.draft ?? "";
   const [isPrivateOpen, setIsPrivateOpen] = usePrivacy();
-  if (!model) return null;
+  const isOff = model?.is_on === false;
   const last = exchanges.at(-1);
-  const earlier = exchanges.slice(0, -1);
-  const isAnswering = last?.state === "answering";
+  const isWaiting = last?.state === "answering" || ask.isPending;
+  const newest = useRef<HTMLDivElement>(null);
+  // The newest question goes to the top. The user then reads the answer from its start while it grows.
+  useEffect(() => {
+    const thread = newest.current?.parentElement;
+    if (newest.current && thread) thread.scrollTop = newest.current.offsetTop;
+  }, [last?.at]);
+  const send = () => {
+    if (!text.trim() || isWaiting || isOff) return;
+    const asked = { text, is_private_open: isPrivateOpen };
+    ask.mutate(asked, {
+      onSuccess: () => {
+        writeDraft(subject, "");
+      },
+    });
+  };
   const answer = (exchange: Exchange) => (
     <Answer
       key={exchange.at}
@@ -44,78 +59,98 @@ export function Conversation(props: Props) {
     />
   );
   return (
-    <section aria-labelledby="ask">
-      <Heading id="ask">{title}</Heading>
-      {earlier.length > 0 && (
-        <details>
-          <summary>Earlier questions ({earlier.length})</summary>
-          {earlier.map(answer)}
-        </details>
-      )}
-      {last && answer(last)}
+    <>
+      <div className="thread">
+        {error && <p role="alert">{error.message}</p>}
+        {exchanges.slice(0, -1).map(answer)}
+        {last ? (
+          <div ref={newest}>
+            {answer(last)}
+            <button
+              className="link"
+              onClick={() => {
+                forget.mutate();
+              }}
+            >
+              Delete this conversation
+            </button>
+          </div>
+        ) : (
+          !error && <small>Such as: {example}</small>
+        )}
+      </div>
       <form
-        className="new-question"
+        className="chat-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!text.trim() || isAnswering) return;
-          ask.mutate(
-            { text, is_private_open: isPrivateOpen },
-            {
-              onSuccess: () => {
-                setText("");
-              },
-            },
-          );
+          send();
         }}
       >
-        <input
-          type="text"
-          aria-label="Your question"
-          placeholder={example}
-          value={text}
-          disabled={!model.is_on}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-        />
-        <button disabled={!model.is_on || isAnswering || ask.isPending}>Ask</button>
-      </form>
-      {model.is_on ? (
-        <label>
-          <input
-            type="checkbox"
-            checked={isPrivateOpen}
-            onChange={() => {
-              setIsPrivateOpen(!isPrivateOpen);
+        {[ask, stop, forget].map(
+          (action, at) =>
+            action.error && (
+              <p role="alert" key={at}>
+                {action.error.message}
+              </p>
+            ),
+        )}
+        <div className="chat-question">
+          <textarea
+            aria-label="Your question"
+            placeholder={`Ask about ${name}`}
+            rows={1}
+            value={text}
+            disabled={isOff}
+            onChange={(event) => {
+              writeDraft(subject, event.target.value);
             }}
-          />{" "}
-          The model may see your budget, places, wishes, notes and assessments
-        </label>
-      ) : (
-        <small>The model is off. Switch it on under Model, at the top.</small>
-      )}
-      {ask.error && <p role="alert">{ask.error.message}</p>}
-      {model.is_on && model.account && (
-        <small>
-          Your question and the data that it needs go to {model.account.provider}. The model can be wrong.
-          Boligradar checks each quote and each number.
-        </small>
-      )}
-      {last && (
-        <button
-          className="link"
-          onClick={() => {
-            forget.mutate();
-          }}
-        >
-          Delete this conversation
-        </button>
-      )}
-    </section>
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              send();
+            }}
+          />
+          <button className="primary" disabled={isOff || isWaiting}>
+            Ask
+          </button>
+        </div>
+        {isOff && (
+          <p className="row model-off">
+            The model is off.
+            <button type="button" onClick={onModel}>
+              Open Model
+            </button>
+          </p>
+        )}
+        {model?.is_on && (
+          <small>
+            <label>
+              <input
+                type="checkbox"
+                checked={isPrivateOpen}
+                onChange={() => {
+                  setIsPrivateOpen(!isPrivateOpen);
+                }}
+              />{" "}
+              The model may see your budget, places, wishes, notes and assessments
+            </label>
+          </small>
+        )}
+        {model?.is_on && model.account && (
+          <small>
+            Questions go to {model.account.provider}. The model can be wrong.
+            <Help of="what goes to the model">
+              Your question and the data that it needs go there. Boligradar checks each quote and each number
+              of the answer.
+            </Help>
+          </small>
+        )}
+      </form>
+    </>
   );
 }
 
-type AnswerProps = Pick<Props, "nameOf" | "showPart" | "showMore"> & {
+type AnswerProps = Pick<ConversationProps, "nameOf" | "showPart" | "showMore"> & {
   exchange: Exchange;
   onStop: () => void;
 };
@@ -126,11 +161,9 @@ function Answer({ exchange, nameOf, showPart, showMore, onStop }: AnswerProps) {
   return (
     <div className="answer">
       <h3>{question}</h3>
-      <div aria-live="polite">
-        {parts.map((part, index) => (
-          <Fragment key={index}>{showPart(part)}</Fragment>
-        ))}
-      </div>
+      {parts.map((part, index) => (
+        <Fragment key={index}>{showPart(part)}</Fragment>
+      ))}
       {remarks.map((remark) => (
         <small key={remark}>{remark}</small>
       ))}

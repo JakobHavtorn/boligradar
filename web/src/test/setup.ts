@@ -4,6 +4,7 @@ import { afterEach, beforeEach } from "vitest";
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
   localStorage.clear();
+  sessionStorage.clear();
 });
 afterEach(cleanup);
 

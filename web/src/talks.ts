@@ -1,0 +1,109 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+
+import { houseQuery, type House, type StoredSearch } from "./api";
+import { conversationQuery, type Exchange } from "./ask";
+import { keyOf, markSeen, type Chats, type Subject } from "./chats";
+
+/** What a conversation is about, in words. */
+export interface Topic {
+  /** With the home that the first one turned out to be, if there is one. */
+  current: Subject;
+  /** The address of the home, or the name of the search. */
+  name: string;
+  /** What else tells it apart. */
+  detail: string;
+}
+
+/** A conversation in the bar, with what goes on in it. */
+export interface Talk extends Topic {
+  key: string;
+  /** As it was when the conversation got its place. */
+  subject: Subject;
+  state: "answering" | "new" | "quiet";
+  isOpen: boolean;
+  isLoaded: boolean;
+  last: Exchange | undefined;
+}
+
+/** A name needs no new answers while the server calculates or reads. */
+const nameQuery = ({ search, home }: Subject) => ({
+  ...houseQuery(search, home ?? 0),
+  enabled: home !== null,
+  staleTime: Infinity,
+  refetchInterval: false as const,
+});
+
+function topicOf(subject: Subject, house: House | undefined, searches: StoredSearch[]): Topic {
+  const search = searches.find(({ id }) => id === subject.search)?.search.name ?? "";
+  if (subject.home === null) return { current: subject, name: search, detail: "All homes of the search" };
+  if (!house) return { current: subject, name: "this home", detail: `In ${search}` };
+  return {
+    current: { ...subject, home: house.id },
+    name: house.street,
+    detail: `${house.postcode} ${house.city}, in ${search}`,
+  };
+}
+
+export function useTopic(subject: Subject, searches: StoredSearch[]): Topic {
+  const { data: house } = useQuery(nameQuery(subject));
+  return topicOf(subject, house, searches);
+}
+
+/** All conversations in the bar. Each one goes on, also when no box shows it. */
+export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[] {
+  const chats = all.filter(({ search }) => searches.some(({ id }) => id === search));
+  const houses = useQueries({ queries: chats.map(nameQuery) });
+  const conversations = useQueries({ queries: chats.map(conversationQuery) });
+  const talks = chats.map((chat, at): Talk => {
+    const exchanges = conversations[at]?.data;
+    const last = exchanges?.at(-1);
+    const isUnseen = last !== undefined && last.at !== chat.seen;
+    const key = keyOf(chat);
+    return {
+      ...topicOf(chat, houses[at]?.data, searches),
+      key,
+      subject: chat,
+      state: last?.state === "answering" ? "answering" : isUnseen ? "new" : "quiet",
+      isOpen: key === open,
+      isLoaded: exchanges !== undefined,
+      last,
+    };
+  });
+  const shown = talks.findIndex(({ isOpen, state }) => isOpen && state === "new");
+  const [subject, at] = [chats[shown], talks[shown]?.last?.at];
+  useEffect(() => {
+    if (subject && at) markSeen(subject, at);
+  });
+  return talks;
+}
+
+/**
+ * Says each new answer once to a screen reader, when it is complete. Put the result on an empty live region.
+ * It writes the text directly, because a new rendering of the bar must not say it again.
+ */
+export function useSpokenAnswers(talks: Talk[]) {
+  const region = useRef<HTMLDivElement>(null);
+  /** The time of the last complete answer of each conversation, or `null` while there is none. */
+  const known = useRef(new Map<string, string | null>());
+  useEffect(() => {
+    if (!region.current) return;
+    for (const talk of talks) {
+      if (!talk.isLoaded) continue;
+      const complete = talk.last && talk.state !== "answering" ? talk.last.at : null;
+      const before = known.current.get(talk.key);
+      known.current.set(talk.key, complete);
+      // What was there when the page opened is not new.
+      if (before === undefined || before === complete) continue;
+      region.current.textContent = talk.last && complete ? wordsOf(talk, talk.last) : "";
+    }
+  });
+  return region;
+}
+
+function wordsOf({ name, isOpen }: Talk, { state, parts }: Exchange): string {
+  if (state === "stopped") return "";
+  if (!isOpen) return `A new answer about ${name} waits.`;
+  // The box shows a problem as an alert, which a screen reader hears already.
+  return state === "failed" ? "" : `About ${name}: ${parts.map((part) => part.text).join(" ")}`;
+}

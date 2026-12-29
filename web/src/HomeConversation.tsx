@@ -1,66 +1,75 @@
-import { useCorrection, type Field, type House, type Value } from "./api";
+import { useCorrection, useHouse, type Field, type House, type Value } from "./api";
 import { LOOKED_UP, type AnswerPart } from "./ask";
-import { Conversation, Doubts } from "./Conversation";
+import { Conversation, Doubts, type ConversationProps } from "./Conversation";
 import { formatValue, sourceName } from "./format";
-import type { NoteBook } from "./noteBook";
+import { HomeLink, type OpenHome } from "./HomeLink";
+import { useNoteBook } from "./noteBook";
 
-interface Props {
+type Props = Pick<ConversationProps, "name" | "onModel"> & {
   search: number;
-  house: House;
+  home: number;
   fields: Map<string, Field>;
-  notes: NoteBook;
-}
+  onOpen: OpenHome;
+};
 
-/** Asks the model about this home. Each part of the answer shows what it rests on. */
-export function AskSection({ search, house, fields, notes }: Props) {
+/** The questions about one home. Each part of an answer shows what it rests on. */
+export function HomeConversation({ search, home, name, fields, onModel, onOpen }: Props) {
+  const { data: house, error } = useHouse(search, home);
   return (
-    <Conversation
-      search={search}
-      home={house.id}
-      title="Ask about this home"
-      heading="h3"
-      example="What if we put in 200,000 kr. more?"
-      nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
-      showPart={(part) => <PartOfAnswer part={part} house={house} fields={fields} />}
-      showMore={({ question_for_agent: question }) =>
-        question && <ForAgent question={question} notes={notes} />
-      }
-    />
+    <>
+      {error && <p role="alert">Cannot open this home. {error.message}</p>}
+      <Conversation
+        subject={{ search, home }}
+        name={name}
+        example="What if we put in 200,000 kr. more?"
+        nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
+        showPart={(part) =>
+          house && <PartOfAnswer part={part} search={search} house={house} fields={fields} onOpen={onOpen} />
+        }
+        showMore={({ question_for_agent: question }) =>
+          question && house && <ForAgent question={question} house={house} />
+        }
+        onModel={onModel}
+      />
+    </>
   );
 }
 
 /** What nobody states, so that the household can ask the agent. */
-function ForAgent({ question, notes }: { question: string; notes: NoteBook }) {
+function ForAgent({ question, house }: { question: string; house: House }) {
+  const { notes, addQuestions, error } = useNoteBook(house);
   return (
-    <p className="row">
+    <div className="row">
       <span>
         Ask the agent: <span lang="da">{question}</span>
       </span>
-      {notes.notes.questions.some((one) => one.text === question) ? (
+      {notes.questions.some((one) => one.text === question) ? (
         <small>It is on your list.</small>
       ) : (
         <button
           onClick={() => {
-            notes.addQuestions([question]);
+            addQuestions([question]);
           }}
         >
           Add to your questions
         </button>
       )}
-    </p>
+      {error && <small role="alert">Cannot store your notes. {error.message}</small>}
+    </div>
   );
 }
 
-interface PartProps {
-  part: AnswerPart;
-  house: House;
-  fields: Map<string, Field>;
-}
+type PartProps = Pick<Props, "search" | "fields" | "onOpen"> & { part: AnswerPart; house: House };
 
-/** The text stays plain text. Only this code makes links, and only to parts of this page. */
-function PartOfAnswer({ part, house, fields }: PartProps) {
+/** The text stays plain text. Only this code makes links, and only to parts of the page of this home. */
+function PartOfAnswer({ part, search, house, fields, onOpen }: PartProps) {
   const { text, quote, source, tool, fact, photo } = part;
   const field = fact ? fields.get(fact.key) : undefined;
+  const link = (section: string, text: string) => (
+    <HomeLink search={search} home={house.id} part={section} onOpen={onOpen}>
+      {text}
+    </HomeLink>
+  );
   const basis = tool ? LOOKED_UP[tool] : undefined;
   return (
     <div className="part">
@@ -88,11 +97,9 @@ function PartOfAnswer({ part, house, fields }: PartProps) {
       {(source ?? basis) && (
         <small>
           From{" "}
-          {source ? (
-            <a href="#proof">the text of {sourceName(source)}</a>
-          ) : (
-            basis && <a href={`#${basis.section}`}>{basis.name.toLowerCase()}</a>
-          )}
+          {source
+            ? link("proof", `the text of ${sourceName(source)}`)
+            : basis && link(basis.section, basis.name.toLowerCase())}
         </small>
       )}
       {fact && field && <SaveFact house={house} field={field} value={fact.value} />}

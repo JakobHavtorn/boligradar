@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { AnswerPart, Exchange } from "./ask";
-import { AskHomesSection } from "./AskHomesSection";
-import { usePicks } from "./picks";
+import { openChat } from "./chats";
+import { SearchConversation } from "./SearchConversation";
 import { fakeApi, search } from "./test/fakeApi";
 
 afterEach(() => {
@@ -53,18 +53,15 @@ const ANSWER: Exchange = {
   is_old: false,
 };
 
-function Section({ onOpen }: { onOpen: (home: number) => void }) {
-  return <AskHomesSection search={1} picks={usePicks(1)} onOpen={onOpen} />;
-}
-
-function show(isOn = true) {
+function show() {
   const { model, asking } = fakeApi([search()]);
-  model.is_on = isOn;
+  model.is_on = true;
   asking.exchanges = [ANSWER];
   const onOpen = vi.fn();
+  openChat({ search: 1, home: null });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Section onOpen={onOpen} />
+      <SearchConversation search={1} name="Test search" onOpen={onOpen} onModel={vi.fn()} />
     </QueryClientProvider>,
   );
   return { user: userEvent.setup(), asking, onOpen };
@@ -72,8 +69,7 @@ function show(isOn = true) {
 
 it("links each part to its homes, and says how many homes state a fact", async () => {
   const { user, onOpen } = show();
-  await user.click(await screen.findByText("Ask about these homes", { selector: "summary" }));
-  expect(screen.getByText("Garden faces: known for 2 of 23 homes.")).toBeTruthy();
+  expect(await screen.findByText("Garden faces: known for 2 of 23 homes.")).toBeTruthy();
   expect(screen.getByText(/From the text of .* about Prøvevej 9/)).toBeTruthy();
   expect(screen.getByText(/named a home that it did not find/)).toBeTruthy();
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
@@ -82,13 +78,12 @@ it("links each part to its homes, and says how many homes state a fact", async (
     "/searches/1/homes/7",
   ]);
   await user.click(screen.getByRole("link", { name: "Prøvevej 9" }));
-  expect(onOpen).toHaveBeenCalledWith(9);
+  expect(onOpen).toHaveBeenCalledWith(9, undefined);
 });
 
 it("picks the homes of an answer to compare them", async () => {
   const { user } = show();
-  await user.click(await screen.findByText("Ask about these homes", { selector: "summary" }));
-  const homes = within(screen.getByRole("list", { name: "Homes in this answer" }));
+  const homes = within(await screen.findByRole("list", { name: "Homes in this answer" }));
   expect(homes.getAllByRole("listitem")).toHaveLength(2);
   await user.click(homes.getByRole("button", { name: "Pick Prøvevej 9 to compare" }));
   expect(localStorage.getItem("boligradar:picks:1")).toBe("9");
@@ -96,7 +91,6 @@ it("picks the homes of an answer to compare them", async () => {
 
 it("asks about the search", async () => {
   const { user, asking } = show();
-  await user.click(await screen.findByText("Ask about these homes", { selector: "summary" }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Why?{Enter}");
   expect(asking.asked).toEqual([{ text: "Why?", is_private_open: true }]);
 });

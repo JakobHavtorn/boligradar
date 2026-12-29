@@ -54,8 +54,7 @@ export function ViewingSection({ search, house, notes }: Props) {
   };
   if (!model) return null;
   return (
-    <section aria-labelledby="viewing">
-      <h3 id="viewing">Prepare a viewing</h3>
+    <>
       <p>
         <small>
           One page with what speaks for and against this home, where the sources disagree, and what to ask.
@@ -91,6 +90,6 @@ export function ViewingSection({ search, house, notes }: Props) {
       {isPending && <p role="status">The model writes. This can take a minute.</p>}
       {!model.is_on && <small>The model is off. Switch it on under Model, at the top.</small>}
       {error && <p role="alert">{error.message}</p>}
-    </section>
+    </>
   );
 }

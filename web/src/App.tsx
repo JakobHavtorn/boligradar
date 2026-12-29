@@ -4,13 +4,15 @@ import { useCatalogue, type Search, type StoredSearch } from "./api";
 import { BackupNotice, BackupTime } from "./BackupNotice";
 import { fieldsFor } from "./fields";
 import { HomePage } from "./HomePage";
-import { ActivityButton } from "./ActivityButton";
 import { ActivityDialog } from "./ActivityDialog";
+import { BottomBar } from "./BottomBar";
+import { closeChatsOf } from "./chats";
 import { KeyNotice } from "./KeyNotice";
 import { KeysDialog } from "./KeysDialog";
 import { LabelPage } from "./LabelPage";
 import { HomesPage } from "./HomesPage";
 import { ModelDialog } from "./ModelDialog";
+import { showPart } from "./PageContents";
 import { PickBar } from "./PickControls";
 import { moveTo, TOP } from "./place";
 import { storePicks, usePicks } from "./picks";
@@ -40,9 +42,9 @@ export function App() {
   }, [route]);
   // Where the user was before the editor, a home or the picked homes. They come back to it.
   const [origin, setOrigin] = useState<Route | null>(null);
-  const goFurther = (to: Route) => {
+  const goFurther = (to: Route, part?: string) => {
     if (route.view === "list" || route.view === "groups" || route.view === "homes") setOrigin(route);
-    goTo(to);
+    goTo(to, { part });
   };
   const goBack = () => {
     const isUsable = origin && origin.view !== route.view && "search" in origin && origin.search === chosenId;
@@ -53,6 +55,11 @@ export function App() {
   };
   const openHome = (home: number) => {
     goFurther({ view: "home", search: chosenId, home });
+  };
+  /** Also for a home of another search. When the page shows it already, only the part comes into view. */
+  const openPart = (search: number, home: number, part?: string) => {
+    if (part && route.view === "home" && route.search === search && route.home === home) showPart(part);
+    else goFurther({ view: "home", search, home }, part);
   };
   const openSearch = (one: StoredSearch) => {
     setPlace(TOP);
@@ -105,11 +112,6 @@ export function App() {
         )}
         {searches && searches.length > 0 && <div className="row start">{start}</div>}
         <BackupTime />
-        <ActivityButton
-          onOpen={() => {
-            setShowActivity(true);
-          }}
-        />
         <button
           className="link"
           onClick={() => {
@@ -222,6 +224,7 @@ export function App() {
             if (!window.confirm(`Delete the search "${chosen.search.name}"?`)) return;
             void changes.remove(chosen.id).then(() => {
               storePicks(chosen.id, []);
+              closeChatsOf(chosen.id);
               goTo({ view: "start" });
             });
           }}
@@ -231,9 +234,27 @@ export function App() {
           }}
         />
       )}
-      {chosen && route.view !== "edit" && route.view !== "label" && route.view !== "homes" && (
-        <PickBar picks={picks} onCompare={compare} />
-      )}
+      <BottomBar
+        page={
+          chosen && {
+            search: chosen.id,
+            home: route.view === "home" || route.view === "label" ? route.home : null,
+          }
+        }
+        searches={searches ?? []}
+        fields={catalogue?.fields ?? []}
+        onActivity={() => {
+          setShowActivity(true);
+        }}
+        onModel={() => {
+          setShowModel(true);
+        }}
+        onOpenHome={openPart}
+      >
+        {chosen && route.view !== "edit" && route.view !== "label" && route.view !== "homes" && (
+          <PickBar picks={picks} onCompare={compare} />
+        )}
+      </BottomBar>
       {showModel && (
         <ModelDialog
           onClose={() => {

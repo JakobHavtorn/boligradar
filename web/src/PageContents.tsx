@@ -14,6 +14,9 @@ export function PageParts({ head, parts }: { head: ReactNode; parts: PagePart[] 
   const contents = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    showPart(window.location.hash.slice(1));
+  }, []);
+  useEffect(() => {
     if (!contents.current || !body.current) return;
     return markWhatIsShown(contents.current, body.current);
   }, []);
@@ -38,6 +41,11 @@ export function PageParts({ head, parts }: { head: ReactNode; parts: PagePart[] 
       </div>
     </div>
   );
+}
+
+/** Scrolls to a part of the page, or to a section of one. */
+export function showPart(id: string) {
+  document.getElementById(id)?.scrollIntoView();
 }
 
 /**

@@ -1,6 +1,5 @@
 import type { Field, House, StoredSearch } from "./api";
 import { AddressSection } from "./AddressSection";
-import { AskSection } from "./AskSection";
 import { AssessmentSection } from "./AssessmentSection";
 import { ComparisonSection } from "./ComparisonSection";
 import { CostSection, monthlyTotal } from "./CostSection";
@@ -86,15 +85,10 @@ export const homeParts = ({ search, house, fields, notes, onLabel, onOpen }: Pro
     ),
   },
   {
-    id: "ask-and-prepare",
-    name: "Ask and prepare",
-    short: "The model, and a viewing",
-    body: (
-      <div className="columns">
-        <AskSection search={search.id} house={house} fields={fields} notes={notes} />
-        <ViewingSection search={search.id} house={house} notes={notes} />
-      </div>
-    ),
+    id: "viewing",
+    name: "Prepare a viewing",
+    short: "What to ask and to look at",
+    body: <ViewingSection search={search.id} house={house} notes={notes} />,
   },
   {
     id: "documents",
