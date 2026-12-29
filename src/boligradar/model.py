@@ -534,6 +534,7 @@ class TextFacts(Frozen):
     parking: tuple[ReadParking, ...]
     unverified: tuple[str, ...]  # what the model claimed without a proof
     questions: tuple[str, ...]  # for the agent
+    own_questions: tuple[str, ...] = ()  # the keys of the questions of the household that it answers
 
 
 class ListingReading(Frozen):
@@ -816,11 +817,16 @@ class Home(Frozen):
                 found[key] = Fact(value=correction.value, source=None, at=correction.at)
         return found
 
-    def why_no_fact(self, key: str) -> str:
-        """Why we do not know a fact, in words for the user."""
+    def why_no_fact(self, key: str, *, is_own: bool = False) -> str:
+        """Why we do not know a fact, in words for the user.
+
+        The household can add an own question after a reading. That reading then says nothing about it.
+        """
         if key in self.corrections:
             return "you rejected what the model read"
         readings = [listing.reading for listing in self.listings if listing.reading]
+        if is_own:
+            readings = [one for one in readings if key in one.found.own_questions]
         if any(key in one.found.unverified for one in readings):
             return "the model gave no real quote"
         if any(one.is_old for one in readings):

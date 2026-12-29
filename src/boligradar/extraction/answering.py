@@ -159,7 +159,8 @@ def _described(fact: FactType) -> str:
         FactKind.COUNT: "a number",
         FactKind.YEAR: "a year",
     }
-    return f"- {fact.key}: {fact.label}. {values[fact.kind]}"
+    label = f"{fact.label} ({fact.ask})" if fact.is_own else fact.label
+    return f"- {fact.key}: {label}. {values[fact.kind]}"
 
 
 def read_answer(answer: Json, evidence: Evidence) -> tuple[list[Part], str | None]:

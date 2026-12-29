@@ -72,6 +72,7 @@ class ReadingStore:
             parking=reading.parking,
             unverified=tuple(sorted(reading.unverified)),
             questions=reading.questions,
+            own_questions=reading.own_questions,
         )
         with self._database.connect() as db:
             reading_id = db.execute(

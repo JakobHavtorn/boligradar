@@ -4,7 +4,7 @@ import pytest
 
 from boligradar.extraction.harness import Fault, HarnessError, Reply
 from boligradar.extraction.reading import MOST_TRIES, Attempt, Reason, read_text, still_said
-from boligradar.facts import FACTS, FactKind, facts_for
+from boligradar.facts import FACTS, FactKind, facts_for, own_fact
 from boligradar.model import HomeType, TextFacts
 
 # Invented listing text.
@@ -210,3 +210,14 @@ def test_the_directions_do_not_overlap():
 def test_the_catalogue_never_asks_for_what_registers_and_fields_state():
     assert not {"price", "living_area", "build_year", "monthly_cost"} & set(FACTS)
     assert all(one.options for one in FACTS.values() if one.kind is FactKind.CATEGORY)
+
+
+@pytest.mark.parametrize(
+    ("quote", "value"), [("Dejligt hus", None), ("Der er ikke plads til en ladcykel", False)]
+)
+def test_an_own_question_is_no_only_when_the_text_denies_it(quote, value):
+    fact = own_fact("Cargo bike", "Er der plads til en ladcykel?")
+    model = Model(*[{fact.key: claim(False, quote)}, *[{"fact_0": claim(False, quote)}] * MOST_TRIES])
+    text = "Dejligt hus til salg. Der er ikke plads til en ladcykel."
+    found = read_text(text, "", {fact.key: fact}, model).facts.get(fact.key)
+    assert (found.value if found else None) is value

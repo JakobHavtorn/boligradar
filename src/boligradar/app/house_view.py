@@ -331,7 +331,7 @@ def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedVie
     The value that counts comes first, then others that differ.
     """
     found = {}
-    for key, field in FIELDS.items():
+    for key, field in subject.fields.items():
         if not field.applies_to(subject):
             continue
         views = _in_register(subject, field) if field.register else _in_fields(subject, field, snapshots)
@@ -403,7 +403,7 @@ def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
             )
             for other in subject.market.compare(subject.home, field.compared_with).others
         ]
-        for key, field in FIELDS.items()
+        for key, field in subject.fields.items()
         if field.compared_with
     }
 

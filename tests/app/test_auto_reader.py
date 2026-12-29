@@ -11,6 +11,7 @@ from boligradar.app.demo import InventedRoads
 from boligradar.app.demo_model import read_invented_text
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.reading_store import ReadingStore
@@ -18,6 +19,7 @@ from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import ModelSettings, Settings
 from boligradar.app.travel_desk import TravelDesk
 from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.facts import own_fact
 from boligradar.search.search import Limit, Op, Search, Wish
 
 CHEAP = Limit(field="price", op=Op.AT_MOST, value=Decimal(2_500_000))
@@ -30,7 +32,8 @@ class Setup:
         self.readings = ReadingStore(database)
         self.model = ModelDesk(database, self.harness, ModelSettings(), self.clock)
         self.model.switch_on(self.model.account())
-        self.desk = ReadingDesk(self.homes, self.readings, self.model, self.clock)
+        self.questions = OwnQuestionStore(database)
+        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, self.clock)
         assessor = Assessor(
             Settings(),
             RatingStore(database, []),
@@ -38,6 +41,7 @@ class Setup:
             self.searches,
             TravelDesk(InventedRoads()),
             ChoiceStore(database),
+            self.questions,
         )
         self.is_collecting = False
         self.auto = AutoReader(
@@ -45,6 +49,7 @@ class Setup:
             self.searches,
             assessor,
             self.readings,
+            self.questions,
             self.model,
             self.desk,
             lambda: self.is_collecting,
@@ -177,3 +182,12 @@ def test_the_page_sees_how_many_homes_wait(client, save, database):
     view = client.get(f"/api/searches/{search_id}/readings").json()
     assert (view["waiting"], view["read_today"], view["limit"], view["problem"]) == (1, 0, 50, None)
     assert client.get("/api/searches/9/readings").status_code == 404
+
+
+def test_a_new_question_of_the_household_reads_the_homes_again(database, save):
+    setup = Setup(database, save)
+    setup.search()
+    before = len(setup.work())
+    setup.questions.add(own_fact("Bike", "Is there room for a cargo bike?"), now())
+    assert len(setup.work()) == 2 * before
+    assert len(setup.work()) == 2 * before  # All are up to date.

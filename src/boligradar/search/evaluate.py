@@ -106,11 +106,11 @@ def evaluate(
     )
 
 
-def failures(search: Search, subject: Subject, fields: Mapping[str, Field] = FIELDS) -> list[Failure]:
+def failures(search: Search, subject: Subject) -> list[Failure]:
     """The limits that rule this home out, with the value of the home."""
     found = []
     for limit in all_limits(search):
-        value = fields[limit.field].read(subject)
+        value = subject.fields[limit.field].read(subject)
         verdict = judge(limit, value, subject)
         if isinstance(value, NotApplicable) or not _rules_out(limit, verdict):
             continue
@@ -176,8 +176,9 @@ def _flagged(limits: tuple[Limit, ...], verdicts: list[Verdict]) -> list[str]:
     return list(dict.fromkeys(flagged))
 
 
-def score_of(search: Search, subject: Subject, fields: Mapping[str, Field] = FIELDS) -> Score | None:
+def score_of(search: Search, subject: Subject) -> Score | None:
     """The score of one home."""
+    fields = subject.fields
     return score(search, [fields[wish.field].read(subject) for wish in search.scored_wishes], fields)
 
 

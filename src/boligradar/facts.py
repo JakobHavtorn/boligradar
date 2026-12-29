@@ -7,6 +7,7 @@ A fact is never a price, an area, a build year, a distance or a cost.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -45,6 +46,7 @@ class FactType:
     options: tuple[Option, ...] = ()
     home_types: frozenset[HomeType] = field(default_factory=lambda: frozenset(HomeType))
     in_photos: bool = False  # whether a photo can show it
+    is_own: bool = False  # whether the household asks it. Then `ask` is its question.
 
 
 _HOUSES = frozenset({HomeType.HOUSE, HomeType.TERRACED_HOUSE})
@@ -256,8 +258,15 @@ FACTS: Mapping[str, FactType] = {
 }
 
 
-def facts_for(home_type: HomeType) -> dict[str, FactType]:
-    return {key: one for key, one in FACTS.items() if home_type in one.home_types}
+def own_fact(name: str, question: str) -> FactType:
+    """A question of the household. The same question has the same key everywhere."""
+    text = " ".join(question.split())
+    key = f"own_{hashlib.sha256(text.casefold().encode()).hexdigest()[:10]}"
+    return FactType(key, name, FactKind.YES_NO, text, in_photos=True, is_own=True)
+
+
+def facts_for(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> dict[str, FactType]:
+    return {key: one for key, one in facts.items() if home_type in one.home_types}
 
 
 def fits(fact: FactType, value: object) -> bool:

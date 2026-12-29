@@ -11,13 +11,15 @@ from boligradar.app.database import Database
 from boligradar.app.demo import InventedRoads
 from boligradar.app.exchange_store import ExchangeStore, LookUp, State
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_store import HomeStore
+from boligradar.app.home_store import HomeStore, now
 from boligradar.app.home_tools import HomeTools
 from boligradar.app.model_desk import ModelDesk, ModelOff
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.question_desk import Busy, QuestionDesk
 from boligradar.app.settings import ModelSettings, Settings
 from boligradar.app.tool_server import TOOL_NAMES, command_for
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolServer, ToolUse
+from boligradar.facts import own_fact
 
 EVERY_TOOL: list[tuple[str, dict[str, object]]] = [(name, {}) for name in TOOL_NAMES]
 BUDGET = {"cash": 600_000, "max_loan": 2_000_000}
@@ -92,6 +94,13 @@ def test_private_data_stays_out_when_the_switch_says_so(home, database):
     assert "2000001" in everything  # The price of an earlier sale is public.
 
 
+def test_an_own_question_is_private_too(home, database, save):
+    OwnQuestionStore(database).add(own_fact("Cykel", "Er der plads til en ladcykel?"), now())
+    for is_open in (True, False):
+        tools = HomeTools(HomeDesk.of(database, Settings(), InventedRoads()), 1, 1, is_private_open=is_open)
+        assert ("ladcykel" in json.dumps(tools.home())) == is_open
+
+
 def test_the_tools_refuse_another_home_and_strange_numbers(home, database):
     answers = use(
         database,
@@ -127,6 +136,7 @@ def asking(home, database):
     model.switch_on(model.account())
     desk = QuestionDesk(
         ExchangeStore(database),
+        OwnQuestionStore(database),
         model,
         lambda *_: ToolServer("x", ("run",), TOOL_NAMES),
         lambda *_: str(harness.version),

@@ -77,3 +77,29 @@ test("a model answers a question about a home with the numbers of the page", asy
   await answer.getByRole("button", { name: "Delete this conversation" }).press("Enter");
   await expect(answer.getByRole("heading", { name: "And the roof?" })).toBeHidden();
 });
+
+test("the household asks its own question of every home", async ({ page, request }) => {
+  const search = { name: "Own question", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+
+  await page.goto(`/searches/${id}/edit`);
+  const section = page.getByRole("region", { name: "Your own questions" });
+  await section.getByRole("button", { name: "Add a question" }).press("Enter");
+  await page.keyboard.type("Er der et bryggers til hunden?");
+  await expect(section.getByRole("status")).toContainText("Boligradar already has: Utility room");
+  await section.getByRole("textbox", { name: "A short name for the answer" }).fill("Dog room");
+  await page.keyboard.press("Enter");
+  await expect(section.getByRole("group", { name: "Question: Dog room" })).toContainText("for a reading");
+
+  // The answer is a field, so it can be a limit.
+  await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Dog room" });
+  await expect(page.getByRole("region", { name: "Must have" })).toContainText("Dog room");
+  await section.getByRole("button", { name: "Remove the question Dog room" }).press("Enter");
+  await expect(section.getByRole("alertdialog")).toContainText("This search uses it: Own question");
+  await section.getByRole("button", { name: "Remove it" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Must have" })).not.toContainText("Dog room");
+});

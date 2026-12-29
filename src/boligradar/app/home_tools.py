@@ -17,7 +17,7 @@ from boligradar.app.reading_desk import texts_of
 from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, LoanType, Sale
-from boligradar.search.fields import FIELDS
+from boligradar.search.fields import fields_with
 from boligradar.search.search import Search
 
 _MOST_NEIGHBOURS = 15
@@ -33,6 +33,9 @@ class HomeTools:
     def __init__(self, desk: HomeDesk, home_id: int, search_id: int, *, is_private_open: bool) -> None:
         """Without `is_private_open`, the model gets no budget, places, limits, wishes, notes or ratings."""
         home, search = desk.homes.get(home_id), desk.searches.get(search_id)
+        # The questions of the household say what it wishes.
+        self._questions = desk.questions.all() if is_private_open else {}
+        self._fields = fields_with(self._questions.values())
         if home is None or search is None:
             raise LookupError("There is no such home or search.")
         self._desk = desk
@@ -69,9 +72,17 @@ class HomeTools:
                 continue
             if one.tool == "home":
                 del answer["since_the_last_sale"]
-                answer["known"].pop(_named("days_on_market"), None)
+                answer["known"].pop(self._named("days_on_market"), None)
             answers.append(json.dumps(answer))
         return hashlib.sha256("\n".join(answers).encode()).hexdigest()
+
+    def _named(self, key: str) -> str:
+        field = self._fields[key]
+        name = f"{field.label}: {self._questions[key].ask}" if field.is_own else field.label
+        return f"{name} ({field.unit})" if field.unit else name
+
+    def _labels(self, keys: Iterable[str]) -> list[str]:
+        return [self._fields[key].label for key in keys if key in self._fields]
 
     def home(self) -> Json:
         """The facts of the home: address, price, areas, rooms, years, warnings, price history, earlier sales.
@@ -80,14 +91,14 @@ class HomeTools:
         """
         view = self._view
         known, unknown = {}, {}
-        for key in FIELDS:
+        for key in self._fields:
             if key in view.not_applicable:
                 continue
             value = view.values[key]
             if value is None:
-                unknown[_named(key)] = view.reasons[key]
+                unknown[self._named(key)] = view.reasons[key]
             else:
-                known[_named(key)] = value
+                known[self._named(key)] = value
         return _tidy(
             {
                 "address": f"{view.street}, {view.postcode} {view.city}",
@@ -96,10 +107,10 @@ class HomeTools:
                 "sold_by": view.listing.agent or view.listing.source,
                 "for_sale_since": view.listing.posted,
                 "known": known,
-                "estimated_by_boligradar": _labels(view.estimated),
-                "read_by_a_model_in_the_text": _labels(view.from_model),
+                "estimated_by_boligradar": self._labels(view.estimated),
+                "read_by_a_model_in_the_text": self._labels(view.from_model),
                 "unknown": unknown,
-                "does_not_apply": _labels(view.not_applicable),
+                "does_not_apply": self._labels(view.not_applicable),
                 "garages_and_carports": view.covered_parking,
                 "warnings": [f"{flag.label}: {flag.reason}" for flag in view.red_flags],
                 "asking_prices": view.prices,
@@ -204,7 +215,7 @@ class HomeTools:
         """
         view = self._view
         places = {
-            f"{FIELDS[one.field].label}": one.model_dump(exclude={"field"}) for one in view.near
+            f"{self._fields[one.field].label}": one.model_dump(exclude={"field"}) for one in view.near
         } or "not calculated"
         answer: Json = {"nearest": places}
         if self._is_private_open:
@@ -216,7 +227,7 @@ class HomeTools:
         view = self._view
         answer: Json = {}
         for key, neighbours in view.neighbours.items():
-            answer[FIELDS[key].label] = {
+            answer[self._fields[key].label] = {
                 "difference_in_percent": view.values[key],
                 "compared_with": view.comparisons[key].others if key in view.comparisons else 0,
                 "homes_with_the_lowest_price_per_m2_first": [
@@ -233,8 +244,16 @@ class HomeTools:
         return _tidy(
             {
                 "budget": search.budget,
-                "limits": [one.model_dump(mode="json", exclude={"if_unknown"}) for one in search.must],
-                "wishes": [one.model_dump(mode="json", exclude_none=True) for one in search.wishes],
+                "limits": [
+                    {"about": self._fields[one.field].label}
+                    | one.model_dump(mode="json", exclude={"field", "if_unknown"})
+                    for one in search.must
+                ],
+                "wishes": [
+                    {"about": self._fields[one.field].label}
+                    | one.model_dump(mode="json", exclude={"field"}, exclude_none=True)
+                    for one in search.wishes
+                ],
                 "limits_that_the_home_breaks": view.failures,
                 "score_of_100": view.score,
                 "ratings_from_0_no_to_2_yes": view.ratings,
@@ -251,15 +270,6 @@ def named_texts(home: Home) -> dict[str, str]:
         name = listing.source if listing.source not in texts else f"{listing.source} ({len(texts) + 1})"
         texts[name] = text
     return texts
-
-
-def _named(key: str) -> str:
-    field = FIELDS[key]
-    return f"{field.label} ({field.unit})" if field.unit else field.label
-
-
-def _labels(keys: list[str]) -> list[str]:
-    return [FIELDS[key].label for key in keys]
 
 
 def _amounts(parts: list[AmountView]) -> dict[str, float | str]:

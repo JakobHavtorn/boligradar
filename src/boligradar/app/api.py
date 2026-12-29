@@ -30,6 +30,7 @@ from boligradar.app.map_store import MapStore
 from boligradar.app.model_api import model_routes
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.news import NewsDesk
+from boligradar.app.own_question_api import own_question_routes
 from boligradar.app.place_api import place_routes
 from boligradar.app.question_api import question_routes
 from boligradar.app.question_desk import QuestionDesk
@@ -98,12 +99,13 @@ def create_api(
     searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
     news = NewsDesk(database, homes, assessor)
     model = ModelDesk(database, harness, settings.model)
-    reader = ReadingDesk(homes, readings, model)
+    reader = ReadingDesk(homes, readings, desk.questions, model)
     auto = AutoReader(
         homes,
         searches,
         assessor,
         readings,
+        desk.questions,
         model,
         reader,
         lambda: collector.is_running,
@@ -140,9 +142,11 @@ def create_api(
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
-    api.include_router(search_routes(searches, homes, settings, assessor, news, collector, desk.travel))
+    api.include_router(
+        search_routes(searches, homes, settings, assessor, news, collector, desk.travel, desk.questions)
+    )
     api.include_router(home_routes(database, desk, news, reader, settings.people))
-    questions = QuestionDesk(ExchangeStore(database), model, tools_for, fingerprint)
+    questions = QuestionDesk(ExchangeStore(database), desk.questions, model, tools_for, fingerprint)
     api.include_router(question_routes(searches, homes, questions))
     api.include_router(sale_routes(homes, desk.sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
@@ -155,7 +159,8 @@ def create_api(
     api.include_router(model_routes(model, settings.model))
     api.include_router(reading_routes(homes, reader))
     api.include_router(auto_reading_routes(searches, auto, reader))
-    api.include_router(fact_routes(homes, CorrectionStore(database)))
+    api.include_router(own_question_routes(desk.questions, searches, homes, readings, auto))
+    api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:

@@ -9,6 +9,7 @@ import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
 import { downloadSearch } from "./download";
 import { LimitBox } from "./LimitBox";
+import { OwnQuestionSection } from "./OwnQuestionSection";
 import { RegionBox } from "./RegionBox";
 import { Section } from "./Section";
 import { TextField } from "./TextField";
@@ -222,6 +223,8 @@ export function SearchEditor(props: Props) {
           focusNext.current = `.wishes [aria-label="Wish: ${field.label}"]`;
         }}
       />
+
+      <OwnQuestionSection />
     </main>
   );
 }

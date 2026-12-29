@@ -11,10 +11,11 @@ from boligradar.app.auto_reader import AutoReader
 from boligradar.app.correction_store import CorrectionStore
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelOff
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.reading_desk import ReadingDesk
 from boligradar.app.search_store import SearchStore
 from boligradar.extraction.harness import HarnessError
-from boligradar.facts import FACTS, fits
+from boligradar.facts import fits
 from boligradar.model import FactValue
 
 
@@ -82,16 +83,17 @@ class CorrectionBody(BaseModel):
     value: FactValue | None  # None rejects what the model read
 
 
-def fact_routes(homes: HomeStore, corrections: CorrectionStore) -> APIRouter:
+def fact_routes(homes: HomeStore, corrections: CorrectionStore, questions: OwnQuestionStore) -> APIRouter:
     """What the user says about the facts that a model read."""
     routes = APIRouter(prefix="/api/homes/{home_id}/facts/{key}")
 
     @routes.put("", status_code=204)
     def correct(home_id: int, key: str, body: CorrectionBody) -> None:
-        if homes.get(home_id) is None or key not in FACTS:
+        fact = questions.facts().get(key)
+        if homes.get(home_id) is None or fact is None:
             raise HTTPException(404, "There is no such home, or no such fact.")
-        if body.value is not None and not fits(FACTS[key], body.value):
-            raise HTTPException(422, f"{FACTS[key].label} cannot have this value.")
+        if body.value is not None and not fits(fact, body.value):
+            raise HTTPException(422, f"{fact.label} cannot have this value.")
         corrections.correct(home_id, key, body.value, now())
 
     @routes.delete("", status_code=204)

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { send } from "./api";
+import { OWN_QUESTIONS } from "./ownQuestions";
 
 /** Who gets the data. */
 export interface Account {
@@ -71,6 +72,7 @@ export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean
   const waiting = state?.waiting;
   useEffect(() => {
     void client.invalidateQueries({ queryKey: ["evaluation"] });
+    void client.invalidateQueries({ queryKey: OWN_QUESTIONS });
   }, [client, waiting]);
   const { mutate } = useMutation({
     mutationFn: () => send(`/api/searches/${search}/readings`, "POST"),

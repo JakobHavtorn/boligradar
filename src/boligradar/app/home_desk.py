@@ -12,6 +12,7 @@ from boligradar.app.history import Change
 from boligradar.app.home_store import HomeStore
 from boligradar.app.house_view import HouseView, NearPlaceView, RelatedView
 from boligradar.app.note_store import Notes, NoteStore
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.rating_store import RatingStore
 from boligradar.app.reading_desk import Progress, State
 from boligradar.app.reading_store import ReadingStore
@@ -39,12 +40,13 @@ class HomeDesk:
     readings: ReadingStore
     travel: TravelDesk
     assessor: Assessor
+    questions: OwnQuestionStore
 
     @classmethod
     def of(cls, database: Database, settings: Settings, roads: Roads) -> HomeDesk:
         homes, searches = HomeStore(database), SearchStore(database)
         ratings, choices = RatingStore(database, settings.people), ChoiceStore(database)
-        travel = TravelDesk(roads)
+        travel, questions = TravelDesk(roads), OwnQuestionStore(database)
         return cls(
             homes,
             searches,
@@ -54,7 +56,8 @@ class HomeDesk:
             choices,
             ReadingStore(database),
             travel,
-            Assessor(settings, ratings, homes, searches, travel, choices),
+            Assessor(settings, ratings, homes, searches, travel, choices, questions),
+            questions,
         )
 
     def view(
@@ -94,6 +97,6 @@ class HomeDesk:
             if isinstance(near, str)
             else NearPlaceView.all_of(near, self.travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
-            ReadingView.of(home, read, progress),
+            ReadingView.of(home, read, progress, self.questions.facts()),
             is_calculating=journeys.follows,
         )

@@ -5,6 +5,7 @@ from tests.app.fake_harness import FakeHarness
 
 from boligradar.app.home_store import HomeStore
 from boligradar.app.model_desk import ModelDesk, ModelOff
+from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.reading_desk import ReadingDesk, State
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
@@ -20,7 +21,8 @@ class Reader:
         self.homes, self.readings = HomeStore(database), ReadingStore(database)
         self.harness = FakeHarness()
         self.model = ModelDesk(database, self.harness, ModelSettings())
-        self.desk = ReadingDesk(self.homes, self.readings, self.model)
+        self.questions = OwnQuestionStore(database)
+        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model)
         save(1)
         self.write(TEXT)
 
@@ -43,7 +45,7 @@ class Reader:
 
     def view(self):
         readings = self.readings.of_listings(one.id for one in self.home.listings)
-        return ReadingView.of(self.home, readings, self.desk.progress(self.home.id))
+        return ReadingView.of(self.home, readings, self.desk.progress(self.home.id), self.questions.facts())
 
 
 def fill(answer):

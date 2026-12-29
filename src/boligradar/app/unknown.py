@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from boligradar.model import HomeType, Surroundings
 from boligradar.search.fields import FIELDS, Field, Subject, is_known
 from boligradar.search.market import Basis, Gap
 
 
-def reasons_of(subject: Subject) -> dict[str, str]:
-    """A reason for each unknown value that the home can have, by the key of the field."""
+def reasons_of(subject: Subject, fields: Mapping[str, Field]) -> dict[str, str]:
+    """A reason for each unknown value of these fields that the home can have, by the key of the field."""
     unknown = {
         key: _why(field, subject)
-        for key, field in FIELDS.items()
+        for key, field in fields.items()
         if field.applies_to(subject) and not is_known(field.read(subject))
     }
     return unknown | dict(subject.reasons)
