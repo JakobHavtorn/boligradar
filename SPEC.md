@@ -171,7 +171,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 | 2 | | Price per m² against similar homes nearby | | | |
 | 3 | Basement, unused attic, share of the plot that is built on | Heating cost and type, earlier sales | Road, rail and aircraft noise, local plan, planned building nearby | Roof material, preservation value | Flood, soil contamination, asbestos roof, heavy noise |
 | 4 | | | Travel time, nearest shop, school, daycare, station, coast, lake, forest and park | | |
-| 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
+| 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, finish, floors, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the newest rating of each person who assessed the home: 0 for no, 1 for maybe, 2 for yes.
@@ -415,7 +415,7 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 
 ### Garage and carport
 
-- `covered_parking` is a list, because a home can have several garages and carports. A search counts the total area of each kind.
+- `covered_parking` is a list, because a home can have several garages and carports. A search counts the total area of each kind, and of both together.
 - The listing's fields fill `CoveredParking` in `model.py` (kind and area). The model fills `ReadParking` in `model.py` (closed or open, cars, placement, EV charger). **Milestone 5 combines them:** one list, where each garage has its area from the fields and the rest from the model. It must decide how to match the two when a home has several.
 - `enclosure`: closed (garage) or open (carport).
 - `placement`: integrated (inside the house), attached (shares a wall) or freestanding.

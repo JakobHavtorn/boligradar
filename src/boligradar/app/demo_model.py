@@ -93,6 +93,7 @@ def look_at_invented_photos(question: Question, _: Report) -> Json:
         ("garage_placement", "Freestanding", "Garage"),
         ("has_covered_parking", True, "Garage"),
         ("bedroom_layout", "Together", "Stueplan"),
+        ("finish", "Normal", "Køkken"),
         ("on_one_floor", True, "Stueplan"),
     ):
         if key in answer and (line := re.search(rf"^(\d+): .*'{caption}'", question.prompt, re.MULTILINE)):

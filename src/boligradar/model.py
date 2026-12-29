@@ -650,9 +650,9 @@ class ListingFields(Frozen):
         }
         return other.model_copy(update=stated)
 
-    def parking_area(self, kind: ParkingKind) -> Decimal | None:
-        """The total area of the garages or the carports. None when we know of none, or not every area."""
-        areas = [one.area for one in self.covered_parking or () if one.kind is kind]
+    def parking_area(self, kind: ParkingKind | None = None) -> Decimal | None:
+        """The total area of the garages, the carports or both. None when we know of none or miss an area."""
+        areas = [one.area for one in self.covered_parking or () if kind in (None, one.kind)]
         known = [area for area in areas if area is not None]
         return sum(known, Decimal(0)) if areas and len(known) == len(areas) else None
 
