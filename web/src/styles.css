@@ -1166,12 +1166,12 @@ tbody tr.group-row:hover {
   inset: 10px 10px auto auto;
 }
 
-.map-file {
+.download {
   display: grid;
   gap: 6px;
 }
 
-.map-file.is-missing {
+.download.is-missing {
   padding-block: 4px;
 }
 

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+from boligradar.app.download import Download
 from boligradar.app.site_store import SiteCheck
 from boligradar.model import (
     Address,
@@ -33,6 +34,7 @@ from boligradar.model import (
     Parcel,
     ParkingKind,
     Plans,
+    Point,
     Polygon,
     PriceIndex,
     Property,
@@ -50,6 +52,9 @@ from boligradar.model import (
 from boligradar.registers.base import Answer, Found, NotFound
 from boligradar.registers.datafordeler import KeyState
 from boligradar.sources.base import TermsCheck
+from boligradar.travel.distance import distance_km
+from boligradar.travel.network import NetworkError, NetworkInfo
+from boligradar.travel.router import Leg, Mode
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
 _CENTRES = {"8000": (56.15, 10.20), "8700": (55.86, 9.85), "5700": (55.06, 10.61), "5600": (55.10, 10.24)}
@@ -500,3 +505,23 @@ def _parking(chance: random.Random) -> tuple[CoveredParking, ...] | None:
         for _ in range(carports)
     ]
     return tuple(found) or None
+
+
+class InventedRoads:
+    """Roads that are a third longer than a straight line. It sends no request."""
+
+    def __init__(self) -> None:
+        self.download = Download("roads", lambda _: None, NetworkError)
+
+    def info(self) -> NetworkInfo:
+        return NetworkInfo(date(2026, 1, 2), 0)
+
+    def router(self) -> InventedRouter:
+        return InventedRouter()
+
+
+class InventedRouter:
+    def legs(self, pairs: Iterable[tuple[Point, Point]], mode: Mode, bike_speed: float) -> list[Leg | None]:
+        speed = {Mode.BIKE: bike_speed, Mode.CAR: 40.0, Mode.WALK: 5.0}[mode]
+        lengths = [distance_km(start, end) * 4 / 3 for start, end in pairs]
+        return [Leg(minutes=km / speed * 60, km=km) for km in lengths]

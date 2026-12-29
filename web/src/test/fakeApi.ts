@@ -2,6 +2,7 @@ import type { Collection, RegionCoverage } from "../collection";
 import type { RegisterKey } from "../KeyNotice";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
+import type { RoadState } from "../roads";
 import { vi } from "vitest";
 
 import type {
@@ -258,6 +259,7 @@ export function fakeApi(
   };
   const key = { state: "works" as RegisterKey["state"], renewed: false };
   const mapFile: MapState = { installed: null, download: null, problem: null };
+  const roads: RoadState = { installed: null, download: null, problem: null, credit: "© OpenStreetMap" };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
@@ -296,6 +298,11 @@ export function fakeApi(
     if (path === "/api/drawings") {
       if (method === "GET") return [200, { problem: drawings.problem }];
       return drawings.refusal ? [422, { detail: drawings.refusal }] : [200, drawings.answer];
+    }
+    if (path.startsWith("/api/roads")) {
+      if (method === "POST") roads.download = { done: 500_000_000, total: 500_000_000 };
+      if (method === "DELETE") roads.download = null;
+      return [200, roads];
     }
     if (path.startsWith("/api/map")) {
       if (method === "POST") mapFile.download = { done: 100_000_000, total: 600_000_000 };

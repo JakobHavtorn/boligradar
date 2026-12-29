@@ -83,6 +83,16 @@ Without the file, the homes and the regions still show, on an empty background.
 
 To draw a region, press "Draw a region" or the key `d`. Then draw around the area with the mouse or a finger. Homes inside the line count.
 
+## Travel times
+
+Travel times are calculated on your own computer too. Press "Download the road network" in a search, or run:
+
+```bash
+uv run boligradar roads download
+```
+
+This gets the roads of Denmark, about 500 MB, and builds a network of about 560 MB in less than a minute. The roads come from [Geofabrik](https://download.geofabrik.de), with data from OpenStreetMap. No place of yours leaves the computer.
+
 ## Compare
 
 Press "Compare" or the key `s` to see groups of homes side by side: regions, or groups by any field, such as build year. To see single homes side by side, pick 2 to 4 of them with the box on each home or the key `x`, and press `v`.
