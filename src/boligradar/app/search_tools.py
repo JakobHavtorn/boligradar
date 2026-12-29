@@ -9,7 +9,7 @@ from functools import cached_property
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_tools import HomeTools, Refused, Tools, named_texts, tidy, wanted
+from boligradar.app.home_tools import HomeTools, Refused, Shown, Tools, named_texts, tidy, wanted
 from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, Status, plain_number
@@ -57,7 +57,7 @@ class SearchTools(Tools):
             desk.questions.all().values() if is_private_open else ()
         )
 
-    def all(self) -> dict[str, Callable[..., Json]]:
+    def all(self) -> dict[str, Callable[..., Json | Shown]]:
         return {
             "find_homes": self.find_homes,
             "listing_texts": self.listing_texts,

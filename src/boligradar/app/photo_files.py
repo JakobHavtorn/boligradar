@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import io
+import sqlite3
 from collections.abc import Callable, Collection, Iterator, Sequence
-from datetime import datetime, timedelta
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple, Protocol
 from urllib.parse import urlsplit
@@ -21,6 +23,9 @@ MEDIA_TYPE = "image/jpeg"
 _LONGEST_SIDE = 1024
 _LONGEST_SIDE_OF_PLAN = 1536  # The words in a plan are small.
 _WAIT = timedelta(days=1)  # until we ask again for what a site did not give
+_SHARED = "waits.sqlite3"
+_TURN = 120  # seconds that a program waits until another one has its photos
+_LONG_AGO = datetime.min.replace(tzinfo=UTC)
 _UNREADABLE = (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError)
 
 
@@ -45,6 +50,11 @@ class Got(NamedTuple):
 
 
 class PhotoFiles:
+    """The server and the tools of a model are programs of their own, and both get photos.
+
+    So they take turns, and a site that refused one of them has refused both.
+    """
+
     def __init__(
         self,
         folder: Path,
@@ -79,6 +89,26 @@ class PhotoFiles:
 
         Raises PhotosUnavailable when there are none.
         """
+        if all((self._folder / self.name(photo.url)).exists() for photo in photos):
+            return self._get(photos, check)
+        self._folder.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self._folder / _SHARED, timeout=_TURN, isolation_level=None)) as shared:
+            try:
+                shared.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as error:
+                raise PhotosUnavailable("Boligradar gets other photos now. Try again later.") from error
+            shared.execute("CREATE TABLE IF NOT EXISTS waits (key TEXT PRIMARY KEY, until TEXT NOT NULL)")
+            for key, until in shared.execute("SELECT key, until FROM waits"):
+                self._waits[key] = max(datetime.fromisoformat(until), self._waits.get(key, _LONG_AGO))
+            try:
+                return self._get(photos, check)
+            finally:
+                waits = [(key, one.isoformat()) for key, one in self._waits.items() if one > self._clock()]
+                shared.execute("DELETE FROM waits")
+                shared.executemany("INSERT INTO waits VALUES (?, ?)", waits)
+                shared.execute("COMMIT")
+
+    def _get(self, photos: Sequence[Photo], check: Callable[[], None]) -> Got:
         clients: dict[str, PhotoClient] = {}
         found: list[StoredPhoto] = []
         missed: list[Photo] = []
@@ -109,7 +139,6 @@ class PhotoFiles:
                 except _UNREADABLE:
                     problem = f"a file from {site} is not a picture that we can read"
                     continue
-                self._folder.mkdir(parents=True, exist_ok=True)
                 unfinished = file.with_suffix(".part")
                 unfinished.write_bytes(data)
                 unfinished.replace(file)

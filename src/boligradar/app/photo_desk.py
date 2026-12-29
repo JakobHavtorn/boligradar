@@ -35,12 +35,12 @@ class PhotoDesk:
     ) -> None:
         self.store = store
         self.files = files
-        self._limit = limit
+        self.limit = limit
         self._clock = clock
 
     def unseen(self, homes: Iterable[Home], facts: Mapping[str, FactType]) -> dict[int, Unseen]:
         """The homes whose photos a model has not looked at as they are now, for what we want to know now."""
-        if not self._limit:
+        if not self.limit:
             return {}
         homes = list(homes)
         listing_ids = [listing.id for home in homes for listing in home.listings]
@@ -92,7 +92,7 @@ class PhotoDesk:
 
         listing, photos, facts = unseen
         sights = {key: fact.in_photos for key, fact in facts.items() if fact.in_photos}
-        got = self.files.get(choose(photos, sights, self._limit), check)
+        got = self.files.get(choose(photos, sights, self.limit), check)
         shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in got.photos]
         if got.missed and self._has_seen(listing, [one.photo for one in shown], facts):
             return

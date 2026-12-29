@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { send, type Value } from "./api";
 
 /** What is wrong with a part of an answer. */
-export type Doubt = "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home";
+export type Doubt = "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home" | "no_such_photo";
 
 /** A part of an answer after the checks. */
 export interface AnswerPart {
@@ -19,6 +19,8 @@ export interface AnswerPart {
   numbers: string[];
   /** A fact that the quote proves. The user can save it. */
   fact: { key: string; value: Value } | null;
+  /** The photo that shows it, which is less certain than a text. */
+  photo: { url: string; caption: string | null } | null;
   /** Those that the part is about, in an answer about all homes of a search. */
   homes: { id: number; address: string }[];
   /** The one whose text has the quote. */
@@ -78,6 +80,7 @@ export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
 export const LOOKED_UP: Partial<Record<string, { name: string; section: string }>> = {
   home: { name: "All fields", section: "fields" },
   listing_texts: { name: "The listing text", section: "reading" },
+  photos: { name: "The photos", section: "photos" },
   costs: { name: "The costs", section: "costs" },
   documents: { name: "The documents", section: "documents" },
   registers: { name: "Building, land, plans and risks", section: "surroundings" },

@@ -24,6 +24,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   doubts: [],
   numbers: [],
   fact: null,
+  photo: null,
   homes: [],
   quoted_home: null,
   ...changes,

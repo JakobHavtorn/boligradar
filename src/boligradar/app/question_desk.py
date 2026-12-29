@@ -23,6 +23,7 @@ from boligradar.extraction.answering import (
 from boligradar.extraction.harness import Draft, Event, HarnessError, Question, ToolAnswer, ToolUse
 from boligradar.extraction.numbers import values_in
 from boligradar.facts import FactType
+from boligradar.model import Photo
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 _TIMEOUT = 300
@@ -44,6 +45,7 @@ class Topic(NamedTuple):
     ask: Callable[..., Question]  # takes text, today and earlier
     texts: Mapping[str, str] = MappingProxyType({})  # of the one home, by source
     facts: Mapping[str, FactType] = MappingProxyType({})  # that the one home can have
+    photos: Sequence[Photo] = ()  # of the one home, in the order that the tools number them
     notes: str = ""  # of ours, that the question has. Their numbers count too.
 
 
@@ -160,7 +162,7 @@ class QuestionDesk:
 
         try:
             topic = self._topic_of(about, is_open)
-            evidence.texts, evidence.facts = topic.texts, topic.facts
+            evidence.texts, evidence.facts, evidence.photos = topic.texts, topic.facts, topic.photos
             evidence.values.update(values_in(topic.notes))
             before = [Earlier(one.question, " ".join(part.text for part in one.parts)) for one in earlier]
             question = topic.ask(asked.question, today=asked.at.date(), earlier=before)

@@ -16,15 +16,18 @@ from pydantic_core import from_json
 
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, ToolServer
 from boligradar.extraction.numbers import numbers_in, unknown_numbers, values_in
+from boligradar.extraction.photos import FROM_AGENTS, NOT_REAL
 from boligradar.extraction.quotes import find_quote
 from boligradar.extraction.reading import is_proven
 from boligradar.facts import FactKind, FactType
-from boligradar.model import FactValue
+from boligradar.model import FactValue, Photo
 
-PROMPT_VERSION = "5"
-SCHEMA_VERSION = "3"
+PROMPT_VERSION = "6"
+SCHEMA_VERSION = "4"
 _TEXTS = "listing_texts"
 _DOCUMENTS = "documents"
+_PHOTOS = "photos"
+PICTURES = "pictures_in_this_order"  # The key under which the tool of the photos names what the model got.
 # The key under which a tool repeats what the model asked with. The model can invent these numbers, so they
 # prove nothing. A number that the household wrote is in the question already.
 ECHO = "what_you_asked_with"
@@ -58,6 +61,18 @@ only from what your tools return.
   `fact` null.
 {_RULES}"""
 
+_WITH_PHOTOS = f"""
+
+Photos of the listing:
+- Look at them when the question is about how something looks, or when the fields and the texts do not answer
+  it and a photo or a floor plan can. Call `photos` for the list, and then for the few pictures that fit.
+- For a part that rests on a picture, give its number in `photo`, and say in the text that a photo shows it.
+  Never write the number of a photo in the text. Leave `photo` null for all other parts.
+- What no photo shows can still be there, so it is unknown and never "no". A photo does not show the age, the
+  quality behind a surface or a fault that is hidden.
+{NOT_REAL}
+{FROM_AGENTS}"""
+
 _ABOUT_MANY = f"""\
 You answer questions of a household that looks for a home to buy in Denmark. You answer about the homes of
 their search, and only from what your tools return.
@@ -86,6 +101,7 @@ class _Part(BaseModel):
     quote: str | None
     tool: str | None
     fact: _Fact | None = None  # only in an answer about one home
+    photo: int | None = None  # the number of the picture that shows it, only in an answer about one home
     homes: list[int] = []  # only in an answer about many
 
 
@@ -102,6 +118,7 @@ class Doubt(StrEnum):
     NO_SUCH_QUOTE = "no_such_quote"  # The quote is in none of the texts, so we left it out.
     NO_BASIS = "no_basis"  # The part names nothing that the model looked up.
     UNKNOWN_NUMBER = "unknown_number"
+    NO_SUCH_PHOTO = "no_such_photo"  # The model did not get the photo that the part names.
     NO_SUCH_HOME = "no_such_home"  # The part names a home that no tool returned, so we left it out.
 
 
@@ -119,6 +136,13 @@ class NamedHome(BaseModel):
     address: str
 
 
+class SeenPhoto(BaseModel):
+    """The photo that a part rests on. It is less certain than a text."""
+
+    url: str
+    caption: str | None
+
+
 class Part(BaseModel):
     """A part of an answer after the checks."""
 
@@ -129,6 +153,7 @@ class Part(BaseModel):
     doubts: tuple[Doubt, ...] = ()
     numbers: tuple[str, ...] = ()  # those that nothing supports
     fact: ProvenFact | None = None
+    photo: SeenPhoto | None = None
     homes: tuple[NamedHome, ...] = ()
     quoted_home: int | None = None  # the one whose text has the quote, in an answer about many
 
@@ -153,6 +178,8 @@ class Evidence:
     values: set[Decimal] = field(default_factory=set)  # in those answers
     homes: dict[int, _Found] = field(default_factory=dict)  # of a search, that those answers name
     remarks: list[str] = field(default_factory=list)  # of the tools, for the page
+    photos: Sequence[Photo] = ()  # of the one home. The first has the number 1.
+    pictures: set[int] = field(default_factory=set)  # the numbers of those that the model got
 
     def add(self, tool: str, text: str) -> None:
         """Take in what a tool returned."""
@@ -167,10 +194,13 @@ class Evidence:
             for home in homes:
                 self._add_home(tool, home)
             self.remarks += [one for one in data.pop("remarks", []) if one not in self.remarks]
+        if tool == _PHOTOS and isinstance(data, dict):
+            self.pictures.update(one["number"] for one in data.get(PICTURES, []))
         if tool == _DOCUMENTS:
             data = _without_quotes(data)
         # A number in a text counts only through a quote, because the reader can then see where it stands.
-        if tool != _TEXTS:
+        # The numbers of the photos are only ours, so they prove nothing.
+        if tool not in (_TEXTS, _PHOTOS):
             self.values.update(values_in(data))
 
     def _add_home(self, tool: str, home: Json) -> None:
@@ -215,30 +245,33 @@ def question_about(
     earlier: Sequence[Earlier] = (),
 ) -> Question:
     """A question about one home."""
-    schema = _schema("HomeAnswer", tools, without="homes")
+    has_photos = _PHOTOS in tools.tools
+    schema = _schema("HomeAnswer", tools, without=("homes",) if has_photos else ("homes", "photo"))
     schema["$defs"]["_Fact"]["properties"]["key"] = {"type": "string", "enum": list(facts)}
     if not facts:
         schema["$defs"]["_Part"]["properties"]["fact"] = {"type": "null"}
         del schema["$defs"]["_Fact"]
     known = "The facts, with their values:\n" + "\n".join(map(_described, facts.values())) if facts else ""
-    return Question(_ABOUT_ONE, _prompt(text, today, known, earlier), schema, tools=tools)
+    system = _ABOUT_ONE + _WITH_PHOTOS if has_photos else _ABOUT_ONE
+    return Question(system, _prompt(text, today, known, earlier), schema, tools=tools)
 
 
 def homes_question_about(
     text: str, tools: ToolServer, today: date, fields: str, earlier: Sequence[Earlier] = ()
 ) -> Question:
     """A question about all homes of a search. `fields` describes what the tools can find."""
-    schema = _schema("HomesAnswer", tools, without="fact")
+    schema = _schema("HomesAnswer", tools, without=("fact", "photo"))
     del schema["$defs"]["_Fact"], schema["properties"]["question_for_agent"]
     schema["required"].remove("question_for_agent")
     return Question(_ABOUT_MANY, _prompt(text, today, f"The fields:\n{fields}", earlier), schema, tools=tools)
 
 
-def _schema(title: str, tools: ToolServer, without: str) -> Json:
+def _schema(title: str, tools: ToolServer, without: Sequence[str]) -> Json:
     """The form of an answer. A model must give each key that is in it."""
     schema: Json = _Answer.model_json_schema() | {"title": title}
     part: Json = schema["$defs"]["_Part"]
-    del part["properties"][without]
+    for name in without:
+        del part["properties"][name]
     part["properties"]["tool"] = {"anyOf": [{"type": "string", "enum": list(tools.tools)}, {"type": "null"}]}
     for form in (schema, part):
         form["required"] = list(form["properties"])
@@ -302,8 +335,15 @@ def _check(part: _Part, evidence: Evidence) -> Part:
                 break
         else:
             doubts.append(Doubt.NO_SUCH_QUOTE)
+    photo = None
+    if part.photo is not None:
+        if part.photo in evidence.pictures and part.photo <= len(evidence.photos):
+            found = evidence.photos[part.photo - 1]
+            photo = SeenPhoto(url=found.url, caption=found.caption)
+        else:
+            doubts.append(Doubt.NO_SUCH_PHOTO)
     tool = part.tool if part.tool in evidence.tools else None
-    if tool is None and quote is None:
+    if tool is None and quote is None and photo is None:
         doubts.append(Doubt.NO_BASIS)
     known = [
         *values,
@@ -329,6 +369,7 @@ def _check(part: _Part, evidence: Evidence) -> Part:
         doubts=tuple(doubts),
         numbers=tuple(numbers),
         fact=fact,
+        photo=photo,
         homes=tuple(NamedHome(id=key, address=evidence.homes[key].address) for key in homes),
         quoted_home=quoted,
     )
