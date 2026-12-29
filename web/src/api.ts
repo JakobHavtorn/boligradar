@@ -72,6 +72,8 @@ export interface Wish {
   weight: number;
   op: Op;
   value: boolean | string[] | null;
+  /** The percentage of the points for each option of a category that is good, but not the best. */
+  partly: Record<string, number>;
   ideal: number | null;
   worst: number | null;
   good: [number, number] | null;

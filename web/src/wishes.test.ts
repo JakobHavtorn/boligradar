@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Field, Wish } from "./api";
 import { search } from "./test/fakeApi";
-import { newWish, pointsAt, pointsLine, withWishes } from "./wishes";
+import { newWish, pointsAt, pointsLine, shareOf, withShare, withWishes } from "./wishes";
 
 const field = (changes: Partial<Field>): Field => ({
   key: "living_area",
@@ -74,4 +74,21 @@ it("sorts by score from the first wish until the last one is gone", () => {
 it("a good range below zero falls over its own width", () => {
   const below: Wish = { ...range, good: [-20, 0] };
   expect([-40, -30, -20, 0, 10, 20].map((value) => pointsAt(below, value))).toEqual([0, 0.5, 1, 1, 0.5, 0]);
+});
+
+it("gives each option of a category its own part of the points", () => {
+  const options = ["Renovated", "Maintained", "Dated"];
+  const empty = newWish(field({ kind: "category", options }));
+  expect(options.map((one) => shareOf(empty, one))).toEqual([0, 0, 0]);
+  const wish = withShare(withShare(empty, options, "Renovated", 100), options, "Maintained", 60);
+  expect(wish).toMatchObject({ op: "in", value: ["Renovated"], partly: { Maintained: 60 } });
+  expect(options.map((one) => shareOf(wish, one))).toEqual([100, 60, 0]);
+  expect(withShare(wish, options, "Maintained", 0).partly).toEqual({});
+});
+
+it("shows and changes an older wish against an option", () => {
+  const options = ["A", "B", "G"];
+  const against: Wish = { ...newWish(field({ kind: "category", options })), op: "not_in", value: ["G"] };
+  expect(options.map((one) => shareOf(against, one))).toEqual([100, 100, 0]);
+  expect(withShare(against, options, "B", 50)).toMatchObject({ op: "in", value: ["A"], partly: { B: 50 } });
 });

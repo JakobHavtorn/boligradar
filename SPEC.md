@@ -120,7 +120,8 @@ wishes:
 
 Each wish gives a fulfilment from 0 to 1:
 
-- A yes/no or category wish gives 1 when it holds, otherwise 0.
+- A yes/no wish gives 1 when it holds, otherwise 0.
+- A category wish gives each option its own part of the points, such as 1 for "Renovated", 0.6 for "Maintained" and 0 for "Dated".
 - A number wish gives 1 at `ideal`, 0 at `worst`, and a straight line between them. `ideal` can be the lower number, for something to avoid.
 - A range wish gives 1 inside `good`, and falls in a straight line to 0 at half the lower value and at double the upper value. When the range starts below zero, as with a percentage, the fall is as wide as the range instead. An optional `zero: [low, high]` in an exported search overrides these two points. The page shows only the two handles for `good`.
 - The distance to the nearest place of each kind, such as a shop or a station, is an ordinary number field.

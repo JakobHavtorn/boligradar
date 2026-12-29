@@ -94,13 +94,16 @@ NORMAL_WEIGHT = 3
 class Wish(Frozen):
     """Something nice to have.
 
-    It has one form: a value that holds or not, a best and a worst number, or a good range.
+    It has one form: a value that holds or not, a best and a worst number, or a good range. The options of a
+    category can also give a part of the points.
     """
 
     field: str
     weight: Weight = NORMAL_WEIGHT
     op: Op = Op.EQUAL
     value: StrictBool | tuple[str, ...] | None = None
+    # The percentage of the points for an option of a category that is good, but not the best.
+    partly: Mapping[str, Annotated[int, Constrained(ge=1, le=99)]] = {}
     # The number with full points. It can be below `worst`, for something to avoid.
     ideal: Number | None = None
     worst: Number | None = None
@@ -123,7 +126,12 @@ class Wish(Frozen):
     @property
     def is_set(self) -> bool:
         """Whether the user has chosen what to wish for."""
-        return self.ideal is not None or self.good is not None or self.value not in (None, ())
+        return (
+            self.ideal is not None
+            or self.good is not None
+            or self.value not in (None, ())
+            or bool(self.partly)
+        )
 
 
 SCORE = "score"
@@ -251,10 +259,10 @@ def _wish_problems(wish: Wish, fields: Mapping[str, Field]) -> list[str]:
     if not wish.is_set:
         return []
     fits = {
-        Kind.NUMBER: wish.value is None,
+        Kind.NUMBER: wish.value is None and not wish.partly,
         Kind.CATEGORY: isinstance(wish.value, tuple)
-        and set(wish.value) <= set(field.options)
+        and {*wish.value, *wish.partly} <= set(field.options)
         and wish.op in OPERATORS[Kind.CATEGORY],
-        Kind.YES_NO: isinstance(wish.value, bool),
+        Kind.YES_NO: isinstance(wish.value, bool) and not wish.partly,
     }
     return [] if fits[field.kind] else [f"the wish for {field.label} does not fit its field"]

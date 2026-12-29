@@ -41,7 +41,7 @@ export function pointsLine(wish: Wish, low: number, high: number): [value: numbe
   return [low, ...inside, high].sort((a, b) => a - b).map((value) => [value, pointsAt(wish, value)]);
 }
 
-const EMPTY = { op: "=", value: null, ideal: null, worst: null, good: null, zero: null } as const;
+const EMPTY = { op: "=", value: null, partly: {}, ideal: null, worst: null, good: null, zero: null } as const;
 
 /** Whether people want less of a number: of a cost, a distance or a travel time. */
 export const isLessBetter = ({ group }: Field) => group === "costs" || group === "location";
@@ -50,8 +50,26 @@ export const isLessBetter = ({ group }: Field) => group === "costs" || group ===
 export function newWish(field: Field): Wish {
   const wish: Wish = { ...EMPTY, field: field.key, weight: NORMAL_WEIGHT };
   if (field.kind === "yes_no") return { ...wish, value: true };
-  if (field.kind === "category") return { ...wish, op: "in" };
+  if (field.kind === "category") return { ...wish, op: "in", value: [] };
   return { ...wish, ...asNumberWish(field) };
+}
+
+/** The percentage of the points that an option of a category gives. */
+export function shareOf({ op, value, partly }: Wish, option: string): number {
+  const isNamed = Array.isArray(value) && value.length > 0;
+  const holds = isNamed && value.includes(option) === (op !== "not_in");
+  return partly[option] ?? (holds ? 100 : 0);
+}
+
+/** The wish with another percentage for one option. It then names the options with full points. */
+export function withShare(wish: Wish, options: string[], option: string, share: number): Wish {
+  const shares = options.map((one) => [one, one === option ? share : shareOf(wish, one)] as const);
+  return {
+    ...wish,
+    op: "in",
+    value: shares.filter(([, points]) => points === 100).map(([one]) => one),
+    partly: Object.fromEntries(shares.filter(([, points]) => points > 0 && points < 100)),
+  };
 }
 
 const partOf = (field: Field, share: number) =>

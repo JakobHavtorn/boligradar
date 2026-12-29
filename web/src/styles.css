@@ -541,6 +541,28 @@ tbody tr:focus-visible {
   background: var(--deep);
 }
 
+.option-shares {
+  display: grid;
+  gap: 4px;
+}
+
+.option-shares label {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(90px, 1.4fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.option-shares input {
+  width: 100%;
+  accent-color: var(--deep);
+}
+
+.option-shares output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .ends {
   justify-content: space-between;
   gap: 2px 6px;

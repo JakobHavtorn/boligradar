@@ -1,11 +1,11 @@
-import type { Distribution, Field, Op, Wish } from "../api";
-import { leastOf, OP_NAMES } from "../format";
+import type { Distribution, Field, Wish } from "../api";
+import { leastOf } from "../format";
 import { asNumberWish, asRangeWish, pointsAt, pointsLine } from "../wishes";
 import { Chart, chartRange, type Handle } from "./Chart";
 import { FieldNote } from "./FieldNote";
 import { NumberField } from "./NumberField";
-import { OptionButtons } from "./OptionButtons";
 import { doesNotApply } from "./notApplicable";
+import { OptionShares } from "./OptionShares";
 import { RemoveButton } from "./RemoveButton";
 import { WeightDots } from "./WeightDots";
 import { YesNoButtons } from "./YesNoButtons";
@@ -44,29 +44,7 @@ export function WishBox({ field, wish, distribution, onChange, onRemove }: Props
         <NumberWish field={field} wish={wish} distribution={distribution} onChange={onChange} />
       )}
       {field.kind === "category" && (
-        <>
-          <select
-            aria-label={`${field.label}: rule`}
-            value={wish.op}
-            onChange={(event) => {
-              onChange({ ...wish, op: event.target.value as Op });
-            }}
-          >
-            {field.operators.map((op) => (
-              <option key={op} value={op}>
-                {OP_NAMES[op]}
-              </option>
-            ))}
-          </select>
-          <OptionButtons
-            options={field.options}
-            counts={distribution?.counts}
-            chosen={Array.isArray(wish.value) ? wish.value : []}
-            onChange={(value) => {
-              onChange({ ...wish, value });
-            }}
-          />
-        </>
+        <OptionShares field={field} wish={wish} counts={distribution?.counts} onChange={onChange} />
       )}
       {field.kind === "yes_no" && (
         <YesNoButtons
