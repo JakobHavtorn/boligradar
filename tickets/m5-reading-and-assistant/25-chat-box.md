@@ -33,6 +33,7 @@ What a conversation is about must never be in doubt:
 - [ ] The switch for private data and the name of the provider stay beside the box for the question
 - [ ] The two old places for questions are gone. "Prepare a viewing" stays on the page of the home
 - [ ] When the model is off, the box says so and opens "Model"
+- [ ] The box is a part of the page, not a window on top of it. A click on the page leaves it open, and the page stays in use. Only its own controls and its place in the bar open and close it
 - [ ] A key opens the box, Escape makes it small, and the focus goes back to where it was. A screen reader hears a new answer once. The keys of the page, such as `j` and `x`, do nothing while the user types
 - [ ] On a narrow window, the box fills the window, and the bar does not hide the end of the page
 - [ ] The box does not cover the buttons of the maps, and the page can scroll far enough to show all that is under it

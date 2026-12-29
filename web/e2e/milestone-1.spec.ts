@@ -203,6 +203,15 @@ test("two different searches, from the first region to the news of a later run",
     await page.getByRole("button", { name: "Map", exact: true }).click();
   });
 
+  await test.step("a click outside a window closes it, and a click inside does not", async () => {
+    await page.getByRole("button", { name: "Keyboard", exact: true }).click();
+    const keyboard = page.getByRole("dialog", { name: "Keyboard" });
+    await keyboard.click({ position: { x: 5, y: 5 } });
+    await expect(keyboard).toBeVisible();
+    await page.mouse.click(5, 300);
+    await expect(keyboard).toHaveCount(0);
+  });
+
   await test.step("a drawn region counts the homes inside it", async () => {
     await page.keyboard.press("Escape");
     await expect(readyMap(page)).toBeVisible();
