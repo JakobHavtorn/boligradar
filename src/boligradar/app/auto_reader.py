@@ -24,6 +24,7 @@ _MOST_FAILURES = 3  # in a row, and then the fault is probably not in the text o
 _ONE_HOME = (Fault.BAD_REPLY, Fault.TIME_UP)  # faults that another home may not have
 
 type _Texts = tuple[str, ...]
+_COUNT_HOLDS = timedelta(seconds=30)
 
 
 class Pause(NamedTuple):
@@ -36,6 +37,14 @@ class Unread(NamedTuple):
 
     waiting: list[int]
     skipped: list[int]  # Their last reading failed, or the user stopped it. They wait for "Try now".
+
+
+class _Counted(NamedTuple):
+    """How many homes waited at a moment."""
+
+    homes: int
+    searches: dict[int, Search]
+    at: datetime
 
 
 class AutoReader:
@@ -71,6 +80,7 @@ class AutoReader:
         self._given: _Texts = ()  # of the home that we gave last
         self._failures = 0  # in a row
         self._pause: Pause | None = None
+        self._counted: _Counted | None = None
         desk.supply = self
 
     def wake(self) -> None:
@@ -95,19 +105,30 @@ class AutoReader:
         )
 
     def queue(self) -> Queue:
-        """The homes of all searches that wait, and why none of them is next."""
+        """The homes of all searches that wait, and why none of them is next.
+
+        The page asks often, and to count them needs the score of every home. So a count holds for a moment.
+        """
         searches = {key: search for key, search in self._searches.all().items() if search.reads_texts}
         if not searches or not self._is_on():
             return Queue()
-        waiting = {home for key, search in searches.items() for home in self.unread(key, search).waiting}
+        counted, now = self._counted, self._clock()
+        if (
+            counted is None
+            or counted.searches != searches
+            or not counted.at <= now < counted.at + _COUNT_HOLDS
+        ):
+            homes = {home for key, search in searches.items() for home in self.unread(key, search).waiting}
+            counted = self._counted = _Counted(len(homes), searches, now)
+        waiting = counted.homes
         if not waiting:
             return Queue()
         if self.pause:
-            return Queue(len(waiting), self.pause.reason, self.pause.until)
+            return Queue(waiting, self.pause.reason, self.pause.until)
         if self._is_collecting():
-            return Queue(len(waiting), AFTER_COLLECTING)
+            return Queue(waiting, AFTER_COLLECTING)
         reached = f"The limit of {self.limit} homes for today is reached"
-        return Queue(len(waiting), reached if self.read_today() >= self.limit else None)
+        return Queue(waiting, reached if self.read_today() >= self.limit else None)
 
     def next(self) -> int | None:
         """The home to read now. None while something else comes first, or the limit of today is reached."""
