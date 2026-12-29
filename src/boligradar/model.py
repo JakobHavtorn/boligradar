@@ -414,6 +414,18 @@ class Sale(Frozen):
     note: str = ""
 
 
+class PlanRules(Frozen):
+    """What a local plan allows, as far as the register has it as numbers. None means "not stated there"."""
+
+    share: Number | None  # bebyggelsesprocent: the most floor area, in percent of the land
+    floors: Number | None
+    height: Number | None  # metres
+    zone: str | None  # "Byzone", "Landzone" or "Sommerhusområde"
+    part: str | None = None  # the part with the home, such as "III". The numbers are of that part.
+    is_part_unknown: bool = False  # The plan has parts, and the register does not tell which one it is.
+    differs_by_use: bool = False  # whether the plan has other numbers for some uses
+
+
 class LocalPlan(Frozen):
     """A local plan (lokalplan), adopted or proposed."""
 
@@ -423,6 +435,7 @@ class LocalPlan(Frozen):
     since: date | None  # when it came into force, or when the hearing about the proposal started
     until: date | None  # the last day of the hearing about a proposal
     url: str | None  # the document
+    rules: PlanRules | None = None  # only for an adopted plan at the home
 
 
 class Plans(Frozen):

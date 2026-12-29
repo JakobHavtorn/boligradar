@@ -745,7 +745,22 @@ describe("a home", () => {
 
   it("shows the plans, the protection and the warnings with their reasons", async () => {
     const checked = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit" };
-    const plan = { use: "Boligområde", since: "2004-11-23", until: null, url: "https://plan.example/1.pdf" };
+    const plan = {
+      use: "Boligområde",
+      since: "2004-11-23",
+      until: null,
+      url: "https://plan.example/1.pdf",
+      rules: null,
+    };
+    const rules = {
+      share: 25,
+      floors: 2,
+      height: null,
+      zone: "Byzone",
+      part: "II",
+      is_part_unknown: false,
+      differs_by_use: true,
+    };
     fakeApi([search()], undefined, {
       red_flags: [{ key: "hollow", label: "Rain can collect", reason: "40 mm of rain fills it." }],
       surroundings: {
@@ -755,7 +770,7 @@ describe("a home", () => {
         plans: {
           ...checked,
           found: {
-            adopted: [{ ...plan, number: "12", name: "Prøveplan" }],
+            adopted: [{ ...plan, number: "12", name: "Prøveplan", rules }],
             proposed: [],
             nearby: [{ ...plan, number: "13", name: "Rækkehuse", since: "2026-11-02", until: "2027-01-11" }],
             near: 500,
@@ -772,6 +787,11 @@ describe("a home", () => {
     const section = within(await screen.findByRole("region", { name: "Plans and risks" }));
     expect(section.getByRole("link", { name: "12 Prøveplan" }).getAttribute("href")).toBe(plan.url);
     expect(section.getByText("Boligområde, from 23 Nov 2004")).toBeTruthy();
+    const allowed = within(section.getByRole("table", { name: /^Part II of the plan/ }));
+    expect(allowed.getByRole("row", { name: /bebyggelsesprocent.*25%/ })).toBeTruthy();
+    expect(allowed.getByRole("row", { name: /^Greatest height not stated in the register/ })).toBeTruthy();
+    expect(section.getByText(/other numbers for some uses/)).toBeTruthy();
+    expect(section.getByText(/The municipality decides/)).toBeTruthy();
     expect(section.getByText("Boligområde, hearing until 11 Jan 2027")).toBeTruthy();
     expect(section.getByText(/not listed \(fredet\)\. Its preservation value is 3/)).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Warnings" })).getByRole("listitem").textContent).toBe(
