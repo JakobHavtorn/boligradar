@@ -89,9 +89,9 @@ function Conversations({ page, searches, fields, onModel, onOpenHome }: Conversa
       if (width > 0 && width >= document.documentElement.clientWidth) leaveBox(makeSmall);
     };
     const shared = { search, name, onModel, onOpen: openHome };
-    if (home === null) return <SearchConversation {...shared} />;
     const own = searches.find(({ id }) => id === search)?.search;
-    return <HomeConversation {...shared} home={home} fields={fieldsFor(fields, own)} />;
+    const known = { ...shared, fields: fieldsFor(fields, own) };
+    return home === null ? <SearchConversation {...known} /> : <HomeConversation {...known} home={home} />;
   };
   return (
     <>

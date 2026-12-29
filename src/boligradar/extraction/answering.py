@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -22,9 +23,10 @@ from boligradar.extraction.reading import is_proven
 from boligradar.facts import FactKind, FactType
 from boligradar.model import FactValue, Photo
 
-PROMPT_VERSION = "6"
-SCHEMA_VERSION = "4"
+PROMPT_VERSION = "7"
+SCHEMA_VERSION = "5"
 _TEXTS = "listing_texts"
+SCORE = "score_of_100"  # The key under which a tool gives the score of a home.
 _DOCUMENTS = "documents"
 _PHOTOS = "photos"
 PICTURES = "pictures_in_this_order"  # The key under which the tool of the photos names what the model got.
@@ -35,7 +37,8 @@ ECHO = "what_you_asked_with"
 _RULES = """\
 - Never calculate. Every number in your answer must be a number that a tool returned, that stands in a
   quote, or that the household wrote.
-- Write numbers in digits, never in words.
+- Write numbers in digits, never in words. Write a point between thousands, such as 4.240.000 kr. Never in a
+  year.
 - Answer in short parts of one or two sentences. Put the answer to the question in the first part.
 - Each part rests on one thing. Name the tool that returned it in `tool`. When it rests on the text of a
   listing or on a document, also copy the exact words, in their own language, to `quote`. Leave `quote` null
@@ -81,6 +84,10 @@ their search, and only from what your tools return.
   the one that matters most. Read the texts of the best few when the fields do not answer the question.
 - Write each part about one home, unless it compares homes. Give the ids of its homes in `homes`. Name a home
   in the text by its street and number, never by its id. Do not number the parts.
+- When you give the same facts about three homes or more, add one `table` to a part: its `homes`, the best
+  first, and its `fields`, at most 5. Boligradar fills in the values that `find_homes` gave you, so ask for
+  those fields first. "{SCORE}" can be a field too. The text of that part says in one sentence what the table
+  shows. Do not repeat the table in other parts. Leave `table` null in all other parts.
 - When a fact is known for few homes, say for how many. A home without it can still have it: "unknown" is
   never "no".
 - When no field and no text can answer the question, say so.
@@ -94,6 +101,13 @@ class _Fact(BaseModel):
     value: FactValue
 
 
+class _Table(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    homes: list[int]
+    fields: list[str]
+
+
 class _Part(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -103,6 +117,7 @@ class _Part(BaseModel):
     fact: _Fact | None = None  # only in an answer about one home
     photo: int | None = None  # the number of the picture that shows it, only in an answer about one home
     homes: list[int] = []  # only in an answer about many
+    table: _Table | None = None  # only in an answer about many
 
 
 class _Answer(BaseModel):
@@ -143,6 +158,18 @@ class SeenPhoto(BaseModel):
     caption: str | None
 
 
+class TableRow(BaseModel):
+    home: NamedHome
+    values: tuple[FactValue | float | None, ...]  # one for each field. None is unknown.
+
+
+class Table(BaseModel):
+    """Homes beside each other. A tool gave the values, and the model only chose the homes and the fields."""
+
+    fields: tuple[str, ...]
+    rows: tuple[TableRow, ...]
+
+
 class Part(BaseModel):
     """A part of an answer after the checks."""
 
@@ -156,6 +183,13 @@ class Part(BaseModel):
     photo: SeenPhoto | None = None
     homes: tuple[NamedHome, ...] = ()
     quoted_home: int | None = None  # the one whose text has the quote, in an answer about many
+    table: Table | None = None
+
+    @property
+    def said(self) -> str:
+        """The part in plain text, for the next question."""
+        rows = self.table.rows if self.table else ()
+        return " ".join([self.text, *(f"[In a table: {row.home.address}]" for row in rows)])
 
 
 @dataclass
@@ -165,6 +199,7 @@ class _Found:
     address: str
     values: set[Decimal] = field(default_factory=set)
     texts: dict[str, str] = field(default_factory=dict)
+    fields: dict[str, FactValue | float | None] = field(default_factory=dict)  # with None for unknown
 
 
 @dataclass
@@ -207,7 +242,42 @@ class Evidence:
         found = self.homes.setdefault(home.pop("id"), _Found(home["address"]))
         if tool == _TEXTS:
             found.texts.update(home["texts"])
+        found.fields.update(dict.fromkeys(home.get("unknown", [])))
+        found.fields.update(home.get("values", {}))
+        if SCORE in home:
+            found.fields[SCORE] = home[SCORE]
         found.values.update(values_in(home if tool != _TEXTS else home["address"]))
+
+    def homes_in(self, text: str) -> list[int]:
+        """The homes that a text names by street and number. "Vej 7" is not in "Vej 71"."""
+        streets: dict[str, list[int]] = {}
+        for key, one in self.homes.items():
+            streets.setdefault(one.address.partition(",")[0], []).append(key)
+        if not streets:
+            return []
+        longest_first = "|".join(re.escape(one) for one in sorted(streets, key=len, reverse=True))
+        return [
+            key for name in re.findall(rf"(?<!\w)(?:{longest_first})(?!\w)", text) for key in streets[name]
+        ]
+
+    def table(self, claim: _Table) -> Table | None:
+        """The homes and fields that a tool returned. None when less than a table is left."""
+        homes = {key: self.homes[key] for key in claim.homes if key in self.homes}
+        fields = [
+            key for key in dict.fromkeys(claim.fields) if any(key in one.fields for one in homes.values())
+        ]
+        if len(homes) < 2 or not fields:
+            return None
+        return Table(
+            fields=tuple(fields),
+            rows=tuple(
+                TableRow(
+                    home=NamedHome(id=key, address=one.address),
+                    values=tuple(one.fields.get(field) for field in fields),
+                )
+                for key, one in homes.items()
+            ),
+        )
 
     def about(self, homes: Collection[int]) -> tuple[list[tuple[int | None, str, str]], set[Decimal]]:
         """The texts with their home and source, and the numbers, for a part about these homes.
@@ -246,7 +316,10 @@ def question_about(
 ) -> Question:
     """A question about one home."""
     has_photos = _PHOTOS in tools.tools
-    schema = _schema("HomeAnswer", tools, without=("homes",) if has_photos else ("homes", "photo"))
+    schema = _schema(
+        "HomeAnswer", tools, without=("homes", "table") if has_photos else ("homes", "table", "photo")
+    )
+    del schema["$defs"]["_Table"]
     schema["$defs"]["_Fact"]["properties"]["key"] = {"type": "string", "enum": list(facts)}
     if not facts:
         schema["$defs"]["_Part"]["properties"]["fact"] = {"type": "null"}
@@ -325,9 +398,12 @@ def read_draft(draft: str, evidence: Evidence) -> list[Part]:
 def _check(part: _Part, evidence: Evidence) -> Part:
     doubts, source, quote, quoted = [], None, None, None
     homes = [key for key in dict.fromkeys(part.homes) if key in evidence.homes]
-    if len(homes) < len(set(part.homes)):
+    in_table = part.table.homes if part.table else []
+    if any(key not in evidence.homes for key in (*part.homes, *in_table)):
         doubts.append(Doubt.NO_SUCH_HOME)
-    texts, values = evidence.about(homes)
+    # A part that names a home is about it too, also when the model forgot to list it.
+    named = evidence.homes_in(part.text)
+    texts, values = evidence.about([*homes, *named, *(key for key in in_table if key in evidence.homes)])
     if part.quote:
         for home, name, text in texts:
             if quote := find_quote(part.quote, text):
@@ -372,4 +448,5 @@ def _check(part: _Part, evidence: Evidence) -> Part:
         photo=photo,
         homes=tuple(NamedHome(id=key, address=evidence.homes[key].address) for key in homes),
         quoted_home=quoted,
+        table=part.table and evidence.table(part.table),
     )

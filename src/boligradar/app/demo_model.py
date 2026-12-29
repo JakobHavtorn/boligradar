@@ -199,7 +199,9 @@ def answer_about_invented_homes(question: Question, report: Report) -> Json:
         for home in found["homes"]
     ]
     parts.append({"text": "Another one is larger.", "homes": [999_999]})
-    return {"parts": [{"quote": None, "tool": "find_homes"} | part for part in parts]}
+    table = {"homes": [home["id"] for home in found["homes"]], "fields": ["living_area", "roof_year"]}
+    parts.append({"text": "This table has all three.", "homes": [], "table": table})
+    return {"parts": [{"quote": None, "tool": "find_homes", "table": None} | part for part in parts]}
 
 
 def suggest_for_invented_text(question: Question, _: Report) -> Json:

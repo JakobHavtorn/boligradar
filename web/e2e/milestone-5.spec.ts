@@ -178,7 +178,8 @@ test("a model answers a question about a home with the numbers of the page", asy
   await box.press("Enter");
   const answer = page.getByRole("region", { name: street, exact: true });
   await expect(answer.getByText(/^The monthly cost that we know is/)).toBeVisible({ timeout: 30_000 });
-  await answer.getByRole("link", { name: "the costs" }).press("Enter");
+  await answer.getByRole("button", { name: "Source 1" }).first().press("Enter");
+  await answer.getByRole("link", { name: "The costs" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Costs", exact: true })).toBeInViewport();
   await expect(answer).toBeVisible();
   await expect(answer.getByText(/does not know this number: 12,345/)).toBeVisible();
@@ -322,6 +323,8 @@ test("a question about all homes gives links, and picks homes to compare", async
   await expect(homes.getByRole("listitem")).toHaveCount(3, { timeout: 30_000 });
   await expect(box).toContainText("The model named a home that it did not find in this search");
   await expect(box).toContainText(/Roof replaced: known for \d+ of \d+ homes/);
+  const table = box.getByRole("region", { name: "Table of homes" });
+  await expect(table.getByRole("row")).toHaveCount(4);
   await homes.getByRole("button").nth(0).press("Enter");
   await homes.getByRole("button").nth(1).press("Enter");
   await expect(page.getByText("2 homes picked")).toBeVisible();

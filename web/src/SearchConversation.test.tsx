@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
+import type { Field } from "./api";
 import type { AnswerPart, Exchange } from "./ask";
 import { openChat } from "./chats";
 import { SearchConversation } from "./SearchConversation";
@@ -27,6 +28,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   photo: null,
   homes: [],
   quoted_home: null,
+  table: null,
   ...changes,
 });
 
@@ -53,15 +55,22 @@ const ANSWER: Exchange = {
   is_old: false,
 };
 
-function show() {
+const FIELDS = new Map(
+  [
+    { key: "plot_size", label: "Plot", kind: "number", unit: "m²" },
+    { key: "roof_year", label: "Roof replaced", kind: "number", unit: "year" },
+  ].map((field) => [field.key, field as unknown as Field]),
+);
+
+function show(answer = ANSWER) {
   const { model, asking } = fakeApi([search()]);
   model.is_on = true;
-  asking.exchanges = [ANSWER];
+  asking.exchanges = [answer];
   const onOpen = vi.fn();
   openChat({ search: 1, home: null });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SearchConversation search={1} name="Test search" onOpen={onOpen} onModel={vi.fn()} />
+      <SearchConversation search={1} name="Test search" fields={FIELDS} onOpen={onOpen} onModel={vi.fn()} />
     </QueryClientProvider>,
   );
   return { user: userEvent.setup(), asking, onOpen };
@@ -70,7 +79,7 @@ function show() {
 it("links each part to its homes, and says how many homes state a fact", async () => {
   const { user, onOpen } = show();
   expect(await screen.findByText("Garden faces: known for 2 of 23 homes.")).toBeTruthy();
-  expect(screen.getByText(/From the text of .* about Prøvevej 9/)).toBeTruthy();
+  expect(screen.getByText(/The text of .* about Prøvevej 9/)).toBeTruthy();
   expect(screen.getByText(/named a home that it did not find/)).toBeTruthy();
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
     "/searches/1/homes/7",
@@ -93,4 +102,26 @@ it("asks about the search", async () => {
   const { user, asking } = show();
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Why?{Enter}");
   expect(asking.asked).toEqual([{ text: "Why?", is_private_open: true }]);
+});
+
+it("links a home where the text names it, and shows a table with what is unknown", async () => {
+  const table = {
+    fields: ["score_of_100", "plot_size", "roof_year"],
+    rows: [
+      { home: nine, values: [89, 1200, null] },
+      { home: seven, values: [67, "does not apply", 2015] },
+    ],
+  };
+  show({
+    ...ANSWER,
+    parts: [part({ text: "Prøvevej 9 is best, not Prøvevej 99.", homes: [nine] }), part({ table })],
+  });
+  const text = await screen.findByText(/is best, not Prøvevej 99/);
+  expect(within(text).getAllByRole("link")).toHaveLength(1);
+  const rows = within(screen.getByRole("region", { name: "Table of homes" })).getAllByRole("row");
+  expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+    ["Home", "Score", "Plot", "Roof replaced"],
+    ["Prøvevej 9", "89", "1.200 m²", "?unknown"],
+    ["Prøvevej 7", "67", "–does not apply", "2015"],
+  ]);
 });

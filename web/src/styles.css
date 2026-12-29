@@ -2492,12 +2492,81 @@ mark {
   font-size: 14px;
 }
 
-.answer .questions {
-  margin-top: 8px;
-}
-
 .answer .part {
   margin: 0 0 10px;
+}
+
+.source-mark {
+  min-height: 0;
+  margin-inline-start: 3px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sea);
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 2px;
+}
+
+.source-mark:hover {
+  color: var(--ink);
+}
+
+.sources {
+  margin-bottom: 10px;
+}
+
+.sources summary {
+  color: var(--mute);
+  font-size: 12.5px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.sources ol {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding-inline-start: 22px;
+}
+
+.answer-table {
+  margin-top: 8px;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.answer-table tbody th {
+  color: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.answer-table .number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.answer-table th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  padding-inline-start: 0;
+  background: var(--land);
+}
+
+.answer-picks {
+  margin-top: 10px;
+}
+
+.answer-picks ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .assessments {

@@ -32,6 +32,7 @@ const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   photo: null,
   homes: [],
   quoted_home: null,
+  table: null,
   ...changes,
 });
 
@@ -74,7 +75,7 @@ function show(answers: Exchange[], isOn = true) {
 it("asks by keyboard, with the budget only while the switch is on", async () => {
   const { user, asking } = show([]);
   await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Why?{Enter}");
-  await user.click(await screen.findByRole("checkbox", { name: /may see your budget/ }));
+  await user.click(await screen.findByRole("checkbox", { name: /may see what you entered/ }));
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Why not?{Enter}");
   expect(asking.asked).toEqual([
     { text: "Why?", is_private_open: true },
@@ -101,7 +102,11 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
       ],
     }),
   ]);
-  expect((await screen.findByText("Taget er fra 2015")).tagName).toBe("Q");
+  // Two parts rest on something, and the numbers behind them lead to the list below the answer.
+  await user.click(await screen.findByRole("button", { name: "Source 1" }));
+  expect(document.activeElement?.textContent).toContain("Taget er fra 2015");
+  expect(screen.getByText("Taget er fra 2015").tagName).toBe("Q");
+  expect(screen.getByText("2 sources")).toBeTruthy();
   expect(screen.getByText(/does not know this number: 700/)).toBeTruthy();
   expect(screen.getByText(/does not say where this is from/)).toBeTruthy();
   // The answer cannot make a link. Those that show lead to parts of the page of this home.
@@ -109,7 +114,7 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
     "/searches/1/homes/1#proof",
     "/searches/1/homes/1#costs",
   ]);
-  await user.click(screen.getByRole("link", { name: "the costs" }));
+  await user.click(screen.getByRole("link", { name: "The costs" }));
   expect(onOpen).toHaveBeenCalledWith(1, "costs");
 });
 
@@ -162,12 +167,15 @@ it("saves a fact that a quote proves", async () => {
 
 it("shows the photo that an answer rests on, as less certain", async () => {
   const photo = { url: "https://photos.example/kitchen", caption: "Køkken" };
-  show([exchange({ parts: [part({ text: "A photo shows a white kitchen.", tool: "photos", photo })] })]);
+  const { user } = show([
+    exchange({ parts: [part({ text: "A photo shows a white kitchen.", tool: "photos", photo })] }),
+  ]);
   const image = await screen.findByRole("img", { name: "Køkken" });
   expect(image.getAttribute("src")).toBe(photo.url);
   expect(image.getAttribute("referrerpolicy")).toBe("no-referrer");
   expect(screen.getByText(/less certain than a text/)).toBeDefined();
-  expect(screen.getByRole("link", { name: "the photos" }).getAttribute("href")).toBe(
+  await user.click(screen.getByRole("button", { name: "Source 1" }));
+  expect(screen.getByRole("link", { name: "The photos" }).getAttribute("href")).toBe(
     "/searches/1/homes/1#photos",
   );
 });
