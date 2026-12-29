@@ -1284,6 +1284,10 @@ tbody tr.group-row:hover {
   display: block;
 }
 
+.lines th label {
+  display: block;
+}
+
 .lines td {
   font-weight: 700;
   text-align: end;

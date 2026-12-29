@@ -9,6 +9,7 @@ from tests.registers.map_answers import SITE
 from boligradar.registers.base import Found, NotFound, Unavailable
 from boligradar.registers.courier import Courier
 from boligradar.registers.land_tax import LandTaxRates
+from boligradar.registers.statbank import StatBankTable
 from boligradar.registers.valuation import ValuationRegister
 
 HOUSE = SITE.model_copy(update={"register_id": "house", "is_house_number": True})
@@ -34,7 +35,7 @@ def rates(reply=TABLE, status=200):
         return httpx2.Response(status, text=reply)
 
     table = Courier("Prøvestatistik", "https://table.example", httpx2.MockTransport(answer), lambda _: None)
-    return LandTaxRates(table), asked
+    return LandTaxRates(StatBankTable("EJDSK2", table)), asked
 
 
 def ask(*valuations, table=None, land="77"):

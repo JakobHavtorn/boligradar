@@ -13,11 +13,13 @@ from boligradar.app.history import Change, PricePoint, Snapshot, price_history, 
 from boligradar.app.note_store import Notes
 from boligradar.app.surroundings_view import SurroundingsView
 from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
+from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
-from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Status
+from boligradar.model import Home, HomeType, Listing, ParkingKind, Position, Sale, Status
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.noise import NoiseRegister
+from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Group, Subject
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -272,6 +274,34 @@ class AddressView(BaseModel):
         )
 
 
+class SinceLastSaleView(BaseModel):
+    """The asking price beside the last normal sale. A share of 0.5 is 50% more than then."""
+
+    date: date
+    price: float
+    difference: float
+    change: float
+    yearly: float | None
+    market: float | None  # how much prices around the home rose in the same time
+    market_until: str | None
+    market_credit: str
+
+    @classmethod
+    def of(cls, found: SinceLastSale | None) -> SinceLastSaleView | None:
+        if found is None:
+            return None
+        return cls(
+            date=found.sale.date,
+            price=float(found.sale.price),
+            difference=float(found.difference),
+            change=float(found.change),
+            yearly=None if found.yearly is None else float(found.yearly),
+            market=None if found.market is None else float(found.market),
+            market_until=found.market_until,
+            market_credit=PriceIndexRegister.credit,
+        )
+
+
 class StatedView(BaseModel):
     """What one source states."""
 
@@ -373,6 +403,8 @@ class HouseView(HomeView):
     stated: dict[str, list[StatedView]]
     neighbours: dict[str, list[NeighbourView]]  # the homes behind each of `comparisons`
     prices: list[PriceView]
+    sales: list[Sale]  # the earlier ones, with the newest first
+    since_last_sale: SinceLastSaleView | None
     notes: Notes
     news: list[ChangeView]
 
@@ -385,6 +417,7 @@ class HouseView(HomeView):
         ratings: dict[str, int | None],
         snapshots: Mapping[int, Sequence[Snapshot]],  # by listing
         notes: Notes,
+        sales: list[Sale],
         news: Sequence[Change],
         related: list[RelatedView],
     ) -> HouseView:
@@ -408,6 +441,8 @@ class HouseView(HomeView):
             stated=_stated(subject, snapshots),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
+            sales=sales,
+            since_last_sale=SinceLastSaleView.of(since_last_sale(home, sales, subject.today)),
             notes=notes,
             news=[ChangeView.of(change) for change in news],
         )

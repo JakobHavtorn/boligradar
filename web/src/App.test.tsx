@@ -374,6 +374,32 @@ describe("a home", () => {
     expect(document.activeElement?.textContent).toContain("Prøvevej 2");
   });
 
+  it("reads the sales that the user copied from OIS, and adds them after a check", async () => {
+    const details: Partial<House> = {};
+    fakeApi([search()], undefined, details);
+    show("/searches/1/homes/1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Copy the sales from OIS"));
+    await user.click(screen.getByLabelText("The page of OIS"));
+    await user.paste("Salg 02-03-2015 2.000.000 kr.");
+    const sales = screen.getByRole("region", { name: "Earlier sales" });
+    expect(await within(sales).findByText("2 Mar 2015: 2.000.000 kr.")).toBeTruthy();
+    expect(details.sales).toBeUndefined();
+    await user.click(within(sales).getByRole("button", { name: "Add this sale" }));
+    expect(await within(sales).findByLabelText("Not a normal sale")).toBeTruthy();
+    await user.click(within(sales).getByText("Type a sale"));
+    await user.type(within(sales).getByLabelText("Date of the sale"), "1998-11-30");
+    await user.type(within(sales).getByLabelText("Price of the sale"), "900.000");
+    await user.click(within(sales).getByRole("button", { name: "Add" }));
+    await waitFor(() => {
+      expect(details.sales?.map(({ price }) => price)).toEqual([2_000_000, 900_000]);
+    });
+    await user.click(await within(sales).findByRole("button", { name: "Remove the sale of 30 Nov 1998" }));
+    await waitFor(() => {
+      expect(details.sales).toHaveLength(1);
+    });
+  });
+
   it("stores notes and questions, also when the user leaves at once", async () => {
     const details: Partial<House> = {};
     fakeApi([search()], undefined, details);
@@ -427,7 +453,7 @@ describe("a home", () => {
     show("/searches/1/homes/1");
     expect(await screen.findByText(/^home sells this home/)).toBeTruthy();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(links).toEqual([listing.url]);
+    expect(links).toEqual([listing.url, "https://www.ois.dk"]);
     const others = screen.getAllByText("danbolig says 3.400.000 kr., read 1 May 2026");
     expect(others).toHaveLength(2);
     expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");

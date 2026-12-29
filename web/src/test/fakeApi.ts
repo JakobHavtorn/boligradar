@@ -16,6 +16,7 @@ import type {
   Search,
   StoredSearch,
   Notes,
+  Sale,
 } from "../api";
 
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
@@ -193,6 +194,8 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
   stated: {},
   neighbours: {},
   prices: [],
+  sales: [],
+  since_last_sale: null,
   notes: { text: "", questions: [] },
   ratings: {},
   costs: {
@@ -269,6 +272,13 @@ export function fakeApi(
     if (path.endsWith("/apart")) {
       apart.push(`${method} ${path}`);
       return [204];
+    }
+    if (path.endsWith("/sales")) {
+      details.sales = body as unknown as Sale[];
+      return [204];
+    }
+    if (path === "/api/sales/read") {
+      return [200, [{ date: "2015-03-02", price: 2_000_000, is_normal: true, note: "" }]];
     }
     if (path.endsWith("/notes")) {
       details.notes = body as unknown as Notes;

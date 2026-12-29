@@ -1,26 +1,21 @@
-"""The land tax rate of each municipality, from the open table EJDSK2 of Danmarks Statistik.
-
-https://www.statistikbanken.dk/EJDSK2
-"""
+"""The land tax rate of each municipality, from the open table EJDSK2 of Danmarks Statistik."""
 
 from __future__ import annotations
 
-import csv
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from functools import lru_cache
 
 from boligradar.registers.base import Unavailable
-from boligradar.registers.courier import Courier
+from boligradar.registers.statbank import StatBankTable
 
-_TABLE = "https://api.statbank.dk/v1/data/EJDSK2/CSV"
 _LAND_TAX = "1"  # grundskyldspromille. The other rates of the table are for businesses and public property.
 
 
 class LandTaxRates:
     credit = "Grundskyldspromille: Danmarks Statistik, EJDSK2"
 
-    def __init__(self, table: Courier | None = None) -> None:
-        self._table = table or Courier("Danmarks Statistik", _TABLE)
+    def __init__(self, table: StatBankTable | None = None) -> None:
+        self._table = table or StatBankTable("EJDSK2")
         self._rate = lru_cache(maxsize=None)(self._read)  # Many homes share a municipality.
 
     def rate(self, municipality: str, year: int) -> Decimal | Unavailable:
@@ -31,22 +26,8 @@ class LandTaxRates:
         return answer
 
     def _read(self, municipality: str, year: int) -> Decimal | Unavailable:
-        reply = self._table.ask(
-            {
-                "lang": "en",
-                "valuePresentation": "Code",
-                "OMRÅDE": municipality,
-                "SKATPRO": _LAND_TAX,
-                "Tid": str(year),
-            }
-        )
-        if isinstance(reply, Unavailable):
-            return reply
-        try:
-            [_, [*found, rate]] = csv.reader(reply.text.lstrip("\ufeff").splitlines(), delimiter=";")
-            number = Decimal(rate.replace(",", "."))
-        except (ValueError, InvalidOperation):
-            return self._table.unreadable
-        return (
-            number if found == [municipality, _LAND_TAX, str(year)] and number > 0 else self._table.unreadable
-        )
+        found = self._table.read(OMRÅDE=municipality, SKATPRO=_LAND_TAX, Tid=str(year))
+        if isinstance(found, Unavailable):
+            return found
+        rate = found.get((municipality, _LAND_TAX, str(year)))
+        return rate or Unavailable(f"Danmarks Statistik has no land tax rate for {year} here.")
