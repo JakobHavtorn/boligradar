@@ -23,3 +23,9 @@ def test_no_payment_is_known_and_not_missing():
 def test_a_search_can_leave_out_heating():
     cost = monthly_cost(Decimal(12_000), Decimal(3_000), Decimal(1_000), None, counts_heating=False)
     assert (cost.total, cost.missing) == (Decimal(16_000), [])
+
+
+def test_an_owner_cost_that_no_listing_states_is_an_estimate():
+    known = Decimal(12_000), Decimal(3_000), Decimal(1_000), Decimal(900)
+    marks = [monthly_cost(*known, is_owner_cost_stated=one).parts[1].is_estimate for one in (True, False)]
+    assert marks == [False, True]

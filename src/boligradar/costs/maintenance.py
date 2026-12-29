@@ -56,8 +56,8 @@ class Maintenance(NamedTuple):
 
 
 def danish(number: Decimal) -> str:
-    """A number with a decimal comma, for the reason of a line."""
-    return str(number).replace(".", ",")
+    """A number as Danes write it, such as 1.200,5, for the reason of a line."""
+    return f"{number:,}".translate(str.maketrans(",.", ".,"))
 
 
 def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:

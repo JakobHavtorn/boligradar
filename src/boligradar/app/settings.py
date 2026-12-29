@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.heating import HeatingRates
 from boligradar.costs.maintenance import MaintenanceRates
+from boligradar.costs.owner_cost import FixedCosts
 from boligradar.sources.all_sources import INDEXES, READERS
 from boligradar.sources.base import Source
 from boligradar.sources.edc import Edc
@@ -116,6 +117,15 @@ yearly = {heating.electric.yearly}
 per_kwh = {heating.solid.per_kwh}
 yearly = {heating.solid.yearly}
 
+# What a house costs its owner beside the taxes and the heating, in kr. per year. Boligradar uses this only
+# to estimate the owner cost (ejerudgift) of a house whose listing does not state it.
+[owner_cost]
+# The middle of the prices in the test of Forbrugerrådet Tænk in January 2025: 5,152 to 8,629 kr. for a house.
+insurance = {owner_cost.insurance}
+# Refuse, chimney sweep, and the association of a road or an area. This is our assumption. With it, the
+# estimate fits what agents state for most houses.
+other = {owner_cost.other}
+
 # The loan that a new search uses. Rates are in percent. A search can change the first four.
 # These are examples, not market rates. Enter the rates of today, and the date.
 [loan]
@@ -185,6 +195,7 @@ class Settings(BaseModel):
     sources: dict[str, SourceSettings] = {}
     maintenance: MaintenanceRates = MaintenanceRates()
     heating: HeatingRates = HeatingRates()
+    owner_cost: FixedCosts = FixedCosts()
     loan: LoanTerms = LoanTerms()
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
@@ -247,6 +258,7 @@ def _default_text() -> str:
         sources=_switches(),
         maintenance=defaults.maintenance,
         heating=defaults.heating,
+        owner_cost=defaults.owner_cost,
         loan=defaults.loan,
         purchase=defaults.purchase,
         surroundings=defaults.surroundings,

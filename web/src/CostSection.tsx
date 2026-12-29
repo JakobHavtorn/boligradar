@@ -71,6 +71,7 @@ export function CostSection({ home, fields }: { home: House; fields: Map<string,
           <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
         </details>
       )}
+      {costs.owner_cost.length > 0 && <Estimate name="Owner cost" lines={costs.owner_cost} missing="" />}
       <Estimate
         name="Maintenance"
         lines={costs.maintenance}

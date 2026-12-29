@@ -142,14 +142,14 @@ test("two different searches, from the first region to the news of a later run",
     await page.getByRole("combobox", { name: "Compare by" }).selectOption({ label: "Build year" });
     await expect(page.locator(".group")).not.toHaveCount(0);
     await expect(page.locator(".group").first()).toContainText(/\d+ of \d+ homes fit/);
-    await fill(page, "Border 1", "1950");
-    await expect(page).toHaveURL(/by=build_year&borders=1950/);
-    await expect(page.getByRole("heading", { name: "Under 1950" })).toBeVisible();
+    await fill(page, "Border 1", "1930");
+    await expect(page).toHaveURL(/by=build_year&borders=1930/);
+    await expect(page.getByRole("heading", { name: "Under 1930" })).toBeVisible();
     await page
       .getByRole("button", { name: /^Show all \d+ in the table$/ })
       .first()
       .click();
-    await expect(page.locator("tbody .group-row h2")).toHaveText(["Build year: Under 1950"]);
+    await expect(page.locator("tbody .group-row h2")).toHaveText(["Build year: Under 1930"]);
     await page.getByRole("combobox", { name: "Group by" }).selectOption({ label: "Nothing" });
     await expect(page.locator(".group-row")).toHaveCount(0);
   });

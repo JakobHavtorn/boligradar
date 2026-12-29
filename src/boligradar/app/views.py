@@ -140,6 +140,7 @@ class HomeView(BaseModel):
     unreadable: list[str]  # the unknown fields that stand in a part of that page that looks changed
     # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
     values: dict[str, PlainValue]
+    estimated: list[str]  # the fields that a listing normally states, and that we estimated for this home
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
     red_flags: list[RedFlagView]
@@ -163,6 +164,7 @@ class HomeView(BaseModel):
                 and not home.unreadable.isdisjoint(field.facts)
             ],
             values=values,
+            estimated=[key for key, field in FIELDS.items() if field.is_filled_by_estimate(subject)],
             not_applicable=[key for key, field in FIELDS.items() if not field.applies_to(home)],
             comparisons={
                 key: ComparisonView(others=len(found.others), gap=found.gap)

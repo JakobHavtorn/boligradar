@@ -42,6 +42,7 @@ from boligradar.model import (
     SoilCase,
     SoilStatus,
     Unit,
+    Valuation,
     Water,
     WaterThreat,
 )
@@ -190,6 +191,7 @@ def invented_site_checks() -> list[SiteCheck]:
         SiteCheck("water", InventedPlaces(_water), good_for),
         SiteCheck("soil", InventedPlaces(_soil), good_for),
         SiteCheck("noise", InventedPlaces(_noise), good_for),
+        SiteCheck("valuation", InventedPlaces(_valuation), good_for),
     ]
 
 
@@ -293,6 +295,20 @@ def _noise(chance: random.Random) -> Noise:
         all_roads_mapped=chance.random() < 0.8,
         rail=NoiseLevel(day=55, night=50) if chance.random() < 0.1 else quiet,
         airport=quiet,
+    )
+
+
+def _valuation(chance: random.Random) -> Valuation:
+    value = Decimal(chance.randrange(20, 60)) * 100_000
+    return Valuation(
+        year=2024,
+        property_value=value,
+        land_value=(value * Decimal("0.6")).quantize(Decimal(1)),
+        is_from_old_system=False,
+        is_indexed=True,
+        has_own_land=True,
+        land_tax_rate=Decimal("7.4"),
+        tax_year=2026,
     )
 
 

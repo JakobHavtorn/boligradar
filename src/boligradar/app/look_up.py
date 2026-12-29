@@ -18,6 +18,7 @@ from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.plans import PlanRegister
 from boligradar.registers.soil import SoilRegister
+from boligradar.registers.valuation import ValuationRegister
 from boligradar.registers.water import WaterRegister
 
 # A new proposal has a hearing of a few weeks, so it must not come late. The other maps change slowly.
@@ -41,6 +42,7 @@ def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
         SiteCheck("water", WaterRegister(), _MAPS_GOOD_FOR),
         SiteCheck("soil", SoilRegister(service), _FACTS_GOOD_FOR),
         SiteCheck("noise", NoiseRegister(), _FACTS_GOOD_FOR),
+        SiteCheck("valuation", ValuationRegister(service), _FACTS_GOOD_FOR),
     ]
 
 
