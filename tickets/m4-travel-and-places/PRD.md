@@ -83,10 +83,10 @@ flowchart LR
     t6 --> t9
     t4 --> t10["10 Public transport"]
     t3 --> t12["12 All daycares"]
-    t5 & t6 & t7 & t8 & t12 --> t11["11 Acceptance"]
+    t5 & t6 & t7 & t12 --> t11["11 Acceptance"]
 ```
 
-Acceptance does not wait for 09 and 10, because we do not control their sources.
+Acceptance does not wait for 08, 09 and 10, because we do not control their sources.
 
 ## What the user must do
 
