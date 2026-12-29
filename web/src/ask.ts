@@ -79,6 +79,7 @@ export const LOOKED_UP: Partial<Record<string, { name: string; section: string }
   home: { name: "All fields", section: "fields" },
   listing_texts: { name: "The listing text", section: "reading" },
   costs: { name: "The costs", section: "costs" },
+  documents: { name: "The documents", section: "documents" },
   registers: { name: "Building, land, plans and risks", section: "surroundings" },
   distances: { name: "Places and trips", section: "near" },
   similar_homes: { name: "Similar homes", section: "similar" },

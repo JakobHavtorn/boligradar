@@ -99,6 +99,18 @@ def look_at_invented_photos(question: Question, _: Report) -> Json:
     return answer
 
 
+def read_invented_report(question: Question, _: Report) -> Json:
+    """Takes the lines of an invented report that look like "Tag. K3. Taget er utæt." """
+    findings, page = [], 0
+    for line in question.prompt.splitlines():
+        if number := re.fullmatch(r"\[page (\d+)\]", line):
+            page = int(number[1])
+        elif page and (remark := re.match(r"([A-ZÆØÅ]\w+)\. (K[0-3]|UN)\. .+", line)):
+            grade = {"grade": remark[2], "grade_quote": remark[2]}
+            findings.append({"about": remark[1], "quote": line, "page": page} | grade)
+    return {"findings": findings}
+
+
 def _sentence_about(question: str, text: str) -> str | None:
     """The first Danish sentence that has a long word of the question. An invented yes."""
     words = re.findall(r"[a-zæøå]{6,}", question.partition("'")[2].partition("'")[0].casefold())
@@ -228,6 +240,7 @@ class InventedModel:
         self._answerers = {
             "HomeFacts": read_invented_text,
             "SeenInPhotos": look_at_invented_photos,
+            "DocumentFindings": read_invented_report,
             "HomeAnswer": answer_invented_question,
             "HomesAnswer": answer_about_invented_homes,
             "ViewingNotes": prepare_invented_viewing,

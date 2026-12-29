@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from boligradar.app.assess import Costs
+from boligradar.app.document_view import DocumentView
 from boligradar.app.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.note_store import Notes
 from boligradar.app.reading_view import FactView, ReadingView, parking_facts
@@ -494,6 +495,7 @@ class HouseView(HomeView):
     near: list[NearPlaceView]
     travel: TravelView | None  # None without trips, or when we do not know them yet
     reading: ReadingView  # what a model read in the listing texts
+    documents: list[DocumentView]
     is_calculating: bool  # Some distances follow. So ask again.
     # The value that counts, then values that differ: of other listings for price and living area, and of the
     # registers for every field. Calculated fields are not in it.
@@ -520,6 +522,7 @@ class HouseView(HomeView):
         near: list[NearPlaceView],
         travel: TravelView | None,
         reading: ReadingView,
+        documents: list[DocumentView],
         *,
         is_calculating: bool,
     ) -> HouseView:
@@ -540,6 +543,7 @@ class HouseView(HomeView):
             near=near,
             travel=travel,
             reading=reading,
+            documents=documents,
             is_calculating=is_calculating,
             stated=_stated(subject, snapshots),
             neighbours=_neighbours(subject),

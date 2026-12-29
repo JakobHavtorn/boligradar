@@ -175,7 +175,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the ratings that the household has given: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
-- The user adds the condition report as a file.
+- The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
 
 ### Grouping and comparing
 

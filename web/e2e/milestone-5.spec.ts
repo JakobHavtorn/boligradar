@@ -66,6 +66,52 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   await expect(section.getByRole("table").last()).toContainText("Worn");
 });
 
+/** One page with this text, as a small PDF file. */
+function report(text: string): Buffer {
+  const content = `BT /F1 11 Tf 40 780 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  const body = objects.map((one, at) => `${at + 1} 0 obj\n${one}\nendobj\n`).join("");
+  return Buffer.from(`%PDF-1.4\n${body}trailer << /Size 6 /Root 1 0 R >>\n%%EOF`, "latin1");
+}
+
+test("a condition report gives a warning with its page", async ({ page, request }) => {
+  const search = { name: "Report", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const { account } = (await (await request.get("/api/model")).json()) as { account: object };
+  await request.put("/api/model/consent", { data: account });
+  const homes = async () => {
+    const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
+    return ((await answer.json()) as { rows: { id: number }[] }).rows;
+  };
+  await expect.poll(async () => (await homes()).length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const home = (await homes()).at(-1);
+
+  await page.goto(`/searches/${id}/homes/${home?.id}`);
+  const section = page.getByRole("region", { name: "Documents" });
+  await expect(section).toContainText("Serious remarks are not checked");
+  await expect(section).toContainText("names people");
+  const buffer = report("Undertag. K3. Der er flere huller mod syd, og vandet kan komme ind.");
+  await section
+    .getByLabel("Add a PDF file")
+    .setInputFiles({ name: "rapport.pdf", mimeType: "application/pdf", buffer });
+  await section.getByRole("button", { name: "Let the model read it" }).press("Enter");
+  await expect(section.getByRole("listitem")).toContainText("K3: critical");
+  await expect(section.getByRole("link", { name: "Page 1" })).toHaveAttribute("href", /#page=1$/);
+  await expect(page.getByRole("list", { name: "Warnings" })).toContainText("Serious remarks.");
+
+  page.once("dialog", (dialog) => void dialog.accept());
+  await section.getByRole("button", { name: "Remove rapport.pdf" }).press("Enter");
+  await expect(section.getByRole("link", { name: "rapport.pdf" })).toHaveCount(0);
+});
+
 test("a model reads the homes of a search by itself", async ({ page, request }) => {
   const search = { name: "By itself", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });

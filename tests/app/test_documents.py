@@ -1,0 +1,161 @@
+import io
+import threading
+
+import pytest
+from PIL import Image
+from tests.app.fake_harness import FakeHarness
+from tests.app.fake_source import FakeAgent, FakeSource, listing
+from tests.app.pdf import pdf
+
+from boligradar.app.document_desk import DocumentDesk
+from boligradar.app.document_files import DocumentFiles, NotReadable
+from boligradar.app.document_store import DocumentStore
+from boligradar.app.home_store import HomeStore
+from boligradar.app.home_tools import document_texts
+from boligradar.app.model_desk import ModelDesk
+from boligradar.app.settings import ModelSettings
+from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.model import DocumentKind
+from boligradar.search.red_flags import red_flags
+
+ROOF = "Tagdækning. K3. Der er huller i undertaget mod syd."
+REPORT = pdf(ROOF, "")
+FOUND = {
+    "findings": [
+        {
+            "about": "Tagdækning",
+            "quote": "Der er huller i undertaget",
+            "page": 1,
+            "grade": "K3",
+            "grade_quote": "K3",
+        }
+    ]
+}
+
+
+class Setup:
+    def __init__(self, database, harness):
+        self.homes, self.harness = HomeStore(database), harness
+        self.folder = database.folder / "documents"
+        model = ModelDesk(database, harness, ModelSettings())
+        model.switch_on(model.account())
+        self.desk = DocumentDesk(self.homes, DocumentStore(database), DocumentFiles(self.folder), model)
+
+    @property
+    def home(self):
+        return self.homes.get(1)
+
+    def add(self, data=REPORT, kind=DocumentKind.CONDITION):
+        return self.desk.add(1, kind, "rapport.pdf", data)
+
+    def read(self, document, has_pictures=False):
+        self.desk.read(document, has_pictures=has_pictures)
+        self.desk.wait(20)
+
+
+@pytest.fixture
+def setup(database, save):
+    save(1)
+    return Setup(database, FakeHarness())
+
+
+def test_a_report_gives_a_warning_only_after_a_model_has_read_it(setup):
+    document = setup.add()
+    assert setup.harness.questions == []  # To add a document sends nothing.
+    assert red_flags(setup.home) == []
+    setup.harness.answers = [FOUND]
+    setup.read(document)
+    [flag] = red_flags(setup.home)
+    assert (flag.label, flag.reason) == (
+        "Serious remarks",
+        "The condition report has 1 remark of the most serious grade: Tagdækning (page 1).",
+    )
+    [stored] = setup.home.documents
+    assert (stored.pages, stored.reading.unread) == (2, {2: "no_text"})
+    assert document_texts(setup.home) == {"Condition report": "Der er huller i undertaget"}
+
+
+def test_pictures_of_pages_go_out_only_when_the_user_allows_them(setup):
+    document = setup.add()
+    setup.harness.answers = [FOUND, {"findings": []}]
+    setup.read(document, has_pictures=True)
+    assert [len(one.pictures) for one in setup.harness.questions] == [0, 1]
+    assert setup.harness.questions[1].pictures[0].data.startswith(b"\xff\xd8")
+    assert setup.home.documents[0].reading.unread == {}
+
+
+def test_to_remove_a_document_removes_all_of_it(setup, database):
+    document = setup.add()
+    setup.harness.answers = [FOUND]
+    setup.read(document)
+    setup.desk.delete(document)
+    assert (setup.home.documents, list(setup.folder.iterdir()), red_flags(setup.home)) == ((), [], [])
+    with database.connect() as db:
+        assert db.execute("SELECT count(*) FROM document_readings").fetchone()[0] == 0
+    assert setup.add() != document  # An open page cannot show the file of another document.
+
+
+def test_a_document_that_the_user_removes_during_the_reading_stores_nothing(setup, database):
+    document, started = setup.add(), threading.Event()
+
+    def answer(question, report):
+        started.set()
+        setup.desk.delete(document)
+        return FOUND
+
+    setup.harness.answers = [answer]
+    setup.read(document)
+    assert started.is_set()
+    assert setup.desk.progress(document).problem is None
+    with database.connect() as db:
+        assert db.execute("SELECT count(*) FROM document_readings").fetchone()[0] == 0
+
+
+def test_a_failed_reading_says_why_and_keeps_the_last_one(setup):
+    document = setup.add()
+    setup.harness.answers = [FOUND, HarnessError(Fault.LIMIT_REACHED, "The limit is reached.")]
+    setup.read(document)
+    setup.read(document)
+    assert setup.desk.progress(document) == (False, 0, "The limit is reached.")
+    assert setup.home.documents[0].reading.findings
+
+
+def test_a_home_with_two_listings_has_each_document_once(setup, run):
+    run(FakeSource(listing(1, seller="chain")), FakeAgent(home_1=FakeAgent.page()))
+    assert len(setup.home.listings) == 2
+    setup.add()
+    assert len(setup.home.documents) == 1
+
+
+def test_a_picture_of_a_whole_page_is_a_scan(tmp_path):
+    files, scan = DocumentFiles(tmp_path), io.BytesIO()
+    Image.new("RGB", (595, 842), "white").save(scan, "PDF")
+    files.save(1, scan.getvalue())
+    files.save(2, REPORT)
+    assert [page.is_scan for number in (1, 2) for page in files.pages(number)] == [True, False, False]
+
+
+def test_only_pdf_files_are_kept(setup):
+    with pytest.raises(NotReadable, match="no PDF file"):
+        setup.add(b"<html>")
+    assert setup.home.documents == ()
+
+
+def test_the_page_adds_shows_and_removes_a_document(client, save):
+    save(1)
+    search = client.post("/api/searches", json={"name": "One"}).json()["id"]
+    path = "/api/homes/1/documents?kind=condition&name=rapport.pdf"
+    document = client.post(path, content=REPORT).json()
+    [shown] = client.get(f"/api/searches/{search}/homes/1").json()["documents"]
+    assert (shown["label"], shown["pages"], shown["reading"]) == ("Condition report", 2, None)
+    file = client.get(f"/api/documents/{document}/file")
+    assert (file.content, file.headers["content-type"]) == (REPORT, "application/pdf")
+    assert client.get(f"/api/documents/{document}/pages/2").headers["content-type"] == "image/jpeg"
+    assert client.get(f"/api/documents/{document}/pages/3").status_code == 404
+    refused = client.post(f"/api/documents/{document}/reading", json={"has_pictures": False})
+    assert refused.status_code == 409
+    assert "off" in refused.json()["detail"]
+    assert client.post(path, content=b"no").status_code == 422
+    assert client.post(path.replace("/1/", "/9/"), content=REPORT).status_code == 404
+    client.delete(f"/api/documents/{document}")
+    assert client.get(f"/api/documents/{document}/file").status_code == 404

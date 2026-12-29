@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from boligradar.app.combine import allow_together, keep_apart
 from boligradar.app.database import Database
+from boligradar.app.document_desk import DocumentDesk
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
 from boligradar.app.house_view import HouseView
@@ -39,6 +40,7 @@ def home_routes(
     desk: HomeDesk,
     news: NewsDesk,
     reader: ReadingDesk,
+    documents: DocumentDesk,
     people: Collection[str],
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
@@ -52,8 +54,10 @@ def home_routes(
             raise HTTPException(404, "There is no such home.")
         # A reading can end now. The home comes after the progress, so "idle" never shows the facts of before.
         progress = reader.progress(home.id)
+        documents_at = {one.id: documents.progress(one.id) for one in home.documents}
         home = homes.get(home_id) or home
-        return desk.view(home, search, search_id, news.of(search_id).get(home.id, []), progress)
+        changes = news.of(search_id).get(home.id, [])
+        return desk.view(home, search, search_id, changes, progress, documents_at.__getitem__)
 
     @routes.get("/searches/{search_id}/homes/{home_id}/routes")
     def get_routes(search_id: int, home_id: int) -> list[RouteView]:

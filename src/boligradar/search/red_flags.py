@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
+from boligradar.documents import DOCUMENT_TYPES
 from boligradar.model import Hollow, Home, SoilStatus, WaterThreat
 
 # When a hollow counts. The limits are our own, because no authority has one: a cloudburst of 100 mm is rare
@@ -28,7 +29,24 @@ class RedFlag(NamedTuple):
 
 def red_flags(home: Home) -> list[RedFlag]:
     """What we know to warn about. An empty list can also mean that nothing has been checked."""
-    return [*_about_buildings(home), *_about_water(home), *_about_soil(home), *_about_noise(home)]
+    about = (_about_reports, _about_buildings, _about_water, _about_soil, _about_noise)
+    return [flag for flags in about for flag in flags(home)]
+
+
+def _about_reports(home: Home) -> list[RedFlag]:
+    reasons = []
+    for document in home.documents:
+        type_ = DOCUMENT_TYPES[document.kind]
+        found = [
+            f"{one.about} (page {one.page})"
+            for one in (document.reading.findings if document.reading else ())
+            if (grade := type_.grade(one.grade)) and grade.is_most_serious
+        ]
+        if found:
+            remarks = "1 remark" if len(found) == 1 else f"{len(found)} remarks"
+            named = ", ".join(dict.fromkeys(found))
+            reasons.append(f"The {type_.label.lower()} has {remarks} of the most serious grade: {named}.")
+    return [RedFlag("remarks", "Serious remarks", " ".join(reasons))] if reasons else []
 
 
 def _about_buildings(home: Home) -> list[RedFlag]:

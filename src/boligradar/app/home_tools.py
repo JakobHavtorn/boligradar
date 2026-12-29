@@ -12,10 +12,12 @@ from typing import ClassVar
 
 from pydantic import BaseModel, validate_call
 
+from boligradar.app.document_view import DocumentView
 from boligradar.app.exchange_store import LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.house_view import AmountView, CostsView, HouseView
 from boligradar.app.reading_desk import texts_of
+from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.answering import ECHO
 from boligradar.extraction.harness import Json
 from boligradar.model import Home, LoanType, Sale
@@ -84,6 +86,7 @@ class HomeTools(Tools):
             "home": self.home,
             "listing_texts": self.listing_texts,
             "costs": self.costs,
+            "documents": self.documents,
             "registers": self.registers,
             "distances": self.distances,
             "similar_homes": self.similar_homes,
@@ -208,6 +211,18 @@ class HomeTools(Tools):
             }
         return tidy(answer)
 
+    def documents(self) -> Json:
+        """What a model found in the documents that the household added, such as the condition report.
+
+        Each finding has its grade, in the scale of the report, and its page. Quote from here. A report
+        that is "not added", and a page that is not read, is unknown. That is never "no remarks".
+        """
+        answer: Json = {}
+        for kind, type_ in DOCUMENT_TYPES.items():
+            given = [one for one in self._view.documents if one.kind is kind]
+            answer[type_.label] = [_document(one) for one in given] or "not added, so not checked"
+        return tidy(answer)
+
     def registers(self) -> Json:
         """What public registers say: buildings, land, local plans, water, soil, noise, protection, valuation.
 
@@ -299,6 +314,36 @@ def named_texts(home: Home) -> dict[str, str]:
         name = listing.source if listing.source not in texts else f"{listing.source} ({len(texts) + 1})"
         texts[name] = text
     return texts
+
+
+def document_texts(home: Home) -> dict[str, str]:
+    """The quotes that a model found in each document, by the kind of the document."""
+    texts: dict[str, str] = {}
+    for document in home.documents:
+        if document.reading:
+            name = DOCUMENT_TYPES[document.kind].label
+            quotes = [one.quote for one in document.reading.findings]
+            texts[name] = "\n\n".join([texts[name], *quotes] if name in texts else quotes)
+    return texts
+
+
+def _document(view: DocumentView) -> Json:
+    if view.reading is None:
+        return {"note": "Added, but no model has read it. So it is not checked."}
+    return {
+        "findings": [
+            {
+                "about": one.about,
+                "quote": one.quote,
+                "page": one.page,
+                "grade": one.grade.label if one.grade else "not clear" if view.has_grades else None,
+                "seen_in_a_picture_so_less_certain": one.is_seen or bool(one.grade and one.grade.is_seen),
+            }
+            for one in view.reading.findings
+        ],
+        "pages_that_are_not_read": [page for some in view.reading.unread for page in some.pages],
+        "pages_with_a_remark_that_we_could_not_prove": view.reading.unproven,
+    }
 
 
 def _amounts(parts: list[AmountView]) -> dict[str, float | str]:

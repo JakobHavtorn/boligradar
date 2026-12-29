@@ -173,6 +173,7 @@ export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup 
 /** What the page of a home shows, on top of its row. */
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
+  documents: [],
   reading: {
     state: "idle",
     problem: null,

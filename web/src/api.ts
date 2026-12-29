@@ -1,5 +1,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { HomeDocument } from "./documents";
+
 export type HomeType = "house" | "terraced_house" | "apartment";
 export type Kind = "number" | "category" | "yes_no";
 export type Group = "home" | "costs" | "location" | "condition";
@@ -629,6 +631,7 @@ export interface House extends Home {
     /** `source` is `null` when the register gives the position, and otherwise the listing's source. */
     position: { latitude: number; longitude: number; source: string | null } | null;
   };
+  documents: HomeDocument[];
   surroundings: Surroundings;
   near: NearPlace[];
   /** Null without trips, or while we calculate. */
@@ -773,7 +776,7 @@ const MOST_KEPT_ALIVE = 15_000;
 
 export async function send<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const text = body === undefined ? undefined : JSON.stringify(body);
-  const response = await fetch(path, {
+  return answerOf(path, {
     method,
     // So the last change arrives when the user closes the page. The browser refuses it for a long text.
     keepalive: method !== "GET" && (text?.length ?? 0) < MOST_KEPT_ALIVE,
@@ -782,6 +785,14 @@ export async function send<T>(path: string, method = "GET", body?: unknown): Pro
       headers: { "Content-Type": "application/json" },
     }),
   });
+}
+
+/** Sends the bytes of a file. */
+export const sendFile = <T>(path: string, file: File) =>
+  answerOf<T>(path, { method: "POST", body: file, headers: { "Content-Type": file.type } });
+
+async function answerOf<T>(path: string, request: RequestInit): Promise<T> {
+  const response = await fetch(path, request);
   const answer: unknown = response.status === 204 ? undefined : await response.json().catch(() => null);
   if (!response.ok) throw new Error(reasonOf(answer) ?? response.statusText);
   return answer as T;
@@ -811,7 +822,12 @@ export const houseQuery = (search: number, home: number) =>
     queryKey: ["house", search, home],
     queryFn: () => send<House>(`/api/searches/${search}/homes/${home}`),
     refetchInterval: ({ state: { data } }) =>
-      data?.is_calculating || (data && data.reading.state !== "idle") ? CALCULATES_EVERY : false,
+      data &&
+      (data.is_calculating ||
+        data.reading.state !== "idle" ||
+        data.documents.some(({ is_reading: isReading }) => isReading))
+        ? CALCULATES_EVERY
+        : false,
   });
 
 /** Uses another place for this home. Null lets Boligradar choose again. */

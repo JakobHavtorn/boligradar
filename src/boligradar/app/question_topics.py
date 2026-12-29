@@ -9,7 +9,7 @@ from pathlib import Path
 
 from boligradar.app.exchange_store import About, LookUp
 from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_tools import HomeTools, Tools, named_texts
+from boligradar.app.home_tools import HomeTools, Tools, document_texts, named_texts
 from boligradar.app.question_desk import Topic
 from boligradar.app.search_tools import SearchTools
 from boligradar.app.tool_server import command_for
@@ -52,7 +52,11 @@ class Topics:
         facts = text_facts(home.home_type, self._desk.questions.facts())
         if not is_private_open:  # The questions of the household say what it wishes.
             facts = {key: fact for key, fact in facts.items() if not fact.is_own}
-        return Topic(partial(question_about, tools=server, facts=facts), named_texts(home), facts)
+        return Topic(
+            partial(question_about, tools=server, facts=facts),
+            named_texts(home) | document_texts(home),
+            facts,
+        )
 
     def fingerprint(self, about: About, is_private_open: bool, look_ups: Sequence[LookUp]) -> str:
         """Changes when what the model looked up changes.

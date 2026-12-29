@@ -721,6 +721,54 @@ class ListingDetails(Frozen):
         return frozenset(fact for problem in self.problems for fact in problem.facts)
 
 
+class DocumentKind(StrEnum):
+    """What a document that the user adds is."""
+
+    CONDITION = "condition"  # tilstandsrapport
+    ELECTRICAL = "electrical"  # elinstallationsrapport
+
+
+class Finding(Frozen):
+    """What a model found in a document, with the passage that proves it."""
+
+    about: str
+    quote: str  # exactly as the page has it, unless the model read a picture of the page
+    page: int  # from 1
+    grade: str | None = None  # in the scale of the document. None when it states none that we can prove.
+    is_seen: bool = False  # Whether the quote comes from a picture of the page, so nothing proves it.
+    is_grade_seen: bool = False  # the same for the grade
+
+
+class Unread(StrEnum):
+    """Why a page of a document is not read."""
+
+    NO_TEXT = "no_text"  # and the user did not allow pictures
+    TOO_LONG = "too_long"
+    BAD_REPLY = "bad_reply"
+
+
+class DocumentReading(Frozen):
+    """What a model read in a document."""
+
+    at: datetime
+    model: str
+    has_pictures: bool  # whether the user allowed pictures of the pages
+    findings: tuple[Finding, ...]
+    unread: Mapping[int, Unread]  # by page
+    unproven: tuple[int, ...]  # the pages with a finding that had no real quote, so we left it out
+
+
+class HomeDocument(Frozen):
+    """A document about a home that the user added."""
+
+    id: int
+    kind: DocumentKind
+    name: str
+    added: datetime
+    pages: int
+    reading: DocumentReading | None = None  # the last one
+
+
 class Correction(Frozen):
     """What the user says about a fact. It wins over a model."""
 
@@ -776,6 +824,7 @@ class Home(Frozen):
     address_lookup: AddressLookup | None = None  # None until the address register has answered
     surroundings: Surroundings = Surroundings()
     corrections: Mapping[str, Correction] = {}  # what the user says about the facts, by their keys
+    documents: tuple[HomeDocument, ...] = ()  # that the user added
     possible_duplicates: tuple[int, ...] = ()  # other homes for sale that may be this one
     kept_apart: tuple[int, ...] = ()  # homes that the user says are not this one
 
