@@ -257,13 +257,13 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "monthly_cost",
-            "Monthly cost without heating",
+            "Monthly cost",
             Group.COSTS,
             "kr./month",
             (0, 40_000),
             250,
             is_estimate=True,
-            needs=("price", "owner_cost", "living_area"),
+            needs=("price", "owner_cost", "living_area", "heating"),
         ),
         _number(
             "loan", "Loan", Group.COSTS, "kr.", (0, 8_000_000), 50_000, is_estimate=True, needs=("price",)
@@ -277,6 +277,16 @@ FIELDS: dict[str, Field] = {
             50,
             is_estimate=True,
             needs=("living_area",),
+        ),
+        _number(
+            "heating_cost",
+            "Heating cost",
+            Group.COSTS,
+            "kr./month",
+            (0, 5_000),
+            50,
+            is_estimate=True,
+            needs=("living_area", "heating"),
         ),
         _number(
             "days_on_market",

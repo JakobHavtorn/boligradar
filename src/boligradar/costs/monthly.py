@@ -5,14 +5,11 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
-# Parts that we cannot find for any home yet. The total leaves them out, and its name says so.
-NOT_COUNTED = ("heating",)
-
 
 class Part(NamedTuple):
     label: str
     amount: Decimal | None  # None when we do not know it for this home
-    needs: str  # the listing field without which the amount is unknown
+    needs: str  # the search field without which the amount is unknown
     is_estimate: bool = False
 
 
@@ -35,12 +32,18 @@ class MonthlyCost(NamedTuple):
 
 
 def monthly_cost(
-    payment: Decimal | None, owner_cost: Decimal | None, maintenance: Decimal | None
+    payment: Decimal | None,
+    owner_cost: Decimal | None,
+    maintenance: Decimal | None,
+    heating: Decimal | None,
+    *,
+    counts_heating: bool = True,
 ) -> MonthlyCost:
-    return MonthlyCost(
-        [
-            Part("Loan after tax", payment, needs="price", is_estimate=True),
-            Part("Owner cost (ejerudgift)", owner_cost, needs="owner_cost"),
-            Part("Maintenance", maintenance, needs="living_area", is_estimate=True),
-        ]
-    )
+    parts = [
+        Part("Loan after tax", payment, needs="price", is_estimate=True),
+        Part("Owner cost (ejerudgift)", owner_cost, needs="owner_cost"),
+        Part("Maintenance", maintenance, needs="living_area", is_estimate=True),
+    ]
+    if counts_heating:
+        parts.append(Part("Heating", heating, needs="heating_cost", is_estimate=True))
+    return MonthlyCost(parts)

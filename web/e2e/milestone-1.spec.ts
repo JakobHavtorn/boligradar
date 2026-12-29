@@ -72,7 +72,7 @@ test("two different searches, from the first region to the news of a later run",
     await second.click();
     await expect(page.getByRole("heading", { level: 1, name: street })).toBeVisible();
     await expect(page.getByRole("heading", { name: /^Why it scores \d+$/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /kr\. a month, without heating$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /kr\. a month$/ })).toBeVisible();
     await expect(
       page.getByRole("row", { name: /^Price\s*(Invented source|Eksempelmægleren), read/ }),
     ).toBeVisible();

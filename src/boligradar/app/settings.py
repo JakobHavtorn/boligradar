@@ -14,6 +14,7 @@ import platformdirs
 from pydantic import BaseModel, ConfigDict, Field
 
 from boligradar.costs.financing import LoanTerms, PurchaseRates
+from boligradar.costs.heating import HeatingRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.sources.all_sources import INDEXES, READERS
 from boligradar.sources.base import Source
@@ -54,6 +55,66 @@ per_year_of_age = {maintenance.per_year_of_age}
 most_for_age = {maintenance.most_for_age}
 # The age to use when the build year is unknown.
 assumed_age = {maintenance.assumed_age}
+
+# What heating and hot water cost. This is an estimate for normal use, and families differ a lot.
+# Kilowatt-hours of heat per m² of living area per year, for a house. The energy label says what a building
+# needs in theory. These are what homes with each label really used, because the two differ. SBi measured
+# 135,000 houses, and those with label G used 182 kWh, and not 349:
+# https://vbn.aau.dk/ws/portalfiles/portal/626902650/SBi_2016-09_3udg.pdf
+# That was in 2012. We multiply by 0.68, to get to the use of a typical house in 2017 to 2023. It was 107 kWh,
+# or 13.4 MWh for 125 m². An apartment used 97 kWh, which is 91% of that: https://ens.dk/media/6560/download
+[heating.use]
+label_a2020 = {heating.use.label_a2020}
+label_a2015 = {heating.use.label_a2015}
+label_a2010 = {heating.use.label_a2010}
+label_a = {heating.use.label_a}
+label_b = {heating.use.label_b}
+label_c = {heating.use.label_c}
+label_d = {heating.use.label_d}
+label_e = {heating.use.label_e}
+label_f = {heating.use.label_f}
+label_g = {heating.use.label_g}
+# For a home without a known label. We read these from figure 4 of Energistyrelsen, so they are less exact.
+built_until_1960 = {heating.use.built_until_1960}
+built_until_1980 = {heating.use.built_until_1980}
+built_until_2000 = {heating.use.built_until_2000}
+built_later = {heating.use.built_later}
+# For a home without a known label and build year.
+typical = {heating.use.typical}
+apartment_share = {heating.use.apartment_share}
+
+# Prices in kr. per kWh of heat, with tax, and a fixed amount per year.
+# District heating is the average of the country in August 2026. Your company can cost half or twice as much,
+# and its website has the price: https://forsyningstilsynet.dk/analyser-og-tal/forbrugerpriser/fjernvarmepriser
+[heating.district]
+per_kwh = {heating.district.per_kwh}
+yearly = {heating.district.yearly}
+yearly_in_apartment = {heating.district.yearly_in_apartment}
+
+# The others are what Bolius calculated for a house that needs 18,100 kWh, with the average prices of the
+# 12 months until November 2026. The yearly amount is service. Read on 28 December 2026:
+# https://www.bolius.dk/det-koster-de-forskellige-opvarmningsformer-887
+# Air to water with radiators. The electricity for the heat pump is in it, and other electricity is not.
+[heating.heat_pump]
+per_kwh = {heating.heat_pump.per_kwh}
+yearly = {heating.heat_pump.yearly}
+
+[heating.gas]
+per_kwh = {heating.gas.per_kwh}
+yearly = {heating.gas.yearly}
+
+[heating.oil]
+per_kwh = {heating.oil.per_kwh}
+yearly = {heating.oil.yearly}
+
+[heating.electric]
+per_kwh = {heating.electric.per_kwh}
+yearly = {heating.electric.yearly}
+
+# Wood pellets.
+[heating.solid]
+per_kwh = {heating.solid.per_kwh}
+yearly = {heating.solid.yearly}
 
 # The loan that a new search uses. Rates are in percent. A search can change the first four.
 # These are examples, not market rates. Enter the rates of today, and the date.
@@ -123,6 +184,7 @@ class Settings(BaseModel):
     people: list[str] = []
     sources: dict[str, SourceSettings] = {}
     maintenance: MaintenanceRates = MaintenanceRates()
+    heating: HeatingRates = HeatingRates()
     loan: LoanTerms = LoanTerms()
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
@@ -184,6 +246,7 @@ def _default_text() -> str:
     return TEMPLATE.format(
         sources=_switches(),
         maintenance=defaults.maintenance,
+        heating=defaults.heating,
         loan=defaults.loan,
         purchase=defaults.purchase,
         surroundings=defaults.surroundings,

@@ -38,3 +38,10 @@ it("tells a register that has not answered from one without the value", () => {
     "not in the register",
   );
 });
+
+it("does not blame the listing when every fact is known, but no estimate exists", () => {
+  const cost = { ...field("heating_cost", "Heating cost", ["heating"]), is_estimate: true };
+  expect(whyUnknown(cost, row(1, { values: { heating: "Other heating" } }), fields)).toBe(
+    "we cannot estimate it",
+  );
+});

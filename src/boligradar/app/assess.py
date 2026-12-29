@@ -13,6 +13,7 @@ from boligradar.app.search_store import SearchStore
 from boligradar.app.settings import Settings
 from boligradar.costs.association import Remark, association_remarks
 from boligradar.costs.financing import Financing, finance
+from boligradar.costs.heating import HeatingCost, estimate_heating
 from boligradar.costs.maintenance import Maintenance, estimate_maintenance
 from boligradar.costs.monthly import MonthlyCost, monthly_cost
 from boligradar.model import Budget, Home
@@ -24,6 +25,7 @@ from boligradar.search.search import Search
 class Costs(NamedTuple):
     financing: Financing | None  # None when the price is unknown
     maintenance: Maintenance
+    heating: HeatingCost
     monthly: MonthlyCost
     remarks: list[Remark]  # about the association of an apartment
 
@@ -34,8 +36,15 @@ def costs_of(home: Home, budget: Budget, settings: Settings, today: date) -> Cos
     financing = None if price is None else finance(price, budget.cash or Decimal(0), terms, settings.purchase)
     maintenance = estimate_maintenance(home, settings.maintenance, today.year)
     payment = financing.payment if financing else None
-    monthly = monthly_cost(payment, home.fields.owner_cost, maintenance.monthly)
-    return Costs(financing, maintenance, monthly, association_remarks(home))
+    heating = estimate_heating(home, settings.heating)
+    monthly = monthly_cost(
+        payment,
+        home.fields.owner_cost,
+        maintenance.monthly,
+        heating.monthly,
+        counts_heating=budget.counts_heating,
+    )
+    return Costs(financing, maintenance, heating, monthly, association_remarks(home))
 
 
 def assess(
@@ -52,6 +61,7 @@ def assess(
         today,
         calculated={
             "maintenance": costs.maintenance.monthly,
+            "heating_cost": costs.heating.monthly,
             "loan": costs.financing.loan if costs.financing else None,
             "monthly_cost": costs.monthly.total,
             "own_rating": own_rating,

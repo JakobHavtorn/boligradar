@@ -601,5 +601,6 @@ class Budget(Frozen):
     cash: Amount | None = None  # What the household puts in. None counts as nothing.
     max_loan: Amount | None = None
     max_monthly_cost: Amount | None = None
+    counts_heating: bool = True  # whether the monthly cost has heating in it
     if_unknown: IfUnknown = IfUnknown.FLAG
     loan: LoanChoice = LoanChoice()

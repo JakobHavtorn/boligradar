@@ -83,6 +83,8 @@ export interface Budget {
   cash: number | null;
   max_loan: number | null;
   max_monthly_cost: number | null;
+  /** Whether the monthly cost has heating in it. */
+  counts_heating: boolean;
   if_unknown: IfUnknown;
   loan: LoanChoice;
 }
@@ -237,18 +239,26 @@ export interface Stated {
   since: string;
 }
 
+/** One part of an estimate, in kr. per year. */
+export interface EstimateLine {
+  label: string;
+  yearly: number;
+  reason: string;
+}
+
 /** What a home costs with the budget of one search. */
 export interface Costs {
   monthly: Amount[];
   monthly_total: number | null;
   monthly_known: number;
   monthly_missing: string[];
-  not_counted: string[];
   /** What no amount can say about the association of an apartment. `quotes` has the listing's own words. */
   remarks: { label: string; text: string; quotes: string[]; is_known: boolean }[];
-  maintenance: { label: string; yearly: number; reason: string }[];
+  maintenance: EstimateLine[];
   /** The fields that we did not know. */
   maintenance_missing: string[];
+  heating: EstimateLine[];
+  heating_missing: string[];
   loan: number | null;
   purchase: Amount[];
   mortgage: number | null;

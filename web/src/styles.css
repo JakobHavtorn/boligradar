@@ -1313,6 +1313,10 @@ tbody tr.group-row:hover {
   background: var(--brick);
 }
 
+.stack i:nth-child(4) {
+  background: color-mix(in srgb, var(--brick) 50%, var(--land));
+}
+
 .remarks {
   display: grid;
   gap: 8px;
