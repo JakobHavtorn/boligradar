@@ -50,6 +50,13 @@ def test_the_layout_needs_a_floor_plan():
     assert look(layout | {"more_floor_plans": [1]})[0] == {"bedroom_layout": ("Together", KITCHEN)}
 
 
+def test_the_bedrooms_come_from_a_floor_plan_only():
+    assert look({"bedrooms": claim(4, 2)})[0] == {"bedrooms": (4, PLAN)}
+    assert look({"bedrooms": claim(4, 1)})[0] == {}  # A photo shows beds, and not how many rooms there are.
+    with pytest.raises(HarnessError):
+        look({"bedrooms": claim(0, 2)})
+
+
 def test_a_picture_of_how_the_home_could_look_proves_nothing():
     other = photo("other")
     answer = {
