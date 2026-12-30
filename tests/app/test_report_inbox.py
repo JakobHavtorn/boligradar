@@ -1,9 +1,14 @@
+import contextlib
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from tests.app.fake_source import AREA, listing
 
+from boligradar.app import report_inbox
 from boligradar.app.demo_pdf import pdf
+from boligradar.app.document_files import first_page_text
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.house_view import ListingView
 from boligradar.model import HomeType, ListingDetails, ListingFields
@@ -34,7 +39,7 @@ def folder(client, save, tmp_path):
 
 def test_the_tool_watches_no_folder_until_the_user_chooses_one(client, tmp_path):
     assert client.get("/api/reports/folder").json() == {"path": None}
-    assert client.get("/api/reports/waiting").json() == {"files": [], "homes": []}
+    assert client.get("/api/reports/waiting").json() == {"files": [], "homes": [], "problem": None}
     refused = client.put("/api/reports/folder", json={"path": str(tmp_path / "missing")})
     assert refused.status_code == 422
 
@@ -51,7 +56,6 @@ def test_a_new_report_is_suggested_for_the_home_that_page_1_names(client, folder
         "homes": [1],
         "period_start": "2026-03-01",
         "period_end": "2026-09-01",
-        "number": None,
         "problem": None,
     }
 
@@ -86,6 +90,52 @@ def test_an_ignored_file_is_not_shown_again_and_a_changed_file_is_new(client, fo
     report.write_bytes(pdf(PAGE, "and a new page"))
     [again] = client.get("/api/reports/waiting").json()["files"]
     assert again["suggestion"]["homes"] == [1]
+
+
+def test_a_file_that_changes_while_it_waits_waits_once(client, folder):
+    report = folder / "rapport.pdf"
+    report.write_bytes(pdf("Noget andet"))
+    client.get("/api/reports/waiting")
+    report.write_bytes(pdf(PAGE))
+    [waiting] = client.get("/api/reports/waiting").json()["files"]
+    assert waiting["suggestion"]["homes"] == [1]
+
+
+def test_two_tabs_can_ask_at_once(client, folder, monkeypatch):
+    both = threading.Barrier(2)
+
+    def slow(data):
+        with contextlib.suppress(threading.BrokenBarrierError):
+            both.wait(0.3)  # The other tab arrives here too, unless it has to wait for this one.
+        return first_page_text(data)
+
+    monkeypatch.setattr(report_inbox, "first_page_text", slow)
+    (folder / "rapport.pdf").write_bytes(pdf(PAGE))
+    with ThreadPoolExecutor() as tabs:
+        answers = list(tabs.map(lambda _: client.get("/api/reports/waiting"), range(2)))
+    assert [len(one.json()["files"]) for one in answers] == [1, 1]
+
+
+def test_a_folder_that_we_cannot_read_says_why(client, folder):
+    folder.chmod(0)
+    try:
+        assert "does not let Boligradar read" in client.get("/api/reports/waiting").json()["problem"]
+    finally:
+        folder.chmod(0o700)
+    folder.rmdir()
+    assert "no longer there" in client.get("/api/reports/waiting").json()["problem"]
+
+
+def test_a_report_that_the_user_adds_has_its_period_too(client, folder, database):
+    """Else a report of the folder would replace a newer one."""
+    (folder / "rapport.pdf").write_bytes(pdf(PAGE))
+    [waiting] = client.get("/api/reports/waiting").json()["files"]
+    client.post(f"/api/reports/waiting/{waiting['id']}", json={"home_id": 1, "kind": "condition"})
+    newer = pdf(PAGE.replace("01.03.2026 til 01.09.2026", "01.03.2027 til 01.09.2027"))
+    path = "/api/homes/1/documents?kind=condition&name=ny.pdf"
+    assert client.post(path, content=newer).status_code == 201
+    home = HomeStore(database).get(1)
+    assert [one.name for one in home.current_documents] == ["ny.pdf"]
 
 
 def test_a_file_that_is_no_pdf_says_why(client, folder):

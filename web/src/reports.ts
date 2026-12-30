@@ -9,7 +9,6 @@ export interface ReportSuggestion {
   homes: number[];
   period_start: string | null;
   period_end: string | null;
-  number: string | null;
   /** Why code could not read the file. */
   problem: string | null;
 }
@@ -31,6 +30,8 @@ export interface HomeChoice {
 export interface Waiting {
   files: WaitingFile[];
   homes: HomeChoice[];
+  /** Why the server cannot look in the folder. */
+  problem: string | null;
 }
 
 const FOLDER = ["reports", "folder"];

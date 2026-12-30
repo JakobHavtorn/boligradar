@@ -7,6 +7,8 @@ import { speechOf, voiceFor } from "./speech";
 
 const NONE: SpeechSynthesisVoice[] = [];
 let known = NONE;
+// The browser has one queue for the whole page. So an answer stops it only while its own words are in it.
+let queued: SpeechSynthesisUtterance[] | undefined;
 
 // The browser gives a new list for each question, and React needs the same one until something changes.
 const voicesNow = () => {
@@ -32,11 +34,12 @@ export function ReadAloud({ exchange, fields }: { exchange: Exchange; fields: Ma
   // The browser forgets what it reads when nothing holds it, and then never says that it is done.
   const [reading, setReading] = useState<SpeechSynthesisUtterance[]>();
   const { language, passages } = useMemo(() => speechOf(exchange, fields), [exchange, fields]);
-  const isReading = reading !== undefined;
 
   useEffect(() => {
-    if (!isReading) return;
+    if (!reading) return;
     const stop = () => {
+      if (queued !== reading) return;
+      queued = undefined;
       window.speechSynthesis.cancel();
     };
     window.addEventListener("pagehide", stop);
@@ -44,7 +47,7 @@ export function ReadAloud({ exchange, fields }: { exchange: Exchange; fields: Ma
       window.removeEventListener("pagehide", stop);
       stop();
     };
-  }, [isReading]);
+  }, [reading]);
 
   const main = voiceFor(language, voices);
   if (!main || passages.length === 0) return null;
@@ -62,9 +65,11 @@ export function ReadAloud({ exchange, fields }: { exchange: Exchange; fields: Ma
     for (const words of spoken) words.onerror = done;
     const last = spoken.at(-1);
     if (last) last.onend = done;
+    queued = spoken;
     setReading(spoken);
     for (const words of spoken) window.speechSynthesis.speak(words);
   };
+  const isReading = reading !== undefined;
   return (
     <button
       aria-label={isReading ? "Stop reading" : "Read aloud"}

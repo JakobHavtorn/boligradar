@@ -282,7 +282,7 @@ export function fakeApi(
   const language: { code: Language | null } = { code: null };
   const reports = {
     folder: null as string | null,
-    waiting: { files: [], homes: [] } as Waiting,
+    waiting: { files: [], homes: [], problem: null } as Waiting,
     confirmed: [] as unknown[],
     ignored: [] as number[],
   };

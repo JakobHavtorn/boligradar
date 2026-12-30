@@ -40,21 +40,21 @@ _DATE = re.compile(
 )
 _PERIOD = re.compile(r"gyldig|periode", re.IGNORECASE)
 _PERIOD_WIDTH = 120  # characters after the label in which the two dates stand
-_NUMBER = re.compile(r"rapport\s*(?:nummer|nr\.?)\s*:?\s*([A-Z0-9][A-Z0-9-]{3,})", re.IGNORECASE)
+
+type Period = tuple[date | None, date | None]  # the first and the last day on which a report is valid
+NO_PERIOD: Period = (None, None)  # Page 1 states none, or not in a form that we know.
 
 
 class FirstPage(NamedTuple):
     """What page 1 states. None where it does not say it in a form that we know."""
 
     kind: DocumentKind | None
-    period: tuple[date | None, date | None]
-    number: str | None
+    period: Period
 
 
 def read_first_page(text: str) -> FirstPage:
     kind = next((kind for kind, words in _KINDS if words.search(text)), None)
-    number = _NUMBER.search(text)
-    return FirstPage(kind, _period(text), number.group(1) if number else None)
+    return FirstPage(kind, _period(text))
 
 
 def names_address(text: str, address: Address) -> bool:
@@ -73,14 +73,14 @@ def names_parcel(text: str, parcels: tuple[Parcel, ...]) -> bool:
     )
 
 
-def _period(text: str) -> tuple[date | None, date | None]:
+def _period(text: str) -> Period:
     """The first two dates after the word for the period. Both None when the page does not show them."""
     for label in _PERIOD.finditer(text):
         days = [_day(one) for one in _DATE.finditer(text[label.end() : label.end() + _PERIOD_WIDTH])]
         found = [day for day in days if day]
         if found:
             return found[0], found[1] if len(found) > 1 else None
-    return None, None
+    return NO_PERIOD
 
 
 def _day(match: re.Match[str]) -> date | None:

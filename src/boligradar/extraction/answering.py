@@ -397,16 +397,17 @@ class Evidence:
         search = named[0] if len(named) == 1 else found.search and found.search[0]
         return NamedHome(id=key, address=found.address, search=search)
 
-    def lacks_search(self, text: str, homes: Collection[int], *, has_table: bool) -> bool:
+    def lacks_search(self, text: str, homes: Collection[int], in_table: Collection[int]) -> bool:
         """Whether a part gives a number that depends on a search, such as a score, without its name.
 
-        A table always needs the name, because its values come from one search.
+        A table needs the name of each search that its values come from.
         """
         searches = [one for key in homes for one in self.homes[key].of_the_search.values()]
         if not searches:
             return False
         names = text.casefold()
-        if has_table and not any(name.casefold() in names for name, _ in searches):
+        shown = {found.search[1] for key in in_table if (found := self.homes[key]).search}
+        if any(name.casefold() not in names for name in shown):
             return True
         # Each such number needs the name of a search that gives it, so a number of one search does not go
         # with the name of another one.
@@ -606,8 +607,8 @@ def _check(part: _Part, evidence: Evidence) -> Part:
     numbers = list(dict.fromkeys(one for text in (part.text, *cells) for one in unknown_numbers(text, known)))
     if numbers:
         doubts.append(Doubt.UNKNOWN_NUMBER)
-    shown = [*homes, *named, *(key for key in in_table if key in evidence.homes)]
-    if evidence.lacks_search(part.text, dict.fromkeys(shown), has_table=bool(part.table)):
+    rows = [key for key in in_table if key in evidence.homes]
+    if evidence.lacks_search(part.text, dict.fromkeys([*homes, *named, *rows]), rows):
         doubts.append(Doubt.NO_SEARCH)
     fact = None
     if part.fact and quote and source and (kind := evidence.facts.get(part.fact.key)):

@@ -195,9 +195,7 @@ function Document({
         </p>
       )}
       {document.is_replaced && (
-        <p className="unknown">
-          A report whose period starts later counts instead. The model does not use this one.
-        </p>
+        <p className="unknown">A newer report counts instead. The model does not use this one.</p>
       )}
       {reading?.findings.length === 0 && countRead(document) > 0 && (
         <p>The model found nothing in the pages that it read.</p>

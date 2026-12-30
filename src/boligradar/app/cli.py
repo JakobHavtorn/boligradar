@@ -16,7 +16,7 @@ from boligradar.app.autostart import Autostart, AutostartError, StartGuard, star
 from boligradar.app.backup import RUNNING_LOCK, BackupError, held
 from boligradar.app.backup_command import list_backups, make_backup, restore
 from boligradar.app.backup_keeper import BackupKeeper
-from boligradar.app.collector import Activity, Collector, collect_round
+from boligradar.app.collector import Activity, Collector, Visit, collect_round
 from boligradar.app.combine import combine_homes
 from boligradar.app.database import AlreadyCollecting, Database, DatabaseTooNew
 from boligradar.app.demo import (
@@ -163,7 +163,7 @@ def _collect(
     Returns 1 when a source failed.
     """
     failed = False
-    wanted = [(area, frozenset(home_types)) for area in areas]
+    wanted = [Visit(area, frozenset(home_types), frozenset(sources.indexes)) for area in areas]
     try:
         for source, area, result in collect_round(sources, wanted, database, _show, stopped={}):
             if isinstance(result, SourceError):
@@ -374,7 +374,11 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
             ):
                 if not options.demo:
                     backups.start()
-                uvicorn.run(api, host="127.0.0.1", port=options.port, log_level="warning")
+                # Without a setup of its own, the server logs to the file of `log_to`.
+                log_config = None if options.autostarted else uvicorn.config.LOGGING_CONFIG
+                uvicorn.run(
+                    api, host="127.0.0.1", port=options.port, log_level="warning", log_config=log_config
+                )
         case "demo":
             return _collect(_invented(options.count), DEMO_AREAS, HomeType, database, invented_registers)
         case "collect":

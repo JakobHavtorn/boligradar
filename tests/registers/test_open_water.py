@@ -1,5 +1,6 @@
 import pytest
 import shapely
+import shapely.ops
 from tests.registers import plot
 from tests.registers.fake_datafordeler import live_service, needs_live_key
 from tests.registers.map_answers import square
@@ -68,14 +69,23 @@ def test_a_stream_in_a_pipe_or_through_a_lake_is_not_there():
     assert found(lines=[line(20, "Rørlagt")], streams=[stream(22)]) == []
 
 
-def test_the_nearest_stream_with_and_without_protection():
+def test_each_stream_is_listed_with_its_own_distance_and_protection():
     """The two maps draw the same stream a few metres apart."""
     lines = [line(60), line(80), line(110)]
     assert found(lines=lines, streams=[stream(63), stream(135)]) == [
         (STREAM, 20, 0, True),
         (STREAM, 40, 0, False),
+        (STREAM, 70, 0, False),
+        (STREAM, 95, 0, True),
     ]
     assert found(streams=[stream(70)]) == [(STREAM, 30, 0, True)]
+
+
+def test_the_pieces_of_a_stream_count_once():
+    along = shapely.line_merge(shapely.geometry.shape(stream(60)["geometry"]))
+    pieces = [shapely.ops.substring(along, *part, normalized=True) for part in ((0, 0.5), (0.5, 1))]
+    lines = [mapped(shapely.geometry.mapping(one), vandloebstype="Almindelig") for one in pieces]
+    assert found(lines=lines) == [(STREAM, 20, 0, False)]
 
 
 def test_what_is_planned_or_gone_does_not_count():

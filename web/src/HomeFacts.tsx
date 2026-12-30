@@ -7,7 +7,7 @@ import { Origin } from "./Origin";
 import { OtherValues } from "./OtherValues";
 import { ParkingSection } from "./ParkingSection";
 import { RegisterDiffers } from "./RegisterDiffers";
-import { isFactOfHome, NOT_FOUND_IN_REGISTER, unknownByReason, upperFirst } from "./unknown";
+import { isFactOfHome, isShared, NOT_FOUND_IN_REGISTER, unknownByReason, upperFirst } from "./unknown";
 
 interface Props {
   house: House;
@@ -126,12 +126,11 @@ interface RegisterFact {
 }
 
 /** The facts that only the building register has. A fact that it does not state is left out. */
-function registerFacts({ surroundings, home_type }: House): RegisterFact[] {
-  const found: Buildings | null | undefined = surroundings.buildings?.found;
+function registerFacts(house: House): RegisterFact[] {
+  const found: Buildings | null | undefined = house.surroundings.buildings?.found;
   if (!found) return [];
   const { main, basement, basement_to_live_in: toLiveIn, used_attic: attic } = found;
-  const isShared = home_type === "apartment" || home_type === "cooperative_home";
-  const of = isShared ? " of the building" : "";
+  const of = isShared(house) ? " of the building" : "";
   const facts: [Group, string, string | null][] = [
     ["home", `Basement approved to live in${of}`, basement > 0 ? areaOrNone(toLiveIn) : null],
     ["home", `Attic in use${of}`, areaOrNone(attic)],

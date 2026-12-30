@@ -1,6 +1,6 @@
 import { Fragment, useEffect, type ReactNode } from "react";
 
-import { showLanguage, useLanguage } from "./language";
+import { showLanguage, useKeptLanguage, useLanguage } from "./language";
 
 /**
  * Renders the page in the chosen language. A change renders it again from the start, so that every text,
@@ -8,6 +8,7 @@ import { showLanguage, useLanguage } from "./language";
  */
 export function LanguageRoot({ children }: { children: () => ReactNode }) {
   const language = useLanguage();
+  useKeptLanguage();
   // Before the children render, so that they read their texts in this language.
   showLanguage(language);
   useEffect(() => {
