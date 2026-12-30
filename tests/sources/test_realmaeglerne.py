@@ -123,3 +123,20 @@ def test_the_link_comes_from_the_case_number_and_the_address():
     with pytest.raises(ValueError, match="its own homes"):
         reader.read(listing(1))
     assert len(client.asked) == 2
+
+
+@pytest.mark.parametrize(
+    ("stated", "case"), [("123-4567", "123-4567"), ("1234567", "123-4567"), ("123-4567", "1234567")]
+)
+def test_a_case_number_with_a_hyphen_names_the_same_case(stated, case):
+    assert parse_listing(page(Sagsnummer=stated), LINK, case, ADDRESS).fields.owner_cost == Decimal(2841)
+
+
+def test_the_link_keeps_the_hyphen_of_the_case_number():
+    client = FakeClient()
+    reader = RealMaeglerne(client)
+    home = listing(1).model_copy(
+        update={"address": ADDRESS, "seller_listing": ListingId(source=reader.name, external_id="123-4567")}
+    )
+    assert reader.read(home) is None
+    assert client.asked == ["https://www.realmaeglerne.dk/bolig/123-4567-proevevej-7"]

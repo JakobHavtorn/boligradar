@@ -76,7 +76,7 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     """The facts on the page of this case, and the parts of the page that look changed."""
     page = _Page(LexborHTMLParser(text))
     try:
-        is_this_home = page.fact("Sagsnummer") == case and _is_at(page, address)
+        is_this_home = _is_same_case(page.fact("Sagsnummer"), case) and _is_at(page, address)
     except (PageChanged, *UNEXPECTED_FORM) as error:
         raise WrongPage("RealMæglerne's page does not say in a known way which home it shows") from error
     if not is_this_home:
@@ -113,6 +113,11 @@ class _Page(NamedTuple):
         if label not in costs:
             raise PageChanged(_LISTING_PAGE, f'the row "{label}"')
         return costs[label].text(strip=True)
+
+
+def _is_same_case(stated: str | None, case: str) -> bool:
+    """Whether the page names this case. The page and the index may differ in the hyphen after the office."""
+    return stated is not None and stated.replace("-", "") == case.replace("-", "")
 
 
 def _is_at(page: _Page, address: Address) -> bool:
