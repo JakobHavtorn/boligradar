@@ -458,7 +458,10 @@ describe("a home", () => {
 
   it("links to the seller's own page, and shows both prices when the sources differ", async () => {
     const since = "2026-06-02T12:00:00Z";
-    const listing = { source: "home", url: "https://home.example/1", own: true, agent: "home", posted: null };
+    const listing = {
+      ...{ source: "home", url: "https://home.example/1", own: true, agent: "home", posted: null },
+      ...{ email: null, case_number: null },
+    };
     fakeApi([search()], undefined, {
       listing,
       stated: {
@@ -478,7 +481,9 @@ describe("a home", () => {
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"))
       .filter((href) => !href?.startsWith("#"));
-    expect(links).toEqual([listing.url, "https://www.ois.dk"]);
+    // "Get the reports" leads to the same page of the agent.
+    expect(new Set(links)).toEqual(new Set([listing.url, "https://www.ois.dk"]));
+    expect(screen.getByRole("link", { name: "Get the reports" }).getAttribute("href")).toBe(listing.url);
     expect(screen.getByText("danbolig says 3.400.000 kr., read 1 May 2026")).toBeTruthy(); // in one place
     expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");
   });
@@ -1002,6 +1007,8 @@ describe("a home", () => {
       url: "https://listing.example/1",
       own: false,
       agent: "Opdigtet Bolig",
+      email: null,
+      case_number: null,
     };
     fakeApi([search()], undefined, {
       listing: { ...listing, posted: null },

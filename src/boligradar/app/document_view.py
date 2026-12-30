@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
 from boligradar.app.document_desk import DocumentProgress
 from boligradar.documents import DOCUMENT_TYPES
-from boligradar.model import DocumentKind, Finding, Home, HomeDocument, Unread
+from boligradar.model import DocumentKind, Finding, Home, HomeDocument, ReportPart, Unread
 
 
 class GradeView(BaseModel):
@@ -55,15 +55,23 @@ class DocumentView(BaseModel):
     pages_read: int  # by now
     problem: str | None
     reading: DocumentReadingView | None
+    period_start: date | None  # the period in which a report is valid, as page 1 states it
+    period_end: date | None
+    part: ReportPart | None  # for the report of an apartment
+    is_replaced: bool  # a newer report of the same kind and part counts instead
 
     @classmethod
     def all_of(cls, home: Home, progress: Callable[[int], DocumentProgress]) -> list[DocumentView]:
-        return [cls._of(one, progress(one.id)) for one in home.documents]
+        return [cls._of(one, progress(one.id), one.id in home.replaced) for one in home.documents]
 
     @classmethod
-    def _of(cls, document: HomeDocument, progress: DocumentProgress) -> DocumentView:
+    def _of(cls, document: HomeDocument, progress: DocumentProgress, is_replaced: bool) -> DocumentView:
         type_, reading = DOCUMENT_TYPES[document.kind], document.reading
         return cls(
+            period_start=document.period_start,
+            period_end=document.period_end,
+            part=document.part,
+            is_replaced=is_replaced,
             id=document.id,
             kind=document.kind,
             label=type_.label,

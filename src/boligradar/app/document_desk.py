@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from boligradar.app.document_files import DocumentFiles, NotReadable, count_pages
-from boligradar.app.document_store import DocumentStore
+from boligradar.app.document_store import DocumentStore, ReportAbout
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
 from boligradar.app.reading_desk import known_fields, known_type
@@ -55,13 +55,19 @@ class DocumentDesk:
         self._threads: list[threading.Thread] = []
 
     def add(
-        self, home_id: int, kind: DocumentKind, name: str, data: bytes | Path, url: str | None = None
+        self,
+        home_id: int,
+        kind: DocumentKind,
+        name: str,
+        data: bytes | Path,
+        url: str | None = None,
+        about: ReportAbout | None = None,
     ) -> int:
         """Keep the file on this computer, and send nothing. Raises NotReadable.
 
         `url` says where the tool fetched it, when the user did not add it.
         """
-        document_id = self._store.add(home_id, kind, name, count_pages(data), self._clock(), url)
+        document_id = self._store.add(home_id, kind, name, count_pages(data), self._clock(), url, about)
         try:
             self.files.save(document_id, data)
         except OSError:

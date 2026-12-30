@@ -57,6 +57,8 @@ from boligradar.app.reading_api import (
     reading_routes,
 )
 from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.report_api import report_routes
+from boligradar.app.report_inbox import ReportInbox
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
 from boligradar.app.run_store import RunStore
@@ -227,6 +229,7 @@ def create_api(
     api.include_router(photo_routes(desk.photos.files))
     api.include_router(label_routes(homes, measuring, desk.photos.files))
     api.include_router(document_routes(homes, documents))
+    api.include_router(report_routes(ReportInbox(database, homes, searches, documents)))
     api.include_router(local_plan_routes(plans))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(day_of_reading_routes(auto))

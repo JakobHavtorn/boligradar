@@ -81,6 +81,12 @@ def count_pages(data: bytes | Path) -> int:
         return len(document)
 
 
+def first_page_text(data: bytes) -> str:
+    """The text of page 1. Empty for a scan. Raises NotReadable."""
+    with _opened(data) as document:
+        return _text(document[0]) if len(document) else ""
+
+
 def has_text(data: bytes) -> bool:
     """Whether any page has text. The pages of an old document can be only pictures. Raises NotReadable."""
     with _opened(data) as document:

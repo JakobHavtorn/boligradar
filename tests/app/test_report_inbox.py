@@ -1,0 +1,123 @@
+import os
+
+import pytest
+from tests.app.fake_source import AREA, listing
+
+from boligradar.app.demo_pdf import pdf
+from boligradar.app.home_store import HomeStore, now
+from boligradar.app.house_view import ListingView
+from boligradar.model import HomeType, ListingDetails, ListingFields
+
+PAGE = """Tilstandsrapport
+Prøvevej 1
+8000 Aarhus C
+Rapporten er gyldig fra 01.03.2026 til 01.09.2026"""
+SEARCH = {
+    "name": "A",
+    "regions": [{"name": "One", "postcodes": ["8000"]}],
+    "home_types": ["house", "apartment"],
+}
+
+
+@pytest.fixture
+def folder(client, save, tmp_path):
+    save(1)
+    save(2)
+    client.post("/api/searches", json=SEARCH)
+    place = tmp_path / "Downloads"
+    place.mkdir()
+    assert client.put("/api/reports/folder", json={"path": str(place)}).json() == {
+        "path": str(place.resolve())
+    }
+    return place
+
+
+def test_the_tool_watches_no_folder_until_the_user_chooses_one(client, tmp_path):
+    assert client.get("/api/reports/folder").json() == {"path": None}
+    assert client.get("/api/reports/waiting").json() == {"files": [], "homes": []}
+    refused = client.put("/api/reports/folder", json={"path": str(tmp_path / "missing")})
+    assert refused.status_code == 422
+
+
+def test_a_new_report_is_suggested_for_the_home_that_page_1_names(client, folder):
+    (folder / "tilstandsrapport.pdf").write_bytes(pdf(PAGE, "Side 2"))
+    (folder / "notes.txt").write_text("not a report")
+    found = client.get("/api/reports/waiting").json()
+    [waiting] = found["files"]
+    assert [one["street"] for one in found["homes"]] == ["Prøvevej 1", "Prøvevej 2"]
+    assert waiting["name"] == "tilstandsrapport.pdf"
+    assert waiting["suggestion"] == {
+        "kind": "condition",
+        "homes": [1],
+        "period_start": "2026-03-01",
+        "period_end": "2026-09-01",
+        "number": None,
+        "problem": None,
+    }
+
+
+def test_a_confirmed_file_is_a_copy_and_the_original_stays_unchanged(client, folder, database):
+    original = folder / "rapport.pdf"
+    original.write_bytes(pdf(PAGE))
+    before = (original.read_bytes(), os.stat(original).st_mtime)
+    [waiting] = client.get("/api/reports/waiting").json()["files"]
+    made = client.post(f"/api/reports/waiting/{waiting['id']}", json={"home_id": 1, "kind": "condition"})
+    assert made.status_code == 201
+    assert (original.read_bytes(), os.stat(original).st_mtime) == before
+    [document] = HomeStore(database).get(1).documents
+    assert (document.kind, document.period_start.isoformat(), document.part) == (
+        "condition",
+        "2026-03-01",
+        None,
+    )
+    assert client.get("/api/reports/waiting").json()["files"] == []
+    original.unlink()
+    assert HomeStore(database).get(1).documents[0].pages == 1
+
+
+def test_an_ignored_file_is_not_shown_again_and_a_changed_file_is_new(client, folder):
+    report = folder / "rapport.pdf"
+    report.write_bytes(pdf("Noget andet"))
+    [waiting] = client.get("/api/reports/waiting").json()["files"]
+    assert waiting["suggestion"]["homes"] == []
+    assert client.delete(f"/api/reports/waiting/{waiting['id']}").status_code == 204
+    assert client.get("/api/reports/waiting").json()["files"] == []
+    assert client.delete(f"/api/reports/waiting/{waiting['id']}").status_code == 404
+    report.write_bytes(pdf(PAGE, "and a new page"))
+    [again] = client.get("/api/reports/waiting").json()["files"]
+    assert again["suggestion"]["homes"] == [1]
+
+
+def test_a_file_that_is_no_pdf_says_why(client, folder):
+    (folder / "broken.pdf").write_bytes(b"not a pdf")
+    [waiting] = client.get("/api/reports/waiting").json()["files"]
+    assert "no PDF file that we can open" in waiting["suggestion"]["problem"]
+
+
+def test_an_apartment_asks_which_part_and_the_report_whose_period_starts_last_counts(
+    client, folder, database
+):
+    HomeStore(database).save_ref(listing(3, home_type=HomeType.APARTMENT), AREA, now())
+    older, newer = PAGE.replace("Prøvevej 1", "Prøvevej 3"), PAGE.replace("Prøvevej 1", "Prøvevej 3")
+    newer = newer.replace("01.03.2026 til 01.09.2026", "01.06.2026 til 01.12.2026")
+    for name, text in (("new.pdf", newer), ("old.pdf", older), ("common.pdf", older)):
+        (folder / name).write_bytes(pdf(text))
+    waiting = {one["name"]: one["id"] for one in client.get("/api/reports/waiting").json()["files"]}
+    for name, part in (("new.pdf", None), ("old.pdf", "home"), ("common.pdf", "common")):
+        body = {"home_id": 3, "kind": "condition", "part": part}
+        assert client.post(f"/api/reports/waiting/{waiting[name]}", json=body).status_code == 201
+    home = HomeStore(database).get(3)
+    by_name = {one.name: one for one in home.documents}
+    assert by_name["new.pdf"].part == "home"  # an apartment always has a part
+    assert home.replaced == {by_name["old.pdf"].id}
+
+
+def test_the_page_of_a_home_has_the_email_and_case_number_of_the_agent(database, save):
+    save(1, case_number="1234567(123)")
+    homes = HomeStore(database)
+    details = ListingDetails(fields=ListingFields(), email="aarhus@maegler.example")
+    homes.save_details(listing(1), details, 1, now())
+    home = homes.get(1)
+    assert home is not None
+    view = ListingView.of(home)
+    assert (view.email, view.case_number) == ("aarhus@maegler.example", "1234567(123)")

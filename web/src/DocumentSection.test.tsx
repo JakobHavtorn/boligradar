@@ -20,6 +20,10 @@ const report: HomeDocument = {
   is_reading: false,
   pages_read: 0,
   problem: null,
+  period_start: null,
+  period_end: null,
+  part: null,
+  is_replaced: false,
   reading: {
     at: "2026-01-02T10:00:00+00:00",
     model: "small",
