@@ -4,7 +4,7 @@
 
 **Blocked by:** m4-04, and access to Rejseplanen
 
-**Status:** needs-detail. Rejseplanen makes no new keys before March 2027. The research below is ready-for-agent, and the user chooses the way after it
+**Status:** needs-detail. Rejseplanen makes no new keys before March 2027, and its GTFS download refuses access. The user asked why on 30 December 2026, and waits for the answer
 
 Rejseplanen's [API 2.0](https://labs.rejseplanen.dk) is free for private use, up to 50,000 calls a month. Its help pages refuse programs, so we have not read its terms in full.
 
@@ -46,6 +46,10 @@ The open data, from [Oversigt over udstillede data](https://labs.rejseplanen.dk/
 - [ ] The size of the GTFS files of Denmark
 
 The pages of Rejseplanen Labs and of transit.land refuse programs (HTTP 403), so the four points above wait for the user to read them in a browser. Ask Rejseplanen if the pages do not say it.
+
+On 30 December 2026 the user read [Om GTFS Schedule (Static)](https://labs.rejseplan.dk/hc/da/articles/21639730766877-Om-GTFS-Schedule-Static) in a browser. Its link to the download, [article 21955284037405](https://labs.rejseplan.dk/hc/da/articles/21955284037405), answers "Du har ikke tilladelse til at få adgang til denne side". So today the GTFS is not open to everyone, although the answer of Rejseplanen calls it free of approval. The user asked Rejseplanen the same day why, and waits for the answer.
+
+If the GTFS stays closed, look at the NeTEx of the National Access Point (Dataudveksleren): who can make a profile there, and whether a program can turn NeTEx into GTFS for Valhalla.
 
 The route planner:
 
