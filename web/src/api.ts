@@ -638,6 +638,10 @@ export interface House extends Home {
     own: boolean;
     agent: string | null;
     posted: string | null;
+    /** Of the selling agent, when its page states one. */
+    email: string | null;
+    /** Of the selling agent, as an index shows it. */
+    case_number: string | null;
   };
   /** Where else the home is for sale. */
   other_listings: {

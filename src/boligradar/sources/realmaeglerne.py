@@ -36,6 +36,7 @@ from boligradar.sources.values import (
     link_form,
     linked_data,
     plain_text,
+    stated_email,
     stated_number,
     stated_whole,
     street_without_village,
@@ -84,7 +85,12 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     read, problems = read_facts(page, _FACTS)
     body, pictures = read.pop("text", None), read.pop("photos", ())
     return ListingDetails(
-        fields=ListingFields(**read), text=body, photos=pictures, url=url, problems=problems
+        email=stated_email(text),
+        fields=ListingFields(**read),
+        text=body,
+        photos=pictures,
+        url=url,
+        problems=problems,
     )
 
 

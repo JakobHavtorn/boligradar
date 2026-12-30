@@ -55,7 +55,7 @@ _SELECT = """
            homes.street, homes.postcode, homes.city, homes.home_type,
            listings.id, listings.source, listings.url, listings.own, listings.agent, listings.status,
            listings.fields, listings.text, listings.has_details, listings.problems, listings.first_seen,
-           listings.updated,
+           listings.updated, listings.case_number, listings.email,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas,
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
@@ -69,7 +69,8 @@ _SELECT = """
            (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
             FROM fact_corrections WHERE home_id = homes.id) AS corrections,
            (SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'added', added,
-                'pages', pages, 'url', url, 'reading',
+                'pages', pages, 'url', url, 'period_start', period_start, 'period_end', period_end,
+                'part', part, 'reading',
                 json((SELECT result FROM document_readings WHERE document_id = home_documents.id
                       ORDER BY id DESC LIMIT 1))))
             FROM home_documents WHERE home_id = homes.id) AS documents,
@@ -248,7 +249,7 @@ class HomeStore:
                 status = Status.FOR_SALE
             db.execute(
                 """UPDATE listings SET url = ?, status = ?, fields = ?, text = ?, has_details = 1,
-                                       problems = ?, reader_version = ?
+                                       problems = ?, reader_version = ?, email = ?
                 WHERE id = ?""",
                 (
                     details.url or known["url"],
@@ -257,6 +258,7 @@ class HomeStore:
                     text,
                     _PROBLEMS.dump_json(details.problems).decode(),
                     reader_version,
+                    details.email,
                     known["id"],
                 ),
             )
@@ -559,4 +561,6 @@ def _listing(row: sqlite3.Row) -> Listing:
         reading=_reading(row),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
+        case_number=row["case_number"],
+        email=row["email"],
     )
