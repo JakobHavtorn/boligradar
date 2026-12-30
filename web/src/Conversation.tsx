@@ -9,6 +9,7 @@ import { CopyAnswer } from "./CopyAnswer";
 import { formatDate, formatMoment } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
+import { ReadAloud, SpeechHelp } from "./ReadAloud";
 
 export interface ConversationProps extends Omit<AnswerTextProps, "exchange"> {
   subject: Subject;
@@ -198,6 +199,7 @@ export function Conversation(props: ConversationProps) {
               Your question and the data that it needs go there. With the open lock, that can also be your
               budget, places, wishes, notes and assessments. Boligradar checks each quote and each number of
               the answer.
+              <SpeechHelp />
             </Help>
           </small>
         )}
@@ -238,6 +240,7 @@ function Answer({ exchange, fields, nameOf, showMore, showActions, ...text }: An
       {state === "done" && (
         <div className="row answer-actions">
           <CopyAnswer exchange={exchange} fields={fields} />
+          <ReadAloud exchange={exchange} fields={fields} />
           {showActions?.(exchange)}
           <small>{formatMoment(exchange.at)}</small>
         </div>

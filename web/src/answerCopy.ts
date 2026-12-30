@@ -6,7 +6,8 @@ import { streetOf } from "./NamedText";
 
 type Cells = string[][];
 
-function cellsOf({ table, comparison }: AnswerPart, fields: Map<string, Field>): Cells {
+/** The table of a part, with the names of the columns first. It is empty without a table. */
+export function cellsOf({ table, comparison }: AnswerPart, fields: Map<string, Field>): Cells {
   if (comparison) return [comparison.columns, ...comparison.rows];
   if (!table) return [];
   return [
