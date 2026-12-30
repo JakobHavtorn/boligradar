@@ -4,7 +4,7 @@
 
 **Blocked by:** 14 for the place of the button
 
-**Status:** ready-for-agent
+**Status:** done, except the try of the dictation by hand, which waits for the user
 
 The browser has the Web Speech API, so Boligradar needs no model and no key of its own.
 
@@ -25,10 +25,10 @@ Decided with the user on 30 December 2026: the chat box gets no microphone of it
 
 Then:
 
-- [ ] A button below an answer reads it aloud with a voice on the computer, and the same button stops it
-- [ ] Danish quotes are read with a Danish voice. Tables are read as rows, and marks of sources are left out. A doubt is read too
-- [ ] Without a fitting voice on the computer, the button is not there, and the help says how to add one
+- [x] A button below an answer reads it aloud with a voice on the computer, and the same button stops it
+- [x] Danish quotes are read with a Danish voice. Tables are read as rows, and marks of sources are left out. A doubt is read too
+- [x] Without a fitting voice on the computer, the button is not there, and the help says how to add one
 - [ ] Dictation with macOS works in the text field: the field grows with the text, no shortcut of the page reacts, and nothing is sent before Enter or a press. Tried by hand, in Danish and in English
-- [ ] The help of the text field says how to start the dictation of the computer
-- [ ] The button works by keyboard, and a browser without speech shows no dead button
-- [ ] Tests use an invented voice
+- [x] The help of the text field says how to start the dictation of the computer
+- [x] The button works by keyboard, and a browser without speech shows no dead button
+- [x] Tests use an invented voice
