@@ -4,9 +4,9 @@
 
 **Blocked by:** nothing
 
-**Status:** ready-for-agent
+**Status:** waits for the user, from 4 January 2027. The systems of the ministry are closed until then
 
-Checked twice in the night to 28 December 2026, last at 05:50: all systems of STIL answered "Systemet er pt. lukket". From its published documents we know this:
+Checked twice in the night to 28 December 2026, last at 05:50: all systems of STIL answered "Systemet er pt. lukket". On 30 December 2026 the user found the reason at the statistics service: "Undervisningsministeriets systemer er lukket fra den 23. december 2026 kl. 15:00 til den 4. januar 2027 kl. 8:00." Look again in the first week of 2027: the user makes the key, and an agent asks the two registers. From its published documents we know this:
 
 - [Dagtilbudsregisteret](https://dagtilbudsregister.stil.dk) is free for everyone, and has an export web service.
 - The institution register has schools with coordinates.
