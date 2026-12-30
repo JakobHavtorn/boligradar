@@ -161,7 +161,7 @@ def answer_invented_question(question: Question, report: Report) -> Json:
         parts[0]["comparison"] = {"columns": columns, "rows": rows}
     names = {"quote", "fact", "photo", "comparison"}
     given = question.schema["$defs"]["_Part"]["properties"].keys() & names
-    parts = [dict.fromkeys(given) | part for part in parts]
+    parts = [dict.fromkeys({*given, "tool"}) | part for part in parts]
     if roof := re.search(r"Taget er fra (\d+)", text):
         fact = {"key": "roof_year", "value": int(roof[1])}
         said = {
