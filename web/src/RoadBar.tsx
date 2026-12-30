@@ -16,7 +16,7 @@ export function RoadBar() {
         missing={
           <p>
             Travel times and distances need the roads of Denmark on this computer. The download is about 500
-            MB, and then uses about 560 MB. After that, no travel time needs the internet.
+            MB, and then uses about 1.1 GB. After that, no travel time needs the internet.
           </p>
         }
       />

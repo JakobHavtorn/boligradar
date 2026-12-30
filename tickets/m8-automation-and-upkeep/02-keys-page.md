@@ -12,7 +12,6 @@ Today there is one key, for Datafordeler. The user makes a file for it by hand, 
 |---|---|---|---|
 | Datafordeler | No homes on the map, no regions to draw, no buildings, land or valuation | 2 years after it was made. The service does not tell the date | m3-01 |
 | Education statistics | No figures for schools | We found no end date. The profile goes away after 12 months without use | m4-08, m4-09 |
-| Rejseplanen | No trips by bus and train | Not known | m4-10 |
 | Ownership register, with OAuth | Earlier sales by hand | Access lasts 2 years, unless one asks for something else | m3-10 |
 
 Only a key that the code can use has a row. So the page starts with Datafordeler, and each of the other tickets adds its own row.
