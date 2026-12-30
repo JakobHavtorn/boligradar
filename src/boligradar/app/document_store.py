@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import NamedTuple
 
 from boligradar.app.database import Database
 from boligradar.app.home_store import first_id
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION
 from boligradar.model import DocumentKind, DocumentReading, ReportPart
+from boligradar.reports import NO_PERIOD, Period
 
 
 class ReportAbout(NamedTuple):
-    """What page 1 of a report says about it, and which part of an apartment the user says it is about."""
+    """The period that page 1 of a report states, and the part of an apartment that it is about."""
 
-    period: tuple[date | None, date | None] = (None, None)
+    period: Period = NO_PERIOD
     part: ReportPart | None = None
 
 

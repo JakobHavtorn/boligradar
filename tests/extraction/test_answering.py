@@ -322,6 +322,21 @@ def test_a_table_about_all_searches_names_its_search():
     assert Doubt.NO_SEARCH not in check_across("The scores in Hus i Prøvested.", table).doubts
 
 
+def test_a_table_with_homes_of_two_searches_names_both():
+    evidence = across()
+    other = {"id": 8, "address": "Prøvevej 8, 8000 Aarhus C", "values": {}, "score_of_100": 55}
+    other |= {"search": {"id": 2, "name": "Lejlighed i byen"}, "of_the_search": ["score_of_100"]}
+    evidence.add("find_homes", json.dumps({"homes": [other]}))
+    table = {"homes": [7, 8], "fields": ["score_of_100"]}
+
+    def doubts(text):
+        part = {"text": text, "quote": None, "tool": "find_homes", "table": table}
+        return read_answer({"parts": [part]}, evidence).parts[0].doubts
+
+    assert doubts("The scores in Hus i Prøvested.") == (Doubt.NO_SEARCH,)
+    assert doubts("The scores in Hus i Prøvested and Lejlighed i byen.") == ()
+
+
 def test_a_search_alone_needs_no_name():
     assert check_many("Prøvevej 7 has a plot of 812 m².", [7]).doubts == ()
 

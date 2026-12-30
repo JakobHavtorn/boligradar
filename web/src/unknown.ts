@@ -1,4 +1,4 @@
-import type { Amount, Field, Home } from "./api";
+import type { Amount, Field, Home, House } from "./api";
 
 /** Why the value of this field is unknown. The server says so, for the page and the assistant alike. */
 export const whyUnknown = (field: Pick<Field, "key">, home: Pick<Home, "reasons">): string =>
@@ -37,4 +37,8 @@ export const whyNoAmount = (
 ): string => why_unknown || (home.reasons[needs ?? ""] ?? (home.is_read ? "not found" : "not read yet"));
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** Whether the home shares its building and plot with others. */
+export const isShared = ({ home_type: type }: Pick<House, "home_type">) =>
+  type === "apartment" || type === "cooperative_home";
+
 export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

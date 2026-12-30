@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from boligradar.app.document_files import DocumentFiles, NotReadable, count_pages
+from boligradar.app.document_files import DocumentFiles, NotReadable, count_pages, first_page_text
 from boligradar.app.document_store import DocumentStore, ReportAbout
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
@@ -19,7 +19,16 @@ from boligradar.app.reading_desk import known_fields, known_type
 from boligradar.documents import DOCUMENT_TYPES, DocumentType
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
 from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
-from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, PlanRules
+from boligradar.model import (
+    REPORTS,
+    DocumentKind,
+    DocumentReading,
+    Home,
+    HomeDocument,
+    PlanRules,
+    ReportPart,
+)
+from boligradar.reports import NO_PERIOD, Period, read_first_page
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 _TIMEOUT = 300
@@ -61,13 +70,16 @@ class DocumentDesk:
         name: str,
         data: bytes | Path,
         url: str | None = None,
-        about: ReportAbout | None = None,
+        part: ReportPart | None = None,
     ) -> int:
         """Keep the file on this computer, and send nothing. Raises NotReadable.
 
-        `url` says where the tool fetched it, when the user did not add it.
+        `url` says where the tool fetched it, when the user did not add it. `part` is for the report of an
+        apartment. Code reads the period of a report on its page 1.
         """
-        document_id = self._store.add(home_id, kind, name, count_pages(data), self._clock(), url, about)
+        document_id = self._store.add(
+            home_id, kind, name, count_pages(data), self._clock(), url, ReportAbout(_period(kind, data), part)
+        )
         try:
             self.files.save(document_id, data)
         except OSError:
@@ -247,3 +259,13 @@ def _asked(home: Home, kind: DocumentKind) -> tuple[DocumentType, str]:
 def _is_settled(rules: PlanRules, name: str) -> bool:
     """Whether the register has this number, and has it for the part and the use of the home."""
     return getattr(rules, name) is not None and not (rules.is_part_unknown or rules.differs_by_use)
+
+
+def _period(kind: DocumentKind, data: bytes | Path) -> Period:
+    """The period on page 1 of a report. A page that we cannot read gives none."""
+    if kind not in REPORTS:
+        return NO_PERIOD
+    try:
+        return read_first_page(first_page_text(data)).period
+    except NotReadable:
+        return NO_PERIOD

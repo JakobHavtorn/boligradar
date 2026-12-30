@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { houseQuery, type House, type StoredSearch } from "./api";
 import { conversationQuery, type Exchange } from "./ask";
 import { keyOf, markSeen, type Chats, type Subject } from "./chats";
+import { texts } from "./texts";
 
 /** What a conversation is about, in words. */
 export interface Topic {
@@ -37,16 +38,17 @@ const nameQuery = ({ search, home }: Subject) => ({
 });
 
 function topicOf(subject: Subject, house: House | undefined, searches: StoredSearch[]): Topic {
+  const said = texts().sidebar;
   if (subject.search === null) {
-    return { current: subject, name: "All searches", detail: `The homes of all ${searches.length} searches` };
+    return { current: subject, name: said.allSearches, detail: said.homesOfAll(searches.length) };
   }
   const search = searches.find(({ id }) => id === subject.search)?.search.name ?? "";
-  if (subject.home === null) return { current: subject, name: search, detail: "All homes of the search" };
-  if (!house) return { current: subject, name: "this home", detail: `In ${search}` };
+  if (subject.home === null) return { current: subject, name: search, detail: said.homesOfOne };
+  if (!house) return { current: subject, name: said.thisHome, detail: said.inSearch(search) };
   return {
     current: { ...subject, home: house.id },
     name: house.street,
-    detail: `${house.postcode} ${house.city}, in ${search}`,
+    detail: said.placeInSearch(`${house.postcode} ${house.city}`, search),
   };
 }
 

@@ -114,6 +114,23 @@ it("stops on the same button, and when the answer goes away", async () => {
   expect(cancel).toHaveBeenCalledOnce();
 });
 
+it("reads a second answer while the first one is read", async () => {
+  const user = userEvent.setup();
+  const { said, cancel } = speechWith([SAMANTHA]);
+  render(<ReadAloud exchange={answer([{ text: "The first is old." }])} fields={FIELDS} />);
+  render(<ReadAloud exchange={answer([{ text: "The second is old." }])} fields={FIELDS} />);
+  const [first, second] = screen.getAllByRole("button", { name: "Read aloud" }) as [HTMLElement, HTMLElement];
+  await user.click(first);
+  await user.click(second);
+  cancel.mockClear();
+  // The browser says only later that it stopped the first one.
+  act(() => {
+    said[0]?.onerror?.({ error: "interrupted" } as SpeechSynthesisErrorEvent);
+  });
+  expect(cancel).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("button").map((one) => one.title)).toEqual(["Read aloud", "Stop reading"]);
+});
+
 it("reads a table as rows", () => {
   const home = { id: 1, address: "Prøvevej 1, 8000 Aarhus C" };
   const table = { fields: ["price"], rows: [{ home, values: [null] }] };

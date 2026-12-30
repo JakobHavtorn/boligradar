@@ -74,6 +74,14 @@ def test_a_report_gives_a_warning_only_after_a_model_has_read_it(setup):
     assert document_texts(setup.home) == {"Condition report": "Der er huller i undertaget"}
 
 
+def test_a_report_that_a_newer_one_replaces_gives_no_warning(setup):
+    setup.harness.answers = [FOUND, {"findings": []}]
+    setup.read(setup.add())
+    assert red_flags(setup.home) != []
+    setup.read(setup.add(pdf("Page 1 of a new report, which states no period.")))
+    assert red_flags(setup.home) == []
+
+
 def test_pictures_of_pages_go_out_only_when_the_user_allows_them(setup):
     document = setup.add()
     setup.harness.answers = [FOUND, {"findings": []}]

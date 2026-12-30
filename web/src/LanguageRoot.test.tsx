@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -38,6 +38,16 @@ it("changes the page to Danish at once, and keeps the choice on the server", asy
   expect(document.documentElement.lang).toBe("da");
   expect(localStorage.getItem("boligradar:language")).toBe("da");
   expect(formatDate("2026-12-30")).toBe("30. dec. 2026");
+});
+
+it("tells the server the language of the browser, so that a model writes in it before the user chooses", async () => {
+  vi.stubGlobal("navigator", { ...navigator, languages: ["da-DK"] });
+  const { api } = show();
+  expect(await screen.findByRole("navigation", { name: "Søgninger" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Aktivitet" })).toBeTruthy();
+  await waitFor(() => {
+    expect(api.language.code).toBe("da");
+  });
 });
 
 it("shows the language that the server holds, also when the browser has another", async () => {

@@ -29,6 +29,21 @@ class Finished(NamedTuple):
     result: Outcome | SourceError
 
 
+class Visit(NamedTuple):
+    """An area to collect, with what to ask for there."""
+
+    area: Area
+    home_types: frozenset[HomeType]
+    indexes: frozenset[str]  # the indexes to ask. Another one can have read the area a short time ago.
+
+    def holds(self, other: Visit) -> bool:
+        return self.home_types >= other.home_types and self.indexes >= other.indexes
+
+    def with_(self, other: Visit) -> Visit:
+        """Both visits of one area in one."""
+        return Visit(self.area, self.home_types | other.home_types, self.indexes | other.indexes)
+
+
 class Activity(NamedTuple):
     """What a collection does at this moment."""
 
@@ -39,13 +54,13 @@ class Activity(NamedTuple):
 
 def collect_round(
     sources: Sources,
-    wanted: Iterable[tuple[Area, frozenset[HomeType]]],
+    visits: Iterable[Visit],
     database: Database,
     report: Callable[[Activity], None],
     stopped: dict[str, SourceError],
     clock: Callable[[], datetime] = now,
 ) -> Iterator[Finished]:
-    """Collect the wanted home types in each area from each index, one after the other.
+    """Make each visit, one index after the other.
 
     `stopped` has the sources that failed, with the reason. They get no requests, and the round adds to it.
     Raises `AlreadyCollecting` when another round runs, also in another process.
@@ -59,9 +74,9 @@ def collect_round(
         }
         readers |= {name: create() for name, create in sources.readers.items()}
         pages = PageReading(readers, stopped)
-        for area, home_types in wanted:
+        for area, home_types, asked in visits:
             for name, index in indexes.items():
-                if name in stopped:
+                if name in stopped or name not in asked:
                     continue
 
                 def tell(progress: Progress, name: str = name, area: Area = area) -> None:
@@ -98,8 +113,8 @@ class Collector:
         self._runs = RunStore(database)
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
-        self._waiting: dict[Area, frozenset[HomeType]] = {}
-        self._reading: tuple[Area, frozenset[HomeType]] | None = None
+        self._waiting: dict[Area, Visit] = {}
+        self._reading: Visit | None = None
         # The sources that failed, with the reason. They get no requests until the user asks.
         self._stopped: dict[str, SourceError] = {}
         self.on_done: Callable[[], None] = lambda: None
@@ -128,10 +143,12 @@ class Collector:
     def collect_all(self, wanted: Wanted) -> None:
         """Collect all these areas, because the user asked for it. Sources that failed get a new chance."""
         self._stopped.clear()
-        self._add(wanted)
+        self._add(self._visits(wanted, lambda _index, _area: True))
 
     def collect_due(self, wanted: Wanted) -> None:
         """Collect the areas that an index has not read for FRESH_FOR, or not with all these home types.
+
+        It asks only the indexes that are due, so one that is down does not make the others read more often.
 
         It reads only the local database, so it is cheap to call often: at the start, when the page opens or
         comes back, and every CHECK_EVERY. An area that runs or waits now is not added twice. A source that
@@ -148,9 +165,7 @@ class Collector:
                 return True
             return result.covered and result.finished < limit
 
-        usable = [name for name in self._sources.indexes if name not in self._stopped]
-        due = [area for area in wanted if any(is_due(name, area) for name in usable)]
-        self._add({area: wanted[area] for area in due}, start=self._registers is not None)
+        self._add(self._visits(wanted, is_due), start=self._registers is not None)
 
     def collect_new(self, wanted: Wanted) -> None:
         """Collect the areas that nobody has tried yet, or not with all these home types.
@@ -158,36 +173,47 @@ class Collector:
         The page calls this after every change of a search. So an area that failed waits for the user, and so
         do all areas of a source that failed.
         """
-        self._add({area: wanted[area] for area in self.untried(wanted)})
+        self._add(self._untried(wanted))
 
     def look_up(self) -> None:
         """Look up the homes and borders that wait for a register."""
-        self._add({}, start=self._registers is not None)
+        self._add([], start=self._registers is not None)
 
     def untried(self, wanted: Wanted) -> list[Area]:
         """The areas that `collect_new` would collect."""
+        return [visit.area for visit in self._untried(wanted)]
+
+    def _untried(self, wanted: Wanted) -> list[Visit]:
         results = self._runs.results()
-        usable = [name for name in self._sources.indexes if name not in self._stopped]
 
-        def is_tried(source: str, area: Area) -> bool:
+        def is_untried(source: str, area: Area) -> bool:
             result = results.get((source, area))
-            return result is not None and wanted[area] <= result.home_types
+            return result is None or not wanted[area] <= result.home_types
 
-        return [area for area in wanted if not all(is_tried(name, area) for name in usable)]
+        return self._visits(wanted, is_untried)
+
+    def _visits(self, wanted: Wanted, needs: Callable[[str, Area], bool]) -> list[Visit]:
+        """The areas that need an index which has not failed, each with those indexes."""
+        usable = [name for name in self._sources.indexes if name not in self._stopped]
+        visits = (
+            Visit(area, home_types, frozenset(name for name in usable if needs(name, area)))
+            for area, home_types in wanted.items()
+        )
+        return [visit for visit in visits if visit.indexes]
 
     def wait(self, seconds: float) -> None:
         """Wait until all work is done. For tests."""
         if thread := self._thread:
             thread.join(seconds)
 
-    def _add(self, wanted: Wanted, *, start: bool = False) -> None:
+    def _add(self, visits: Iterable[Visit], *, start: bool = False) -> None:
         """`start` also starts the work when no area waits."""
         with self._lock:
-            for area in sorted(wanted, key=str):
-                is_read_now = self._reading and self._reading[0] == area and wanted[area] <= self._reading[1]
-                if not is_read_now:
-                    self._waiting[area] = wanted[area] | self._waiting.get(area, frozenset())
-            has_work = start or (self._waiting and self._sources.indexes)
+            for visit in sorted(visits, key=lambda one: str(one.area)):
+                area = visit.area
+                if not (self._reading and self._reading.area == area and self._reading.holds(visit)):
+                    self._waiting[area] = visit.with_(self._waiting.get(area, visit))
+            has_work = start or self._waiting
             if has_work and self._thread is None:
                 self._thread = threading.Thread(target=self._work, name="collector", daemon=True)
                 self._thread.start()
@@ -251,14 +277,14 @@ class Collector:
             logging.getLogger(__name__).exception("asking about the places of the homes stopped")
             self.register_problem = f"Checking the places stopped because of a fault: {type(error).__name__}"
 
-    def _next_areas(self) -> Iterator[tuple[Area, frozenset[HomeType]]]:
+    def _next_areas(self) -> Iterator[Visit]:
         """The waiting areas, also those that arrive during the round."""
         while True:
             with self._lock:
-                self._reading = next(iter(self._waiting.items()), None)
+                self._reading = next(iter(self._waiting.values()), None)
                 if self._reading is None:
                     return
-                del self._waiting[self._reading[0]]
+                del self._waiting[self._reading.area]
                 reading = self._reading
             yield reading
 

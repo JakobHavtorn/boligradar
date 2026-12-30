@@ -15,7 +15,6 @@ from boligradar.registers.base import UNEXPECTED_FORM, Answer, Found, Unavailabl
 from boligradar.registers.map_service import Layer, MapService
 
 GEOFA = "https://geofa.geodanmark.dk/ows/fkg/fkg"
-TERMS = "https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/"
 
 _DISTRICTS = Layer(
     "fkg:fkg.t_5710_born_skole_dis",

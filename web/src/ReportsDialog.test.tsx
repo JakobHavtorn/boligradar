@@ -19,7 +19,6 @@ const WAITING: Waiting = {
         homes: [2],
         period_start: "2026-03-01",
         period_end: "2026-09-01",
-        number: null,
         problem: null,
       },
     },
@@ -32,7 +31,6 @@ const WAITING: Waiting = {
         homes: [],
         period_start: null,
         period_end: null,
-        number: null,
         problem: null,
       },
     },
@@ -41,6 +39,7 @@ const WAITING: Waiting = {
     { id: 1, street: "Prøvevej 1", postcode: "8000", is_apartment: false },
     { id: 2, street: "Prøvevej 2, 1. tv.", postcode: "8000", is_apartment: true },
   ],
+  problem: null,
 };
 
 function open() {
@@ -54,6 +53,19 @@ function open() {
 }
 
 describe("reports in a watched folder", () => {
+  it("says why it cannot look in the folder", async () => {
+    const api = fakeApi([search()]);
+    const problem = "This computer does not let Boligradar read the folder.";
+    Object.assign(api.reports, { folder: "/reports", waiting: { files: [], homes: [], problem } });
+    const user = open();
+    // By keyboard, as for each change of the page.
+    (await screen.findByRole("button", { name: "Reports" })).focus();
+    await user.keyboard("{Enter}");
+    const dialog = within(await screen.findByRole("dialog", { name: "Reports" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe(problem);
+    expect(dialog.queryByText("No new report waits.")).toBeNull();
+  });
+
   it("is off until the user chooses a folder", async () => {
     const { reports } = fakeApi([search()]);
     window.history.replaceState(null, "", "/searches/1");

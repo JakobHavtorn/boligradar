@@ -81,7 +81,7 @@ def count_pages(data: bytes | Path) -> int:
         return len(document)
 
 
-def first_page_text(data: bytes) -> str:
+def first_page_text(data: bytes | Path) -> str:
     """The text of page 1. Empty for a scan. Raises NotReadable."""
     with _opened(data) as document:
         return _text(document[0]) if len(document) else ""

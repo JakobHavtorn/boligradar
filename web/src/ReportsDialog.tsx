@@ -29,7 +29,8 @@ export function ReportsDialog({ onClose }: { onClose: () => void }) {
       </p>
       <FolderForm path={folder?.path ?? null} />
       {error && <p role="alert">{error.message}</p>}
-      {folder?.path && waiting?.files.length === 0 && <p>No new report waits.</p>}
+      {waiting?.problem && <p role="alert">{waiting.problem}</p>}
+      {folder?.path && waiting?.files.length === 0 && !waiting.problem && <p>No new report waits.</p>}
       {waiting?.files.map((file) => (
         <WaitingReport key={file.id} file={file} homes={waiting.homes} />
       ))}

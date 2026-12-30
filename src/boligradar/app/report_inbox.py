@@ -7,6 +7,8 @@ file goes to a model before the user confirms it, and then it counts as an added
 from __future__ import annotations
 
 import logging
+import os
+import threading
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
@@ -17,13 +19,15 @@ from pydantic import BaseModel
 from boligradar.app.database import Database
 from boligradar.app.document_desk import DocumentDesk
 from boligradar.app.document_files import NotReadable, first_page_text
-from boligradar.app.document_store import ReportAbout
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.search_store import SearchStore
 from boligradar.model import DocumentKind, Home, HomeType, ReportPart, Status
 from boligradar.reports import names_address, names_parcel, read_first_page
 
 _LARGEST = 60_000_000  # bytes, as for a file that the user adds on the page
+_HOW_TO_ALLOW = (
+    "On a Mac, allow it in System Settings, Privacy & Security, Files and Folders, or choose another folder."
+)
 
 
 class ReportSuggestion(BaseModel):
@@ -33,7 +37,6 @@ class ReportSuggestion(BaseModel):
     homes: list[int]  # the homes whose address or parcel page 1 names, the best first
     period_start: date | None
     period_end: date | None
-    number: str | None
     problem: str | None = None  # why code could not read the file, such as a password
 
 
@@ -58,6 +61,7 @@ class HomeChoice(BaseModel):
 class Waiting(BaseModel):
     files: list[WaitingFile]
     homes: list[HomeChoice]  # the homes for sale that a search follows, by address
+    problem: str | None = None  # why the tool cannot look in the folder
 
 
 class NotWaiting(Exception):
@@ -78,6 +82,7 @@ class ReportInbox:
         self._searches = searches
         self._desk = desk
         self._clock = clock
+        self._scanning = threading.Lock()
 
     @property
     def folder(self) -> Path | None:
@@ -97,7 +102,8 @@ class ReportInbox:
     def waiting(self) -> Waiting:
         """Read the new files of the folder, and give all files that wait for the user."""
         homes = self._homes_for_sale()
-        self._scan(homes)
+        with self._scanning:  # Two tabs can ask at once, and each new file has one row.
+            problem = self._scan(homes)
         with self._database.connect() as db:
             rows = db.execute("SELECT * FROM report_files WHERE state = 'waiting' ORDER BY id").fetchall()
         files = [
@@ -108,7 +114,7 @@ class ReportInbox:
                 suggestion=ReportSuggestion.model_validate_json(row["suggestion"]),
             )
             for row in rows
-            if Path(row["path"]).is_file()
+            if os.path.isfile(row["path"])
         ]
         choices = [
             HomeChoice(
@@ -119,7 +125,7 @@ class ReportInbox:
             )
             for home in sorted(homes, key=lambda one: (one.address.postcode, one.address.street))
         ]
-        return Waiting(files=files, homes=choices if files else [])
+        return Waiting(files=files, homes=choices if files else [], problem=problem)
 
     def confirm(self, file_id: int, home_id: int, kind: DocumentKind, part: ReportPart | None) -> int:
         """Add the file to the home, as a copy. Raises NotWaiting, LookupError for a home that is not there,
@@ -129,13 +135,11 @@ class ReportInbox:
         if home is None:
             raise LookupError("There is no such home.")
         path = Path(row["path"])
-        suggestion = ReportSuggestion.model_validate_json(row["suggestion"])
-        about = ReportAbout((suggestion.period_start, suggestion.period_end), _part(home, part))
         try:
             data = path.read_bytes()  # a copy, so that a later change of the file does not change ours
         except OSError as error:
             raise NotWaiting(f"{path.name} is gone from the folder.") from error
-        document_id = self._desk.add(home.id, kind, path.name, data, about=about)
+        document_id = self._desk.add(home.id, kind, path.name, data, part=_part(home, part))
         self._set(file_id, "added")
         return document_id
 
@@ -144,24 +148,36 @@ class ReportInbox:
         self._waiting_row(file_id)
         self._set(file_id, "ignored")
 
-    def _scan(self, homes: list[Home]) -> None:
+    def _scan(self, homes: list[Home]) -> str | None:
+        """Read the files of the folder that are new or changed. Gives why it cannot look there."""
         folder = self.folder
-        if folder is None or not folder.is_dir():
-            return
+        if folder is None:
+            return None
+        try:
+            paths = sorted(folder.iterdir())
+        except PermissionError:
+            return f"This computer does not let Boligradar read {folder}. {_HOW_TO_ALLOW}"
+        except OSError:
+            return f"{folder} is no longer there. Choose another folder."
         with self._database.connect() as db:
             known = {
                 (row["path"], row["size"], row["modified"])
                 for row in db.execute("SELECT path, size, modified FROM report_files")
             }
-        for path in sorted(folder.iterdir()):
-            if path.suffix.casefold() != ".pdf" or not path.is_file():
+        for path in paths:
+            if path.suffix.casefold() != ".pdf" or not os.path.isfile(path):
                 continue
-            stat = path.stat()
+            try:
+                stat = path.stat()
+            except OSError:  # It has gone since we listed the folder.
+                continue
             modified = datetime.fromtimestamp(stat.st_mtime).isoformat()
             if (str(path), stat.st_size, modified) in known:
                 continue
             suggestion = _suggest(path, stat.st_size, homes)
             with self._database.connect() as db:
+                # The file as it was before, such as one that was half written, waits no longer.
+                db.execute("DELETE FROM report_files WHERE path = ? AND state = 'waiting'", (str(path),))
                 db.execute(
                     """INSERT INTO report_files (path, size, modified, found, state, suggestion)
                     VALUES (?, ?, ?, ?, 'waiting', ?)""",
@@ -173,6 +189,7 @@ class ReportInbox:
                         suggestion.model_dump_json(),
                     ),
                 )
+        return None
 
     def _homes_for_sale(self) -> list[Home]:
         return [home for home in self._searches.followed(self._homes.all()) if home.status is Status.FOR_SALE]
@@ -192,7 +209,7 @@ class ReportInbox:
 
 
 def _suggest(path: Path, size: int, homes: list[Home]) -> ReportSuggestion:
-    empty = ReportSuggestion(kind=None, homes=[], period_start=None, period_end=None, number=None)
+    empty = ReportSuggestion(kind=None, homes=[], period_start=None, period_end=None)
     if size > _LARGEST:
         return empty.model_copy(update={"problem": "The file is larger than 60 MB."})
     try:
@@ -217,7 +234,6 @@ def _suggest(path: Path, size: int, homes: list[Home]) -> ReportSuggestion:
         homes=by_address + by_parcel,
         period_start=page.period[0],
         period_end=page.period[1],
-        number=page.number,
     )
 
 
