@@ -124,7 +124,7 @@ def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:
     return {
         key: home.why_no_fact(key, is_own=field.is_own, in_text=field.is_in_text)
         for key, field in fields.items()
-        if field.is_fact and field.stated is None and key not in home.facts
+        if field.is_only_from_model and key not in home.facts
     }
 
 

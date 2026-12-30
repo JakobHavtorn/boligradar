@@ -352,7 +352,7 @@ _REGISTER_NAMES = {
 type _Snapshots = Mapping[int, Sequence[Snapshot]]  # by listing
 
 
-def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedView]]:
+def stated_values(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedView]]:
     """What the listings, the registers, their texts and the user state, by field.
 
     The value that counts comes first, then others that differ.
@@ -371,6 +371,8 @@ def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedVie
             )
             if fact.source is None:
                 views = [own, *(view for view in views if view.value != fact.value)]
+            elif field.is_from_model(subject):
+                views = [own, *views]
             elif not views or views[0].value != fact.value:
                 views = [*views, own]
         if views:
@@ -380,7 +382,7 @@ def _stated(subject: Subject, snapshots: _Snapshots) -> dict[str, list[StatedVie
 
 def _in_register(subject: Subject, field: Field) -> list[StatedView]:
     """A value that only a public register gives."""
-    known = plain(field.read(subject))
+    known = plain(field.registered(subject))
     if field.register is None or known is None:
         return []
     answer = getattr(subject.home.surroundings, field.register)
@@ -577,7 +579,7 @@ class HouseView(HomeView):
             reading=reading,
             documents=documents,
             is_calculating=is_calculating,
-            stated=_stated(subject, snapshots),
+            stated=stated_values(subject, snapshots),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
             sales=sales,

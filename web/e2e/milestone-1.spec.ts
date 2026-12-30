@@ -81,7 +81,7 @@ test("two different searches, from the first region to the news of a later run",
     await contents.getByRole("link", { name: "Risks and rules" }).click();
     const risks = page.getByRole("region", { name: "Risks and rules" });
     await expect(risks.getByRole("heading", { name: "Risks and rules" })).toBeInViewport();
-    await expect(risks.getByText("Water")).toBeVisible();
+    await expect(risks.getByText("Flooding")).toBeVisible();
     // The list marks all parts that the window shows, and only those.
     await expect(contents.getByRole("link", { name: "Risks and rules" })).toHaveClass(/shown/);
     await expect(contents.getByRole("link", { name: "Sources" })).not.toHaveClass(/shown/);

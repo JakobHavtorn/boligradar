@@ -5,7 +5,6 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
-from boligradar.facts import FACTS
 from boligradar.model import (
     Heating,
     HomeType,
@@ -62,7 +61,7 @@ _OTHER_TYPES = {"technical_price", "plot_price_per_m2", "is_for_all_year"}
 def test_a_field_that_does_not_apply_is_neither_known_nor_unknown(home, fields):
     """Sources state the plot and the floors of the whole building for an apartment."""
     one = replace(subject(**home, plot_size=900, floors=5), has_trips=True)
-    stated = {key: field for key, field in FIELDS.items() if key not in FACTS or field.stated}
+    stated = {key: field for key, field in FIELDS.items() if not field.is_only_from_model}
     assert {key for key, field in stated.items() if field.read(one) is NOT_APPLICABLE} == fields
 
 

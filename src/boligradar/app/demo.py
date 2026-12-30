@@ -593,7 +593,10 @@ def _invented_facts(number: int, *, is_apartment: bool = False) -> str:
         "Der er elevator." if is_apartment else "Haven er helt ugenert.",
         "Boligen er i god stand." if number % 2 else "Boligen skal renoveres.",
     ]
-    return " ".join(one for place, one in enumerate(sentences) if (number + place) % 3)
+    stated = [one for place, one in enumerate(sentences) if (number + place) % 3]
+    if number % 5 == 0 and not is_apartment:
+        stated.append("I haven er der en lille havedam.")
+    return " ".join(stated)
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:

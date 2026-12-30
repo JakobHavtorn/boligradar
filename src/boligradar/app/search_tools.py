@@ -191,7 +191,7 @@ class SearchTools(Tools):
             if value is not NOT_APPLICABLE
         ]
         known = sum(value is not None for value, _ in able)
-        if not field.is_fact or known == len(able):
+        if not field.is_fact or field.register or known == len(able):
             return None
         read = sum(
             subject.home.is_read_for(key, is_own=field.is_own, in_text=field.is_in_text)

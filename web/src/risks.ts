@@ -34,7 +34,8 @@ const FLAGS: Record<Risk["key"], string[]> = {
 type Found<Key extends Risk["key"]> = NonNullable<NonNullable<Surroundings[Key]>["found"]>;
 
 /** What each register says about the place of a home. */
-export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
+export function risksOf(house: House): Risk[] {
+  const { surroundings, red_flags: flags } = house;
   const { water, soil, noise, plans, open_water: openWater, nature, heritage } = surroundings;
   const risk = <T>(key: Risk["key"], name: string, answer: Checked<T> | null, tell: (found: T) => string) => {
     if (!answer) return { key, name, state: "unknown", short: "Not checked yet" } as const;
@@ -45,11 +46,11 @@ export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
     return { key, name, state: isWarned ? "warning" : "checked", short: tell(answer.found) } as const;
   };
   return [
-    risk("water", "Water", water, tellWater),
+    risk("water", "Flooding", water, tellWater),
     risk("soil", "Contaminated soil", soil, tellSoil),
     risk("noise", "Noise", noise, tellNoise),
     risk("plans", "Local plans", plans, tellPlans),
-    risk("open_water", "Lakes and streams", openWater, tellOpenWater),
+    { ...risk("open_water", "Lakes and streams", openWater, tellOpenWater), ...tellNotOnMap(house) },
     risk("nature", "Protected nature", nature, tellNature),
     risk("heritage", "Protection of the building", heritage, tellHeritage),
   ];
@@ -94,6 +95,19 @@ export const WATER_NAMES: Record<OpenWater["type"], string> = {
   lake: "lake or pond (sø)",
   stream: "stream (vandløb)",
 };
+
+/** The water on the plot that the map lacks, but that a text, a photo or the user names. */
+export function waterNotOnMap({ values, surroundings }: House): OpenWater["type"][] {
+  const mapped = surroundings.open_water?.found?.waters.filter(({ distance }) => distance === 0) ?? [];
+  return (["lake", "stream"] as const).filter(
+    (type) => values[`${type}_on_plot`] === true && !mapped.some((one) => one.type === type),
+  );
+}
+
+function tellNotOnMap(house: House): { short?: string } {
+  const names = waterNotOnMap(house).map((type) => WATER_NAMES[type]);
+  return names.length > 0 ? { short: upperFirst(`${names.join(", ")} on the plot, not on the map`) } : {};
+}
 
 function tellOpenWater({ waters }: Found<"open_water">): string {
   const names = (some: OpenWater[]) => [...new Set(some.map(({ type }) => WATER_NAMES[type]))].join(", ");
