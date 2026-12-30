@@ -27,7 +27,8 @@ test("holiday homes, cooperative homes and plots have their own costs", async ({
     const rows = async () => {
       const type = name.toLowerCase().replace(" ", "_");
       const data = { ...search, home_types: [type] };
-      const answer = await request.post(`/api/evaluate?search_id=${id}`, { data });
+      // The server can be busy with the collection of the new type, so one answer can take more than 5 s.
+      const answer = await request.post(`/api/evaluate?search_id=${id}`, { data, timeout: 20_000 });
       return ((await answer.json()) as { rows: { id: number }[] }).rows;
     };
     await expect.poll(async () => (await rows()).length, { timeout: 40_000 }).toBeGreaterThan(0);
