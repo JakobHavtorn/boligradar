@@ -13,7 +13,7 @@ npm --prefix web ci && npm --prefix web run build
 uv run boligradar serve                      # then open http://localhost:8765
 ```
 
-Make a search and add a region. Boligradar then collects its homes from danbolig and home, slowly, and shows them as they arrive. It collects again when you press "Collect now", and at start when the data is more than a day old.
+Make a search and add a region. Boligradar then collects its homes from danbolig and home, slowly, and shows them as they arrive. It collects again when you press "Collect now". While it runs, it also collects by itself each region whose last run is more than 6 hours old. It checks at start, when you open the page or come back to its tab, and about every 15 minutes. A source that failed waits for "Collect now".
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.
 

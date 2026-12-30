@@ -12,7 +12,7 @@ from boligradar.app.home_store import HomeStore, now
 from boligradar.app.read_pages import PageReading, count_homes, counted
 from boligradar.app.run_store import RunStore
 from boligradar.model import Area, HomeType, ListingRef, UnreadableEntry
-from boligradar.sources.base import ListingIndex, SourceError
+from boligradar.sources.base import AreaNotCovered, ListingIndex, SourceError
 
 
 class Progress(NamedTuple):
@@ -87,7 +87,9 @@ def collect(
             gone = homes.mark_gone(index.name, area, home_types, seen, started, {index.name, *switched_on})
         warning = " ".join(warnings) or None
     except BaseException as error:
-        runs.finish(run_id, clock(), found, str(error) or type(error).__name__, complete=False)
+        message = str(error) or type(error).__name__
+        covered = not isinstance(error, AreaNotCovered)
+        runs.finish(run_id, clock(), found, message, complete=False, covered=covered)
         raise
     runs.finish(run_id, clock(), found, warning, complete=True)
     return Outcome(found, gone, warning)

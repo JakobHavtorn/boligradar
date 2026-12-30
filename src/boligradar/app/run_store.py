@@ -19,6 +19,8 @@ class RunResult(NamedTuple):
     message: str | None  # the error, or a warning about a complete run
     # The end of the last complete run for the same home types, which can be an earlier one.
     last_complete: datetime | None
+    finished: datetime  # the end of this run
+    covered: bool  # False when the index cannot ask about the area
 
 
 class RunStore:
@@ -35,16 +37,25 @@ class RunStore:
         return run_id
 
     def finish(
-        self, run_id: int, at: datetime, found: int | None, message: str | None, *, complete: bool
+        self,
+        run_id: int,
+        at: datetime,
+        found: int | None,
+        message: str | None,
+        *,
+        complete: bool,
+        covered: bool = True,
     ) -> None:
         """`found` is None when the run did not reach the end of the result list.
 
-        `message` is the error, or a warning about a complete run.
+        `message` is the error, or a warning about a complete run. `covered` is False when the index cannot
+        ask about the area.
         """
         with self._database.connect() as db:
             db.execute(
-                "UPDATE runs SET finished = ?, found = ?, message = ?, complete = ? WHERE id = ?",
-                (at.isoformat(), found, message, complete, run_id),
+                """UPDATE runs SET finished = ?, found = ?, message = ?, complete = ?, covered = ?
+                    WHERE id = ?""",
+                (at.isoformat(), found, message, complete, covered, run_id),
             )
 
     def close_interrupted(self, at: datetime) -> None:
@@ -59,7 +70,7 @@ class RunStore:
         """The result of the last finished run for each source and area."""
         with self._database.connect() as db:
             rows = db.execute(
-                """SELECT source, area, home_types, message, complete,
+                """SELECT source, area, home_types, message, complete, finished, covered,
                     (SELECT max(finished) FROM runs AS earlier
                      WHERE earlier.source = runs.source AND earlier.area = runs.area
                          AND earlier.home_types = runs.home_types AND earlier.complete)
@@ -74,6 +85,8 @@ class RunStore:
                 bool(row["complete"]),
                 row["message"],
                 datetime.fromisoformat(row["last_complete"]) if row["last_complete"] else None,
+                datetime.fromisoformat(row["finished"]),
+                bool(row["covered"]),
             )
             for row in rows
         }

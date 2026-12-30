@@ -20,7 +20,7 @@ from boligradar.app.source_list import Sources
 from boligradar.model import Area, HomeType
 from boligradar.sources.base import AreaNotCovered, PageReader, SourceError
 
-MAX_AGE = timedelta(days=1)
+FRESH_FOR = timedelta(hours=6)  # an area whose last run is older than this is collected again by itself
 
 
 class Finished(NamedTuple):
@@ -131,19 +131,25 @@ class Collector:
         self._add(wanted)
 
     def collect_due(self, wanted: Wanted) -> None:
-        """Collect the areas whose last complete run is too old or had fewer home types, or that have none.
+        """Collect the areas that an index has not read for FRESH_FOR, or not with all these home types.
 
-        Homes and borders that wait for a register are looked up, also when no area is due.
+        It reads only the local database, so it is cheap to call often: at the start, when the page opens or
+        comes back, and every CHECK_EVERY. An area that runs or waits now is not added twice. A source that
+        failed in this process gets no requests: it waits for the user. A run that ended without being
+        complete counts as a run, so it is tried again after FRESH_FOR, and not at the next check. An index
+        that does not cover an area never makes the area due. Homes and borders that wait for a register are
+        looked up, also when no area is due.
         """
-        results, limit = self._runs.results(), self._clock() - MAX_AGE
+        results, limit = self._runs.results(), self._clock() - FRESH_FOR
 
         def is_due(source: str, area: Area) -> bool:
             result = results.get((source, area))
             if result is None or not wanted[area] <= result.home_types:
                 return True
-            return result.last_complete is None or result.last_complete < limit
+            return result.covered and result.finished < limit
 
-        due = [area for area in wanted if any(is_due(name, area) for name in self._sources.indexes)]
+        usable = [name for name in self._sources.indexes if name not in self._stopped]
+        due = [area for area in wanted if any(is_due(name, area) for name in usable)]
         self._add({area: wanted[area] for area in due}, start=self._registers is not None)
 
     def collect_new(self, wanted: Wanted) -> None:

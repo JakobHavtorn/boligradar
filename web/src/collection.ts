@@ -52,6 +52,26 @@ export const useCoverage = (search: number) =>
   });
 
 export const COLLECTION = ["collection"];
+
+/**
+ * Asks the server to collect the regions whose last run is more than 6 hours old: once when the page opens, and
+ * each time that its tab comes back. The server starts no second collection beside one that runs.
+ */
+export function useCollectWhenDue() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === "hidden") return;
+      send<Collection>("/api/collection/due", "POST").then(
+        (state) => client.setQueryData(COLLECTION, state),
+        () => undefined, // The bar of the collection shows when the server does not answer.
+      );
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [client]);
+}
 const POLL_EVERY = 1_000;
 
 /** The state of the collection. While one runs, it asks again each second, and the homes follow. */

@@ -1203,6 +1203,19 @@ describe("the editor", () => {
     });
   });
 
+  it("asks to collect the regions that are due when the page opens and when the user comes back", async () => {
+    const { dueChecks } = fakeApi([search()]);
+    show("/searches/1");
+    await waitFor(() => {
+      expect(dueChecks.count).toBe(1);
+    });
+    window.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(dueChecks.count).toBe(2);
+    });
+  });
+
   it("reads a search again when the user comes back, so that no change of another page gets lost", async () => {
     const { stored } = fakeApi([search()]);
     show("/searches/1/edit");

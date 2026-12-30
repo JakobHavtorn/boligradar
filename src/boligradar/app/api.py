@@ -30,6 +30,7 @@ from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_desk import HomeDesk
+from boligradar.app.keep_fresh import KeepFresh
 from boligradar.app.key_api import key_routes
 from boligradar.app.keys import DEMO_KEYS, KeyCheck, KeyDesk
 from boligradar.app.label_api import label_routes
@@ -169,13 +170,17 @@ def create_api(
 
     collector.on_done = after_collecting
 
+    keep_fresh = KeepFresh(lambda: collector.collect_due(searches.wanted()))
+
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
         collector.collect_due(searches.wanted())
+        keep_fresh.start()
         auto.wake()
         plans.start()
         document_reader.start()
         yield
+        keep_fresh.stop()
 
     api = FastAPI(
         title="Boligradar",
