@@ -556,10 +556,17 @@ class Nature(Frozen):
     areas: tuple[NatureArea, ...]  # the largest first
     share: Decimal  # percent of the plot that they cover together. Above 0 as soon as there is one.
     has_stream: bool  # on the plot or at its edge
+    # Within 100 m of the plot, and also on it.
+    types_nearby: tuple[NatureType, ...]
+    has_stream_nearby: bool
 
     @property
     def has_lake(self) -> bool:
         return any(one.type is NatureType.LAKE for one in self.areas)
+
+    @property
+    def is_nearby(self) -> bool:
+        return bool(self.types_nearby) or self.has_stream_nearby
 
 
 class Checked[T](Frozen):

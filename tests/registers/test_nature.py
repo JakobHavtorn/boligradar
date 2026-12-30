@@ -60,6 +60,16 @@ def test_what_a_neighbour_has_does_not_count():
     assert (found.areas, found.share, found.has_lake, found.has_stream) == ((), 0, False, False)
 
 
+def test_nature_near_the_plot():
+    """The plot ends 40 m to the east, so 100 m from it is 140 m to the east."""
+    found = ask([area(5, code=3), area(100), area(120, code=1), area(139.8, code=2)], [stream(139)])[0].value
+    assert [one.type for one in found.areas] == [NatureType.BOG]
+    assert set(found.types_nearby) == {NatureType.BOG, NatureType.LAKE, NatureType.MEADOW}
+    assert (found.has_stream, found.has_stream_nearby, found.is_nearby) == (False, True, True)
+    far = ask([area(141)], [stream(141)])[0].value
+    assert (far.types_nearby, far.has_stream_nearby, far.is_nearby) == ((), False, False)
+
+
 @pytest.mark.parametrize(("east_by", "expected"), [(20, True), (44, True), (46, False)])
 def test_a_stream_counts_on_the_plot_and_at_its_edge(east_by, expected):
     assert ask(streams=[stream(east_by)])[0].value.has_stream is expected

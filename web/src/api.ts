@@ -484,6 +484,9 @@ export interface Surroundings {
     share: number;
     /** On the plot or at its edge. */
     has_stream: boolean;
+    /** Within 100 m of the plot, and also on it. */
+    types_nearby: NatureType[];
+    has_stream_nearby: boolean;
   }> | null;
   noise: Checked<{
     road: NoiseLevel;

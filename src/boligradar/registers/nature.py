@@ -1,4 +1,5 @@
-"""Protected lakes, streams and other nature on the plot of a home, from Danmarks Miljøportal.
+"""Protected lakes, streams and other nature on the plot of a home and near it, from Danmarks
+Miljøportal.
 
 The municipalities register it for § 3 of the law on nature protection. The register is a guide: nature can be
 protected without being in it, and small ponds and ditches are not protected. So "not registered" never means
@@ -7,7 +8,7 @@ that there is none.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from functools import partial
 from typing import Any
@@ -33,9 +34,10 @@ _TYPES = {  # by Natyp_kode
     6: NatureType.LAKE,
 }
 # Both maps are drawn by hand, so the shapes of a neighbour can reach a little over the edge of the plot.
-_LEAST = 10  # m² on the plot, for an area to count
+_LEAST = 10  # m² on the plot, or near it, for an area to count
 # A stream is drawn as its middle, and it is often the border between two plots.
 _AT_THE_EDGE = 5  # metres
+_NEARBY = 100  # metres from the plot
 
 
 class NatureRegister:
@@ -70,7 +72,7 @@ class NatureRegister:
 
 def _box(part: shapely.Geometry) -> Box:
     west, south, east, north = part.bounds
-    return west - _AT_THE_EDGE, south - _AT_THE_EDGE, east + _AT_THE_EDGE, north + _AT_THE_EDGE
+    return west - _NEARBY, south - _NEARBY, east + _NEARBY, north + _NEARBY
 
 
 def _nature(
@@ -79,18 +81,27 @@ def _nature(
     streams: list[tuple[shapely.Geometry, dict[str, Any]]],
 ) -> Nature:
     # An area that touches the boxes of two parcels comes twice, so its ID keeps one.
-    on_plot = {
-        entry["Objekt_id"]: (_TYPES.get(entry["Natyp_kode"], NatureType.UNKNOWN), part)
+    in_force = {
+        entry["Objekt_id"]: (_TYPES.get(entry["Natyp_kode"], NatureType.UNKNOWN), shape)
         for shape, entry in areas
-        if entry["Statuskode"] == _IN_FORCE and (part := shape.intersection(plot)).area >= _LEAST
+        if entry["Statuskode"] == _IN_FORCE
     }
-    covered = shapely.union_all([part for _, part in on_plot.values()]).area / plot.area * 100
-    near = plot.buffer(_AT_THE_EDGE)
+    lines = [line for line, entry in streams if entry["Statuskode"] == _IN_FORCE]
+    on_plot = _parts_in(plot, in_force.values())
+    edge, surroundings = plot.buffer(_AT_THE_EDGE), plot.buffer(_NEARBY)
+    covered = shapely.union_all([part for _, part in on_plot]).area / plot.area * 100
     return Nature(
-        areas=tuple(
-            NatureArea(type=type_, on_plot=Decimal(round(part.area)))
-            for type_, part in sorted(on_plot.values(), key=lambda one: one[1].area, reverse=True)
-        ),
+        areas=tuple(NatureArea(type=type_, on_plot=Decimal(round(part.area))) for type_, part in on_plot),
         share=Decimal(max(1, round(covered))) if on_plot else Decimal(0),
-        has_stream=any(entry["Statuskode"] == _IN_FORCE and near.intersects(line) for line, entry in streams),
+        has_stream=any(edge.intersects(line) for line in lines),
+        types_nearby=tuple(dict.fromkeys(type_ for type_, _ in _parts_in(surroundings, in_force.values()))),
+        has_stream_nearby=any(surroundings.intersects(line) for line in lines),
     )
+
+
+def _parts_in(
+    place: shapely.Geometry, areas: Iterable[tuple[NatureType, shapely.Geometry]]
+) -> list[tuple[NatureType, shapely.Geometry]]:
+    """What lies in the place, the largest first."""
+    parts = [(type_, shape.intersection(place)) for type_, shape in areas]
+    return sorted((one for one in parts if one[1].area >= _LEAST), key=lambda one: one[1].area, reverse=True)

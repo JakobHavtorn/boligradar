@@ -5,7 +5,7 @@ import { formatDate, formatNumber } from "./format";
 import { PlanDocuments } from "./LocalPlans";
 import { MoreLine } from "./MoreLine";
 import { RedFlagList } from "./RedFlags";
-import { NATURE_NAMES, risksOf, STATE_NAMES, type Risk } from "./risks";
+import { NATURE_NAMES, natureNearby, risksOf, STATE_NAMES, type Risk } from "./risks";
 import { noiseStep } from "./noise";
 import { NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
 
@@ -159,6 +159,7 @@ type NatureFound = NonNullable<NonNullable<Surroundings["nature"]>["found"]>;
 function Nature({ nature, isShared }: { nature: NatureFound; isShared: boolean }) {
   const { areas, has_stream: hasStream } = nature;
   const hasNature = areas.length > 0 || hasStream;
+  const nearby = natureNearby(nature);
   return (
     <>
       {isShared && <p>The homes of the building share this land.</p>}
@@ -178,6 +179,7 @@ function Nature({ nature, isShared }: { nature: NatureFound; isShared: boolean }
           from the municipality.
         </p>
       )}
+      {nearby.length > 0 && <p>Near the plot, within 100 m: {nearby.join(", ")}.</p>}
       <p>
         The register is a guide. A small pond, a ditch, or nature that nobody registered can still be there.
       </p>

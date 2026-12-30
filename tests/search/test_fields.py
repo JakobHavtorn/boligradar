@@ -109,16 +109,24 @@ def test_road_noise_is_unknown_and_not_low_where_the_map_lacks_roads(day, all_ro
 
 
 def test_nature_is_unknown_until_the_register_found_the_plot():
-    lake = Nature(
-        areas=(NatureArea(type=NatureType.LAKE, on_plot=Decimal(300)),), share=Decimal(30), has_stream=False
+    none = Nature(areas=(), share=Decimal(0), has_stream=False, types_nearby=(), has_stream_nearby=False)
+    area = NatureArea(type=NatureType.LAKE, on_plot=Decimal(300))
+    lake = none.model_copy(
+        update={"areas": (area,), "share": Decimal(30), "types_nearby": (NatureType.LAKE,)}
     )
-    none = Nature(areas=(), share=Decimal(0), has_stream=False)
-    keys = ("lake_on_plot", "stream_on_plot", "nature_share")
+    near_stream = none.model_copy(update={"has_stream_nearby": True})
 
-    def read(home):
-        return [FIELDS[key].read(home) for key in keys]
+    def read(nature, home_type=HomeType.HOUSE):
+        home = subject(home_type=home_type, registers={"nature": nature})
+        return [
+            FIELDS[key].read(home)
+            for key in ("lake_on_plot", "stream_on_plot", "nature_share", "nature_nearby")
+        ]
 
-    assert read(subject()) == [None, None, None]
-    assert read(subject(registers={"nature": None})) == [None, None, None]
-    assert read(subject(registers={"nature": none})) == [False, False, 0]
-    assert read(subject(registers={"nature": lake})) == [True, False, 30]
+    assert FIELDS["nature_nearby"].read(subject()) is None
+    assert read(None) == [None, None, None, None]
+    assert read(none) == [False, False, 0, False]
+    assert read(near_stream) == [False, False, 0, True]
+    assert read(lake) == [True, False, 30, True]
+    # The homes of a building share the plot, but what lies near it is near each of them.
+    assert read(lake, HomeType.APARTMENT) == [NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, True]

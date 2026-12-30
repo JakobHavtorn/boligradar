@@ -157,7 +157,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 |---|---|---|---|---|---|
 | 1 | Area, plot, rooms, floors, bathrooms, garage and carport area, own rating | Price, monthly cost, price per m², days on market, price cuts | | Build year, year of rebuilding or extension, energy label | |
 | 2 | | Price per m² against similar homes nearby | | | |
-| 3 | Basement, unused attic, share of the plot that is built on | Heating cost and type, earlier sales | Road, rail and aircraft noise, local plan, planned building nearby, lake, stream and protected nature on the plot | Roof material, preservation value | Flood, soil contamination, asbestos roof, heavy noise |
+| 3 | Basement, unused attic, share of the plot that is built on | Heating cost and type, earlier sales | Road, rail and aircraft noise, local plan, planned building nearby, lake, stream and protected nature on the plot, protected nature within 100 m | Roof material, preservation value | Flood, soil contamination, asbestos roof, heavy noise |
 | 4 | | | Travel time, nearest shop, school, daycare, station, coast, lake, forest and park | | |
 | 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, finish, floors, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
@@ -644,7 +644,7 @@ We build our own integrations in Python, directly against the official services.
 | `valuation` | Public valuations and history | Datafordeler: VUR | Same key |
 | `plans` | Local plans and proposals | Plandata.dk, WFS | Open |
 | `soil` | Soil contamination on the plot and nearby | Danmarks Miljøportal (DKJord), WFS | Open |
-| `nature` | Lakes, streams and other protected nature (§ 3) on the plot | Outline of the plot: Datafordeler (MAT). Nature: Danmarks Miljøportal (Danmarks Arealinformation), WFS | Same key for the outline |
+| `nature` | Lakes, streams and other protected nature (§ 3) on the plot and within 100 m | Outline of the plot: Datafordeler (MAT). Nature: Danmarks Miljøportal (Danmarks Arealinformation), WFS | Same key for the outline |
 | `noise` | Noise from roads, railways and airports | MiljøGIS, pictures of the map of 2022 (WMTS) | Open |
 | `water` | Hollows that fill with rain, and areas that the municipality has marked for flooding or erosion | MiljøGIS and Plandata.dk, WFS | Open |
 | `sales` | Earlier sales of the home | Datafordeler: EJF | Needs MitID Erhverv, OAuth and approval. Without it, the user enters sales by hand |

@@ -48,7 +48,7 @@ export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
     risk("soil", "Contaminated soil", soil, tellSoil),
     risk("noise", "Noise", noise, tellNoise),
     risk("plans", "Local plans", plans, tellPlans),
-    risk("nature", "Protected nature on the plot", nature, tellNature),
+    risk("nature", "Protected nature", nature, tellNature),
     risk("heritage", "Protection of the building", heritage, tellHeritage),
   ];
 }
@@ -98,13 +98,25 @@ export const NATURE_NAMES: Record<NatureType, string> = {
   unknown: "nature of a type that is not stated",
 };
 
-function tellNature({ areas, share, has_stream: hasStream }: Found<"nature">): string {
-  const kinds = [
-    ...new Set(areas.map(({ type }) => NATURE_NAMES[type])),
-    ...(hasStream ? ["stream (vandløb)"] : []),
+function tellNature(nature: Found<"nature">): string {
+  const { areas, share, has_stream: hasStream } = nature;
+  const kinds = [...new Set(areas.map(({ type }) => NATURE_NAMES[type])), ...(hasStream ? [STREAM] : [])];
+  if (kinds.length > 0)
+    return upperFirst(`${kinds.join(", ")}${areas.length > 0 ? `; ${share}% of the plot` : ""}`);
+  const nearby = natureNearby(nature);
+  if (nearby.length > 0) return `None registered on the plot. Within 100 m: ${nearby.join(", ")}`;
+  return "None registered, which does not mean none";
+}
+
+const STREAM = "stream (vandløb)";
+
+/** The protected nature within 100 m of the plot, without the types that the plot has itself. */
+export function natureNearby(nature: Found<"nature">): string[] {
+  const onPlot = new Set(nature.areas.map(({ type }) => type));
+  return [
+    ...nature.types_nearby.filter((type) => !onPlot.has(type)).map((type) => NATURE_NAMES[type]),
+    ...(nature.has_stream_nearby && !nature.has_stream ? [STREAM] : []),
   ];
-  if (kinds.length === 0) return "None registered, which does not mean none";
-  return upperFirst(`${kinds.join(", ")}${areas.length > 0 ? `; ${share}% of the plot` : ""}`);
 }
 
 const tellHeritage = ({ is_listed: isListed, preservation_value: value }: Found<"heritage">) =>

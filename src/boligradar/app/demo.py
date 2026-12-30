@@ -330,7 +330,14 @@ def _soil(chance: random.Random) -> Soil:
 def _nature(chance: random.Random) -> Nature:
     kinds = [one for one in (NatureType.LAKE, NatureType.MEADOW) if chance.random() < 0.15]
     areas = tuple(NatureArea(type=one, on_plot=Decimal(chance.randrange(100, 200))) for one in kinds)
-    return Nature(areas=areas, share=Decimal(20 * len(areas)), has_stream=chance.random() < 0.1)
+    has_stream = chance.random() < 0.1
+    return Nature(
+        areas=areas,
+        share=Decimal(20 * len(areas)),
+        has_stream=has_stream,
+        types_nearby=(*kinds, NatureType.BOG) if chance.random() < 0.1 else tuple(kinds),
+        has_stream_nearby=has_stream or chance.random() < 0.1,
+    )
 
 
 def _noise(chance: random.Random) -> Noise:

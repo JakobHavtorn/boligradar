@@ -278,7 +278,7 @@ class HomeTools(Tools):
 
     def registers(self) -> Json:
         """What public registers say: buildings, land, local plans, water, soil, noise, valuation, and the
-        protection of buildings (`heritage`) and of nature on the plot (`nature`).
+        protection of buildings (`heritage`) and of nature on the plot and near it (`nature`).
 
         Nature that is not registered can still be there, such as a small pond or a ditch.
         A part that has not been checked is unknown. That is never "no risk". A part that does not apply is

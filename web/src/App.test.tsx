@@ -767,14 +767,31 @@ describe("a home", () => {
     expect(await section({ water: { ...checked, found: unmarked } })).toContain(
       "has not marked any place for flooding or erosion, so this tells nothing about the home",
     );
-    const nature = { areas: [], share: 0, has_stream: false };
+    const nature = {
+      areas: [],
+      share: 0,
+      has_stream: false,
+      types_nearby: [],
+      has_stream_nearby: false,
+    };
     expect(await section({ nature: { ...checked, found: nature } })).toContain(
       "None registered, which does not mean none",
     );
-    const wet = { areas: [{ type: "lake", on_plot: 320 }], share: 12, has_stream: true };
+    const wet = {
+      areas: [{ type: "lake", on_plot: 320 }],
+      share: 12,
+      has_stream: true,
+      types_nearby: ["lake", "bog"],
+      has_stream_nearby: true,
+    };
     const shown = await section({ nature: { ...checked, found: wet } });
     expect(shown).toContain("Lake or pond (sø), stream (vandløb); 12% of the plot");
     expect(shown).toContain("Lake or pond (sø), 320 m² of it on the plot");
+    expect(shown).toContain("Near the plot, within 100 m: bog (mose).");
+    const nearby = { ...nature, types_nearby: ["lake"], has_stream_nearby: true };
+    expect(await section({ nature: { ...checked, found: nearby } })).toContain(
+      "None registered on the plot. Within 100 m: lake or pond (sø), stream (vandløb)",
+    );
     expect(shown).toContain("you need a permit from the municipality");
     expect(await section({ heritage: { ...checked, found: null } })).toContain(
       "The register does not have this home",
