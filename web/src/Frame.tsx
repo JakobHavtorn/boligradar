@@ -1,14 +1,15 @@
-import { useRef, type ReactNode } from "react";
+import { MessageCircle } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
-import { ActivityButton } from "./ActivityButton";
-import type { Field, StoredSearch } from "./api";
+import type { Field } from "./api";
 import { ChatBox } from "./ChatBox";
-import { ChatPlaces } from "./ChatPlaces";
 import {
   ALL_SEARCHES,
   closeChat,
+  HAS_COLUMN,
   isSame,
+  keyOf,
   makeSmall,
   openChat,
   useChats,
@@ -19,50 +20,43 @@ import { fieldsFor } from "./fields";
 import { HomeConversation } from "./HomeConversation";
 import type { OpenHome } from "./HomeLink";
 import { AllSearchesConversation, SearchConversation } from "./SearchConversation";
+import { Sidebar, type SidebarProps } from "./Sidebar";
 import { useEscapeInside, useShortcuts } from "./shortcuts";
 import { useSpokenAnswers, useTalks, useTopic, type Talk } from "./talks";
 
-interface Props {
+interface Props extends Omit<SidebarProps, "chosen"> {
   /** What the page shows. Without a search there is nothing to ask about. */
   page: PageSubject | undefined;
-  searches: StoredSearch[];
   fields: Field[];
-  onActivity: () => void;
   onModel: () => void;
   onOpenHome: (search: number, home: number, part?: string) => void;
   onShowHomes: (search: number, homes: number[]) => void;
-  /** What stands above the bar, on the same page. */
+  /** What stays in sight below the page. */
+  below: ReactNode;
+  /** The page. */
   children: ReactNode;
 }
 
-/** The bar at the bottom of every page: what the tool does now, and the conversations with the model. */
-export function BottomBar({ page, onActivity, children, ...rest }: Props) {
-  return (
-    <footer className="bottom">
-      {children}
-      <div className="bar">
-        <ActivityButton onOpen={onActivity} />
-        {page && <Conversations page={page} {...rest} />}
-      </div>
-    </footer>
-  );
-}
+const NOTHING: PageSubject = { search: 0, home: null };
 
-type ConversationsProps = Pick<Props, "searches" | "fields" | "onModel" | "onOpenHome" | "onShowHomes"> & {
-  page: PageSubject;
-};
-
-/** The places of the conversations, the button to ask about the page, and the box of the one that is open. */
-function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHomes }: ConversationsProps) {
+/** What stands around every page: the sidebar, and the box of the conversation that is open. */
+export function Frame(props: Props) {
+  const { page, searches, fields, onModel, onOpenHome, onShowHomes, below, children, ...sidebar } = props;
   const chats = useChats();
   const talks = useTalks(chats, searches);
-  const topic = useTopic(page, searches);
+  const topic = useTopic(page ?? NOTHING, searches);
   const spoken = useSpokenAnswers(talks);
   const box = useRef<HTMLElement>(null);
   const askButton = useRef<HTMLButtonElement>(null);
   /** What had the focus before the box. */
   const origin = useRef<Element | null>(null);
   const open = talks.find(({ isOpen }) => isOpen);
+  useFollowing(page, open);
+  useEffect(() => {
+    // It only came along with the page, so it does not stay.
+    for (const { isOpen, isLoaded, last, draft, subject } of talks)
+      if (!isOpen && isLoaded && !last && !draft) closeChat(subject);
+  });
 
   const openBox = (subject: Subject) => {
     if (!box.current?.contains(document.activeElement)) origin.current = document.activeElement;
@@ -88,7 +82,7 @@ function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHome
     if (talk.isOpen) leaveBox(makeSmall);
     else openBox(talk.subject);
   };
-  useShortcuts({ a: askAboutPage });
+  useShortcuts(page ? { a: askAboutPage } : {});
   useEscapeInside(box, () => {
     leaveBox(makeSmall);
   });
@@ -100,7 +94,7 @@ function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHome
   };
   const conversationOf = ({ subject: { search: chosen, home }, name }: Talk) => {
     // A conversation about all searches opens each home in the search that the model looked in.
-    const search = chosen ?? page.search;
+    const search = chosen ?? page?.search ?? 0;
     const openHome: OpenHome = (id, part, inSearch = search) => {
       onOpenHome(inSearch, id, part);
       uncoverPage();
@@ -131,47 +125,69 @@ function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHome
   };
   return (
     <>
-      {open && (
-        <ChatBox
-          key={open.key}
-          ref={box}
-          talk={open}
-          page={topic}
-          isPageSubject={isSame(open.current, topic.current)}
-          isLarge={chats.isLarge}
-          onAskAboutPage={askAboutPage}
-          onSmall={() => {
-            leaveBox(makeSmall);
-          }}
-          onClose={() => {
-            leaveBox(() => {
-              closeChat(open.subject);
-            });
-          }}
-        >
-          {conversationOf(open)}
-        </ChatBox>
-      )}
-      <ChatPlaces talks={talks} search={page.search} onPress={press} />
-      <button
-        className="primary"
-        ref={askButton}
-        title={`Ask about ${topic.name} (a)`}
-        onClick={askAboutPage}
-      >
-        Ask <span className="ask-about">about {page.home === null ? "these homes" : "this home"}</span>
-      </button>
-      {searches.length > 1 && (
-        <button
-          title="Ask about the homes of all searches"
-          onClick={() => {
-            openBox(ALL_SEARCHES);
-          }}
-        >
-          All searches
-        </button>
-      )}
-      <div className="visually-hidden" aria-live="polite" ref={spoken} />
+      <Sidebar
+        {...sidebar}
+        searches={searches}
+        chosen={page?.search}
+        talks={talks}
+        onTalk={press}
+        onAskAll={() => {
+          openBox(ALL_SEARCHES);
+        }}
+      />
+      {children}
+      <footer className="page-foot">
+        {below}
+        {open && (
+          <ChatBox
+            key={open.key}
+            ref={box}
+            talk={open}
+            page={topic}
+            isPageSubject={!page || isSame(open.current, topic.current)}
+            isColumn={chats.isColumn}
+            onAskAboutPage={askAboutPage}
+            onSmall={() => {
+              leaveBox(makeSmall);
+            }}
+            onClose={() => {
+              leaveBox(() => {
+                closeChat(open.subject);
+              });
+            }}
+          >
+            {conversationOf(open)}
+          </ChatBox>
+        )}
+        {page && (
+          <button
+            className="primary ask"
+            ref={askButton}
+            title={`Ask about ${topic.name} (a)`}
+            onClick={askAboutPage}
+          >
+            <MessageCircle /> Ask{" "}
+            <span className="ask-about">about {page.home === null ? "these homes" : "this home"}</span>
+          </button>
+        )}
+        <div className="visually-hidden" aria-live="polite" ref={spoken} />
+      </footer>
     </>
   );
+}
+
+/** A column stands beside the page, so its conversation changes with the page. One about all searches stays. */
+function useFollowing(page: Subject | undefined, open: Talk | undefined) {
+  const { isColumn } = useChats();
+  const key = page && keyOf(page);
+  const follow = useEffectEvent(() => {
+    if (page && open && open.subject.search !== null && isColumn && window.matchMedia(HAS_COLUMN).matches)
+      openChat(page);
+  });
+  const last = useRef(key);
+  useEffect(() => {
+    if (last.current === key) return;
+    last.current = key;
+    follow();
+  }, [key]);
 }

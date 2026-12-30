@@ -29,7 +29,7 @@ export function SortChoice({ fields, sort, hasScores, onSort }: Props) {
                 {name}
               </option>
             ))}
-          <FieldOptions fields={fields.values()} />
+          <FieldOptions fields={[...fields.values()]} />
         </select>
       </label>
       <button

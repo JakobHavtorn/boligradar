@@ -1,7 +1,9 @@
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useEvaluation, type Catalogue, type Field, type Region, type Search, type Show } from "./api";
 import { CollectionBar } from "./CollectionBar";
+import { Edge } from "./Edge";
 import { SearchEditor } from "./editor/SearchEditor";
 import { HomeCards } from "./HomeCards";
 import { GroupsView } from "./GroupsView";
@@ -196,7 +198,7 @@ export function SearchPage(props: Props) {
           onEdit(true);
         }}
       >
-        Edit search
+        <SlidersHorizontal /> Edit search
       </button>
       {choice}
       {sumUp(search, fields).map((part) => (
@@ -229,27 +231,7 @@ export function SearchPage(props: Props) {
       <>
         {summary}
         <main className="map-first">
-          <MapPanel
-            search={props.id}
-            regions={search.regions}
-            homeTypes={search.home_types}
-            municipalities={props.catalogue.municipalities}
-            places={evaluation?.places}
-            only={homes}
-            chosen={place.home}
-            pointed={pointed}
-            picks={picks}
-            onChoose={(home) => {
-              onPlace(moveTo(place, home, evaluation?.order.indexOf(home) ?? 0));
-            }}
-            onOpen={onOpen}
-            drawing={drawing}
-            onDraw={() => {
-              startDrawing(null);
-            }}
-            onDrawn={endDrawing}
-          />
-          <section className="map-side" aria-label="Homes">
+          <section className="map-side" id="homes" aria-label="Homes">
             {tools}
             <SortChoice
               fields={fields}
@@ -272,6 +254,35 @@ export function SearchPage(props: Props) {
             )}
             {more}
           </section>
+          <Edge
+            name="homes"
+            label="Width of the homes"
+            of="homes"
+            side="right"
+            least={280}
+            normal={340}
+            most={720}
+          />
+          <MapPanel
+            search={props.id}
+            regions={search.regions}
+            homeTypes={search.home_types}
+            municipalities={props.catalogue.municipalities}
+            places={evaluation?.places}
+            only={homes}
+            chosen={place.home}
+            pointed={pointed}
+            picks={picks}
+            onChoose={(home) => {
+              onPlace(moveTo(place, home, evaluation?.order.indexOf(home) ?? 0));
+            }}
+            onOpen={onOpen}
+            drawing={drawing}
+            onDraw={() => {
+              startDrawing(null);
+            }}
+            onDrawn={endDrawing}
+          />
         </main>
       </>
     );

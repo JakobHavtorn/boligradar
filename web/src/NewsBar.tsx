@@ -1,3 +1,4 @@
+import { Check, ListFilter } from "lucide-react";
 import { useMarkSeen, type Evaluation, type Field, type Show } from "./api";
 import { FieldValue } from "./FieldValue";
 
@@ -28,7 +29,7 @@ export function NewsBar({ search, evaluation, fields, show, onShow, onOpen }: Pr
             onShow(show === "news" ? "matches" : "news");
           }}
         >
-          Show only these
+          <ListFilter /> Show only these
         </button>
         <button
           onClick={() => {
@@ -36,7 +37,7 @@ export function NewsBar({ search, evaluation, fields, show, onShow, onOpen }: Pr
             onShow("matches");
           }}
         >
-          Mark as seen
+          <Check /> Mark as seen
         </button>
       </div>
       {seen.error && <p role="alert">{seen.error.message}</p>}

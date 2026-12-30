@@ -1,3 +1,4 @@
+import { PenLine } from "lucide-react";
 import { useState } from "react";
 
 import type { HomeType, Place, Region } from "../api";
@@ -124,7 +125,7 @@ export function MapPanel(props: Props) {
         />
       ) : (
         <button className="draw-button" onClick={onDraw}>
-          Draw a region
+          <PenLine /> Draw a region
         </button>
       )}
       {!drawing && here.length === 0 && current && (

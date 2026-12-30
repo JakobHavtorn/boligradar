@@ -4,7 +4,7 @@ import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import type { Colours, Theme } from "./theme";
 
 /** The font of the page. The map draws its letters on this computer, so no font server is needed. */
-export const FONT = "Overpass Variable";
+export const FONT = "Inter Variable";
 
 const FINEST_TILES = 15;
 // They need a file with symbols. Shops and road numbers are not what the user looks for here.

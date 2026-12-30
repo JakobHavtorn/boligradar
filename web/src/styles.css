@@ -1,31 +1,43 @@
-/* Sea, land and one signal colour, like a survey map. Each colour has a light and a dark value. */
+/* Neutral greys and one accent. Orange stands for warnings only. Each colour has a light and a dark value. */
 :root {
   color-scheme: light dark;
-  --land: light-dark(#fff, #13242e);
-  --sea: light-dark(#bfe3ee, #0a1a22);
-  --deep: light-dark(#0b5570, #8fd3e8);
-  --ink: light-dark(#13242e, #e8f3f6);
-  --mute: light-dark(#4d626d, #9db4be);
-  --line: light-dark(#cfdce1, #2b414d);
-  --soft: light-dark(#eaf5f9, #1b313d);
-  --brick: light-dark(#a8551b, #e39a62);
+  accent-color: var(--signal);
+  --ground: light-dark(#f6f6f6, #161616);
+  --land: light-dark(#fff, #1d1d1d);
+  --soft: light-dark(#f0f0f0, #292929);
+  --chosen: light-dark(#e4e4e4, #383838);
+  --sea: light-dark(#c8d7dc, #222e33);
+  --ink: light-dark(#1d1d1d, #ececec);
+  --mute: light-dark(#616161, #a3a3a3);
+  --line: light-dark(#e2e2e2, #343434);
+  --deep: light-dark(#0b6374, #6cc3d5);
+  --signal: var(--deep);
+  --on-signal: light-dark(#fff, #10282d);
+  --brick: light-dark(#9a4a14, #e39a62);
   --hatch: repeating-linear-gradient(135deg, var(--mute) 0 1.5px, transparent 1.5px 5px);
-  --signal: light-dark(#c40d6b, #ff7dbb);
-  --on-signal: light-dark(#fff, #13242e);
-  /* The bar at the bottom, the box of a conversation above it, and the list beside the map, as wide as the box. */
-  --bar: 44px;
-  --side: 380px;
-  --box: min(560px, 100dvh - 160px);
+  /* What a part that covers another one is painted with. */
+  --paper: var(--ground);
+  /* The room that the sidebar and the column of a conversation take from the page. */
+  --nav: 52px;
+  --beside: 0px;
+  --box: min(600px, 100dvh - 90px);
   --under-box: 0px;
 }
 
-/* A large box stands beside the page, which gets narrower. A normal one stands on it, so the page can scroll on. */
-:root:has(.chat.large) {
-  --side: clamp(380px, 100vw - 640px, 640px);
+:root:has(.sidebar.kept) {
+  --nav: min(var(--sidebar-width, 224px), 30vw);
 }
 
-:root:has(.chat:not(.large)) {
-  --under-box: var(--box);
+/* A box stands on the page, so the page can scroll on below it. */
+:root:has(.chat) {
+  --under-box: calc(var(--box) + 16px);
+}
+
+@media (min-width: 1000px) {
+  :root:has(.chat.column) {
+    --beside: clamp(320px, var(--column-width, 420px), max(320px, 100vw - var(--nav) - 540px));
+    --under-box: 0px;
+  }
 }
 
 * {
@@ -33,13 +45,18 @@
   min-width: 0;
 }
 
+::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+
 body {
   margin: 0;
-  background: var(--land);
+  background: var(--ground);
   color: var(--ink);
   font:
-    14px/1.4 "Overpass Variable",
-    "Segoe UI",
+    13.5px/1.45 "Inter Variable",
+    "Helvetica Neue",
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -54,25 +71,41 @@ dd {
 }
 
 h1 {
-  font-size: 24px;
-  line-height: 1.05;
-  font-weight: 800;
+  font-size: 21px;
+  line-height: 1.15;
+  font-weight: 640;
+  letter-spacing: -0.01em;
 }
 
 h2,
 h3 {
-  font-size: 16px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 620;
 }
 
 h4 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+b,
+strong {
+  font-weight: 600;
 }
 
 a {
   color: var(--deep);
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+}
+
+.lucide {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.75;
+  vertical-align: -3px;
 }
 
 small {
@@ -87,31 +120,32 @@ select {
   min-height: 30px;
   padding: 2px 9px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 7px;
   background: var(--land);
   cursor: pointer;
 }
 
-button:hover {
-  border-color: var(--deep);
+button:hover:not(:disabled) {
+  background-color: var(--soft);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 button[aria-pressed="true"],
 button[aria-current="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--land);
+  border-color: transparent;
+  background: var(--chosen);
 }
 
-button[aria-pressed="true"] small {
-  color: inherit;
-}
-
-button.primary {
+button.primary,
+button.primary:hover:not(:disabled) {
   border-color: var(--signal);
   background: var(--signal);
   color: var(--on-signal);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 button.link {
@@ -120,6 +154,10 @@ button.link {
   border: 0;
   background: none;
   color: var(--deep);
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -141,7 +179,7 @@ input[aria-invalid="true"] {
 }
 
 :focus-visible {
-  outline: 3px solid var(--signal);
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
 
@@ -153,21 +191,6 @@ input[aria-invalid="true"] {
   clip-path: inset(50%);
 }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 20px;
-  padding: 7px 14px;
-  background: var(--sea);
-}
-
-header strong {
-  font-size: 18px;
-  font-weight: 800;
-}
-
-header nav,
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -175,29 +198,161 @@ header nav,
   gap: 6px;
 }
 
-/* A search is a place to go to, so it looks like a tab. To start a new one is an action. */
-header nav button {
+/* It stands over the page when the mouse or the keyboard comes to it, so nothing below it moves. */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 16;
+  width: var(--nav);
+  border-inline-end: 1px solid var(--line);
+  background: var(--ground);
+  transition:
+    width 130ms ease-out 180ms,
+    box-shadow 130ms 180ms;
+}
+
+/* The mouse on its way to somewhere else opens nothing. */
+.sidebar:not(.kept):is(:hover, :has(:focus-visible)) {
+  width: var(--sidebar-width, 224px);
+  box-shadow: 8px 0 30px rgb(0 0 0 / 28%);
+  transition-delay: 90ms;
+}
+
+.sidebar:has(.dragging) {
+  transition: none;
+}
+
+.sidebar-inside {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 100%;
+  overflow: hidden auto;
+  padding: 10px 8px;
+  scrollbar-width: none;
+}
+
+.sidebar h2 {
+  overflow: hidden;
+  padding: 14px 8px 4px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin-bottom: 1px;
+  padding: 2px 6px;
+  overflow: hidden;
   border-color: transparent;
   background: none;
-  font-weight: 700;
+  text-align: start;
 }
 
-header nav button:hover {
-  border-color: var(--deep);
+.sidebar-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--mute);
 }
 
-header nav button[aria-current="true"] {
+.sidebar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-item.waits,
+.sidebar-title {
+  font-weight: 620;
+}
+
+.sidebar-title {
+  margin-bottom: 6px;
+}
+
+.sidebar-item[aria-expanded="true"]:not(.sidebar-title) {
+  background: var(--chosen);
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--chosen);
+  color: var(--ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+[aria-current="true"] > * > .tile {
   background: var(--ink);
-  color: var(--land);
+  color: var(--ground);
 }
 
-header .start {
-  padding-inline-start: 20px;
-  border-inline-start: 1px solid var(--deep);
+.sidebar-foot {
+  margin-top: auto;
+  padding-top: 14px;
 }
 
-header .last {
-  margin-inline-start: auto;
+.sidebar-foot > small {
+  display: block;
+  overflow: hidden;
+  padding: 6px 9px;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar:not(.kept, :hover, :has(:focus-visible)) :is(h2, .sidebar-foot > small) {
+  visibility: hidden;
+}
+
+.sidebar:not(.kept, :hover, :has(:focus-visible)) > .edge {
+  display: none;
+}
+
+/* An edge that the user can drag, wider than its line. */
+.edge {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 3;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.edge.left {
+  inset: 0 auto 0 0;
+}
+
+.edge::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2px;
+}
+
+.edge.left::after {
+  inset: 0 auto 0 0;
+}
+
+.edge:is(:hover, :focus-visible, .dragging)::after {
+  background: var(--signal);
+}
+
+.edge:focus-visible {
+  outline: 0;
 }
 
 .alert {
@@ -208,7 +363,6 @@ header .last {
 .key-notice {
   display: grid;
   gap: 4px;
-  background: var(--land);
 }
 
 .summary {
@@ -218,7 +372,6 @@ header .last {
   gap: 4px 18px;
   padding: 6px 14px;
   border-bottom: 1px solid var(--line);
-  background: var(--soft);
 }
 
 main {
@@ -353,7 +506,7 @@ tbody tr:focus-visible {
   align-items: center;
   padding: 8px 14px;
   border-bottom: 1px solid var(--line);
-  background: var(--land);
+  background: var(--paper);
 }
 
 .editor-head .done {
@@ -362,7 +515,7 @@ tbody tr:focus-visible {
 
 .editor-head .search-name {
   width: 220px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .band {
@@ -372,7 +525,8 @@ tbody tr:focus-visible {
   align-items: center;
   min-height: 42px;
   padding: 6px 14px;
-  background: var(--sea);
+  border-block: 1px solid var(--line);
+  background: var(--soft);
 }
 
 .band small {
@@ -412,8 +566,9 @@ tbody tr:focus-visible {
   align-content: start;
   margin-top: 9px;
   padding: 7px 6px 9px 12px;
-  border-radius: 7px;
-  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--land);
 }
 
 .box > .row:first-child {
@@ -515,9 +670,8 @@ tbody tr:focus-visible {
 }
 
 .choice.buttons [aria-checked="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--land);
+  border-color: transparent;
+  background: var(--chosen);
 }
 
 .dots button {
@@ -609,7 +763,7 @@ tbody tr:focus-visible {
 
 .score b {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 640;
   text-align: end;
 }
 
@@ -619,11 +773,10 @@ tbody tr:focus-visible {
 
 .points-bar {
   display: flex;
-  height: 10px;
+  height: 6px;
   overflow: hidden;
-  border: 1px solid var(--deep);
-  border-radius: 2px;
-  background: var(--land);
+  border-radius: 3px;
+  background: var(--soft);
 }
 
 .points-bar i {
@@ -645,6 +798,10 @@ tbody tr:focus-visible {
 .collection {
   color: var(--mute);
   font-size: 13px;
+}
+
+.source-notes > summary {
+  font-weight: 400;
 }
 
 .coverage {
@@ -708,7 +865,7 @@ tbody tr:focus-visible {
   background: var(--deep);
   color: var(--land);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -722,7 +879,7 @@ tbody tr:focus-visible {
   border-radius: 4px;
   color: var(--brick);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -767,7 +924,7 @@ tbody tr:focus-visible {
   padding: 1px 6px;
   border-color: transparent;
   text-align: end;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .number-field input:hover {
@@ -796,20 +953,8 @@ tbody tr:focus-visible {
   margin-inline-start: 0;
 }
 
-.remove svg {
-  width: 10px;
-  height: 10px;
-}
-
-.remove path {
-  fill: none;
-  stroke: var(--mute);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.remove:hover path {
-  stroke: var(--signal);
+.remove:not(:hover) {
+  color: var(--mute);
 }
 
 .chart {
@@ -881,9 +1026,9 @@ tbody tr:focus-visible {
   display: grid;
   gap: 7px;
   align-content: start;
-  height: calc(100dvh - var(--bar));
+  height: 100dvh;
   overflow-y: auto;
-  padding: 10px 12px calc(10px + var(--under-box));
+  padding: 10px 12px calc(70px + var(--under-box));
   border-inline-start: 1px solid var(--line);
 }
 
@@ -899,12 +1044,12 @@ tbody tr:focus-visible {
   display: grid;
   padding: 7px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 9px;
+  background: var(--land);
   cursor: pointer;
 }
 
 .cards li:hover {
-  border-color: var(--signal);
   background: var(--soft);
 }
 
@@ -936,100 +1081,47 @@ tbody tr:focus-visible {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  padding-inline: var(--nav) var(--beside);
 }
 
 /* It takes its own place below the page, and stays in sight while the page scrolls. */
-.bottom {
+.page-foot {
   position: sticky;
   bottom: 0;
   margin-top: auto;
   z-index: 15;
 }
 
-.picks,
-.bar {
+.picks {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
   padding: 6px 14px;
   border-top: 1px solid var(--line);
-  background: var(--soft);
+  background: var(--ground);
 }
 
-.picks {
-  flex-wrap: wrap;
+.ask {
+  position: absolute;
+  inset: auto 16px calc(100% + 16px) auto;
+  min-height: 38px;
+  padding-inline: 14px;
+  border-radius: 19px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 22%);
 }
 
-.bar {
-  height: var(--bar);
+.chat ~ .ask {
+  visibility: hidden;
 }
 
-.bar > button {
-  flex: none;
-}
-
-/* What the focus or a key moves to never ends up below the bar or the box. */
+/* What the focus or a key moves to never ends up below the button or the box. */
 :is(main, .work) * {
-  scroll-margin-bottom: calc(var(--bar) + var(--under-box));
+  scroll-margin-bottom: max(60px, var(--under-box));
 }
 
 #root > :is(main:not(.map-first), .work) {
-  padding-bottom: calc(12px + var(--under-box));
-}
-
-#root:has(.chat.large) > :not(.bottom, .map-first, dialog) {
-  padding-inline-end: calc(var(--side) + 14px);
-}
-
-.places {
-  display: flex;
-  flex: 1;
-  justify-content: end;
-  gap: 6px;
-}
-
-.place {
-  display: flex;
-  flex: 0 1 200px;
-  align-items: center;
-  gap: 6px;
-  min-width: 120px;
-}
-
-.place-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.place[aria-expanded="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--land);
-}
-
-.place:has(.new) {
-  font-weight: 700;
-}
-
-.more-places {
-  position: relative;
-  flex: none;
-}
-
-.more-list {
-  position: absolute;
-  inset: auto auto calc(100% + 8px) 0;
-  z-index: 2;
-  display: grid;
-  gap: 4px;
-  width: 260px;
-  max-height: 60dvh;
-  overflow-y: auto;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--soft);
+  padding-bottom: calc(70px + var(--under-box));
 }
 
 /* A ring that turns while the model answers, and a dot for an answer that waits. */
@@ -1040,10 +1132,6 @@ tbody tr:focus-visible {
   height: 10px;
   border: 2px solid var(--signal);
   border-radius: 50%;
-}
-
-.more-places .talk-sign {
-  margin-inline-end: 6px;
 }
 
 .talk-sign.new {
@@ -1067,23 +1155,38 @@ tbody tr:focus-visible {
 }
 
 .chat {
+  --paper: var(--land);
   position: absolute;
-  inset: auto 0 100% auto;
+  inset: auto 16px calc(100% + 16px) auto;
   display: flex;
   flex-direction: column;
-  width: var(--side);
+  width: min(var(--chat-width, 380px), 100vw - var(--nav) - 32px);
   height: var(--box);
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-inline-end: 0;
-  border-start-start-radius: 8px;
-  background: var(--land);
-  box-shadow: 0 0 24px rgb(10 26 34 / 18%);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
 }
 
-.chat.large {
-  height: calc(100dvh - 100%);
-  border-radius: 0;
-  box-shadow: none;
+@media (min-width: 1000px) {
+  .chat.column {
+    --paper: var(--ground);
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: var(--beside);
+    height: auto;
+    border-block: 0;
+    border-inline-end: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .chat-control.to-column {
+    display: none;
+  }
 }
 
 .chat:focus-visible {
@@ -1093,9 +1196,8 @@ tbody tr:focus-visible {
 .chat-head {
   display: flex;
   gap: 2px;
-  align-items: start;
-  padding: 8px 8px 8px 14px;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  padding: 8px 8px 4px 14px;
 }
 
 .chat-head > div {
@@ -1103,6 +1205,7 @@ tbody tr:focus-visible {
 }
 
 .chat-head h2 {
+  font-size: 13.5px;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -1115,28 +1218,17 @@ tbody tr:focus-visible {
   padding: 0;
   border-color: transparent;
   background: none;
-}
-
-.chat-control svg {
-  width: 13px;
-  height: 13px;
-}
-
-.chat-control path {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
+  color: var(--mute);
 }
 
 .chat-elsewhere {
   padding: 6px 14px;
-  background: var(--sea);
+  background: var(--soft);
 }
 
 .chat-elsewhere .link {
   color: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .thread {
@@ -1156,29 +1248,63 @@ tbody tr:focus-visible {
 .chat-form {
   display: grid;
   gap: 6px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--line);
+  padding: 4px 12px 10px;
 }
 
-.chat-question {
-  display: flex;
-  gap: 6px;
-  align-items: end;
+.chat-form > small {
+  font-size: 11.5px;
+  text-align: center;
 }
 
-.chat-question textarea {
+.chat-field {
+  display: grid;
+  gap: 4px;
+  padding: 9px 8px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: light-dark(var(--land), var(--soft));
+}
+
+.chat-field:focus-within {
+  border-color: var(--mute);
+}
+
+.chat-field textarea {
   field-sizing: content;
   max-height: 130px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
   resize: none;
 }
 
-.chat-question button {
-  flex: none;
-  min-height: 34px;
+.chat-lock {
+  min-height: 26px;
+  margin-inline-start: -7px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font-size: 12px;
 }
 
-.chat-question button:disabled {
-  opacity: 0.5;
+.chat-send,
+.chat-send:hover:not(:disabled) {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+.chat-waits {
+  color: var(--mute);
 }
 
 /* The form is at the end of the window. */
@@ -1323,7 +1449,7 @@ tbody tr.group-row:hover {
   top: 0;
   z-index: 2;
   vertical-align: top;
-  background: var(--land);
+  background: var(--paper);
 }
 
 .beside thead td {
@@ -1332,7 +1458,7 @@ tbody tr.group-row:hover {
 
 .beside thead .link {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 640;
   text-align: start;
 }
 
@@ -1370,7 +1496,7 @@ tbody tr.group-row:hover {
 }
 
 .beside .different > td {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .beside .unknown,
@@ -1393,7 +1519,7 @@ tbody tr.group-row:hover {
 }
 
 .beside-others {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* The map fills the window, and only the list beside it scrolls. */
@@ -1405,11 +1531,35 @@ tbody tr.group-row:hover {
 
 .map-first {
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) var(--side);
+  grid-template-columns: minmax(0, var(--homes-width, 340px)) minmax(240px, 1fr);
   gap: 0;
   align-content: stretch;
   min-height: 420px;
   padding: 0;
+}
+
+.map-first > * {
+  grid-row: 1;
+}
+
+.map-side {
+  grid-column: 1;
+}
+
+.map-first > .map {
+  grid-column: 2;
+}
+
+.map-first > .edge {
+  position: relative;
+  inset: auto;
+  grid-column: 1;
+  justify-self: end;
+}
+
+/* The credits must stay readable beside the button to ask. */
+.map-first .maplibregl-ctrl-bottom-left {
+  max-width: calc(100% - 200px);
 }
 
 .map {
@@ -1433,7 +1583,7 @@ tbody tr.group-row:hover {
   z-index: 2;
   display: grid;
   gap: 6px;
-  max-width: 340px;
+  max-width: min(340px, 100% - 20px);
   max-height: 60%;
   overflow-y: auto;
   padding: 8px 12px;
@@ -1504,8 +1654,13 @@ tbody tr.group-row:hover {
   gap: 8px;
   align-content: start;
   overflow-y: auto;
-  padding: 10px 12px calc(10px + var(--under-box));
-  border-inline-start: 1px solid var(--line);
+  padding: 10px 12px;
+  border-inline-end: 1px solid var(--line);
+}
+
+/* The button for the order stays beside the choice. */
+:is(.map-side, .live) .row:has(> label > select) {
+  flex-wrap: nowrap;
 }
 
 .chosen-place {
@@ -1626,7 +1781,7 @@ tbody tr.group-row:hover {
 
 .contents .warned {
   color: var(--brick);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .stacked,
@@ -1679,7 +1834,7 @@ tbody tr.group-row:hover {
 
 .key-facts dd {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 640;
 }
 
 .key-facts dd small {
@@ -1694,7 +1849,7 @@ tbody tr.group-row:hover {
 
 .home-page .lines caption {
   color: var(--mute);
-  font-weight: 700;
+  font-weight: 600;
   text-align: start;
 }
 
@@ -1725,7 +1880,7 @@ div.more-line,
 div.more-line > :last-child,
 .more-line > summary > :last-child {
   margin-inline-start: auto;
-  font-weight: 700;
+  font-weight: 600;
   text-align: end;
 }
 
@@ -1740,7 +1895,7 @@ div.more-line::after,
   flex: none;
   width: 12px;
   color: var(--deep);
-  font-weight: 800;
+  font-weight: 640;
   text-align: center;
 }
 
@@ -1990,7 +2145,7 @@ th .help > button {
 }
 
 .lines td {
-  font-weight: 700;
+  font-weight: 600;
   text-align: end;
   white-space: nowrap;
 }
@@ -2033,7 +2188,7 @@ th .help > button {
 }
 
 .remarks dt {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .remarks dd {
@@ -2054,7 +2209,7 @@ th .help > button {
 
 summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 textarea {
@@ -2106,20 +2261,21 @@ textarea {
 }
 
 .facts dd {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 dialog {
+  --paper: var(--land);
   max-width: 92vw;
   padding: 18px 22px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--land);
   color: var(--ink);
 }
 
 dialog::backdrop {
-  background: rgb(10 26 34 / 50%);
+  background: rgb(0 0 0 / 45%);
 }
 
 dialog dl {
@@ -2198,7 +2354,7 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 4px;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (max-width: 1150px) {
@@ -2215,25 +2371,68 @@ kbd {
 }
 
 @media (max-width: 820px) {
-  :root:has(.chat.large) {
-    --side: 100vw;
+  /* The sidebar becomes a row on top, and a conversation fills the window. */
+  :root:has(.sidebar) {
+    --nav: 0px;
+    --under-box: 0px;
   }
 
-  .chat.large {
+  .sidebar,
+  .sidebar:not(.kept):is(:hover, :has(:focus-visible)) {
+    position: static;
+    z-index: auto; /* An open conversation covers it. */
+    width: auto;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    box-shadow: none;
+  }
+
+  .sidebar-inside {
+    position: relative; /* clips the hidden names */
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    overflow: auto hidden;
+    padding: 5px 8px;
+  }
+
+  .sidebar-inside > * {
+    display: flex;
+    flex: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .sidebar-foot {
+    margin-inline-start: auto;
+  }
+
+  .sidebar-item {
+    width: auto;
+  }
+
+  .sidebar-item:not([aria-current="true"], [aria-expanded="true"]) .sidebar-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .sidebar :is(h2, .edge, .sidebar-title, .sidebar-foot > small) {
+    display: none;
+  }
+
+  .chat {
     position: fixed;
-    inset: 0 0 var(--bar);
+    inset: 0;
     width: auto;
     height: auto;
     border: 0;
+    border-radius: 0;
   }
 
-  #root:has(.chat.large) > :not(.bottom, .map-first, dialog) {
-    padding-inline-end: 14px;
-  }
-
-  header .start {
-    padding-inline-start: 0;
-    border: 0;
+  .chat > .edge {
+    display: none;
   }
 
   .work {
@@ -2249,7 +2448,20 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .map-first > :is(.map, .map-side) {
+    grid-area: auto;
+  }
+
+  .map-first > .edge {
+    display: none;
+  }
+
+  .map-first .maplibregl-ctrl-bottom-left {
+    max-width: none;
+  }
+
   .map {
+    order: -1;
     height: 65dvh;
   }
 
@@ -2271,7 +2483,7 @@ kbd {
     position: sticky;
     left: 0;
     z-index: 1;
-    background: var(--land);
+    background: var(--paper);
   }
 
   .beside .different > :first-child:not([colspan]) {
@@ -2296,7 +2508,7 @@ kbd {
 
   .editor-head .done {
     position: fixed;
-    inset: auto 14px calc(var(--bar) + 14px);
+    inset: auto auto 16px 14px;
     z-index: 5;
   }
 
@@ -2307,24 +2519,6 @@ kbd {
 }
 
 @media (max-width: 600px) {
-  :root:has(.chat) {
-    --under-box: 0px;
-  }
-
-  .chat {
-    position: fixed;
-    inset: 0 0 var(--bar);
-    width: auto;
-    height: auto;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .bar {
-    gap: 8px;
-    padding-inline: 10px;
-  }
-
   .ask-about {
     position: absolute;
     width: 1px;
@@ -2335,10 +2529,6 @@ kbd {
 }
 
 @media (pointer: coarse) {
-  :root {
-    --bar: 56px;
-  }
-
   button,
   select,
   input[type="text"],
@@ -2405,7 +2595,7 @@ dialog.model[open] {
 .model legend {
   margin-bottom: 8px;
   padding: 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .model-account {
@@ -2485,11 +2675,15 @@ mark {
 }
 
 .answer h3 {
-  margin: 0 0 6px;
-  padding: 6px 10px;
-  border-radius: 6px;
+  justify-self: end;
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 10px auto;
+  padding: 7px 12px;
+  border-radius: 14px 14px 4px;
   background: var(--soft);
-  font-size: 14px;
+  font-size: inherit;
+  font-weight: 400;
 }
 
 .answer .paragraph {
@@ -2501,6 +2695,10 @@ mark {
   gap: 6px;
   margin: 0 0 10px;
   padding-inline-start: 18px;
+}
+
+.answer li::marker {
+  color: var(--mute);
 }
 
 .answer h4 {
@@ -2584,7 +2782,7 @@ mark {
   position: sticky;
   inset-inline-start: 0;
   padding-inline-start: 0;
-  background: var(--land);
+  background: var(--paper);
 }
 
 .answer-table .row-name {
@@ -2592,22 +2790,45 @@ mark {
   white-space: normal;
 }
 
-.answer-picks,
-.answer-actions {
+.answer-picks {
   margin-top: 10px;
+}
+
+.answer-actions {
+  gap: 2px;
+  margin: 6px 0 0 -7px;
+  color: var(--mute);
+}
+
+.answer-actions button {
+  min-height: 28px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+}
+
+.answer-actions small {
+  margin-inline-start: 6px;
 }
 
 .follow-ups {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   justify-items: start;
-  margin-bottom: 14px;
+  margin: 0 0 14px -7px;
 }
 
 .follow-ups button {
-  border-radius: 16px;
-  color: var(--deep);
+  padding: 4px 7px;
+  border: 0;
+  background: none;
+  color: var(--mute);
   text-align: start;
+}
+
+.follow-ups button:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 .answer-picks ul {
@@ -2680,13 +2901,14 @@ mark {
 }
 
 .answer {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+  line-height: 1.55;
 }
 
 .describe {
   display: grid;
   gap: 6px;
-  margin-block: 12px;
+  margin: 12px 14px;
 }
 
 .describe form {
@@ -2785,7 +3007,7 @@ mark {
   position: sticky;
   top: 1rem;
   align-self: start;
-  max-height: calc(100dvh - var(--bar) - 2rem);
+  max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }
 .label-part thead th:not(:first-child) {
@@ -2836,7 +3058,7 @@ mark {
     z-index: 10;
     display: flex;
     overflow-x: auto;
-    background: var(--land);
+    background: var(--paper);
   }
 
   .contents a {
@@ -2865,5 +3087,11 @@ mark {
 @media (prefers-reduced-motion: no-preference) {
   html:has(.contents) {
     scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
   }
 }

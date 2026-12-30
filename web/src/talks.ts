@@ -15,11 +15,13 @@ export interface Topic {
   detail: string;
 }
 
-/** A conversation in the bar, with what goes on in it. */
+/** A conversation in the sidebar, with what goes on in it. */
 export interface Talk extends Topic {
   key: string;
   /** As it was when the conversation got its place. */
   subject: Subject;
+  /** What the user typed and did not send. */
+  draft: string;
   state: "answering" | "new" | "quiet";
   isOpen: boolean;
   isLoaded: boolean;
@@ -53,7 +55,7 @@ export function useTopic(subject: Subject, searches: StoredSearch[]): Topic {
   return topicOf(subject, house, searches);
 }
 
-/** All conversations in the bar. Each one goes on, also when no box shows it. */
+/** All conversations in the sidebar. Each one goes on, also when no box shows it. */
 export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[] {
   // A conversation about all searches stays when a search is deleted.
   const chats = all.filter(({ search }) => search === null || searches.some(({ id }) => id === search));
@@ -68,6 +70,7 @@ export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[]
       ...topicOf(chat, houses[at]?.data, searches),
       key,
       subject: chat,
+      draft: chat.draft,
       state: last?.state === "answering" ? "answering" : isUnseen ? "new" : "quiet",
       isOpen: key === open,
       isLoaded: exchanges !== undefined,
@@ -89,7 +92,7 @@ export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[]
 
 /**
  * Says each new answer once to a screen reader, when it is complete. Put the result on an empty live region.
- * It writes the text directly, because a new rendering of the bar must not say it again.
+ * It writes the text directly, because a new rendering of the page must not say it again.
  */
 export function useSpokenAnswers(talks: Talk[]) {
   const region = useRef<HTMLDivElement>(null);

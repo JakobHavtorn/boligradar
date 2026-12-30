@@ -1,3 +1,4 @@
+import { Check, Columns3 } from "lucide-react";
 import { MOST_PICKS, type Picks } from "./picks";
 
 interface Props {
@@ -45,7 +46,17 @@ export function PickButton({ home, picks, isInList = false }: Props & { isInList
         picks.toggle(home.id);
       }}
     >
-      {isInList ? home.street : isPicked ? "Picked" : "Pick to compare"}
+      {isInList ? (
+        home.street
+      ) : isPicked ? (
+        <>
+          <Check /> Picked
+        </>
+      ) : (
+        <>
+          <Columns3 /> Pick to compare
+        </>
+      )}
     </button>
   );
 }
@@ -64,7 +75,7 @@ export function PickBar({ picks, onCompare }: { picks: Picks; onCompare: () => v
         {picks.isFull && ", the most that fit"}
       </span>
       <button disabled={count < 2} onClick={onCompare}>
-        Compare side by side
+        <Columns3 /> Compare side by side
       </button>
       <button
         className="link"

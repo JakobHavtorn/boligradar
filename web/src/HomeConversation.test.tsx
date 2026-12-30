@@ -79,7 +79,8 @@ function show(answers: Exchange[], isOn = true) {
 it("asks by keyboard, with the budget only while the switch is on", async () => {
   const { user, asking } = show([]);
   await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Why?{Enter}");
-  await user.click(await screen.findByRole("checkbox", { name: /may see what you entered/ }));
+  await user.click(await screen.findByRole("button", { name: "Sees your entries" }));
+  expect(screen.getByRole("button", { name: "Private" }).title).toContain("The model does not see");
   await user.type(screen.getByRole("textbox", { name: "Your question" }), "Why not?{Enter}");
   expect(asking.asked).toEqual([
     { text: "Why?", is_private_open: true },
@@ -169,7 +170,7 @@ it("shows one text with headings and lists, and each reason of doubt once", asyn
 it("says what the model looks at, and can stop it", async () => {
   const { user } = show([exchange({ state: "answering", looked_up: ["costs", "home"] })]);
   expect(await screen.findByText(/looks at: the costs, all fields/)).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ask" }).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Stop" }));
   expect(await screen.findByText("You stopped the answer.")).toBeTruthy();
 });

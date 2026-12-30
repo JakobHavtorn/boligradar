@@ -15,7 +15,7 @@ it("goes back in the window of the installed app, which has no buttons of a brow
   inWindow(true);
   const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
   render(<WindowBack />);
-  await userEvent.setup().click(screen.getByRole("button", { name: "← Back" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Back" }));
   expect(back).toHaveBeenCalledOnce();
 });
 
