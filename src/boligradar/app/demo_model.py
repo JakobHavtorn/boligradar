@@ -147,7 +147,10 @@ def answer_invented_question(question: Question, report: Report) -> Json:
     parts: list[Json] = [
         {"text": f"The monthly cost that we know is {total} kr.", "tool": "costs"},
         {"text": "The agent starts with this.", "quote": quote, "tool": "listing_texts"},
-        {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "tool": "home"},
+        {"form": "heading", "text": "What we do not know"},
+        {"form": "item", "text": "Neighbours: nobody states what they pay.", "tool": "home"},
+        {"form": "sentence", "text": "A guess is 12,345 kr.", "tool": "home"},
+        {"form": "item", "text": "I can also look at the photos.", "about_assistant": True},
     ]
     if sees:
         parts.insert(0, {"text": "A photo shows a light room.", "tool": "photos", "photo": 2})
@@ -158,7 +161,7 @@ def answer_invented_question(question: Question, report: Report) -> Json:
         parts[0]["comparison"] = {"columns": columns, "rows": rows}
     names = {"quote", "fact", "photo", "comparison"}
     given = question.schema["$defs"]["_Part"]["properties"].keys() & names
-    parts = [dict.fromkeys(given) | part for part in parts]
+    parts = [dict.fromkeys({*given, "tool"}) | part for part in parts]
     if roof := re.search(r"Taget er fra (\d+)", text):
         fact = {"key": "roof_year", "value": int(roof[1])}
         said = {

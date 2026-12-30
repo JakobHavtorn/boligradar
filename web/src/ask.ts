@@ -26,6 +26,8 @@ export interface Comparison {
 
 /** A part of an answer after the checks. */
 export interface AnswerPart {
+  /** What it is in the text of the answer. A sentence goes on in the paragraph or the item before it. */
+  form: "paragraph" | "sentence" | "item" | "heading";
   text: string;
   /** Exactly as it stands in the source. */
   quote: string | null;
@@ -104,17 +106,17 @@ export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
   household: "Your search",
 };
 
-/** What each tool looks up, and the part of the page that shows the same. */
-export const LOOKED_UP: Partial<Record<string, { name: string; section: string }>> = {
-  home: { name: "All fields", section: "the-home" },
-  listing_texts: { name: "The listing text", section: "proof" },
-  photos: { name: "The photos", section: "photos" },
-  costs: { name: "The costs", section: "costs" },
-  documents: { name: "The documents", section: "documents" },
-  registers: { name: "Building, land, plans and risks", section: "risks" },
-  distances: { name: "The neighbourhood", section: "neighbourhood" },
-  similar_homes: { name: "Similar homes", section: "similar" },
-  household: { name: "Your search and notes", section: "notes" },
+/** What each tool looks up, its label in an answer, and the part of the page that shows the same. */
+export const LOOKED_UP: Partial<Record<string, { name: string; label: string; section: string }>> = {
+  home: { name: "All fields", label: "Fields", section: "the-home" },
+  listing_texts: { name: "The listing text", label: "Listing", section: "proof" },
+  photos: { name: "The photos", label: "Photo", section: "photos" },
+  costs: { name: "The costs", label: "Costs", section: "costs" },
+  documents: { name: "The documents", label: "Document", section: "documents" },
+  registers: { name: "Building, land, plans and risks", label: "Registers", section: "risks" },
+  distances: { name: "The neighbourhood", label: "Neighbourhood", section: "neighbourhood" },
+  similar_homes: { name: "Similar homes", label: "Similar homes", section: "similar" },
+  household: { name: "Your search and notes", label: "Your entries", section: "notes" },
 };
 
 const PRIVACY = "boligradar:ask-without-private";
