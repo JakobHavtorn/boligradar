@@ -16,8 +16,8 @@ from boligradar.model import HomeType
 
 # Change the first with each change to what we look for in a text or to the form of the answer, and the second
 # with each change about photos, so that results stay comparable. The model then reads every home again.
-SCHEMA_VERSION = "1"
-PHOTO_SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "2"
+PHOTO_SCHEMA_VERSION = "3"
 
 
 class FactKind(StrEnum):
@@ -32,6 +32,7 @@ _SHARED = frozenset(one for one in HomeType if one.is_shared)
 _HOUSES = _WITH_BUILDING - _SHARED
 # A cooperative home can be a terraced house with a garden.
 _WITH_GARDEN = _HOUSES | {HomeType.COOPERATIVE_HOME}
+_WITH_OWN_PLOT = _HOUSES | {HomeType.PLOT}
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,7 @@ _STATES = (
     Option("Dated", "in the style of an earlier time, and whole"),
     Option("Worn", "damaged, stained or worn out"),
 )
+_GARDEN = r"have|grund|\bdam|\bsø|bæk|luftfoto|drone|terrasse"
 _OUTSIDE = r"facade|ejendom|luftfoto|drone|udvendig|udefra|indkørsel|forside"
 
 
@@ -276,6 +278,35 @@ FACTS: Mapping[str, FactType] = {
             r"^(?!.*\budnyttet).*(\bloft|uudnyttet|tagetage|attic)",
             r"indrettet|converted",
             home_types=_HOUSES,
+        ),
+        FactType(
+            "lake_on_plot",
+            "Lake or pond on the plot",
+            FactKind.YES_NO,
+            "Whether there is a lake or a pond on the plot of the home itself, such as a garden pond "
+            "(havedam). Null if the lake or pond is near the home, belongs to the village (gadekær) or is "
+            "shared. A pool, a hot tub and a bird bath are not ponds.",
+            r"\bdam(men)?\b|(have|fiske|and|brand|guldfiske)dam|\bsø(en)?\b|vandhul|(have|spejl)bassin|pond|\blake",
+            home_types=_WITH_OWN_PLOT,
+            in_photos=Sight(
+                "Whether a photo shows a pond or a lake in the garden of the home itself. Null if it can lie "
+                "outside the garden, or if it can be a pool, a hot tub or a puddle.",
+                _GARDEN,
+            ),
+        ),
+        FactType(
+            "stream_on_plot",
+            "Stream on the plot",
+            FactKind.YES_NO,
+            "Whether a stream (bæk, å) runs through the plot of the home itself or along its edge. Null if "
+            "the stream is only near the home.",
+            r"\bbæk(ken)?\b|\bå(en)?\b|vandløb|stream|brook|creek",
+            home_types=_WITH_OWN_PLOT,
+            in_photos=Sight(
+                "Whether a photo shows a stream in the garden of the home itself or along its edge. Null if "
+                "it can lie outside the garden.",
+                _GARDEN,
+            ),
         ),
         FactType(
             "view",

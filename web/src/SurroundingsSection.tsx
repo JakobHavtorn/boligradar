@@ -4,8 +4,17 @@ import type { House, LocalPlan, NoiseLevel, OpenWater, PlanRules, SoilCase, Surr
 import { formatDate, formatNumber } from "./format";
 import { PlanDocuments } from "./LocalPlans";
 import { MoreLine } from "./MoreLine";
+import { tellerOf } from "./OtherValues";
 import { RedFlagList } from "./RedFlags";
-import { NATURE_NAMES, natureNearby, WATER_NAMES, risksOf, STATE_NAMES, type Risk } from "./risks";
+import {
+  NATURE_NAMES,
+  natureNearby,
+  WATER_NAMES,
+  risksOf,
+  STATE_NAMES,
+  waterNotOnMap,
+  type Risk,
+} from "./risks";
 import { noiseStep } from "./noise";
 import { NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
 
@@ -26,7 +35,12 @@ export function SurroundingsSection({ house }: { house: House }) {
         {plans.found.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
       </>
     ),
-    open_water: openWater?.found && <OpenWaterList waters={openWater.found.waters} />,
+    open_water: (openWater?.found || waterNotOnMap(house).length > 0) && (
+      <>
+        <WaterNotOnMap house={house} />
+        {openWater?.found && <OpenWaterList waters={openWater.found.waters} />}
+      </>
+    ),
     nature: nature?.found && (
       <Nature
         nature={nature.found}
@@ -56,7 +70,7 @@ export function SurroundingsSection({ house }: { house: House }) {
             {details[key] && (
               <>
                 {details[key]}
-                <small>Read {formatDate(surroundings[key]?.looked_up ?? "")}.</small>
+                {surroundings[key] && <small>Read {formatDate(surroundings[key].looked_up)}.</small>}
               </>
             )}
           </MoreLine>
@@ -156,6 +170,21 @@ function SoilCases({ cases }: { cases: SoilCase[] }) {
     </ul>
   );
 }
+
+function WaterNotOnMap({ house }: { house: House }) {
+  return waterNotOnMap(house).map((type) => {
+    const [teller] = house.stated[`${type}_on_plot`] ?? [];
+    if (!teller) return null;
+    return (
+      <p key={type}>
+        {upperFirst(WATER_NAMES[type])} on the plot. Source: {lowerFirst(tellerOf(teller))}.
+        {teller.source !== null && " A model read this, so it can be wrong."}
+      </p>
+    );
+  });
+}
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 function OpenWaterList({ waters }: { waters: OpenWater[] }) {
   const isUnprotected = waters.some((one) => one.distance === 0 && !one.is_protected);

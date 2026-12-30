@@ -1,16 +1,20 @@
 """How the facts of the texts, the fields and the user become one answer."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from tests.homes import garage, subject
 
-from boligradar.app.house_view import ParkingView
+from boligradar.app.house_view import ParkingView, stated_values
 from boligradar.model import (
     Correction,
     CoveredParking,
     HomeType,
     ListingReading,
+    OpenWater,
+    OpenWaters,
+    OpenWaterType,
     ParkingKind,
     Quoted,
     ReadParking,
@@ -97,3 +101,55 @@ def test_no_garage_is_only_known_when_a_source_says_so():
     assert field.read(reads(subject(), has_covered_parking=False)) is False
     assert field.read(subject(covered_parking=(garage(20),))) is True
     assert views(None, ["closed"], corrections={"has_covered_parking": False}) == []
+
+
+def with_water(on_map, text=None, user="nothing"):
+    """`on_map` is None before the map has answered."""
+    lake = OpenWater(type=OpenWaterType.LAKE, distance=Decimal(0), on_plot=Decimal(200), is_protected=False)
+    registers = {} if on_map is None else {"open_water": OpenWaters(waters=(lake,) if on_map else ())}
+    facts = {} if text is None else {"lake_on_plot": text}
+    return reads(
+        subject(registers=registers),
+        corrections={} if user == "nothing" else {"lake_on_plot": user},
+        **facts,
+    )
+
+
+@pytest.mark.parametrize(
+    ("home", "value", "from_model"),
+    [
+        (with_water(on_map=None), None, False),
+        (with_water(on_map=False), False, False),
+        (with_water(on_map=False, text=True), True, True),
+        (with_water(on_map=None, text=True), True, True),
+        (with_water(on_map=True, text=True), True, False),
+        (with_water(on_map=True, text=False), True, False),
+        (with_water(on_map=False, text=False), False, False),
+        (with_water(on_map=True, user=False), False, False),
+        (with_water(on_map=False, text=True, user=None), False, False),
+        (with_water(on_map=False, user=True), True, False),
+    ],
+)
+def test_a_text_adds_a_pond_that_the_map_lacks(home, value, from_model):
+    field = FIELDS["lake_on_plot"]
+    assert (field.read(home), field.is_from_model(home)) == (value, from_model)
+    # What lies near the plot comes from the map alone.
+    assert FIELDS["lake_nearby"].read(home) == field.registered(home)
+
+
+def test_the_page_names_who_states_a_pond():
+    def says(home):
+        stated = stated_values(home, {}).get("lake_on_plot", [])
+        return [(one.source, one.value, one.model_found_it_in) for one in stated]
+
+    on_map, not_on_map = ("GeoDanmark", True, None), ("GeoDanmark", False, None)
+    assert says(with_water(on_map=True)) == [on_map]
+    assert says(with_water(on_map=False, text=True)) == [
+        ("source 1", True, "text"),
+        not_on_map,
+    ]
+    assert says(with_water(on_map=True, text=False)) == [
+        on_map,
+        ("source 1", False, "text"),
+    ]
+    assert says(with_water(on_map=False, user=True)) == [(None, True, "text"), not_on_map]

@@ -699,6 +699,29 @@ describe("a home", () => {
     expect(window.location.pathname).toBe("/searches/1/homes/2");
   });
 
+  it("shows a pond that a text names and the map lacks, with its source", async () => {
+    const since = "2026-12-28T12:00:00Z";
+    const text = { source: "danbolig", value: true, since, model_found_it_in: "text" } as const;
+    const map = { source: "GeoDanmark", value: false, since, model_found_it_in: null };
+    const section = async (first: object) => {
+      fakeApi([search()], undefined, {
+        values: { lake_on_plot: true },
+        stated: { lake_on_plot: [first, map] },
+      } as Partial<House>);
+      show("/searches/1/homes/1");
+      const heading = await screen.findByRole("heading", { name: "Risks and rules" });
+      const shown = heading.parentElement?.textContent;
+      cleanup();
+      return shown;
+    };
+    const read = await section(text);
+    expect(read).toContain("Lake or pond (sø) on the plot, not on the map");
+    expect(read).toContain("Source: the text of danbolig. A model read this, so it can be wrong.");
+    const said = await section({ ...text, source: null });
+    expect(said).toContain("Source: you.");
+    expect(said).not.toContain("A model read this");
+  });
+
   it("tells an address that was not found from one that was not looked up", async () => {
     const address = {
       state: "found",

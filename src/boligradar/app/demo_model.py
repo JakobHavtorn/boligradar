@@ -37,6 +37,7 @@ _YES = {
     "home_office": r"et kontor",
     "private_garden": r"Haven er helt ugenert",
     "lift": r"Der er elevator",
+    "lake_on_plot": r"I haven er der en lille havedam",
 }
 _YEARS = {"roof_year": r"Taget er fra (\d+)", "kitchen_year": r"Køkkenet er fra (\d+)"}
 _WORDS = {

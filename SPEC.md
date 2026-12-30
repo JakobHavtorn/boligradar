@@ -159,7 +159,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 | 2 | | Price per m² against similar homes nearby | | | |
 | 3 | Basement, unused attic, share of the plot that is built on | Heating cost and type, earlier sales | Road, rail and aircraft noise, local plan, planned building nearby, lake, stream and protected nature on the plot and within 100 m | Roof material, preservation value | Flood, soil contamination, asbestos roof, heavy noise |
 | 4 | | | Travel time, nearest shop, school, daycare, station, coast, lake, forest and park | | |
-| 5 | Garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, finish, floors, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
+| 5 | Pond or stream on the plot that the map lacks, garage placement, home office, open kitchen, bedroom layout, utility room, everything on one floor, guest room, garden direction, privacy, view, daylight | | | Overall condition, finish, floors, age of roof, windows, kitchen and bathroom | Serious remarks in the condition report |
 
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the newest rating of each person who assessed the home: 0 for no, 1 for maybe, 2 for yes.

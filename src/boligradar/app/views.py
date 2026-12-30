@@ -82,7 +82,7 @@ class FieldView(BaseModel):
             compared_with=field.compared_with,
             note=field.note,
             is_of_one_type=field.only_for is not None,
-            only_in_text=field.is_fact and field.stated is None,
+            only_in_text=field.is_only_from_model,
             accuracy=[measured[one][field.key].in_words(_STATES[one]) for one in media],
             is_uncertain=not all(measured[one][field.key].is_good for one in media),
         )

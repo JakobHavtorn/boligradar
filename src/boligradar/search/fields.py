@@ -114,6 +114,8 @@ class Field:
     note: str = ""  # what the user must know to read the value
     # For a value that only a public register gives: the part of `Surroundings` that has it.
     register: Literal["buildings", "noise", "nature", "open_water"] | None = None
+    # What the register itself says, for a value that a model can add to.
+    in_register: Callable[[Subject], Value | None] | None = None
     # Whether a model can read the value in a text, as the fact with the same key. What a listing or a
     # register states comes before it.
     is_fact: bool = False
@@ -134,11 +136,22 @@ class Field:
         is_stated = self.stated is None or self.stated(subject.home.fields) is not None
         return not is_stated and is_known(self.read(subject))
 
+    @property
+    def is_only_from_model(self) -> bool:
+        """Whether no listing and no register can state the value in a field."""
+        return self.is_fact and self.stated is None and self.register is None
+
+    def registered(self, subject: Subject) -> Value | None:
+        """What the register of this field says."""
+        return self.in_register(subject) if self.in_register else self.value(subject)
+
     def is_from_model(self, subject: Subject) -> bool:
         """Whether the value of this home comes from a model that read a text or looked at photos."""
         fact = subject.home.facts.get(self.key) if self.is_fact else None
         is_stated = self.stated is not None and self.stated(subject.home.fields) is not None
-        return fact is not None and fact.source is not None and not is_stated
+        if fact is None or fact.source is None or is_stated:
+            return False
+        return self.in_register is None or self.value(subject) != self.registered(subject)
 
 
 def _stored(name: str) -> Stated:
@@ -277,6 +290,7 @@ _NOTES_OF_WATER = {
     OpenWaterType.LAKE: "Protected or not. A small garden pond is often missing on the map.",
     OpenWaterType.STREAM: "Protected or not, and not in a pipe. One at the edge of the plot is on the plot.",
 }
+_NOTE_OF_FOUND_WATER = "A model also looks for it in the text and the photos, which is less certain."
 _NOTE_OF_NATURE = "From the register of protected nature (§ 3), which can lack a small pond or a ditch."
 
 
@@ -290,29 +304,54 @@ def _nature_share(subject: Subject) -> Decimal | None:
     return answer.found.share if answer and answer.found else None
 
 
-def _open_water(type_: OpenWaterType, label: str) -> list[Field]:
-    """Whether a lake or a stream is on the plot, and whether one is near it. Unknown without the plot."""
+def _on_map(type_: OpenWaterType, *, on_plot: bool) -> Callable[[Subject], bool | None]:
+    def value(subject: Subject) -> bool | None:
+        answer = subject.home.surroundings.open_water
+        return answer.found.has(type_, on_plot=on_plot) if answer and answer.found else None
 
-    def field(where: str, on_plot: bool) -> Field:
-        def value(subject: Subject) -> bool | None:
-            answer = subject.home.surroundings.open_water
-            return answer.found.has(type_, on_plot=on_plot) if answer and answer.found else None
+    return value
 
-        return Field(
-            f"{type_}_{'on_plot' if on_plot else 'nearby'}",
-            f"{label} {where}",
-            Kind.YES_NO,
-            Group.LOCATION,
-            value,
-            "",
-            Decimal(1),
-            (0, 1),
-            applies_when=_can_have_plot if on_plot else lambda _: True,
-            register="open_water",
-            note=_NOTES_OF_WATER[type_],
-        )
 
-    return [field("on the plot", True), field("within 100 m", False)]
+def _water_on_plot(type_: OpenWaterType) -> Field:
+    """What the user says, or else what the map has. A model adds what the map lacks, such as a small pond."""
+    fact, on_map = FACTS[f"{type_}_on_plot"], _on_map(type_, on_plot=True)
+
+    def value(subject: Subject) -> bool | None:
+        known, read = on_map(subject), subject.home.facts.get(fact.key)
+        if read is None or (known and read.source is not None):
+            return known
+        return bool(read.value)
+
+    return Field(
+        fact.key,
+        fact.label,
+        Kind.YES_NO,
+        Group.LOCATION,
+        value,
+        "",
+        Decimal(1),
+        (0, 1),
+        applies_when=_can_have_plot,
+        register="open_water",
+        in_register=on_map,
+        note=f"{_NOTES_OF_WATER[type_]} {_NOTE_OF_FOUND_WATER}",
+        is_fact=True,
+    )
+
+
+def _water_nearby(type_: OpenWaterType, label: str) -> Field:
+    return Field(
+        f"{type_}_nearby",
+        label,
+        Kind.YES_NO,
+        Group.LOCATION,
+        _on_map(type_, on_plot=False),
+        "",
+        Decimal(1),
+        (0, 1),
+        register="open_water",
+        note=_NOTES_OF_WATER[type_],
+    )
 
 
 WEEKLY_TRAVEL, LONGEST_TRIP = "weekly_travel", "longest_trip"
@@ -448,6 +487,9 @@ def _of_fact(fact: FactType, stated: Stated | None = None, fields: tuple[str, ..
         is_own=fact.is_own,
     )
 
+
+# The facts that a listing or a register can state too, so that their fields stand on their own.
+_ALSO_STATED = {"has_lift", "has_covered_parking", "lake_on_plot", "stream_on_plot"}
 
 _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
 
@@ -706,8 +748,10 @@ FIELDS: dict[str, Field] = {
             note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
             register="noise",
         ),
-        *_open_water(OpenWaterType.LAKE, "Lake or pond"),
-        *_open_water(OpenWaterType.STREAM, "Stream"),
+        _water_on_plot(OpenWaterType.LAKE),
+        _water_nearby(OpenWaterType.LAKE, "Lake or pond within 100 m"),
+        _water_on_plot(OpenWaterType.STREAM),
+        _water_nearby(OpenWaterType.STREAM, "Stream within 100 m"),
         Field(
             "nature_share",
             "Protected nature, of the plot",
@@ -749,7 +793,7 @@ FIELDS: dict[str, Field] = {
             LONGEST_TRIP, "Longest trip", "min", (0, 90), 5, "The longest trip of the search, one time."
         ),
         *(_distance(kind, label) for kind, label in _KINDS_OF_PLACE.items()),
-        *(_of_fact(fact) for key, fact in FACTS.items() if key not in ("has_lift", "has_covered_parking")),
+        *(_of_fact(fact) for key, fact in FACTS.items() if key not in _ALSO_STATED),
     ]
 }
 
