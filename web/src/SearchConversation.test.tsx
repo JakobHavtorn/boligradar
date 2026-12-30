@@ -18,6 +18,7 @@ const seven = { id: 7, address: "Prøvevej 7, 8000 Aarhus C" };
 const nine = { id: 9, address: "Prøvevej 9, 8000 Aarhus C" };
 
 const part = (changes: Partial<AnswerPart>): AnswerPart => ({
+  form: "paragraph",
   text: "",
   quote: null,
   source: null,
@@ -89,8 +90,9 @@ function show(answer = ANSWER) {
 it("links each part to its homes, and says how many homes state a fact", async () => {
   const { user, onOpen } = show();
   expect(await screen.findByText("Garden faces: known for 2 of 23 homes.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Source: Listing" }));
   expect(screen.getByText(/The text of .* about Prøvevej 9/)).toBeTruthy();
-  expect(screen.getByText(/named a home that it did not find/)).toBeTruthy();
+  expect(screen.getByRole("note").textContent).toMatch(/named a home that it did not find/);
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
     "/searches/1/homes/7",
     "/searches/1/homes/9",

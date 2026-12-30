@@ -2492,44 +2492,75 @@ mark {
   font-size: 14px;
 }
 
-.answer .part {
+.answer .paragraph {
   margin: 0 0 10px;
 }
 
-.source-mark {
-  min-height: 0;
-  margin-inline-start: 3px;
-  padding: 0 5px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--sea);
-  color: var(--mute);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
-  vertical-align: 2px;
+.answer ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding-inline-start: 18px;
 }
 
-.source-mark:hover {
+.answer h4 {
+  margin: 14px 0 6px;
+}
+
+.source {
+  position: relative;
+  margin-inline-start: 5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.source > button {
+  position: relative;
+  min-height: 0;
+  padding: 1px 6px;
+  border: 0;
+  background: var(--soft);
+  color: var(--mute);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* A larger spot to tap than the label itself. */
+.source > button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.source > button:is(:hover, [aria-expanded="true"]) {
   color: var(--ink);
 }
 
-.sources {
-  margin-bottom: 10px;
-}
-
-.sources summary {
-  color: var(--mute);
-  font-size: 12.5px;
-  font-weight: 400;
-  cursor: pointer;
-}
-
-.sources ol {
+.source-box {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
   display: grid;
-  gap: 8px;
-  margin: 6px 0 0;
-  padding-inline-start: 22px;
+  gap: 4px;
+  width: max-content;
+  max-width: min(290px, 80vw);
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  white-space: normal;
+}
+
+.doubted {
+  text-decoration: underline wavy var(--brick) 1px;
+  text-underline-offset: 4px;
+}
+
+.doubted + .help > button {
+  border-color: var(--brick);
+  color: var(--brick);
 }
 
 .answer-table {
@@ -2631,7 +2662,7 @@ mark {
   border-radius: 6px;
 }
 
-.answer .part p {
+.answer .paragraph p {
   margin: 0;
 }
 

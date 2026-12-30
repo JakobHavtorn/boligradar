@@ -2,19 +2,31 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 const MARGIN = 8;
 
+/** Moves a box to the left, as far as it would stand outside the window. */
+export function keepInside(box: HTMLElement | null) {
+  if (!box) return;
+  box.style.translate = "0";
+  const over = box.getBoundingClientRect().right + MARGIN - document.documentElement.clientWidth;
+  box.style.translate = `${-Math.max(0, over)}px`;
+}
+
+interface Props {
+  of: string;
+  /** What to press. */
+  sign?: string;
+  children: ReactNode;
+}
+
 /**
  * An explanation behind a small sign. It opens on hover, on keyboard focus and on a tap, and Escape closes it.
- * A warning, or something unknown, never goes in here.
+ * A warning, or something unknown, never stands in here alone.
  */
-export function Help({ of, children }: { of: string; children: ReactNode }) {
+export function Help({ of, sign = "?", children }: Props) {
   const id = useId();
   const text = useRef<HTMLSpanElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   useLayoutEffect(() => {
-    if (!isOpen || !text.current) return;
-    text.current.style.translate = "0";
-    const over = text.current.getBoundingClientRect().right + MARGIN - document.documentElement.clientWidth;
-    text.current.style.translate = `${-Math.max(0, over)}px`;
+    if (isOpen) keepInside(text.current);
   }, [isOpen]);
   const open = () => {
     setIsOpen(true);
@@ -37,7 +49,7 @@ export function Help({ of, children }: { of: string; children: ReactNode }) {
           close();
         }}
       >
-        ?
+        {sign}
       </button>
       <span role="tooltip" id={id} ref={text} hidden={!isOpen}>
         {children}

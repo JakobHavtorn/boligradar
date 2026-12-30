@@ -1,23 +1,10 @@
+import { blocksOf, doubtsOf, type Statement } from "./answerForm";
 import type { Field } from "./api";
 import type { AnswerPart, Exchange } from "./ask";
 import { headingOf, shownValue } from "./AnswerTable";
 import { streetOf } from "./NamedText";
 
 type Cells = string[][];
-
-/** What is wrong with a part of an answer, in words. */
-export function doubtsOf({ doubts, numbers }: AnswerPart): string[] {
-  const words: Record<AnswerPart["doubts"][number], string> = {
-    unknown_number: `Boligradar does not know this number: ${numbers.join(", ")}`,
-    no_such_quote: "The model gave a quote that is in no text of the home",
-    no_such_photo: "The model named a photo that it did not look at",
-    no_such_home: "The model named a home that it did not find in this search",
-    no_basis: "The model does not say where this is from",
-  };
-  return Object.entries(words).flatMap(([doubt, text]) =>
-    doubts.some((one) => one === doubt) ? [text] : [],
-  );
-}
 
 function cellsOf({ table, comparison }: AnswerPart, fields: Map<string, Field>): Cells {
   if (comparison) return [comparison.columns, ...comparison.rows];
@@ -40,19 +27,39 @@ const htmlTable = ([head = [], ...rows]: Cells) => {
   return `<table cellpadding="4">${row(head, "th")}${rows.map((cells) => row(cells, "td")).join("")}</table>`;
 };
 
-/** An answer for a mail: as plain text, and with real tables. What is in doubt goes with it. */
+/** An answer for a mail: as plain text, and with real lists and tables. What is in doubt goes with it. */
 export function answerForMail({ question, parts }: Exchange, fields: Map<string, Field>) {
-  const text = [question];
-  const html = [`<p><b>${escaped(question)}</b></p>`];
-  for (const part of parts) {
-    const cells = cellsOf(part, fields);
-    const doubts = doubtsOf(part).map((doubt) => `(${doubt})`);
-    const said = [part.text, ...doubts].join(" ");
-    text.push([said, ...cells.map((row) => row.join("\t"))].join("\n"));
-    html.push(`<p>${escaped(said)}</p>`);
-    if (cells.length > 0) html.push(htmlTable(cells));
-  }
-  return { text: text.join("\n\n"), html: html.join("") };
+  const wordsOf = (statement: Statement) =>
+    statement
+      .flatMap((part) => [part.text, ...doubtsOf([part]).map((doubt) => `(${doubt})`)])
+      .filter(Boolean)
+      .join(" ");
+  const tablesOf = (statement: Statement) =>
+    statement.map((part) => cellsOf(part, fields)).filter((cells) => cells.length > 0);
+  const textOf = (statement: Statement, start = "") =>
+    [
+      start + wordsOf(statement),
+      ...tablesOf(statement)
+        .flat()
+        .map((row) => row.join("\t")),
+    ].join("\n");
+  const htmlOf = (statement: Statement, tag: string) =>
+    `<${tag}>${escaped(wordsOf(statement))}</${tag}>${tablesOf(statement).map(htmlTable).join("")}`;
+
+  const blocks = blocksOf(parts);
+  const text = blocks.map((block) =>
+    block.form === "list"
+      ? block.items.map((item) => textOf(item, "- ")).join("\n")
+      : textOf(block.statement),
+  );
+  const html = blocks.map((block) => {
+    if (block.form === "list") return `<ul>${block.items.map((item) => htmlOf(item, "li")).join("")}</ul>`;
+    return htmlOf(block.statement, block.form === "heading" ? "h4" : "p");
+  });
+  return {
+    text: [question, ...text].join("\n\n"),
+    html: [`<p><b>${escaped(question)}</b></p>`, ...html].join(""),
+  };
 }
 
 export async function copyAnswer(exchange: Exchange, fields: Map<string, Field>) {

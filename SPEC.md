@@ -447,7 +447,9 @@ An assistant in a box at the bottom of each page answers questions about one hom
 - **Evidence:** a statement about the listing carries a quote or a photo number. Code checks the quotes in the same way as for facts.
 - **Many homes:** the same box answers questions about all homes of a search.
 - **Subject:** the title of the box is the address of the home or the name of the search. A conversation never changes its subject. When the page shows something else, the box says so, and one press opens the conversation about the page.
-- **Sources:** a small number behind a part leads to one list of sources below the answer, with the quotes.
+- **Form:** an answer reads as one text, with paragraphs, headings and lists. The model writes it as a list of parts, and each part names its form and what it rests on. So code can check each statement on its own.
+- **Sources:** a small label with a name, such as "Listing" or "Costs", stands at the end of a statement. A press opens the quote and the link.
+- **Doubt:** a statement in doubt has a mark, and each reason stands once below the answer. What the assistant says about itself needs no source, as long as it has no number and names no home.
 - **Tables:** the assistant can put homes beside each other. It chooses the homes and the fields, and Boligradar fills in the values that the tools gave. About one home, it writes the cells itself, and each number is checked as in a text.
 - **Next:** below the newest answer stand up to three questions to ask next. An answer can be copied for a mail, with its tables and with what is in doubt.
 - **On the map:** the homes of an answer open on the map of the search, without the other homes. The address holds them, so the back button returns to all homes.
