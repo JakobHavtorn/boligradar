@@ -62,6 +62,7 @@ from boligradar.app.report_inbox import ReportInbox
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
 from boligradar.app.run_store import RunStore
+from boligradar.app.running import NAME
 from boligradar.app.sale_api import sale_routes
 from boligradar.app.search_api import search_routes
 from boligradar.app.settings import Settings
@@ -76,6 +77,19 @@ from boligradar.sources.photos import SERVERS as PHOTO_SERVERS
 from boligradar.sources.polite import PoliteClient
 
 PAGE_FOLDER = Path(__file__).parent / "page"
+# The files that make the page an app that a browser can install, with their type and headers.
+# The browser must see a new worker at once, so that an update of the program is seen at once too.
+_FRESH = {"Cache-Control": "no-cache"}
+APP_FILES: dict[str, tuple[str, dict[str, str]]] = {
+    "manifest.webmanifest": ("application/manifest+json", _FRESH),
+    "worker.js": ("text/javascript", _FRESH),
+    "not-running.html": ("text/html", _FRESH),
+    "icon.svg": ("image/svg+xml", {}),
+    "icon-192.png": ("image/png", {}),
+    "icon-512.png": ("image/png", {}),
+    "icon-maskable-512.png": ("image/png", {}),
+    "apple-touch-icon.png": ("image/png", {}),
+}
 LOCAL_NAMES = {"localhost", "127.0.0.1", "[::1]"}
 # The page is local: it loads everything from this server, except the photos of the listings, which stay with
 # the agents. With this policy, the browser refuses anything else, so a library that needs the internet fails
@@ -242,6 +256,11 @@ def create_api(
     if backups:
         api.include_router(backup_routes(backups))
 
+    @api.get("/api/about")
+    def about() -> dict[str, str]:
+        """So that a second start of the program knows that this one runs."""
+        return {"name": NAME}
+
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:
         raise HTTPException(404, "There is no such endpoint.")
@@ -249,10 +268,13 @@ def create_api(
     if page_folder.exists():
         api.mount("/assets", StaticFiles(directory=page_folder / "assets"), name="assets")
 
-        @api.get("/{_:path}")
-        def page() -> FileResponse:
-            """Every other path is a view inside the page."""
+        @api.get("/{path:path}")
+        def page(path: str) -> FileResponse:
+            """A file of the app, such as its manifest. Every other path is a view inside the page."""
             headers = {"Content-Security-Policy": ONLY_THIS_COMPUTER}
+            if path in APP_FILES:
+                media_type, extra = APP_FILES[path]
+                return FileResponse(page_folder / path, media_type=media_type, headers=headers | extra)
             return FileResponse(page_folder / "index.html", headers=headers)
 
     return api

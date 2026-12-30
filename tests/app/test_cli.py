@@ -1,17 +1,29 @@
+import json
+import logging
+import sys
 from collections import Counter
+from typing import ClassVar
 
 import pytest
 import uvicorn
 from tests.app.fake_source import FakeSource, listing
 
 from boligradar.app import cli
+from boligradar.app.autostart import Start
 from boligradar.app.database import Database
-from boligradar.app.home_store import HomeStore
+from boligradar.app.home_store import HomeStore, now
+from boligradar.app.running import STARTS_FILE, Owner
 from boligradar.app.settings import DATABASE_FILE, MAP_FILE
 from boligradar.app.source_list import Sources
 from boligradar.basemap.download import DownloadError
 from boligradar.model import HomeType
 from boligradar.sources.base import SourceBlocked
+
+
+@pytest.fixture(autouse=True)
+def free_port(monkeypatch):
+    """A Boligradar that runs on this computer must not change what `serve` does here."""
+    monkeypatch.setattr(cli, "owner_of", lambda port: Owner.NOBODY)
 
 
 def stored_homes(folder):
@@ -118,3 +130,61 @@ def test_the_map_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(cli, "download_map", fail)
     assert cli.main(["--data", str(tmp_path), "map", "download"]) == 1
     assert "answered 500" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("owner", "code", "said"), [(Owner.BOLIGRADAR, 0, "runs already"), (Owner.OTHER, 1, "port")]
+)
+def test_serve_ends_when_the_port_is_taken(tmp_path, monkeypatch, capsys, owner, code, said):
+    monkeypatch.setattr(cli, "PAGE_FOLDER", tmp_path)
+    monkeypatch.setattr(cli, "owner_of", lambda port: owner)
+    monkeypatch.setattr(uvicorn, "run", lambda api, **options: pytest.fail("it must not start"))
+    assert cli.main(["--data", str(tmp_path), "serve"]) == code
+    shown = capsys.readouterr()
+    assert said in shown.out + shown.err
+
+
+def test_a_start_by_the_system_logs_and_ends_with_0_so_the_system_does_not_start_it_again(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(cli, "PAGE_FOLDER", tmp_path)
+    monkeypatch.setattr(cli, "owner_of", lambda port: Owner.OTHER)
+    try:
+        assert cli.main(["--data", str(tmp_path), "serve", "--autostarted"]) == 0
+        assert "Another program uses port 8765" in (tmp_path / "logs" / "boligradar.log").read_text()
+        (tmp_path / STARTS_FILE).write_text(json.dumps([now().isoformat()] * 5))
+        monkeypatch.setattr(cli, "owner_of", lambda port: pytest.fail("a crash loop must stop first"))
+        assert cli.main(["--data", str(tmp_path), "serve", "--autostarted"]) == 0
+        assert "too often" in (tmp_path / "logs" / "boligradar.log").read_text()
+    finally:
+        logging.basicConfig(force=True, handlers=[logging.NullHandler()])
+        sys.excepthook = sys.__excepthook__
+
+
+class FakeAutostart:
+    file = "~/Library/LaunchAgents/local.boligradar.plist"
+    made: ClassVar[list[Start]] = []
+
+    def __init__(self, home):
+        pass
+
+    def on(self, start):
+        self.made.append(start)
+
+    def off(self):
+        return bool(self.made)
+
+    def state(self):
+        return "on"
+
+
+def test_autostart_switches_on_with_the_data_folder_and_says_what_it_made(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "Autostart", FakeAutostart)
+    assert cli.main(["--data", str(tmp_path), "autostart", "on"]) == 0
+    [start] = FakeAutostart.made
+    assert str(tmp_path.resolve()) in start.arguments
+    out = capsys.readouterr().out
+    assert "starts when you sign in" in out
+    assert "autostart off" in out
+    assert cli.main(["--data", str(tmp_path), "autostart", "status"]) == 0
+    assert "Autostart is on." in capsys.readouterr().out
