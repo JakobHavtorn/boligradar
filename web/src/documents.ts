@@ -27,6 +27,13 @@ export interface HomeDocument {
   is_reading: boolean;
   pages_read: number;
   problem: string | null;
+  /** The period in which a report is valid, as page 1 states it. */
+  period_start: string | null;
+  period_end: string | null;
+  /** For the report of an apartment: the apartment itself, or the common property. */
+  part: "home" | "common" | null;
+  /** Whether a newer report of the same kind and part counts instead. */
+  is_replaced: boolean;
   reading: {
     at: string;
     model: string;

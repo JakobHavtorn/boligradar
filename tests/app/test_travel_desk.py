@@ -3,13 +3,24 @@ import time
 from decimal import Decimal
 
 import pytest
+import shapely
 from tests.homes import subject
 
 from boligradar.app.demo import InventedRoads, InventedRouter
 from boligradar.app.home_store import HomeStore
-from boligradar.app.travel_desk import FAILED, NO_NETWORK, NO_POSITION, WAITS, TravelDesk
-from boligradar.model import HOME, ListingFields, PlaceKind, StopPlace, Travel, Trip
+from boligradar.app.travel_desk import FAILED, NO_NETWORK, NO_POSITION, WAITS, TravelDesk, with_district
+from boligradar.model import (
+    HOME,
+    ListingFields,
+    PlaceKind,
+    SchoolDistrict,
+    SchoolDistricts,
+    StopPlace,
+    Travel,
+    Trip,
+)
 from boligradar.travel.answers import Answers
+from boligradar.travel.places import Entry, Place, Places
 
 AARHUS = {"latitude": 56.15, "longitude": 10.2}
 
@@ -320,3 +331,22 @@ def test_only_an_automatic_place_of_the_search_can_be_chosen(client, daycare_sea
     url, _ = daycare_search
     for path in ("1/places/work", "1/places/school", "9/places/daycare"):
         assert client.put(f"{url}/{path}", json={"chosen": None}).status_code == 404
+
+
+def test_the_school_of_the_district_comes_from_the_register_and_the_map():
+    youngest = SchoolDistrict(school="Opdigtet Skole", first_grade="0. klasse", last_grade="6.", starts_at=0)
+    oldest = SchoolDistrict(school="Ældre Skole", first_grade="7. klasse", last_grade="9.", starts_at=7)
+    districts = SchoolDistricts(districts=(youngest, oldest))
+    at = shapely.Point(10.21, 56.15)
+    places = Places([Entry(PlaceKind.SCHOOL, name, at) for name in ("Ældre Skole", "Opdigtet Skole")])
+    school = StopPlace(name="school", kind=PlaceKind.SCHOOL, in_district=True)
+    travel = Travel(
+        places=(school,),
+        trips=(Trip(name="to school", people=("Ea",), stops=(HOME, "school"), times_per_week=5),),
+    )
+    in_district = subject(1, registers={"school_district": districts}, **AARHUS).home
+    assert with_district(in_district, travel, {}, places)["school"].name == "Opdigtet Skole"
+    unchecked = home(2, **AARHUS)
+    assert with_district(unchecked, travel, {}, places) == {}
+    own = Place(PlaceKind.SCHOOL, "Ældre Skole", (10.21, 56.15))
+    assert with_district(in_district, travel, {"school": own}, places) == {"school": own}

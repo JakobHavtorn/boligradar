@@ -89,7 +89,7 @@ alerts: []                   # see "Alerts"
 - Changed limits, weights or budget re-rank the stored homes at once.
 - A new region needs new collection. It runs in the background, and the page shows its progress.
 - A drawn region keeps the drawing and the postcodes that it touches. The postcodes decide what to collect, and the drawing decides which homes are inside. A home whose place we do not know stays, with the mark "Place".
-- The tool collects at start when the data is more than a day old, and when the user presses a button.
+- The tool collects when the user presses a button. While it runs, it also collects each region whose last run is more than 6 hours old. It checks at three moments: when `serve` starts, when the page opens or its tab comes back, and about every 15 minutes by the clock of the wall, so that the first check after sleep comes soon. A check reads only the local database, and never starts a second collection beside one that runs. A source that failed waits for the user. A run that was not complete counts as a run, so it is tried again after 6 hours. An index that does not cover a region never makes it due.
 
 ### Limits and wishes
 
@@ -177,6 +177,7 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - "Own rating" is the average of the newest rating of each person who assessed the home: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
 - The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
+- Code downloads no reports. The page of a home opens the page of the agent, and an email in Danish when that page states an address. The user may choose one folder to watch. Code reads page 1 of each new PDF file there, and suggests the kind, the home by address or parcel, and the period. The tool never changes or deletes a file in the folder, and nothing goes to a model before the user adds the file to a home. An apartment and its common property have reports of their own. Of the reports of one kind and part, the one whose period starts last counts.
 - While the model is on, it reads the homes that fit the limits of the searches by itself. The home with the best possible score in any search comes first. It stops at a limit for each day, 50 homes at first, and a button allows as many again for that day. A search can leave its homes out.
 - A home can always be read again with a button. The page says what is new since the last reading, and the model then reads only that. When nothing is new, it reads all of the home again.
 - While the model is on, it reads each document by itself, from the text only: what the user added first, and then the fetched local plans of homes for sale. Pictures of pages wait for a press. Homes with the same plan share one reading, when the same rules count for them.
@@ -333,6 +334,7 @@ places:
 - **Categories:** daycare, kindergarten, school, grocery, station, park and so on. Each has its own fields for `where` and `rank_by`, in the same form as `must`.
 - **choose:** `closest` or `best` (needs `rank_by` and `within`).
 - **closest_to:** `home` by default. `route` picks the place that gives the lowest weekly time over all trips that use it, which may be a different daycare from the one nearest home. A home has one such place, not one for each trip.
+- **The school of the district:** an automatic school can be the public school of the district of each home (`in_district`). The district for the youngest grades counts. Its name in GeoFA is matched to a school of the map within 15 km, apart from common words such as "skole". When we cannot match it, or the home has no known district, the trip is unknown.
 - **Order:** apply `where`, then `within`, then `choose`. Ties go to the shortest travel time.
 - **No match:** say so and leave the trip out as "unknown". Don't quietly use a place outside the limits.
 - **Missing figures:** never count as a bad rating. With `best`, places without figures are listed separately.
@@ -611,7 +613,7 @@ The same home appears in many sources, so a home has many listings.
 
 1. Look for a source's terms and record what we found and when. If we find none, we collect.
 2. Read `robots.txt` on every run and follow it. There is one exception, for `dokument.plandata.dk`, which has the documents of local plans. Its `robots.txt` refuses all programs, so the source is off by default, and each user needs a permission to switch it on. We ask it for one plan at a time, with at least 10 seconds between two. The exception stands by name in `sources/polite.py`. Another one needs a permission too.
-3. Send one request at a time per source, with a pause of a few seconds. Use a user agent with the repository URL.
+3. Send one request at a time per source, with a pause between them. The pause varies around 3 seconds: it comes from a normal distribution with a standard deviation of 0.5 seconds, between 1 and 5 seconds. Use a user agent with the repository URL.
 4. Stop on 403, 429 or a bot check. Do not work around it. Tell the user that the source is down.
 5. Open only listings that are new or changed, and only in regions that a search uses.
 6. A page that no longer looks as expected is reported. It never means "no homes". See "Reading a page".
@@ -715,7 +717,7 @@ Found while researching, to be confirmed against the official documentation befo
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
 | Daycare | Dagtilbudsregisteret (dagtilbudsregister.stil.dk), which has an export web service. Key figures from Dagtilbudsportalen | Free to use. Institution-level staffing figures cover municipal and self-governing daycare, not private. |
-| School districts | [GeoFA](https://www.opendata.dk/andres-data/skoledistriktsdata), WFS | Each municipality keeps its own there. CC BY 4.0. Verify the answers in ticket `m4-13`. Until then, the page shows nearby schools. |
+| School districts | [GeoFA](https://www.opendata.dk/andres-data/skoledistriktsdata), WFS `fkg:fkg.t_5710_born_skole_dis` at `https://geofa.geodanmark.dk/ows/fkg/fkg` | Each municipality keeps its own districts there, with the grades of each. The service reads no `cql_filter`, so we ask by a box and check the shape ourselves. Only districts of the type "Skole" with the status "Gældende / Vedtaget" count. CC BY 4.0, with the credit "@geodanmark" and a link to the [terms](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/). The page of a home names the school of each district that holds it. |
 
 ## Alerts
 

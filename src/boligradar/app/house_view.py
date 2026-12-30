@@ -253,6 +253,8 @@ class ListingView(BaseModel):
     own: bool  # whether the source sells the home itself, and so has its details
     agent: str | None
     posted: date | None
+    email: str | None  # of the selling agent, when its page states one
+    case_number: str | None  # of the selling agent, as an index shows it
 
     @classmethod
     def of(cls, home: Home) -> ListingView:
@@ -263,6 +265,8 @@ class ListingView(BaseModel):
             own=listing.own,
             agent=listing.agent,
             posted=home.fields.posted,
+            email=next((one.email for one in home.ranked if one.own and one.email), None),
+            case_number=next((one.case_number for one in home.ranked if one.case_number), None),
         )
 
 

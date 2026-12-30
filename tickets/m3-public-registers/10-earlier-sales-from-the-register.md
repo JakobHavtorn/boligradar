@@ -4,7 +4,7 @@
 
 **Blocked by:** m3-09, m3-12, and an approval that only the user can get
 
-**Status:** needs-detail. Blocked: nobody has applied for access. Checked again on 28 December 2026
+**Status:** needs-detail. Blocked: nobody has applied for access. Checked again on 28 December 2026. Ticket 12 has the answers of 30 December 2026: ask the authority first, because a private person without a CVR number may get a way in 2027
 
 The register is Ejerfortegnelsen (EJF) on Datafordeler. Read on 28 December 2026:
 

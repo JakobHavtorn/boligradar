@@ -19,6 +19,7 @@ from boligradar.registers.heritage import HeritageRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.plans import PlanRegister
 from boligradar.registers.price_index import PriceIndexRegister
+from boligradar.registers.school_districts import SchoolDistrictRegister
 from boligradar.registers.soil import SoilRegister
 from boligradar.registers.valuation import ValuationRegister
 from boligradar.registers.water import WaterRegister
@@ -51,6 +52,7 @@ def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
         SiteCheck("noise", NoiseRegister(), _FACTS_GOOD_FOR),
         SiteCheck("valuation", ValuationRegister(service), _FACTS_GOOD_FOR, WITH_OWN_PROPERTY),
         SiteCheck("price_index", PriceIndexRegister(), _FACTS_GOOD_FOR, WITH_PRICE_INDEX),
+        SiteCheck("school_district", SchoolDistrictRegister(), _MAPS_GOOD_FOR),
     ]
 
 

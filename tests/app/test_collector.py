@@ -16,6 +16,7 @@ from boligradar.app.demo import (
 )
 from boligradar.app.demo_model import InventedSignIns
 from boligradar.app.home_store import HomeStore
+from boligradar.app.keep_fresh import CHECK_EVERY, KeepFresh
 from boligradar.app.look_up import Registers
 from boligradar.app.map_store import MapStore
 from boligradar.app.run_store import RunStore
@@ -26,7 +27,7 @@ from boligradar.app.source_list import Sources
 from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status
 from boligradar.registers.base import NotFound, Unavailable
 from boligradar.search.search import Region, Search
-from boligradar.sources.base import SourceBlocked
+from boligradar.sources.base import AreaNotCovered, SourceBlocked, SourceUnavailable
 
 FIRST, SECOND = Area.parse("postcode:8000"), Area.parse("postcode:8700")
 REGIONS = [{"name": "Both", "postcodes": ["8000", "8700"]}]
@@ -106,14 +107,124 @@ def test_a_changed_search_collects_only_its_new_region(client, collector, source
     assert source.areas == [str(FIRST), str(SECOND)]
 
 
-@pytest.mark.parametrize(("age", "runs"), [(timedelta(hours=23), 1), (timedelta(hours=25), 2)])
-def test_the_start_collects_data_that_is_more_than_a_day_old(client, collector, source, clock, age, runs):
-    client.post("/api/searches", json={"name": "A", "regions": [{"name": "One", "postcodes": ["8000"]}]})
-    collector.wait(5)
-    clock.time += age
+JUST_BELOW, JUST_ABOVE = timedelta(hours=6) - timedelta(minutes=1), timedelta(hours=6, minutes=1)
+ONE = [{"name": "One", "postcodes": ["8000"]}]
+
+
+def check_at_start(client, collector, clock):
     with client:
         collector.wait(5)
+
+
+def check_from_the_page(client, collector, clock):
+    client.post("/api/collection/due")
+    collector.wait(5)
+
+
+def check_every_15_minutes(client, collector, clock):
+    looks = KeepFresh(lambda: collector.collect_due({FIRST: DEFAULT_HOME_TYPES}), clock)
+    clock.time += CHECK_EVERY
+    assert looks.look()
+    collector.wait(5)
+
+
+@pytest.mark.parametrize("check", [check_at_start, check_from_the_page, check_every_15_minutes])
+@pytest.mark.parametrize(("age", "runs"), [(JUST_BELOW, 1), (JUST_ABOVE, 2)])
+def test_a_region_is_collected_again_when_its_last_run_is_more_than_6_hours_old(
+    client, collector, source, clock, check, age, runs
+):
+    client.post("/api/searches", json={"name": "A", "regions": ONE})
+    collector.wait(5)
+    clock.time += age - (CHECK_EVERY if check is check_every_15_minutes else timedelta())
+    check(client, collector, clock)
     assert len(source.areas) == runs
+
+
+def test_the_check_follows_the_clock_of_the_wall_every_15_minutes(clock):
+    checks = []
+    looks = KeepFresh(lambda: checks.append(clock()), clock)
+    clock.time += CHECK_EVERY - timedelta(seconds=1)
+    assert not looks.look()
+    clock.time += timedelta(seconds=1)
+    assert looks.look()
+    clock.time += timedelta(hours=8)  # the computer slept
+    assert looks.look()
+    assert not looks.look()
+    assert len(checks) == 2
+
+
+def test_the_check_runs_in_its_own_thread_until_it_stops(clock):
+    looked = threading.Event()
+    looks = KeepFresh(looked.set, clock, look_every=0.01)
+    looks.start()
+    clock.time += CHECK_EVERY
+    assert looked.wait(5)
+    looks.stop()
+
+
+class OtherSource(RecordingSource):
+    name = "other"
+
+
+def test_a_source_that_is_down_for_a_day_gets_no_requests_and_makes_no_other_source_collect(database, clock):
+    down, up = RecordingSource(listing(1)), OtherSource(listing(2))
+    both = Collector(database, Sources({down.name: lambda: down, up.name: lambda: up}), clock)
+    wanted = {FIRST: DEFAULT_HOME_TYPES}
+    both.collect_all(wanted)
+    both.wait(5)
+    down.homes = [SourceBlocked("answered 403")]
+    clock.time += timedelta(minutes=1)
+    both.collect_all(wanted)
+    both.wait(5)
+    assert (len(down.areas), len(up.areas)) == (2, 2)
+    for _ in range(4 * 24):
+        clock.time += CHECK_EVERY
+        both.collect_due(wanted)
+        both.wait(5)
+    assert len(down.areas) == 2
+    assert len(up.areas) == 2 + 3  # at the first check after each 6 hours
+
+
+def test_an_index_that_does_not_cover_a_region_never_makes_it_due(database, source, clock):
+    source.homes = [AreaNotCovered("no page for this postcode")]
+    wanted = {FIRST: DEFAULT_HOME_TYPES}
+    first = Collector(database, Sources({source.name: lambda: source}), clock)
+    first.collect_due(wanted)
+    first.wait(5)
+    clock.time += timedelta(days=2)
+    later = Collector(database, Sources({source.name: lambda: source}), clock)
+    later.collect_due(wanted)
+    later.wait(5)
+    assert len(source.areas) == 1
+
+
+def test_a_run_that_was_not_complete_is_tried_again_after_6_hours_and_not_before(database, source, clock):
+    wanted = {FIRST: DEFAULT_HOME_TYPES}
+    source.homes = [SourceUnavailable("answered 500")]
+    first = Collector(database, Sources({source.name: lambda: source}), clock)
+    first.collect_due(wanted)
+    first.wait(5)
+    restarted = Collector(database, Sources({source.name: lambda: source}), clock)
+    clock.time += JUST_BELOW
+    restarted.collect_due(wanted)
+    restarted.wait(5)
+    assert len(source.areas) == 1
+    clock.time += JUST_ABOVE - JUST_BELOW
+    restarted.collect_due(wanted)
+    restarted.wait(5)
+    assert len(source.areas) == 2
+
+
+def test_two_tabs_at_once_start_one_collection(client, collector, source, clock):
+    client.post("/api/searches", json={"name": "A", "regions": ONE})
+    collector.wait(5)
+    clock.time += JUST_ABOVE
+    source.gate.clear()
+    for _ in range(2):
+        assert client.post("/api/collection/due").json()["is_running"]
+    source.gate.set()
+    collector.wait(5)
+    assert len(source.areas) == 2
 
 
 def test_the_page_can_follow_a_collection_and_see_homes_arrive(client, collector, source):

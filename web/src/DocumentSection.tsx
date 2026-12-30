@@ -50,6 +50,7 @@ export function DocumentSection({ house }: { house: House }) {
           gave no real quote.
         </p>
       )}
+      {hasBuilding && <AskForReports house={house} />}
       {house.documents.map((document) => (
         <Document key={document.id} document={document} actions={actions} isModelOn={!!model?.is_on} />
       ))}
@@ -65,6 +66,38 @@ export function DocumentSection({ house }: { house: House }) {
         </small>
       )}
     </>
+  );
+}
+
+/** The ways to ask the estate agent for the reports. The tool itself sends nothing. */
+function AskForReports({ house }: { house: House }) {
+  const { listing, street, postcode, city } = house;
+  const address = `${street}, ${postcode} ${city}`;
+  const subject = `Tilstandsrapport og elinstallationsrapport for ${address}`;
+  const body = [
+    "Hej",
+    "",
+    `Jeg er interesseret i boligen ${address}${listing.case_number ? ` (sag ${listing.case_number})` : ""}.`,
+    "Vil I sende mig tilstandsrapporten og elinstallationsrapporten?",
+    "",
+    "Venlig hilsen",
+  ].join("\n");
+  const mail =
+    listing.email &&
+    `mailto:${listing.email}?${new URLSearchParams({ subject, body }).toString().replaceAll("+", "%20")}`;
+  return (
+    <p className="row">
+      <a href={listing.url} target="_blank" rel="noreferrer">
+        Get the reports
+      </a>
+      {mail && <a href={mail}>Write to the agent</a>}
+      <small>
+        {mail
+          ? "Opens the page of the agent, or an email in Danish in your own mail program. Boligradar sends nothing."
+          : "Opens the page of the agent. Its page states no email address."}{" "}
+        Save the reports in the folder under Reports, and Boligradar suggests this home.
+      </small>
+    </p>
   );
 }
 
@@ -153,7 +186,19 @@ function Document({
         </a>
         , {pages === 1 ? "1 page" : `${pages} pages`}
         {document.url && `, fetched from Plandata.dk on ${formatDate(document.added)}`}
+        {document.part && `, about ${document.part === "common" ? "the common property" : "the apartment"}`}
       </p>
+      {document.period_start && (
+        <p>
+          Valid from {formatDate(document.period_start)}
+          {document.period_end && ` to ${formatDate(document.period_end)}`}.
+        </p>
+      )}
+      {document.is_replaced && (
+        <p className="unknown">
+          A report whose period starts later counts instead. The model does not use this one.
+        </p>
+      )}
       {reading?.findings.length === 0 && countRead(document) > 0 && (
         <p>The model found nothing in the pages that it read.</p>
       )}

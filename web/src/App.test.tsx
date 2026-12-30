@@ -458,7 +458,10 @@ describe("a home", () => {
 
   it("links to the seller's own page, and shows both prices when the sources differ", async () => {
     const since = "2026-06-02T12:00:00Z";
-    const listing = { source: "home", url: "https://home.example/1", own: true, agent: "home", posted: null };
+    const listing = {
+      ...{ source: "home", url: "https://home.example/1", own: true, agent: "home", posted: null },
+      ...{ email: null, case_number: null },
+    };
     fakeApi([search()], undefined, {
       listing,
       stated: {
@@ -478,7 +481,9 @@ describe("a home", () => {
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"))
       .filter((href) => !href?.startsWith("#"));
-    expect(links).toEqual([listing.url, "https://www.ois.dk"]);
+    // "Get the reports" leads to the same page of the agent.
+    expect(new Set(links)).toEqual(new Set([listing.url, "https://www.ois.dk"]));
+    expect(screen.getByRole("link", { name: "Get the reports" }).getAttribute("href")).toBe(listing.url);
     expect(screen.getByText("danbolig says 3.400.000 kr., read 1 May 2026")).toBeTruthy(); // in one place
     expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");
   });
@@ -742,6 +747,7 @@ describe("a home", () => {
           soil: null,
           noise: null,
           valuation: null,
+          school_district: null,
           ...surroundings,
         },
       });
@@ -913,6 +919,7 @@ describe("a home", () => {
         soil: null,
         noise: null,
         valuation: null,
+        school_district: null,
       },
     });
     show("/searches/1/homes/1");
@@ -974,6 +981,7 @@ describe("a home", () => {
         soil: null,
         noise: null,
         valuation: null,
+        school_district: null,
       },
       stated: {
         living_area: [
@@ -999,6 +1007,8 @@ describe("a home", () => {
       url: "https://listing.example/1",
       own: false,
       agent: "Opdigtet Bolig",
+      email: null,
+      case_number: null,
     };
     fakeApi([search()], undefined, {
       listing: { ...listing, posted: null },
@@ -1147,6 +1157,26 @@ describe("the editor", () => {
     });
   });
 
+  it("lets a school be the school of the district of each home, and only a school", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a place" }), "Daycare");
+    const daycare = await screen.findByRole("combobox", { name: "Which daycare" });
+    expect(within(daycare).queryByRole("option", { name: "The school of the district" })).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add a place" }), "School");
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Which school" }),
+      "The school of the district",
+    );
+    await waitFor(() => {
+      expect(stored[0]?.search.travel.places[1]).toMatchObject({
+        kind: "school",
+        on_the_way: false,
+        in_district: true,
+      });
+    });
+  });
+
   it("asks for the homes again when the road network has arrived", async () => {
     const { roads, evaluated } = fakeApi([search()]);
     const user = show("/searches/1/edit");
@@ -1200,6 +1230,19 @@ describe("the editor", () => {
     await user.click(wish.getByRole("button", { name: "Remove the wish for Living area" }));
     await waitFor(() => {
       expect(stored[0]?.search).toMatchObject({ wishes: [], sort: { field: "price" } });
+    });
+  });
+
+  it("asks to collect the regions that are due when the page opens and when the user comes back", async () => {
+    const { dueChecks } = fakeApi([search()]);
+    show("/searches/1");
+    await waitFor(() => {
+      expect(dueChecks.count).toBe(1);
+    });
+    window.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(dueChecks.count).toBe(2);
     });
   });
 

@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import NamedTuple
 
 from boligradar.app.database import Database
 from boligradar.app.home_store import first_id
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION
-from boligradar.model import DocumentKind, DocumentReading
+from boligradar.model import DocumentKind, DocumentReading, ReportPart
+
+
+class ReportAbout(NamedTuple):
+    """What page 1 of a report says about it, and which part of an apartment the user says it is about."""
+
+    period: tuple[date | None, date | None] = (None, None)
+    part: ReportPart | None = None
 
 
 class DocumentStore:
@@ -15,14 +23,24 @@ class DocumentStore:
         self._database = database
 
     def add(
-        self, home_id: int, kind: DocumentKind, name: str, pages: int, at: datetime, url: str | None = None
+        self,
+        home_id: int,
+        kind: DocumentKind,
+        name: str,
+        pages: int,
+        at: datetime,
+        url: str | None = None,
+        about: ReportAbout | None = None,
     ) -> int:
         """Its id. No document gets the same id later."""
+        about = about or ReportAbout()
+        start, end = (None if day is None else day.isoformat() for day in about.period)
         with self._database.connect() as db:
             made = db.execute(
-                """INSERT INTO home_documents (home_id, kind, name, added, pages, url)
-                VALUES (?, ?, ?, ?, ?, ?)""",
-                (first_id(db, home_id), kind, name, at.isoformat(), pages, url),
+                """INSERT INTO home_documents (home_id, kind, name, added, pages, url, period_start,
+                    period_end, part)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (first_id(db, home_id), kind, name, at.isoformat(), pages, url, start, end, about.part),
             )
             assert made.lastrowid
             return made.lastrowid

@@ -124,6 +124,15 @@ export interface StopPlace {
   kind: PlaceKind | null;
   /** Whether an automatic one is the best for the trips, and not the closest to the home. */
   on_the_way: boolean;
+  /** Whether an automatic school is the public school of the district of each home. */
+  in_district?: boolean;
+}
+
+/** The public school whose district holds a home, for some grades. */
+export interface SchoolDistrict {
+  school: string;
+  first_grade: string;
+  last_grade: string;
 }
 
 export type TravelMode = "auto" | "bike" | "car" | "walk";
@@ -449,6 +458,8 @@ export interface Surroundings {
     near: number;
   }> | null;
   heritage: Checked<{ is_listed: boolean; preservation_value: number | null }> | null;
+  /** The public school districts that hold the home, the youngest grades first. Empty when it is in none. */
+  school_district: Checked<{ districts: SchoolDistrict[] }> | null;
   water: Checked<{
     hollow: { depth: number; rain: number } | null;
     threats: ("flood" | "erosion")[];
@@ -517,7 +528,7 @@ export interface ChosenPlace {
   kind: PlaceKind;
   name: string;
   point: [number, number];
-  reason: "closest" | "on_the_way" | "by_user";
+  reason: "closest" | "on_the_way" | "by_user" | "in_district";
   /** The next best ones, with the minutes a week that each adds. */
   options: { name: string; point: [number, number]; difference: number | null }[];
 }
@@ -627,6 +638,10 @@ export interface House extends Home {
     own: boolean;
     agent: string | null;
     posted: string | null;
+    /** Of the selling agent, when its page states one. */
+    email: string | null;
+    /** Of the selling agent, as an index shows it. */
+    case_number: string | null;
   };
   /** Where else the home is for sale. */
   other_listings: {

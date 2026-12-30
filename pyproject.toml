@@ -95,7 +95,7 @@ containers = ["boligradar"]
 layers = [
     "app",
     "sources | search | costs | registers | basemap | extraction | travel",
-    "facts | documents",
+    "facts | documents | reports",
     "model",
 ]
 exhaustive = true

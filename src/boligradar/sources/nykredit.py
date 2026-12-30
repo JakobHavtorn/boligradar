@@ -28,6 +28,7 @@ from boligradar.sources.values import (
     linked_data,
     plain_text,
     positive,
+    stated_email,
     stated_number,
     stated_whole,
     street_in,
@@ -148,7 +149,12 @@ class NykreditChain:
         read, problems = read_facts(page, _FACTS)
         body, pictures = read.pop("text", None), read.pop("photos", ())
         return ListingDetails(
-            fields=ListingFields(**read), text=body, photos=pictures, url=url, problems=problems
+            email=stated_email(text),
+            fields=ListingFields(**read),
+            text=body,
+            photos=pictures,
+            url=url,
+            problems=problems,
         )
 
 

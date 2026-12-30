@@ -30,6 +30,7 @@ from boligradar.app.drawing_api import Postcodes, drawing_routes
 from boligradar.app.exchange_store import ExchangeStore
 from boligradar.app.home_api import home_routes
 from boligradar.app.home_desk import HomeDesk
+from boligradar.app.keep_fresh import KeepFresh
 from boligradar.app.key_api import key_routes
 from boligradar.app.keys import DEMO_KEYS, KeyCheck, KeyDesk
 from boligradar.app.label_api import label_routes
@@ -56,6 +57,8 @@ from boligradar.app.reading_api import (
     reading_routes,
 )
 from boligradar.app.reading_desk import ReadingDesk
+from boligradar.app.report_api import report_routes
+from boligradar.app.report_inbox import ReportInbox
 from boligradar.app.road_api import road_routes
 from boligradar.app.road_store import Roads
 from boligradar.app.run_store import RunStore
@@ -169,13 +172,17 @@ def create_api(
 
     collector.on_done = after_collecting
 
+    keep_fresh = KeepFresh(lambda: collector.collect_due(searches.wanted()))
+
     @asynccontextmanager
     async def collect_at_start(_: FastAPI) -> AsyncIterator[None]:
         collector.collect_due(searches.wanted())
+        keep_fresh.start()
         auto.wake()
         plans.start()
         document_reader.start()
         yield
+        keep_fresh.stop()
 
     api = FastAPI(
         title="Boligradar",
@@ -222,6 +229,7 @@ def create_api(
     api.include_router(photo_routes(desk.photos.files))
     api.include_router(label_routes(homes, measuring, desk.photos.files))
     api.include_router(document_routes(homes, documents))
+    api.include_router(report_routes(ReportInbox(database, homes, searches, documents)))
     api.include_router(local_plan_routes(plans))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(day_of_reading_routes(auto))

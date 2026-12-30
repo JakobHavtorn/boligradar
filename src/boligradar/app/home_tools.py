@@ -272,7 +272,7 @@ class HomeTools(Tools):
         """
         answer: Json = {}
         for kind, type_ in DOCUMENT_TYPES.items():
-            given = [one for one in self._view.documents if one.kind is kind]
+            given = [one for one in self._view.documents if one.kind is kind and not one.is_replaced]
             answer[type_.label] = [_document(one) for one in given] or "not added, so not checked"
         return tidy(answer)
 
@@ -383,7 +383,7 @@ def named_texts(home: Home) -> dict[str, str]:
 def document_texts(home: Home) -> dict[str, str]:
     """The quotes that a model found in each document, by the kind of the document."""
     texts: dict[str, str] = {}
-    for document in home.documents:
+    for document in home.current_documents:
         if document.reading:
             name = DOCUMENT_TYPES[document.kind].label
             quotes = [one.quote for one in document.reading.findings]

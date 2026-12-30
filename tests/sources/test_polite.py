@@ -1,8 +1,10 @@
+import random
+
 import httpx2
 import pytest
 
 from boligradar.sources.base import PageMissing, SourceBlocked, SourceUnavailable
-from boligradar.sources.polite import USER_AGENT, PoliteClient
+from boligradar.sources.polite import PAUSE_SECONDS, USER_AGENT, PoliteClient, varied_pause
 
 SITE = "https://source.example"
 
@@ -91,3 +93,34 @@ def test_a_file_comes_as_it_is_and_a_page_in_its_place_is_an_error():
         Site().client().download("/a.jpg")
     with pytest.raises(SourceBlocked, match="bot check"):
         Site(answer=httpx2.Response(200, text="Just a moment...")).client().download("/a.jpg")
+
+
+def test_the_pause_varies_around_3_seconds_within_1_and_5():
+    pause = varied_pause(random.Random(7))
+    pauses = [pause() for _ in range(20_000)]
+    assert min(pauses) >= 1
+    assert max(pauses) <= 5
+    assert abs(sum(pauses) / len(pauses) - PAUSE_SECONDS) < 0.02
+    assert len(set(pauses)) == len(pauses)
+
+
+def test_a_pause_outside_the_limits_is_drawn_again():
+    class Numbers(random.Random):
+        def __init__(self):
+            super().__init__()
+            self.drawn = iter([0.4, 5.6, 2.5])
+
+        def gauss(self, mu=0.0, sigma=1.0):
+            return next(self.drawn)
+
+    assert varied_pause(Numbers())() == 2.5
+
+
+def test_the_client_varies_the_pause_by_default():
+    site = Site()
+    client = PoliteClient(SITE, transport=httpx2.MockTransport(site._reply), sleep=site.log.append)
+    client.get("/a")
+    client.get("/b")
+    first, second = site.log[1], site.log[3]
+    assert all(1 <= pause <= 5 for pause in (first, second))
+    assert first != second

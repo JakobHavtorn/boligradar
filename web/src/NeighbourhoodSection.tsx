@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import type { Field, House, NearPlace } from "./api";
 import { FieldValue } from "./FieldValue";
-import { formatNumber } from "./format";
+import { formatDate, formatNumber } from "./format";
 import { Help } from "./Help";
 import { HomeMap } from "./map/HomeMap";
 import type { Fit } from "./map/MapCanvas";
@@ -108,9 +108,50 @@ export function NeighbourhoodSection({ search, house, fields }: Props) {
             <small>© OpenStreetMap contributors</small>
           </section>
         )}
+        <SchoolDistrictSection house={house} />
       </div>
     </div>
   );
+}
+
+/** The public school whose district holds the home. Unknown is never "no school". */
+export function SchoolDistrictSection({ house }: { house: House }) {
+  const answer = house.surroundings.school_district;
+  const districts = answer?.found?.districts;
+  return (
+    <section aria-labelledby="school-district">
+      <h3 id="school-district">
+        School district
+        <Help of="the school district">
+          The municipality decides the districts, and they can change. A child has a right to a place at the
+          school of its district. Private schools have no district.
+        </Help>
+      </h3>
+      {!answer || !districts ? (
+        <p className="unknown">Not checked.</p>
+      ) : districts.length === 0 ? (
+        <p>The home is in no school district in the register of the municipality.</p>
+      ) : (
+        <ul>
+          {districts.map(({ school, first_grade, last_grade }) => (
+            <li key={`${school} ${first_grade}`}>
+              <b>{school}</b> <span className="quiet">{describeGrades(first_grade, last_grade)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {answer && (
+        <small>
+          Read {formatDate(answer.looked_up)}. {answer.credit} (
+          <a href="https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/">terms</a>).
+        </small>
+      )}
+    </section>
+  );
+}
+
+function describeGrades(first: string, last: string): string {
+  return first === last ? first : `${first} to ${last}`;
 }
 
 /** A warning, so it stays in view. */

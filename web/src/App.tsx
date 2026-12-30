@@ -7,8 +7,11 @@ import { HomePage } from "./HomePage";
 import { ActivityDialog } from "./ActivityDialog";
 import { BottomBar } from "./BottomBar";
 import { closeChatsOf } from "./chats";
+import { useCollectWhenDue } from "./collection";
 import { KeyNotice } from "./KeyNotice";
 import { KeysDialog } from "./KeysDialog";
+import { ReportsDialog } from "./ReportsDialog";
+import { useWaitingReports } from "./reports";
 import { LabelPage } from "./LabelPage";
 import { HomesPage } from "./HomesPage";
 import { ModelDialog } from "./ModelDialog";
@@ -28,10 +31,13 @@ export function App() {
   const { data: searches, error: searchesError } = useSearches();
   const { data: catalogue, error: catalogueError } = useCatalogue();
   const changes = useSearchChanges();
+  useCollectWhenDue();
   const [place, setPlace] = useState(TOP);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showModel, setShowModel] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
+  const [showReports, setShowReports] = useState(false);
+  const waitingReports = useWaitingReports().data?.files.length ?? 0;
   const [showActivity, setShowActivity] = useState(false);
   const chosen = route.view === "start" ? searches?.[0] : searches?.find((one) => one.id === route.search);
   const chosenId = chosen?.id ?? 0;
@@ -128,6 +134,14 @@ export function App() {
           }}
         >
           Keys
+        </button>
+        <button
+          className="link"
+          onClick={() => {
+            setShowReports(true);
+          }}
+        >
+          {waitingReports > 0 ? `Reports (${waitingReports} new)` : "Reports"}
         </button>
         <button
           className="link"
@@ -285,6 +299,13 @@ export function App() {
         <KeysDialog
           onClose={() => {
             setShowKeys(false);
+          }}
+        />
+      )}
+      {showReports && (
+        <ReportsDialog
+          onClose={() => {
+            setShowReports(false);
           }}
         />
       )}

@@ -147,11 +147,15 @@ class StopPlace(Frozen):
     kind: PlaceKind | None = None  # for an automatic one, which Boligradar chooses for each home
     # Whether an automatic one is the best for the trips, and not the closest to the home.
     on_the_way: bool = False
+    # Whether an automatic school is the public school of the district of each home.
+    in_district: bool = False
 
     @model_validator(mode="after")
     def is_fixed_or_automatic(self) -> Self:
         if (self.point is None) == (self.kind is None):
             raise ValueError("a place has a point or a kind, and not both")
+        if self.in_district and (self.kind is not PlaceKind.SCHOOL or self.on_the_way):
+            raise ValueError("only a school can be that of the district, and then not the best on the way")
         if self.kind is not None and self.kind not in VISITED:
             raise ValueError(f"Boligradar cannot choose a {self.kind}")
         if self.name.casefold() == HOME:
@@ -400,6 +404,21 @@ class Noise(Frozen):
     airport: NoiseLevel
 
 
+class SchoolDistrict(Frozen):
+    """The public school whose district holds a home, for some grades. The municipality decides it."""
+
+    school: str  # as the municipality names the district, which is mostly the name of the school
+    first_grade: str  # as the municipality writes it, such as "0. klasse"
+    last_grade: str
+    starts_at: int  # the code of the first grade, which orders the districts of one place
+
+
+class SchoolDistricts(Frozen):
+    """The school districts that hold a home, the youngest grades first. Empty when it is in none."""
+
+    districts: tuple[SchoolDistrict, ...]
+
+
 class Valuation(Frozen):
     """The newest public valuation of a home, and the rate that its municipality takes of the land."""
 
@@ -521,6 +540,7 @@ class Surroundings(Frozen):
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None
+    school_district: Checked[SchoolDistricts] | None = None
 
 
 class ParkingKind(StrEnum):
@@ -752,6 +772,7 @@ class ListingDetails(Frozen):
     photos: tuple[Photo, ...] = ()
     url: str | None = None  # the link of the page, when it is not the link in the result list
     is_sold: bool | None = None  # None when the page does not say
+    email: str | None = None  # the address of the agent, when the page states one
     problems: tuple[Problem, ...] = ()
 
     @property
@@ -768,6 +789,10 @@ class DocumentKind(StrEnum):
     PLAN = "plan"  # lokalplan
     ASSOCIATION = "association"  # the papers of an owners' association, and the prospectus of the sale
     ENERGY = "energy"  # energimærkningsrapport
+
+
+# The reports of the sale. A newer one of the same kind replaces the old one.
+REPORTS = frozenset({DocumentKind.CONDITION, DocumentKind.ELECTRICAL})
 
 
 class Finding(Frozen):
@@ -802,6 +827,13 @@ class DocumentReading(Frozen):
     context: str | None = None
 
 
+class ReportPart(StrEnum):
+    """What a report of an apartment is about. Its common property has reports of its own."""
+
+    HOME = "home"
+    COMMON = "common"  # fællesarealer
+
+
 class HomeDocument(Frozen):
     """A document about a home, that the user added or the tool fetched."""
 
@@ -812,6 +844,14 @@ class HomeDocument(Frozen):
     pages: int
     url: str | None = None  # where the tool fetched it. None when the user added it
     reading: DocumentReading | None = None  # the last one
+    period_start: date | None = None  # the period in which a report is valid, as page 1 states it
+    period_end: date | None = None
+    part: ReportPart | None = None  # for the report of an apartment
+
+    @property
+    def newest_first(self) -> tuple[bool, date, datetime]:
+        """The order of reports of one kind: the one whose period starts last, and else the last added."""
+        return (self.period_start is not None, self.period_start or date.min, self.added)
 
 
 class Correction(Frozen):
@@ -841,6 +881,8 @@ class Listing(Frozen):
     photo_reading: PhotoReading | None = None  # what a model saw in the photos. None until one has looked.
     first_seen: datetime
     updated: datetime  # when a stored value last changed
+    case_number: str | None = None  # of the selling agent, as the index shows it
+    email: str | None = None  # of the selling agent, as its page states it
 
 
 def _rank(listing: Listing) -> tuple[int, float]:
@@ -1031,6 +1073,27 @@ class Home(Frozen):
         return frozenset(
             one.source for one in self.listings if one.in_index and one.status is Status.FOR_SALE
         )
+
+    @cached_property
+    def replaced(self) -> frozenset[int]:
+        """The reports that a newer one of the same kind and part replaces. The newest one counts."""
+        newest: dict[tuple[DocumentKind, ReportPart | None], HomeDocument] = {}
+        for document in self.documents:
+            key = (document.kind, document.part)
+            if document.kind in REPORTS and (
+                key not in newest or document.newest_first > newest[key].newest_first
+            ):
+                newest[key] = document
+        return frozenset(
+            one.id
+            for one in self.documents
+            if one.kind in REPORTS and newest[one.kind, one.part].id != one.id
+        )
+
+    @property
+    def current_documents(self) -> tuple[HomeDocument, ...]:
+        """The documents that count, without the reports that a newer one replaces."""
+        return tuple(one for one in self.documents if one.id not in self.replaced)
 
     @property
     def seller_listing(self) -> Listing | None:

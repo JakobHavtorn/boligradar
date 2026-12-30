@@ -2,6 +2,7 @@ import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { Backup } from "../backup";
 import type { Key } from "../keys";
+import type { Waiting } from "../reports";
 import type { LocalPlansState } from "../LocalPlans";
 import type { MapState } from "../map/api";
 import type { CheckedDrawing } from "../map/drawing";
@@ -202,6 +203,8 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     own: true,
     agent: null,
     posted: null,
+    email: null,
+    case_number: null,
   },
   other_listings: [],
   related: [],
@@ -226,6 +229,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     soil: null,
     noise: null,
     valuation: null,
+    school_district: null,
   },
   near: [],
   travel: null,
@@ -269,6 +273,15 @@ export function fakeApi(
   const evaluated: Search[] = [];
   /** The query of each question for groups. */
   const grouped: string[] = [];
+  /** How often the page asked to collect the regions that are due. */
+  const dueChecks = { count: 0 };
+  /** The watched folder, its waiting files, and what the page did with them. */
+  const reports = {
+    folder: null as string | null,
+    waiting: { files: [], homes: [] } as Waiting,
+    confirmed: [] as unknown[],
+    ignored: [] as number[],
+  };
   const grouping: Grouping = { borders: [], groups: [], calculates: null };
   let asked: string | null = null;
   const collection: Collection = {
@@ -543,6 +556,22 @@ export function fakeApi(
       }));
       return [200, { credit: "Border credit", regions }];
     }
+    if (path === "/api/reports/folder") {
+      if (method === "PUT") reports.folder = (body as unknown as { path: string | null }).path;
+      return [200, { path: reports.folder }];
+    }
+    if (path === "/api/reports/waiting") return [200, reports.waiting];
+    if (path.startsWith("/api/reports/waiting/")) {
+      const id = Number(path.split("/").pop());
+      if (method === "DELETE") reports.ignored.push(id);
+      else reports.confirmed.push({ id, ...(body as object) });
+      reports.waiting = { ...reports.waiting, files: reports.waiting.files.filter((one) => one.id !== id) };
+      return [method === "DELETE" ? 204 : 201, method === "DELETE" ? null : 9];
+    }
+    if (path === "/api/collection/due") {
+      dueChecks.count += 1;
+      return [200, collection];
+    }
     if (path === "/api/collection") {
       if (method === "POST") collection.is_running = true;
       return [method === "POST" ? 202 : 200, collection];
@@ -581,6 +610,8 @@ export function fakeApi(
     stored,
     evaluated,
     grouped,
+    dueChecks,
+    reports,
     grouping,
     collection,
     coverage,
