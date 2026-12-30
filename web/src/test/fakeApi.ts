@@ -11,7 +11,7 @@ import type { Suggestions } from "../editor/DescribeBox";
 import type { Preparation } from "../ViewingSection";
 import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, Consent, ModelState, Offer } from "../model";
-import type { RoadState } from "../roads";
+import type { RoadState, TimetableState } from "../roads";
 import type { Job } from "../work";
 import { vi } from "vitest";
 
@@ -416,6 +416,13 @@ export function fakeApi(
     },
   ];
   const roads: RoadState = { installed: null, download: null, problem: null, credit: "© OpenStreetMap" };
+  const timetables: TimetableState = {
+    installed: null,
+    download: null,
+    problem: null,
+    needs_roads: false,
+    credit: "Timetables from Rejseplanen",
+  };
 
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
@@ -545,6 +552,11 @@ export function fakeApi(
       if (method === "GET") return [200, { problem: drawings.problem }];
       return drawings.refusal ? [422, { detail: drawings.refusal }] : [200, drawings.answer];
     }
+    if (path.startsWith("/api/roads/timetables")) {
+      if (method === "POST") timetables.download = { done: 0, total: 0 };
+      if (method === "DELETE") timetables.download = null;
+      return [200, timetables];
+    }
     if (path.startsWith("/api/roads")) {
       if (method === "POST") roads.download = { done: 500_000_000, total: 500_000_000 };
       if (method === "DELETE") roads.download = null;
@@ -642,6 +654,7 @@ export function fakeApi(
     work,
     stopped,
     roads,
+    timetables,
     drawings,
     places,
     model,

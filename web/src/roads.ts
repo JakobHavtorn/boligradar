@@ -15,16 +15,36 @@ export type RoadState = DownloadState<{
 export const FEW_DAYCARES =
   "The map lacks about half of all daycares. Add a key for the public registers, and download the roads again.";
 
-/** A new network changes the distances of all homes, so the page asks for the homes again. */
-export function useRoads() {
+/** The timetables of public transport, which are part of the road network. */
+export type TimetableState = DownloadState<{
+  downloaded: string;
+  /** The days that the timetables cover. */
+  first: string;
+  last: string;
+  /** The normal weekday that the travel times by public transport use. */
+  weekday: string;
+}> & {
+  /** The timetables build the network again from its roads, so the roads come first. */
+  needs_roads: boolean;
+  credit: string;
+};
+
+/** The road network on this computer. */
+export const useRoads = () => useNewNetwork(useDownload<RoadState>("roads"));
+
+/** The timetables on this computer. New ones make a new network. */
+export const useTimetables = () => useNewNetwork(useDownload<TimetableState>("roads/timetables"));
+
+/** A new network changes the travel times of all homes, so the page asks for the homes again. */
+function useNewNetwork<File extends { state: DownloadState<unknown> | undefined }>(file: File): File {
   const client = useQueryClient();
-  const file = useDownload<RoadState>("roads");
   const network = file.state && JSON.stringify(file.state.installed);
   const before = useRef(network);
   useEffect(() => {
     if (before.current !== undefined && before.current !== network) {
       void client.invalidateQueries({ queryKey: ["evaluation"] });
       void client.invalidateQueries({ queryKey: ["house"] });
+      void client.invalidateQueries({ queryKey: ["roads"] });
     }
     before.current = network;
   }, [client, network]);

@@ -1,4 +1,4 @@
-import { Bot, FileText, Keyboard, KeyRound, Plus, Upload } from "lucide-react";
+import { Bot, Database, FileText, Keyboard, KeyRound, Plus, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
@@ -11,6 +11,7 @@ import { ActivityButton } from "./ActivityButton";
 import { closeChatsOf } from "./chats";
 import { useCollectWhenDue } from "./collection";
 import { KeyNotice } from "./KeyNotice";
+import { DataDialog } from "./DataDialog";
 import { KeysDialog } from "./KeysDialog";
 import { ReportsDialog } from "./ReportsDialog";
 import { useWaitingReports } from "./reports";
@@ -40,6 +41,7 @@ export function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showModel, setShowModel] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
+  const [showData, setShowData] = useState(false);
   const [importProblem, setImportProblem] = useState("");
   const [showReports, setShowReports] = useState(false);
   const waitingReports = useWaitingReports().data?.files.length ?? 0;
@@ -134,6 +136,13 @@ export function App() {
         name={texts().sidebar.keys}
         onClick={() => {
           setShowKeys(true);
+        }}
+      />
+      <SidebarItem
+        icon={<Database />}
+        name={texts().sidebar.data}
+        onClick={() => {
+          setShowData(true);
         }}
       />
       <SidebarItem
@@ -289,6 +298,13 @@ export function App() {
           }
           onClose={() => {
             setShowActivity(false);
+          }}
+        />
+      )}
+      {showData && (
+        <DataDialog
+          onClose={() => {
+            setShowData(false);
           }}
         />
       )}

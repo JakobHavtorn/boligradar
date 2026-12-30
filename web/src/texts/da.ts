@@ -43,6 +43,7 @@ export const da: Texts = {
     model: "Model",
     reports: (waiting: number) => (waiting > 0 ? `Rapporter (${waiting} nye)` : "Rapporter"),
     keys: "Nøgler",
+    data: "Data",
     keyboard: "Tastatur",
     newSearch: "Ny søgning",
     import: "Importér",

@@ -1,5 +1,5 @@
 import { DownloadBar } from "./DownloadBar";
-import { formatSize } from "./format";
+import { formatDate, formatSize } from "./format";
 import { useRoads } from "./roads";
 
 /** Gets the roads that travel times need, or newer ones. */
@@ -10,6 +10,7 @@ export function RoadBar() {
       <DownloadBar
         file={file}
         name="road network"
+        about={({ day }) => `Road network of ${formatDate(day)}`}
         starting="Asks for the roads"
         finishing="Builds the network, less than a minute"
         missing={

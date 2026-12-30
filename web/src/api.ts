@@ -135,7 +135,7 @@ export interface SchoolDistrict {
   last_grade: string;
 }
 
-export type TravelMode = "auto" | "bike" | "car" | "walk";
+export type TravelMode = "auto" | "bike" | "car" | "walk" | "transit";
 
 export interface Trip {
   name: string;
@@ -145,6 +145,8 @@ export interface Trip {
   times_per_week: number;
   mode: TravelMode;
   bike_max_km: number | null;
+  /** By public transport: the time to arrive at the last stop, such as "08:00". */
+  arrive_by: string;
 }
 
 export interface Travel {
@@ -522,15 +524,19 @@ export interface Surroundings {
   }> | null;
 }
 
-export type WayMode = "bike" | "car" | "walk";
+export type WayMode = "bike" | "car" | "walk" | "transit";
 
 /** A whole trip with one mode. */
 export interface Way {
   mode: WayMode;
-  /** With the minutes to park. */
+  /** With the minutes to park, or to wait for the next line. */
   minutes: number;
   km: number;
   ferry: boolean;
+  /** By public transport: the last time to leave, such as "07:41:00". */
+  leaves: string | null;
+  /** By public transport: no line is faster than the walk. */
+  walk_only: boolean;
 }
 
 export interface TripOfHome {
@@ -539,6 +545,8 @@ export interface TripOfHome {
   stops: string[];
   times_per_week: number;
   chosen_mode: TravelMode;
+  /** By public transport. */
+  arrive_by: string;
   /** Null when there is no route. */
   way: Way | null;
   /** With the other mode, when Boligradar chose. */

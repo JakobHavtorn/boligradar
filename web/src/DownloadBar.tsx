@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
 
 import type { DownloadState, useDownload } from "./downloads";
-import { formatDate, formatSize } from "./format";
+import { formatSize } from "./format";
 
-interface Props {
-  file: ReturnType<typeof useDownload<DownloadState<{ day: string }>>>;
+interface Props<Installed> {
+  file: ReturnType<typeof useDownload<DownloadState<Installed>>>;
   /** What the file is, such as "map". */
   name: string;
+  /** What the user reads about the file that is there, such as its date. */
+  about: (installed: Installed) => string;
+  /** Why the download cannot start yet. */
+  blocked?: string | null;
   /** What the user reads while the file is not there. */
   missing: ReactNode;
   /** What happens before the size is known. */
@@ -16,7 +20,15 @@ interface Props {
 }
 
 /** Gets a file for this computer, or a newer one. */
-export function DownloadBar({ file, name, missing, starting, finishing }: Props) {
+export function DownloadBar<Installed>({
+  file,
+  name,
+  about,
+  blocked = null,
+  missing,
+  starting,
+  finishing,
+}: Props<Installed>) {
   const { state, error, download, stop } = file;
   if (!state) return error && <p role="alert">{error.message}</p>;
   const { installed, download: running, problem } = state;
@@ -35,13 +47,14 @@ export function DownloadBar({ file, name, missing, starting, finishing }: Props)
         </div>
       ) : (
         <div className="row">
-          {installed && (
-            <span>
-              {capital(name)} of {formatDate(installed.day)}
-            </span>
-          )}
-          <button className={installed ? "link" : "primary"} onClick={download}>
-            {installed ? `Download a newer ${name}` : `Download the ${name}`}
+          {installed && <span>{about(installed)}</span>}
+          <button
+            className={installed ? "link" : "primary"}
+            disabled={blocked !== null}
+            title={blocked ?? undefined}
+            onClick={download}
+          >
+            {installed ? `Download the newest ${name}` : `Download the ${name}`}
           </button>
         </div>
       )}
@@ -56,8 +69,6 @@ export function DownloadBar({ file, name, missing, starting, finishing }: Props)
     </div>
   );
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function describe(running: { done: number; total: number }, starting: string, finishing: string): string {
   if (running.total === 0) return starting;
