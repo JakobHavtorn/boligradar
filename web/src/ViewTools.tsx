@@ -1,3 +1,4 @@
+import { Columns3, EyeOff, Map as MapIcon, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { Evaluation, Field, Search, Show } from "./api";
@@ -7,10 +8,10 @@ import type { View } from "./view";
 
 export type ShownView = View | "groups";
 
-const VIEWS: [ShownView, string][] = [
-  ["map", "Map"],
-  ["table", "Table"],
-  ["groups", "Compare"],
+const VIEWS: [ShownView, string, ReactNode][] = [
+  ["map", "Map", <MapIcon key="map" />],
+  ["table", "Table", <Table2 key="table" />],
+  ["groups", "Compare", <Columns3 key="groups" />],
 ];
 
 interface Props {
@@ -38,7 +39,7 @@ export function ViewTools(props: Props) {
         {heading}
         {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
         <span className="row" role="group" aria-label="View">
-          {VIEWS.map(([one, name]) => (
+          {VIEWS.map(([one, name, icon]) => (
             <button
               key={one}
               aria-pressed={view === one}
@@ -46,7 +47,7 @@ export function ViewTools(props: Props) {
                 props.onView(one);
               }}
             >
-              {name}
+              {icon} {name}
             </button>
           ))}
         </span>
@@ -57,7 +58,7 @@ export function ViewTools(props: Props) {
               props.onShow(showsHidden ? "matches" : "hidden");
             }}
           >
-            Show what the limits hide
+            <EyeOff /> Show what the limits hide
           </button>
         )}
       </div>

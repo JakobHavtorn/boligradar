@@ -37,7 +37,7 @@ export function GroupChoice({ label, search, fields, groupBy, borders, canBeNone
         >
           {canBeNone && <option value="">Nothing</option>}
           {search.regions.length > 0 && <option value={REGION}>Region</option>}
-          <FieldOptions fields={fields.values()} />
+          <FieldOptions fields={[...fields.values()]} />
         </select>
       </label>
       {groupBy && field?.kind === "number" && (

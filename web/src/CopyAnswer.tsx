@@ -1,3 +1,4 @@
+import { Check, Copy } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 
 import { copyAnswer } from "./answerCopy";
@@ -10,13 +11,17 @@ export function CopyAnswer({ exchange, fields }: { exchange: Exchange; fields: M
   return (
     <>
       <button
+        aria-label="Copy the answer"
+        title={isSuccess ? "Copied" : "Copy the answer"}
         onClick={() => {
           mutate();
         }}
       >
-        Copy the answer
+        {isSuccess ? <Check /> : <Copy />}
       </button>
-      <small role="status">{isSuccess && "Copied"}</small>
+      <span role="status" className="visually-hidden">
+        {isSuccess && "Copied"}
+      </span>
       {error && <small role="alert">The browser did not allow it. {error.message}</small>}
     </>
   );

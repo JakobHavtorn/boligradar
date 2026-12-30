@@ -189,7 +189,7 @@ export function SearchEditor(props: Props) {
               setLimits([...search.must, newLimit(field)]);
             }}
           >
-            <FieldOptions fields={fields.values()} />
+            <FieldOptions fields={[...fields.values()]} />
           </AddMenu>
         }
       >

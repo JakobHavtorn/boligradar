@@ -1,3 +1,5 @@
+import { RefreshCw } from "lucide-react";
+
 import type { Search } from "./api";
 import { areasOf, useCollection, type Area, type AreaState, type Collection } from "./collection";
 import { Coverage } from "./Coverage";
@@ -32,6 +34,8 @@ export function CollectionBar({ id, search, municipalities }: Props) {
 
   const nameOf = ({ kind, code }: Area) => (kind === "postcode" ? code : (municipalities[code] ?? code));
   const areas = areasOf(search, state.areas);
+  const notes = byMessage(areas);
+  const failed = notes.filter((note) => note.failed).length;
   return (
     <div className="collection">
       <div className="row">
@@ -48,29 +52,10 @@ export function CollectionBar({ id, search, municipalities }: Props) {
               start();
             }}
           >
-            Collect now
+            <RefreshCw /> Collect now
           </button>
         )}
       </div>
-      {state.checking && (
-        <p role="status">
-          Checks plans and risks around the homes: {state.checking.done} of {state.checking.all}
-        </p>
-      )}
-      <PlanProgress />
-      <Coverage search={id} />
-      {byMessage(areas).map(({ source, message, failed, areas: same }) => (
-        <div role={failed ? "alert" : "status"} key={`${source} ${message}`}>
-          {sourceName(source)}
-          {same.length === 1 ? (
-            `, ${same.map(nameOf).join()}: ${message}`
-          ) : (
-            <>
-              : {message}. This holds for <LongList names={same.map(nameOf)} many="regions" />
-            </>
-          )}
-        </div>
-      ))}
       {[state.problem, error?.message].map(
         (text) =>
           text && (
@@ -79,9 +64,34 @@ export function CollectionBar({ id, search, municipalities }: Props) {
             </p>
           ),
       )}
-      {state.register_problem && !state.is_running && !isKeyFault && (
-        <p role="status">{state.register_problem}</p>
-      )}
+      <details className="source-notes">
+        <summary>
+          Notes on the sources
+          {failed > 0 && <span className="doubt">, {failed === 1 ? "1 problem" : `${failed} problems`}</span>}
+        </summary>
+        {state.checking && (
+          <p role="status">
+            Checks plans and risks around the homes: {state.checking.done} of {state.checking.all}
+          </p>
+        )}
+        <PlanProgress />
+        <Coverage search={id} />
+        {notes.map(({ source, message, failed: hasFailed, areas: same }) => (
+          <div role={hasFailed ? "alert" : "status"} key={`${source} ${message}`}>
+            {sourceName(source)}
+            {same.length === 1 ? (
+              `, ${same.map(nameOf).join()}: ${message}`
+            ) : (
+              <>
+                : {message}. This holds for <LongList names={same.map(nameOf)} many="regions" />
+              </>
+            )}
+          </div>
+        ))}
+        {state.register_problem && !state.is_running && !isKeyFault && (
+          <p role="status">{state.register_problem}</p>
+        )}
+      </details>
     </div>
   );
 }

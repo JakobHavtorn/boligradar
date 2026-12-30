@@ -1,11 +1,13 @@
+import { Bot, FileText, Keyboard, KeyRound, Plus, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useCatalogue, type Search, type StoredSearch } from "./api";
-import { BackupNotice, BackupTime } from "./BackupNotice";
+import { BackupNotice } from "./BackupNotice";
 import { fieldsFor } from "./fields";
+import { Frame } from "./Frame";
 import { HomePage } from "./HomePage";
 import { ActivityDialog } from "./ActivityDialog";
-import { BottomBar } from "./BottomBar";
+import { ActivityButton } from "./ActivityButton";
 import { closeChatsOf } from "./chats";
 import { useCollectWhenDue } from "./collection";
 import { KeyNotice } from "./KeyNotice";
@@ -22,6 +24,7 @@ import { storePicks, usePicks } from "./picks";
 import { goTo, useRoute, type Route } from "./route";
 import { SearchPage } from "./SearchPage";
 import { freeName, useSearchChanges, useSearches } from "./searches";
+import { SidebarItem } from "./Sidebar";
 import { ShortcutDialog } from "./ShortcutDialog";
 import { useShortcuts } from "./shortcuts";
 import { storeView } from "./view";
@@ -36,6 +39,7 @@ export function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showModel, setShowModel] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
+  const [importProblem, setImportProblem] = useState("");
   const [showReports, setShowReports] = useState(false);
   const waitingReports = useWaitingReports().data?.files.length ?? 0;
   const [showActivity, setShowActivity] = useState(false);
@@ -95,63 +99,80 @@ export function App() {
   const start = (
     <Start
       onNew={() => void addAndEdit({ name: "New search" })}
-      onImport={(search) => void addAndEdit(search)}
+      onImport={(search) => {
+        setImportProblem("");
+        void addAndEdit(search);
+      }}
+      onProblem={setImportProblem}
     />
   );
-  return (
+  const windows = (
     <>
-      <header>
-        <strong>Boligradar</strong>
-        {searches && searches.length > 0 && (
-          <nav aria-label="Searches">
-            {searches.map((one) => (
-              <button
-                key={one.id}
-                aria-current={one.id === chosen?.id}
-                onClick={() => {
-                  openSearch(one);
-                }}
-              >
-                {one.search.name}
-              </button>
-            ))}
-          </nav>
-        )}
-        {searches && searches.length > 0 && <div className="row start">{start}</div>}
-        <BackupTime />
-        <button
-          className="link"
-          onClick={() => {
-            setShowModel(true);
-          }}
-        >
-          Model
-        </button>
-        <button
-          className="link"
-          onClick={() => {
-            setShowKeys(true);
-          }}
-        >
-          Keys
-        </button>
-        <button
-          className="link"
-          onClick={() => {
-            setShowReports(true);
-          }}
-        >
-          {waitingReports > 0 ? `Reports (${waitingReports} new)` : "Reports"}
-        </button>
-        <button
-          className="link"
-          onClick={() => {
-            setShowShortcuts(true);
-          }}
-        >
-          Keyboard
-        </button>
-      </header>
+      <ActivityButton
+        onOpen={() => {
+          setShowActivity(true);
+        }}
+      />
+      <SidebarItem
+        icon={<Bot />}
+        name="Model"
+        onClick={() => {
+          setShowModel(true);
+        }}
+      />
+      <SidebarItem
+        icon={<FileText />}
+        name={waitingReports > 0 ? `Reports (${waitingReports} new)` : "Reports"}
+        className={waitingReports > 0 ? "waits" : undefined}
+        onClick={() => {
+          setShowReports(true);
+        }}
+      />
+      <SidebarItem
+        icon={<KeyRound />}
+        name="Keys"
+        onClick={() => {
+          setShowKeys(true);
+        }}
+      />
+      <SidebarItem
+        icon={<Keyboard />}
+        name="Keyboard"
+        onClick={() => {
+          setShowShortcuts(true);
+        }}
+      />
+    </>
+  );
+  return (
+    <Frame
+      page={
+        chosen && {
+          search: chosen.id,
+          home: route.view === "home" || route.view === "label" ? route.home : null,
+        }
+      }
+      searches={searches ?? []}
+      fields={catalogue?.fields ?? []}
+      start={start}
+      windows={windows}
+      onSearch={openSearch}
+      onModel={() => {
+        setShowModel(true);
+      }}
+      onOpenHome={openPart}
+      onShowHomes={(search, homes) => {
+        setPlace(TOP);
+        storeView("map");
+        goTo({ view: "list", search, homes });
+      }}
+      below={
+        chosen &&
+        route.view !== "edit" &&
+        route.view !== "label" &&
+        route.view !== "homes" && <PickBar picks={picks} onCompare={compare} />
+      }
+    >
       <KeyNotice
         onOpen={() => {
           setShowKeys(true);
@@ -159,11 +180,12 @@ export function App() {
       />
       <BackupNotice />
       {error && <Alert>{error.message}</Alert>}
+      {importProblem && <Alert>{importProblem}</Alert>}
       {searches?.length === 0 && (
         <main>
           <h1>Make your first search</h1>
           <p>A search holds the regions, the budget and what a home must have.</p>
-          <div className="row">{start}</div>
+          {start}
         </main>
       )}
       {searches && searches.length > 0 && !chosen && <Alert>There is no such search.</Alert>}
@@ -247,32 +269,6 @@ export function App() {
           }}
         />
       )}
-      <BottomBar
-        page={
-          chosen && {
-            search: chosen.id,
-            home: route.view === "home" || route.view === "label" ? route.home : null,
-          }
-        }
-        searches={searches ?? []}
-        fields={catalogue?.fields ?? []}
-        onActivity={() => {
-          setShowActivity(true);
-        }}
-        onModel={() => {
-          setShowModel(true);
-        }}
-        onOpenHome={openPart}
-        onShowHomes={(search, homes) => {
-          setPlace(TOP);
-          storeView("map");
-          goTo({ view: "list", search, homes });
-        }}
-      >
-        {chosen && route.view !== "edit" && route.view !== "label" && route.view !== "homes" && (
-          <PickBar picks={picks} onCompare={compare} />
-        )}
-      </BottomBar>
       {showModel && (
         <ModelDialog
           onClose={() => {
@@ -316,7 +312,7 @@ export function App() {
           }}
         />
       )}
-    </>
+    </Frame>
   );
 }
 
@@ -326,22 +322,26 @@ const Alert = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
+interface StartProps {
+  onNew: () => void;
+  onImport: (search: Search) => void;
+  onProblem: (problem: string) => void;
+}
+
 /** The two ways to begin a search: an empty one, or one from a file. */
-function Start({ onNew, onImport }: { onNew: () => void; onImport: (search: Search) => void }) {
+function Start({ onNew, onImport, onProblem }: StartProps) {
   const file = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState("");
   const read = async (chosen: File) => {
     try {
       onImport(JSON.parse(await chosen.text()) as Search);
-      setProblem("");
     } catch {
-      setProblem(`${chosen.name} is not a search from Boligradar.`);
+      onProblem(`${chosen.name} is not a search from Boligradar.`);
     }
   };
   return (
-    <>
-      <button onClick={onNew}>New search</button>
-      <button onClick={() => file.current?.click()}>Import</button>
+    <div className="start">
+      <SidebarItem icon={<Plus />} name="New search" onClick={onNew} />
+      <SidebarItem icon={<Upload />} name="Import" onClick={() => file.current?.click()} />
       <input
         ref={file}
         type="file"
@@ -354,7 +354,6 @@ function Start({ onNew, onImport }: { onNew: () => void; onImport: (search: Sear
           event.target.value = "";
         }}
       />
-      {problem && <span role="alert">{problem}</span>}
-    </>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ export interface Subject {
   home: number | null;
 }
 
-/** A conversation with a place in the bar. The server keeps the questions and the answers. */
+/** A conversation with a place in the sidebar. The server keeps the questions and the answers. */
 export interface Chat extends Subject {
   /** What the user typed and did not send. */
   draft: string;
@@ -15,16 +15,20 @@ export interface Chat extends Subject {
 }
 
 export interface Chats {
-  /** In the order of the bar. */
+  /** In the order of the sidebar. */
   all: Chat[];
   /** The one in the box, or `null` when no box is open. */
   open: string | null;
-  isLarge: boolean;
+  /** Whether it stands beside the page as a column, and not on the page as a box. */
+  isColumn: boolean;
 }
+
+/** Where the window has room for a column beside the page, as in the styles. */
+export const HAS_COLUMN = "(min-width: 1000px)";
 
 const KEY = "boligradar:chats";
 const CHANGED = "boligradar:chats";
-const NONE: Chats = { all: [], open: null, isLarge: false };
+const NONE: Chats = { all: [], open: null, isColumn: false };
 
 export const keyOf = ({ search, home }: Subject) => (home === null ? `${search}` : `${search}/${home}`);
 export const isSame = (one: Subject, other: Subject) => keyOf(one) === keyOf(other);
@@ -50,12 +54,12 @@ export function openChat({ search, home }: Subject) {
   }));
 }
 
-/** Closes the box. The conversation keeps its place in the bar. */
+/** Closes the box. The conversation keeps its place in the sidebar. */
 export function makeSmall() {
   change(() => ({ open: null }));
 }
 
-/** Takes a conversation out of the bar. The server keeps it. */
+/** Takes a conversation out of the sidebar. The server keeps it. */
 export function closeChat(subject: Subject) {
   change(({ all, open }) => ({
     all: all.filter((one) => !isSame(one, subject)),
@@ -68,8 +72,8 @@ export function closeChatsOf(search: number) {
   for (const one of parse(sessionStorage.getItem(KEY)).all) if (one.search === search) closeChat(one);
 }
 
-export function setLarge(isLarge: boolean) {
-  change(() => ({ isLarge }));
+export function setColumn(isColumn: boolean) {
+  change(() => ({ isColumn }));
 }
 
 export function writeDraft(subject: Subject, draft: string) {
@@ -88,7 +92,7 @@ function subscribe(listener: () => void) {
 }
 
 /**
- * The conversations in the bar. They come back after a reload.
+ * The conversations in the sidebar. They come back after a reload.
  * Each tab of the browser has its own, so that one tab never changes what another one asks about.
  */
 export function useChats(): Chats {

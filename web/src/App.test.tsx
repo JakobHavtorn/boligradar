@@ -1379,6 +1379,7 @@ it("keeps the searches apart from the ways to start a new one", async () => {
   fakeApi([search({ name: "East" }), search({ name: "West" })]);
   show();
   const searches = within(await screen.findByRole("navigation", { name: "Searches" }));
-  expect(searches.getAllByRole("button").map((button) => button.textContent)).toEqual(["East", "West"]);
+  expect(searches.getAllByRole("button", { name: /^(East|West)$/ })).toHaveLength(2);
+  expect(searches.getAllByRole("button")).toHaveLength(2);
   expect(screen.getByRole("button", { name: "Import" })).toBeDefined();
 });

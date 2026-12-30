@@ -1,3 +1,4 @@
+import { ArrowUp, CornerDownRight, Lock, LockOpen, Square } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { AnswerText, type AnswerTextProps } from "./AnswerText";
@@ -5,7 +6,7 @@ import type { Field } from "./api";
 import { useConversation, usePrivacy, type Exchange } from "./ask";
 import { keyOf, useChats, writeDraft, type Subject } from "./chats";
 import { CopyAnswer } from "./CopyAnswer";
-import { formatDate } from "./format";
+import { formatDate, formatMoment } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
 
@@ -79,9 +80,6 @@ export function Conversation(props: ConversationProps) {
       showBelow={showBelow}
       showMore={showMore}
       showActions={showActions}
-      onStop={() => {
-        stop.mutate();
-      }}
     />
   );
   return (
@@ -102,7 +100,7 @@ export function Conversation(props: ConversationProps) {
                       ask.mutate({ text: question, is_private_open: isPrivateOpen });
                     }}
                   >
-                    {question}
+                    <CornerDownRight /> {question}
                   </button>
                 ))}
               </div>
@@ -135,7 +133,7 @@ export function Conversation(props: ConversationProps) {
               </p>
             ),
         )}
-        <div className="chat-question">
+        <div className="chat-field">
           <textarea
             aria-label="Your question"
             placeholder={`Ask about ${name}`}
@@ -151,9 +149,39 @@ export function Conversation(props: ConversationProps) {
               send();
             }}
           />
-          <button className="primary" disabled={!canAsk}>
-            Ask
-          </button>
+          <div className="row spread">
+            {model?.is_on ? (
+              <button
+                type="button"
+                className="chat-lock"
+                title={`${isPrivateOpen ? "The model may see" : "The model does not see"} what you entered: your budget, places, wishes, notes and assessments. Press to change it`}
+                onClick={() => {
+                  setIsPrivateOpen(!isPrivateOpen);
+                }}
+              >
+                {isPrivateOpen ? <LockOpen /> : <Lock />} {isPrivateOpen ? "Sees your entries" : "Private"}
+              </button>
+            ) : (
+              <span />
+            )}
+            {isWaiting ? (
+              <button
+                type="button"
+                className="chat-send"
+                aria-label="Stop"
+                title="Stop"
+                onClick={() => {
+                  stop.mutate();
+                }}
+              >
+                <Square />
+              </button>
+            ) : (
+              <button className="chat-send" aria-label="Ask" title="Ask (Enter)" disabled={!canAsk}>
+                <ArrowUp />
+              </button>
+            )}
+          </div>
         </div>
         {isOff && (
           <p className="row model-off">
@@ -163,25 +191,11 @@ export function Conversation(props: ConversationProps) {
             </button>
           </p>
         )}
-        {model?.is_on && (
-          <small>
-            <label>
-              <input
-                type="checkbox"
-                checked={isPrivateOpen}
-                onChange={() => {
-                  setIsPrivateOpen(!isPrivateOpen);
-                }}
-              />{" "}
-              The model may see what you entered
-            </label>
-          </small>
-        )}
         {model?.is_on && model.account && (
           <small>
             Questions go to {model.account.provider}. The model can be wrong.
             <Help of="what goes to the model">
-              Your question and the data that it needs go there. With the tick above, that can also be your
+              Your question and the data that it needs go there. With the open lock, that can also be your
               budget, places, wishes, notes and assessments. Boligradar checks each quote and each number of
               the answer.
             </Help>
@@ -195,10 +209,9 @@ export function Conversation(props: ConversationProps) {
 type AnswerProps = Omit<AnswerTextProps, "exchange"> &
   Pick<ConversationProps, "fields" | "nameOf" | "showMore" | "showActions"> & {
     exchange: Exchange;
-    onStop: () => void;
   };
 
-function Answer({ exchange, fields, nameOf, showMore, showActions, onStop, ...text }: AnswerProps) {
+function Answer({ exchange, fields, nameOf, showMore, showActions, ...text }: AnswerProps) {
   const { question, state, remarks, problem } = exchange;
   const names = exchange.looked_up.map((tool) => nameOf(tool).toLowerCase());
   return (
@@ -214,9 +227,9 @@ function Answer({ exchange, fields, nameOf, showMore, showActions, onStop, ...te
         </small>
       )}
       {state === "answering" && (
-        <p className="row" role="status">
+        <p className="chat-waits" role="status">
+          <i className="talk-sign answering" />{" "}
           {names.length > 0 ? `The model looks at: ${names.join(", ")}.` : "The model thinks."}
-          <button onClick={onStop}>Stop</button>
         </p>
       )}
       {state === "stopped" && <p>You stopped the answer.</p>}
@@ -224,8 +237,9 @@ function Answer({ exchange, fields, nameOf, showMore, showActions, onStop, ...te
       {showMore(exchange)}
       {state === "done" && (
         <div className="row answer-actions">
-          {showActions?.(exchange)}
           <CopyAnswer exchange={exchange} fields={fields} />
+          {showActions?.(exchange)}
+          <small>{formatMoment(exchange.at)}</small>
         </div>
       )}
     </div>

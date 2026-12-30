@@ -1,3 +1,4 @@
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
 import { Failures } from "./Failures";
 import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
@@ -56,7 +57,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
     <main className="house home-page">
       <div className="row tools">
         <button className="first" onClick={onBack}>
-          Back
+          <ArrowLeft /> Back
         </button>
         {home && <PickButton home={home} picks={picks} />}
         {at >= 0 && (
@@ -65,10 +66,10 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
           </small>
         )}
         <button disabled={!previous} onClick={previous}>
-          Previous
+          <ChevronLeft /> Previous
         </button>
         <button disabled={!next} onClick={next}>
-          Next
+          Next <ChevronRight />
         </button>
       </div>
       {error && <p role="alert">Cannot open this home. {error.message}</p>}

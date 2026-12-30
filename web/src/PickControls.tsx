@@ -1,3 +1,4 @@
+import { Check, Columns3 } from "lucide-react";
 import { MOST_PICKS, type Picks } from "./picks";
 
 interface Props {
@@ -45,7 +46,17 @@ export function PickButton({ home, picks, isInList = false }: Props & { isInList
         picks.toggle(home.id);
       }}
     >
-      {isInList ? home.street : isPicked ? "Picked" : "Pick to compare"}
+      {isInList ? (
+        home.street
+      ) : isPicked ? (
+        <>
+          <Check /> Picked
+        </>
+      ) : (
+        <>
+          <Columns3 /> Pick to compare
+        </>
+      )}
     </button>
   );
 }

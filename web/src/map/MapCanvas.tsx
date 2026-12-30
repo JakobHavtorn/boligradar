@@ -99,11 +99,23 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
   const sameSpot = useEffectEvent((ids: number[]) => props.onSameSpot?.(ids));
   const pointSpot = useEffectEvent((id: string | null) => props.onPointSpot?.(id));
   const spot = useEffectEvent((point: Point) => props.onSpot?.(point));
+  const showStart = useEffectEvent((made: MapLibre) => {
+    made.fitBounds(boundsAtStart(props), { ...FIT, animate: false });
+  });
   const open = useEffectEvent((container: HTMLDivElement) => {
     const made = openMap(container, props, theme);
+    // Our own fit and a new size of the map are no choice of the user.
+    let isMoved = props.memory !== undefined && cameras.has(props.memory);
+    made.on("movestart", ({ originalEvent }) => {
+      if (originalEvent) isMoved = true;
+    });
     made.on("moveend", () => {
+      if (!isMoved || !props.memory) return;
       const { lng, lat } = made.getCenter();
-      if (props.memory) cameras.set(props.memory, { center: [lng, lat], zoom: made.getZoom() });
+      cameras.set(props.memory, { center: [lng, lat], zoom: made.getZoom() });
+    });
+    made.on("resize", () => {
+      if (!isMoved) showStart(made);
     });
     made.on("click", "homes", (event) => {
       const id: unknown = event.features?.[0]?.properties.id;
@@ -212,8 +224,12 @@ function toPoint(map: MapLibre, corner: Point): Point {
   return [Number(lng.toFixed(5)), Number(lat.toFixed(5))];
 }
 
+function boundsAtStart({ places, regions, spots = NO_SPOTS, fits }: CanvasProps) {
+  return startBounds(fits === "homes" ? [] : regions, places.length > 0 ? places : spots);
+}
+
 function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): MapLibre {
-  const { build, places, regions, spots = NO_SPOTS, fits, credits, isInPage, memory } = props;
+  const { build, credits, isInPage, memory } = props;
   const colours = readColours();
   const camera = memory === undefined ? undefined : cameras.get(memory);
   const map = new MapLibre({
@@ -226,14 +242,14 @@ function openMap(container: HTMLDivElement, props: CanvasProps, theme: Theme): M
     cooperativeGestures: isInPage ?? false,
     attributionControl: false,
     ...(camera ?? {
-      bounds: startBounds(fits === "homes" ? [] : regions, places.length > 0 ? places : spots),
+      bounds: boundsAtStart(props),
       fitBoundsOptions: FIT,
     }),
   });
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   map.addControl(new NavigationControl({ showCompass: false }), "top-left");
-  map.addControl(new AttributionControl({ compact: false, customAttribution: credits }));
+  map.addControl(new AttributionControl({ compact: false, customAttribution: credits }), "bottom-left");
   map.setMissingStyleImageResolver((name) => {
     const isOurs = name.startsWith("pin ") || name.startsWith("group ");
     if (isOurs) map.addImage(name, drawPin(name, colours, 2), { pixelRatio: 2 });
@@ -278,7 +294,7 @@ function addLayers(map: MapLibre) {
     type: "circle",
     source: "spots",
     filter: ["==", ["get", "id"], null],
-    paint: { "circle-radius": 13, "circle-color": signal },
+    paint: { "circle-radius": 13, "circle-color": ink },
   });
   map.addLayer({
     id: "spots",
@@ -319,7 +335,7 @@ function addLayers(map: MapLibre) {
     id: "chosen-ring",
     type: "circle",
     source: "chosen",
-    paint: { "circle-radius": 19, "circle-color": signal },
+    paint: { "circle-radius": 19, "circle-color": ink },
   });
   map.addLayer({
     id: "chosen",
@@ -337,7 +353,8 @@ async function openGroup(map: MapLibre, event: MapLayerMouseEvent, onSameSpot: (
   const id = Number(group.properties.cluster_id);
   const zoom = await source.getClusterExpansionZoom(id);
   if (zoom <= CLOSEST) {
-    map.easeTo({ center: group.geometry.coordinates as [number, number], zoom });
+    const { originalEvent } = event; // It says that the user moved the map.
+    map.easeTo({ center: group.geometry.coordinates as [number, number], zoom }, { originalEvent });
     return;
   }
   const homes = await source.getClusterLeaves(id, Infinity, 0);
