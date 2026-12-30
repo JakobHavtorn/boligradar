@@ -1,3 +1,4 @@
+import { PenLine, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
@@ -117,7 +118,7 @@ export function SearchEditor(props: Props) {
                 onDraw(null);
               }}
             >
-              Draw a region
+              <PenLine /> Draw a region
             </button>
             <button
               onClick={() => {
@@ -128,7 +129,7 @@ export function SearchEditor(props: Props) {
                 ]);
               }}
             >
-              Add a region
+              <Plus /> Add a region
             </button>
           </span>
         }

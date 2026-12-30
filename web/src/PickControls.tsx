@@ -75,7 +75,7 @@ export function PickBar({ picks, onCompare }: { picks: Picks; onCompare: () => v
         {picks.isFull && ", the most that fit"}
       </span>
       <button disabled={count < 2} onClick={onCompare}>
-        Compare side by side
+        <Columns3 /> Compare side by side
       </button>
       <button
         className="link"

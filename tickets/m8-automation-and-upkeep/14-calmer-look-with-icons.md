@@ -4,7 +4,7 @@
 
 **Blocked by:** `m5-27`
 
-**Status:** ready-for-agent
+**Status:** done
 
 The user likes two other tools better: an issue tracker with a chat box in the corner, and a chat app. Both have these things in common:
 
@@ -29,14 +29,14 @@ Decided with the user on 30 December 2026, with a prototype on the branch `proto
 
 Then:
 
-- [ ] The colours stand in one place, with a light and a dark value, and the map, the charts and the score use them
-- [ ] Text and controls keep the contrast of WCAG AA in both schemes, and no meaning rests on colour alone
-- [ ] The chat box has the bubble, the one field, the round button to send and the row of icons
-- [ ] While the model answers, the button to send becomes the button to stop
-- [ ] All icons come from one set, in one size and line width. No page writes its own SVG
-- [ ] An icon without a word has a name for a screen reader, and shows it on hover and focus
-- [ ] Each page is looked at in both schemes at 1200 and 400 pixels
-- [ ] The look follows ticket `m5-27` for the form of the answers and the sources
-- [ ] The sidebar collapses, opens over the page, stays open and changes its width, by mouse and by keyboard. On a phone it is a row on top
-- [ ] The chat box changes between a box and a column, and both keep their own width
-- [ ] When the map changes its width, it shows all homes again, unless the user moved it
+- [x] The colours stand in one place, with a light and a dark value, and the map, the charts and the score use them
+- [x] Text and controls keep the contrast of WCAG AA in both schemes, and no meaning rests on colour alone
+- [x] The chat box has the bubble, the one field, the round button to send and the row of icons
+- [x] While the model answers, the button to send becomes the button to stop
+- [x] All icons come from one set, in one size and line width. No page writes its own SVG
+- [x] An icon without a word has a name for a screen reader, and shows it on hover and focus
+- [x] Each page is looked at in both schemes at 1200 and 400 pixels
+- [x] The look follows ticket `m5-27` for the form of the answers and the sources
+- [x] The sidebar collapses, opens over the page, stays open and changes its width, by mouse and by keyboard. On a phone it is a row on top
+- [x] The chat box changes between a box and a column, and both keep their own width
+- [x] When the map changes its width, it shows all homes again, unless the user moved it

@@ -200,7 +200,7 @@ test("a model answers a question about a home with the numbers of the page", asy
   await expect(answer.getByRole("heading", { name: "How old is the kitchen?" })).toBeHidden();
 });
 
-test("a conversation stays with its home, and its answer waits in the bar", async ({ page, request }) => {
+test("a conversation stays with its home, and its answer waits in the sidebar", async ({ page, request }) => {
   const search = { name: "Chat box", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
@@ -231,7 +231,7 @@ test("a conversation stays with its home, and its answer waits in the bar", asyn
   await expect(page.getByRole("region", { name: second, exact: true })).toBeVisible();
   await expect(box).toBeHidden();
 
-  // The box stands above the bar, and the page scrolls far enough to show its end above the box.
+  // The box stands on the page, and the page scrolls far enough to show its end above the box.
   await page.evaluate(() => {
     window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
   });
@@ -339,4 +339,42 @@ test("a question about all homes gives links, and picks homes to compare", async
   await expect(page).toHaveURL(new RegExp(`/searches/${id}/homes/\\d+$`));
   await page.goBack();
   await expect(box.getByRole("heading", { name: "Which are the largest?" })).toBeVisible();
+});
+
+test("the user chooses the widths, and the map keeps its place", async ({ page, request }) => {
+  const search = { name: "Widths", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await page.goto(`/searches/${id}`);
+  const homes = page.getByRole("region", { name: "Homes", exact: true });
+  const map = page.getByRole("region", { name: "Map", exact: true }).first();
+  const widthOf = async (part: typeof map) => Math.round((await part.boundingBox())?.width ?? 0);
+  await expect.poll(() => widthOf(homes)).toBe(340);
+  await page.getByRole("separator", { name: "Width of the homes" }).press("ArrowRight");
+  await expect.poll(() => widthOf(homes)).toBe(356);
+
+  // Over the page, the sidebar moves nothing. Kept open, it takes its width from the page.
+  const sidebar = page.getByRole("banner");
+  const before = await widthOf(map);
+  await sidebar.hover({ position: { x: 20, y: 300 } });
+  await expect.poll(() => widthOf(sidebar)).toBe(224);
+  expect(await widthOf(map)).toBe(before);
+  await page.mouse.move(700, 300);
+  await expect.poll(() => widthOf(sidebar)).toBe(52);
+  await page.keyboard.press("b");
+  await expect.poll(() => widthOf(map)).toBe(before - 172);
+
+  await page.keyboard.press("a");
+  await page.getByRole("button", { name: "Show as a column" }).press("Enter");
+  const edge = page.getByRole("separator", { name: "Width of the conversation" });
+  await expect.poll(() => widthOf(page.getByRole("region", { name: "Widths" }))).toBe(420);
+  for (let presses = 0; presses < 30; presses++) await edge.press("ArrowLeft");
+  expect(await widthOf(map)).toBeGreaterThanOrEqual(240);
+  await page.reload();
+  await expect.poll(() => widthOf(sidebar)).toBe(224);
+
+  await page.getByRole("button", { name: "Close this conversation" }).press("Enter");
+  await page.setViewportSize({ width: 400, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(400);
 });
