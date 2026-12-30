@@ -11,7 +11,7 @@ import httpx2
 import shapely
 
 from boligradar.model import Point
-from boligradar.registers.base import Unavailable
+from boligradar.registers.base import UNEXPECTED_FORM, Unavailable
 from boligradar.registers.coordinates import to_metres
 from boligradar.registers.courier import Courier
 from boligradar.registers.shapes import Ring, distance_to
@@ -100,7 +100,7 @@ class MapService:
                 return Unavailable(f"{self._courier.name} has too many objects here for one answer.")
             try:
                 shapes = shapely.make_valid([shapely.geometry.shape(one["geometry"]) for one in features])
-            except (LookupError, TypeError, ValueError, AttributeError, shapely.errors.ShapelyError):
+            except UNEXPECTED_FORM:
                 return self.unreadable
             found += zip(shapes, (one["properties"] for one in features), strict=True)
         return found

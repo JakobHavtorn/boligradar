@@ -11,10 +11,12 @@ from boligradar.model import (
     HomeType,
     ListingFields,
     Nature,
-    NatureArea,
     NatureType,
     Noise,
     NoiseLevel,
+    OpenWater,
+    OpenWaters,
+    OpenWaterType,
 )
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
@@ -110,23 +112,34 @@ def test_road_noise_is_unknown_and_not_low_where_the_map_lacks_roads(day, all_ro
 
 def test_nature_is_unknown_until_the_register_found_the_plot():
     none = Nature(areas=(), share=Decimal(0), has_stream=False, types_nearby=(), has_stream_nearby=False)
-    area = NatureArea(type=NatureType.LAKE, on_plot=Decimal(300))
-    lake = none.model_copy(
-        update={"areas": (area,), "share": Decimal(30), "types_nearby": (NatureType.LAKE,)}
-    )
-    near_stream = none.model_copy(update={"has_stream_nearby": True})
 
     def read(nature, home_type=HomeType.HOUSE):
         home = subject(home_type=home_type, registers={"nature": nature})
-        return [
-            FIELDS[key].read(home)
-            for key in ("lake_on_plot", "stream_on_plot", "nature_share", "nature_nearby")
-        ]
+        return FIELDS["nature_share"].read(home), FIELDS["nature_nearby"].read(home)
 
     assert FIELDS["nature_nearby"].read(subject()) is None
-    assert read(None) == [None, None, None, None]
-    assert read(none) == [False, False, 0, False]
-    assert read(near_stream) == [False, False, 0, True]
-    assert read(lake) == [True, False, 30, True]
+    assert FIELDS["nature_share"].read(subject()) is None
+    assert read(None) == (None, None)
+    assert read(none) == (0, False)
+    assert read(none.model_copy(update={"has_stream_nearby": True})) == (0, True)
+    bog = none.model_copy(update={"share": Decimal(30), "types_nearby": (NatureType.BOG,)})
+    assert read(bog) == (30, True)
     # The homes of a building share the plot, but what lies near it is near each of them.
-    assert read(lake, HomeType.APARTMENT) == [NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, True]
+    assert read(bog, HomeType.APARTMENT) == (NOT_APPLICABLE, True)
+
+
+def test_a_lake_and_a_stream_on_the_plot_and_near_it():
+    def read(waters, home_type=HomeType.HOUSE):
+        home = subject(home_type=home_type, registers={"open_water": waters})
+        keys = ("lake_on_plot", "lake_nearby", "stream_on_plot", "stream_nearby")
+        return [FIELDS[key].read(home) for key in keys]
+
+    def water(type_, distance):
+        return OpenWater(type=type_, distance=Decimal(distance), on_plot=Decimal(0), is_protected=False)
+
+    assert FIELDS["lake_nearby"].read(subject()) is None
+    assert read(None) == [None] * 4
+    assert read(OpenWaters(waters=())) == [False] * 4
+    some = OpenWaters(waters=(water(OpenWaterType.LAKE, 0), water(OpenWaterType.STREAM, 60)))
+    assert read(some) == [True, True, False, True]
+    assert read(some, HomeType.APARTMENT) == [NOT_APPLICABLE, True, NOT_APPLICABLE, True]

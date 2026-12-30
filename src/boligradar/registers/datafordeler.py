@@ -22,9 +22,16 @@ SITE = "https://graphql.datafordeler.dk"
 UNREADABLE = Unavailable("Datafordeler gave an answer that we cannot read.")
 _HELP = 'You can add one under "Keys", at the top of the page.'
 # The part before "_" in the name of an entity says which register has it.
-_REGISTERS = {"DAR": "DAR/v3", "DAGI": "DAGI/v2", "BBR": "BBR/v3", "MAT": "MAT/v3", "VUR": "VUR/v2"}
+_REGISTERS = {
+    "DAR": "DAR/v3",
+    "DAGI": "DAGI/v2",
+    "BBR": "BBR/v3",
+    "MAT": "MAT/v3",
+    "VUR": "VUR/v2",
+    "GEODKV": "GEODKV/v2",
+}
 # These have a history, so a question must say for which moment it asks.
-_WITH_HISTORY = {"DAR", "DAGI", "BBR", "MAT"}
+_WITH_HISTORY = {"DAR", "DAGI", "BBR", "MAT", "GEODKV"}
 _MOST_VALUES = 100  # The service refuses a longer list.
 _PER_PAGE = 1000
 _TRIES = 3

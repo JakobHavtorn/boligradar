@@ -561,12 +561,31 @@ class Nature(Frozen):
     has_stream_nearby: bool
 
     @property
-    def has_lake(self) -> bool:
-        return any(one.type is NatureType.LAKE for one in self.areas)
-
-    @property
     def is_nearby(self) -> bool:
         return bool(self.types_nearby) or self.has_stream_nearby
+
+
+class OpenWaterType(StrEnum):
+    LAKE = "lake"  # also a pond
+    STREAM = "stream"  # not one in a pipe
+
+
+class OpenWater(Frozen):
+    """A lake, or all streams near a plot with the same protection."""
+
+    type: OpenWaterType
+    distance: Decimal  # whole metres from the plot. 0 for a lake on the plot, and for a stream at its edge.
+    on_plot: Decimal  # m² of a lake that lie on the plot. 0 for streams.
+    is_protected: bool  # registered as protected nature (§ 3)
+
+
+class OpenWaters(Frozen):
+    """The lakes and streams within 100 m of a plot. Small garden ponds are not on the map."""
+
+    waters: tuple[OpenWater, ...]  # the nearest first
+
+    def has(self, type_: OpenWaterType, *, on_plot: bool) -> bool:
+        return any(one.type is type_ and (one.distance == 0 or not on_plot) for one in self.waters)
 
 
 class Checked[T](Frozen):
@@ -590,6 +609,7 @@ class Surroundings(Frozen):
     water: Checked[Water] | None = None
     school_district: Checked[SchoolDistricts] | None = None
     nature: Checked[Nature] | None = None
+    open_water: Checked[OpenWaters] | None = None
 
 
 class ParkingKind(StrEnum):

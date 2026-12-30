@@ -45,6 +45,9 @@ from boligradar.model import (
     NatureType,
     Noise,
     NoiseLevel,
+    OpenWater,
+    OpenWaters,
+    OpenWaterType,
     Parcel,
     ParkingKind,
     Photo,
@@ -220,6 +223,7 @@ def invented_site_checks() -> list[SiteCheck]:
         SiteCheck("water", InventedPlaces(_water), good_for),
         SiteCheck("soil", InventedPlaces(_soil), good_for),
         SiteCheck("nature", InventedPlaces(_nature), good_for),
+        SiteCheck("open_water", InventedPlaces(_open_water), good_for),
         SiteCheck("noise", InventedPlaces(_noise), good_for),
         SiteCheck("valuation", InventedPlaces(_valuation), good_for, WITH_OWN_PROPERTY),
         SiteCheck("price_index", InventedPlaces(_price_index), good_for, WITH_PRICE_INDEX),
@@ -338,6 +342,23 @@ def _nature(chance: random.Random) -> Nature:
         types_nearby=(*kinds, NatureType.BOG) if chance.random() < 0.1 else tuple(kinds),
         has_stream_nearby=has_stream or chance.random() < 0.1,
     )
+
+
+def _open_water(chance: random.Random) -> OpenWaters:
+    waters = [
+        OpenWater(
+            type=type_,
+            distance=Decimal(distance),
+            on_plot=Decimal(
+                chance.randrange(100, 200) if type_ is OpenWaterType.LAKE and not distance else 0
+            ),
+            is_protected=chance.random() < 0.5,
+        )
+        for type_ in OpenWaterType
+        if chance.random() < 0.3
+        for distance in [chance.choice((0, 40, 80))]
+    ]
+    return OpenWaters(waters=tuple(sorted(waters, key=lambda one: one.distance)))
 
 
 def _noise(chance: random.Random) -> Noise:

@@ -22,7 +22,7 @@ from boligradar.model import (
     Home,
     HomeType,
     ListingFields,
-    Nature,
+    OpenWaterType,
     ParkingKind,
     PlaceKind,
     Roof,
@@ -113,7 +113,7 @@ class Field:
     compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
     note: str = ""  # what the user must know to read the value
     # For a value that only a public register gives: the part of `Surroundings` that has it.
-    register: Literal["buildings", "noise", "nature"] | None = None
+    register: Literal["buildings", "noise", "nature", "open_water"] | None = None
     # Whether a model can read the value in a text, as the fact with the same key. What a listing or a
     # register states comes before it.
     is_fact: bool = False
@@ -273,39 +273,46 @@ def _road_noise(subject: Subject) -> Decimal | None:
     return Decimal(FIRST_STEP - STEP) if noise.all_roads_mapped else None
 
 
+_NOTES_OF_WATER = {
+    OpenWaterType.LAKE: "Protected or not. A small garden pond is often missing on the map.",
+    OpenWaterType.STREAM: "Protected or not, and not in a pipe. One at the edge of the plot is on the plot.",
+}
 _NOTE_OF_NATURE = "From the register of protected nature (§ 3), which can lack a small pond or a ditch."
 
 
-def _of_nature(
-    key: str,
-    label: str,
-    kind: Kind,
-    read: Callable[[Nature], Value],
-    note: str = "",
-    *,
-    is_of_plot: bool = True,
-) -> Field:
-    """What the register of protected nature has on or near the plot. Unknown until it has found the plot."""
+def _nature_near(subject: Subject) -> bool | None:
+    answer = subject.home.surroundings.nature
+    return answer.found.is_nearby if answer and answer.found else None
 
-    def value(subject: Subject) -> Value | None:
-        answer = subject.home.surroundings.nature
-        return read(answer.found) if answer and answer.found else None
 
-    is_number = kind is Kind.NUMBER
-    return Field(
-        key,
-        label,
-        kind,
-        Group.LOCATION,
-        value,
-        "%" if is_number else "",
-        Decimal(5 if is_number else 1),
-        (0, 100) if is_number else (0, 1),
-        is_whole=is_number,
-        applies_when=_can_have_plot if is_of_plot else lambda _: True,
-        register="nature",
-        note=f"{note}{_NOTE_OF_NATURE}",
-    )
+def _nature_share(subject: Subject) -> Decimal | None:
+    answer = subject.home.surroundings.nature
+    return answer.found.share if answer and answer.found else None
+
+
+def _open_water(type_: OpenWaterType, label: str) -> list[Field]:
+    """Whether a lake or a stream is on the plot, and whether one is near it. Unknown without the plot."""
+
+    def field(where: str, on_plot: bool) -> Field:
+        def value(subject: Subject) -> bool | None:
+            answer = subject.home.surroundings.open_water
+            return answer.found.has(type_, on_plot=on_plot) if answer and answer.found else None
+
+        return Field(
+            f"{type_}_{'on_plot' if on_plot else 'nearby'}",
+            f"{label} {where}",
+            Kind.YES_NO,
+            Group.LOCATION,
+            value,
+            "",
+            Decimal(1),
+            (0, 1),
+            applies_when=_can_have_plot if on_plot else lambda _: True,
+            register="open_water",
+            note=_NOTES_OF_WATER[type_],
+        )
+
+    return [field("on the plot", True), field("within 100 m", False)]
 
 
 WEEKLY_TRAVEL, LONGEST_TRIP = "weekly_travel", "longest_trip"
@@ -699,28 +706,35 @@ FIELDS: dict[str, Field] = {
             note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
             register="noise",
         ),
-        _of_nature("lake_on_plot", "Lake or pond on the plot", Kind.YES_NO, lambda found: found.has_lake),
-        _of_nature(
-            "stream_on_plot",
-            "Stream on the plot",
-            Kind.YES_NO,
-            lambda found: found.has_stream,
-            "A stream at the edge of the plot counts too. ",
-        ),
-        _of_nature(
+        *_open_water(OpenWaterType.LAKE, "Lake or pond"),
+        *_open_water(OpenWaterType.STREAM, "Stream"),
+        Field(
             "nature_share",
             "Protected nature, of the plot",
             Kind.NUMBER,
-            lambda found: found.share,
-            "Lakes, bogs, meadows, heaths and grassland. To change them, you need a permit. ",
+            Group.LOCATION,
+            _nature_share,
+            "%",
+            Decimal(5),
+            (0, 100),
+            is_whole=True,
+            applies_when=_can_have_plot,
+            register="nature",
+            note="Lakes, bogs, meadows, heaths and grassland. To change them, you need a permit. "
+            + _NOTE_OF_NATURE,
         ),
-        _of_nature(
+        Field(
             "nature_nearby",
             "Protected nature within 100 m",
             Kind.YES_NO,
-            lambda found: found.is_nearby,
-            "A lake, stream, bog, meadow, heath or grassland on the plot or within 100 m of it. ",
-            is_of_plot=False,
+            Group.LOCATION,
+            _nature_near,
+            "",
+            Decimal(1),
+            (0, 1),
+            register="nature",
+            note="A lake, stream, bog, meadow, heath or grassland on the plot or within 100 m of it. "
+            + _NOTE_OF_NATURE,
         ),
         _travel_time(
             WEEKLY_TRAVEL,

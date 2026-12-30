@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
 
-import type { House, LocalPlan, NoiseLevel, PlanRules, SoilCase, Surroundings } from "./api";
+import type { House, LocalPlan, NoiseLevel, OpenWater, PlanRules, SoilCase, Surroundings } from "./api";
 import { formatDate, formatNumber } from "./format";
 import { PlanDocuments } from "./LocalPlans";
 import { MoreLine } from "./MoreLine";
 import { RedFlagList } from "./RedFlags";
-import { NATURE_NAMES, natureNearby, risksOf, STATE_NAMES, type Risk } from "./risks";
+import { NATURE_NAMES, natureNearby, WATER_NAMES, risksOf, STATE_NAMES, type Risk } from "./risks";
 import { noiseStep } from "./noise";
 import { NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
 
 /** The warnings, and what the registers say about the place of a home. Each line opens to show the details. */
 export function SurroundingsSection({ house }: { house: House }) {
   const { surroundings, red_flags: flags } = house;
-  const { plans, nature, heritage, water, soil, noise } = surroundings;
+  const { plans, open_water: openWater, nature, heritage, water, soil, noise } = surroundings;
   const details: Record<Risk["key"], ReactNode> = {
     water: water?.found && <Water water={water.found} />,
     soil: soil?.found && <Soil soil={soil.found} />,
@@ -26,6 +26,7 @@ export function SurroundingsSection({ house }: { house: House }) {
         {plans.found.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
       </>
     ),
+    open_water: openWater?.found && <OpenWaterList waters={openWater.found.waters} />,
     nature: nature?.found && (
       <Nature
         nature={nature.found}
@@ -34,7 +35,9 @@ export function SurroundingsSection({ house }: { house: House }) {
     ),
     heritage: heritage?.found && <p>{describeHeritage(heritage.found)}</p>,
   };
-  const answers = [water, soil, noise, plans, nature, heritage].filter((answer) => answer !== null);
+  const answers = [water, soil, noise, plans, openWater, nature, heritage].filter(
+    (answer) => answer !== null,
+  );
   return (
     <>
       <RedFlagList flags={flags} />
@@ -152,6 +155,36 @@ function SoilCases({ cases }: { cases: SoilCase[] }) {
       ))}
     </ul>
   );
+}
+
+function OpenWaterList({ waters }: { waters: OpenWater[] }) {
+  const isUnprotected = waters.some((one) => one.distance === 0 && !one.is_protected);
+  return (
+    <>
+      {waters.length > 0 && (
+        <ul className="plans">
+          {waters.map((water, at) => (
+            <li key={at}>
+              {upperFirst(WATER_NAMES[water.type])}, {placeOf(water)},{" "}
+              {water.is_protected ? "protected (§ 3)" : "not registered as protected"}
+            </li>
+          ))}
+        </ul>
+      )}
+      {isUnprotected && (
+        <p>
+          Water that is not registered can still be protected, such as a lake from 100 m². Ask the
+          municipality before you change it.
+        </p>
+      )}
+      <p>A small garden pond is often missing on the map. A stream in a pipe is not shown.</p>
+    </>
+  );
+}
+
+function placeOf({ type, distance, on_plot: size }: OpenWater): string {
+  if (distance > 0) return `${distance} m from the plot`;
+  return type === "lake" ? `${formatNumber(size)} m² of it on the plot` : "on the plot or at its edge";
 }
 
 type NatureFound = NonNullable<NonNullable<Surroundings["nature"]>["found"]>;

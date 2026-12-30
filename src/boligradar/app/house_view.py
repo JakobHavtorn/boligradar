@@ -35,6 +35,7 @@ from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.nature import NatureRegister
 from boligradar.registers.noise import NoiseRegister
+from boligradar.registers.open_water import OpenWaterRegister
 from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
 from boligradar.search.fields import FIELDS, Field, Group, Subject, distance_key
@@ -344,6 +345,7 @@ _REGISTER_NAMES = {
     "buildings": BuildingRegister.name,
     "noise": NoiseRegister.name,
     "nature": NatureRegister.name,
+    "open_water": OpenWaterRegister.name,
 }
 
 

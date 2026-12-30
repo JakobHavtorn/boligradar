@@ -9,7 +9,11 @@ from boligradar.search.fields import FIELDS, Field, Subject, is_known
 from boligradar.search.market import Basis, Gap
 
 # Why a register that answered has no value, for those where "not in the register" would say something else.
-_NOT_THERE = {"noise": "not mapped here", "nature": "its plot is not in the register"}
+_NOT_THERE = {
+    "noise": "not mapped here",
+    "nature": "its plot is not in the register",
+    "open_water": "its plot is not in the register",
+}
 
 
 def reasons_of(subject: Subject, fields: Mapping[str, Field]) -> dict[str, str]:

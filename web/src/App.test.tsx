@@ -742,6 +742,7 @@ describe("a home", () => {
           property: null,
           buildings: null,
           plans: null,
+          open_water: null,
           nature: null,
           heritage: null,
           water: null,
@@ -759,7 +760,7 @@ describe("a home", () => {
       return text;
     };
     expect(await section({ can_check: false })).toMatch(/Not checked, because the address register/);
-    expect((await section({}))?.match(/Not checked yet/g)).toHaveLength(6);
+    expect((await section({}))?.match(/Not checked yet/g)).toHaveLength(7);
     expect(await section({ water: { ...checked, found: water } })).toMatch(
       /^Risks and rules.*Not marked, and not in a hollow.*has not marked this place.*Read 28 Dec 2026\..*Test credit$/,
     );
@@ -767,6 +768,15 @@ describe("a home", () => {
     expect(await section({ water: { ...checked, found: unmarked } })).toContain(
       "has not marked any place for flooding or erosion, so this tells nothing about the home",
     );
+    const waters = (...waters: object[]) => section({ open_water: { ...checked, found: { waters } } });
+    expect(await waters()).toContain("None on the map within 100 m");
+    const stream = { type: "stream", distance: 60, on_plot: 0, is_protected: true };
+    expect(await waters(stream)).toContain("None on the plot. Within 100 m: stream (vandløb)");
+    const pond = await waters({ type: "lake", distance: 0, on_plot: 120, is_protected: false }, stream);
+    expect(pond).toContain("Lake or pond (sø) on the plot");
+    expect(pond).toContain("Lake or pond (sø), 120 m² of it on the plot, not registered as protected");
+    expect(pond).toContain("Stream (vandløb), 60 m from the plot, protected (§ 3)");
+    expect(pond).toContain("Ask the municipality before you change it.");
     const nature = {
       areas: [],
       share: 0,
@@ -941,6 +951,7 @@ describe("a home", () => {
             near: 500,
           },
         },
+        open_water: null,
         nature: null,
         heritage: { ...checked, found: { is_listed: false, preservation_value: 3 } },
         water: null,
@@ -1004,6 +1015,7 @@ describe("a home", () => {
         property,
         buildings,
         plans: null,
+        open_water: null,
         nature: null,
         heritage: null,
         water: null,

@@ -6,9 +6,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
+from shapely.errors import ShapelyError
+
 USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
 # What Python raises when a value has another form than we expect.
-UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
+UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError, ShapelyError)
 
 
 class Found[T](NamedTuple):
