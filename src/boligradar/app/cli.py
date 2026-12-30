@@ -106,15 +106,12 @@ def _parser() -> argparse.ArgumentParser:
         dest="home_types",
         help="default: house and terraced_house",
     )
-    background = commands.add_parser("map", help="the background map on this computer")
-    background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
-    network = commands.add_parser("roads", help="the roads on this computer, to calculate travel times")
-    network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
-    timetables = commands.add_parser(
-        "timetables", help="the timetables of public transport on this computer, from Rejseplanen"
-    )
-    timetables.add_argument(
-        "action", choices=["download"], help="get the newest timetables, and build the roads again with them"
+    download = commands.add_parser("download", help="get the newest map, roads or timetables of Denmark")
+    files = download.add_subparsers(dest="file", required=True)
+    files.add_parser("map", help="the background map")
+    files.add_parser("roads", help="the roads, to calculate travel times")
+    files.add_parser(
+        "timetables", help="public transport, from Rejseplanen. It builds the roads again with them"
     )
     measure = commands.add_parser(
         "measure", help="ask a model about the homes that you have labelled, and count what is right"
@@ -199,33 +196,23 @@ def _show(activity: Activity) -> None:
     print(f"\r{found} homes{read}   ", end="", flush=True)
 
 
-def _download_map(file: Path) -> int:
+def _download(file: str, folder: Path) -> int:
+    roads, service = folder / ROADS_FOLDER, Datafordeler(lambda: read_register_key(folder))
     try:
-        download_map(file, _show_download)
-    except DownloadError as error:
+        match file:
+            case "map":
+                download_map(folder / MAP_FILE, _show_download)
+                result = f"The map of Denmark is in {folder / MAP_FILE}"
+            case "roads":
+                download_network(roads, _show_download, daycares_of(service))
+                result = f"The roads of Denmark are in {roads}"
+            case _:
+                download_timetables(roads, _show_download, daycares_of(service))
+                result = f"The roads in {roads} now have the timetables of Rejseplanen"
+    except (DownloadError, NetworkError) as error:
         print(error, file=sys.stderr)
         return 1
-    print(f"\nThe map of Denmark is in {file}")
-    return 0
-
-
-def _download_roads(folder: Path, service: Datafordeler) -> int:
-    try:
-        download_network(folder, _show_download, daycares_of(service))
-    except NetworkError as error:
-        print(error, file=sys.stderr)
-        return 1
-    print(f"\nThe roads of Denmark are in {folder}")
-    return 0
-
-
-def _download_timetables(folder: Path, service: Datafordeler) -> int:
-    try:
-        download_timetables(folder, _show_download, daycares_of(service))
-    except NetworkError as error:
-        print(error, file=sys.stderr)
-        return 1
-    print(f"\nThe roads in {folder} now have the timetables of Rejseplanen")
+    print(f"\n{result}")
     return 0
 
 
@@ -326,8 +313,8 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     settings = load_settings(folder)
     # These come before `Database`, because it migrates the file.
     match options.command:
-        case "map":
-            return _download_map(folder / MAP_FILE)
+        case "download":
+            return _download(options.file, folder)
         case "backup":
             return make_backup(folder / DATABASE_FILE, settings.backup.second)
         case "restore" if options.number is None and not sys.stdin.isatty():
@@ -341,10 +328,6 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
         case "serve" if (stopped := _before_serving(options, folder)) is not None:
             return stopped
     service = Datafordeler(lambda: read_register_key(folder))
-    if options.command == "roads":
-        return _download_roads(folder / ROADS_FOLDER, service)
-    if options.command == "timetables":
-        return _download_timetables(folder / ROADS_FOLDER, service)
     database = Database(folder / DATABASE_FILE)
     if options.command == "measure":
         return _measure(options.models, database, settings)

@@ -6,7 +6,7 @@
 
 **Status:** done
 
-- [x] The user starts it on the page, or with `boligradar roads download`. The page shows the progress, and the user can stop it. It shares its code with the download of the map
+- [x] The user starts it on the page, or with `boligradar download roads`. The page shows the progress, and the user can stop it. It shares its code with the download of the map
 - [x] It gets one file, once. It never starts or repeats by itself. After a fault it goes on where it stopped, and tries at most 3 times
 - [x] An earlier network stays in use until the new one is complete
 - [x] The downloaded file goes away after the build

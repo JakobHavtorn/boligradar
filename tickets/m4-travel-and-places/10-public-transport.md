@@ -175,7 +175,7 @@ The first four look right, but a person must compare them with rejseplanen.dk. T
 - [x] A trip can be "By public transport", with a time to arrive at its last stop, 08:00 by default
 - [x] The timetables come from the open GTFS file. No key, and no position of a home leaves the computer
 - [x] The window "Data" shows the day of the download and the days that the timetables cover, with a button for newer ones. It also holds the map and the roads
-- [x] `boligradar timetables download` does the same without the page
+- [x] `boligradar download timetables` does the same without the page
 - [x] A download of the same file again is not made: `If-Modified-Since`
 - [x] The page names Rejseplanen, and says that the times have no delays
 - [x] Tests on an invented road with an invented bus line: the last bus that arrives in time, the walk when no bus is faster, and the walk before the first bus
