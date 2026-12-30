@@ -6,9 +6,10 @@ import { likeness, sectionsOf, type RowSection } from "./besideRows";
 import { ASKING_PRICES } from "./comparison";
 import { RemoveButton } from "./editor/RemoveButton";
 import { Failures } from "./Failures";
-import { HOME_TYPE_NAMES, STATUS_NAMES } from "./format";
+
 import { MOST_PICKS } from "./picks";
 import { useShortcuts } from "./shortcuts";
+import { texts } from "./texts";
 
 interface Props {
   search: StoredSearch;
@@ -145,10 +146,10 @@ function HomeHead({ house, fields, onOpen, onRemove }: HeadProps) {
         />
       </span>
       <small>
-        {house.postcode} {house.city}, {HOME_TYPE_NAMES[house.home_type].toLowerCase()}
+        {house.postcode} {house.city}, {texts().homeTypes[house.home_type].toLowerCase()}
       </small>
       {house.status !== "for_sale" && (
-        <span className="tag gone">{STATUS_NAMES[house.status] ?? house.status}</span>
+        <span className="tag gone">{texts().statuses[house.status] ?? house.status}</span>
       )}
       <Failures failures={house.failures} fields={fields} />
     </>

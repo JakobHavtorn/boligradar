@@ -20,7 +20,7 @@ from boligradar.extraction.briefing import (
     question_about,
     read_notes,
 )
-from boligradar.model import Frozen, Home
+from boligradar.model import Frozen, Home, Language
 from boligradar.search.search import Search
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
@@ -48,8 +48,14 @@ class AlreadyPreparing(Exception):
 
 class ViewingDesk:
     def __init__(
-        self, database: Database, desk: HomeDesk, model: ModelDesk, clock: Callable[[], datetime] = now
+        self,
+        database: Database,
+        desk: HomeDesk,
+        model: ModelDesk,
+        clock: Callable[[], datetime] = now,
+        language: Callable[[], Language | None] = lambda: None,
     ) -> None:
+        self._language = language  # the chosen one, read for each viewing
         self._database = database
         self._desk = desk
         self._model = model
@@ -66,7 +72,9 @@ class ViewingDesk:
             self._busy.add(key)
         try:
             view, search, brief = self._look(home, search_id, is_private_open=is_private_open)
-            reply = self._model.ask(Purpose.ASSISTANT, question_about(brief), _VERSIONS, _TIMEOUT)
+            reply = self._model.ask(
+                Purpose.ASSISTANT, question_about(brief, self._language()), _VERSIONS, _TIMEOUT
+            )
             price = view.values["price"]
             made = Preparation(
                 at=self._clock(),

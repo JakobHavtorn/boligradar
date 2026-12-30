@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { LanguageRoot } from "./LanguageRoot";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -18,7 +19,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) void navigator.service
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queries}>
-      <App />
+      <LanguageRoot>{() => <App />}</LanguageRoot>
     </QueryClientProvider>
   </StrictMode>,
 );

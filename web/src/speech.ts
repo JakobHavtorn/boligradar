@@ -2,8 +2,10 @@ import { blocksOf, doubtsOf, type Statement } from "./answerForm";
 import { cellsOf } from "./answerCopy";
 import type { Field } from "./api";
 import type { Exchange } from "./ask";
+import { currentLanguage, type Language } from "./language";
+import { texts } from "./texts";
 
-export type Language = "en" | "da";
+export type { Language };
 
 /** Words in one language, read without a break. */
 export interface Passage {
@@ -36,34 +38,37 @@ export function languageOf(text: string, usual: Language): Language {
  * The names of the sources are left out. A Danish quote in an English sentence is a passage of its own.
  */
 export function speechOf({ parts, remarks, is_old }: Exchange, fields: Map<string, Field>): Speech {
+  // The page asks the model for answers in its language. An older answer can be in the other one.
+  const page = currentLanguage();
   const main = languageOf(
     parts.map(({ text }) => text.replaceAll(new RegExp(QUOTED, "gu"), "")).join(" "),
-    "en",
+    page,
   );
   const spoken = (text: string): Passage[] =>
     text
       .split(QUOTED)
       .filter((piece) => /[\p{L}\p{N}]/u.test(piece))
       .map((piece) => ({ text: piece.trim(), language: languageOf(piece, main) }));
-  const own = (text: string): Passage => ({ text, language: "en" });
+  // What Boligradar itself says is in the language of the page.
+  const own = (text: string): Passage => ({ text, language: page });
   const passages = (statement: Statement): Passage[] => [
     ...spoken(statement.map(({ text }) => text).join(" ")),
     ...statement.flatMap((part) => {
       const [head = [], ...rows] = cellsOf(part, fields);
-      const language = part.comparison ? main : "en";
+      const language = part.comparison ? main : page;
       return rows.map(([name = "", ...cells]) => ({
         text: `${name}: ${cells.map((cell, at) => `${head[at + 1] ?? ""} ${cell}`.trim()).join(", ")}.`,
         language,
       }));
     }),
-    ...doubtsOf(statement).map((doubt) => own(`In doubt: ${doubt}.`)),
+    ...doubtsOf(statement).map((doubt) => own(texts().speech.inDoubt(doubt))),
   ];
   const all = [
     ...blocksOf(parts).flatMap((block) =>
       block.form === "list" ? block.items.flatMap(passages) : passages(block.statement),
     ),
     ...remarks.map(own),
-    ...(is_old ? [own("The data has changed since this answer.")] : []),
+    ...(is_old ? [own(texts().speech.changed)] : []),
   ];
   return { language: main, passages: all };
 }

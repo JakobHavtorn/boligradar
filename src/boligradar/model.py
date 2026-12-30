@@ -25,6 +25,18 @@ Number = Annotated[
 ]
 
 
+class Language(StrEnum):
+    """The language of the page, and of all that a model writes for it."""
+
+    ENGLISH = "en"
+    DANISH = "da"
+
+    @property
+    def name_in_english(self) -> str:
+        """For a prompt, which is in English."""
+        return "Danish" if self is Language.DANISH else "English"
+
+
 class IfUnknown(StrEnum):
     FLAG = "flag"  # keep the home, and say what is unknown
     KEEP = "keep"

@@ -1,9 +1,10 @@
 import type { Budget, Evaluation, Field, IfUnknown, LoanChoice, LoanDefaults, LoanType } from "../api";
-import { formatDate, LOAN_TYPE_NAMES } from "../format";
+import { formatDate } from "../format";
 import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
 import { NumberField } from "./NumberField";
 import { Section } from "./Section";
+import { texts } from "../texts";
 
 interface Props {
   budget: Budget;
@@ -117,7 +118,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
                 setLoan({ type: event.target.value as LoanType });
               }}
             >
-              {Object.entries(LOAN_TYPE_NAMES).map(([key, name]) => (
+              {Object.entries(texts().loanTypes).map(([key, name]) => (
                 <option key={key} value={key}>
                   {name}
                 </option>

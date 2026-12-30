@@ -9,6 +9,8 @@ import { useShortcuts } from "./shortcuts";
 import { SidebarItem } from "./SidebarItem";
 import type { Talk } from "./talks";
 import { WindowBack } from "./WindowBack";
+import { LanguageChoice } from "./LanguageChoice";
+import { texts } from "./texts";
 
 export interface SidebarProps {
   searches: StoredSearch[];
@@ -42,6 +44,7 @@ export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onT
     setIsKept(!isKept);
   };
   useShortcuts({ b: toggle });
+  const said = texts().sidebar;
   return (
     <header className={isKept ? "sidebar kept" : "sidebar"} id="sidebar">
       <div className="sidebar-inside">
@@ -49,15 +52,15 @@ export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onT
           className="sidebar-title"
           icon={isKept ? <PanelLeftClose /> : <PanelLeft />}
           name="Boligradar"
-          label={isKept ? "Collapse the sidebar" : "Keep the sidebar open"}
-          title={isKept ? "Collapse the sidebar (b)" : "Keep the sidebar open (b)"}
+          label={isKept ? said.collapse : said.keepOpen}
+          title={isKept ? said.collapseKey : said.keepOpenKey}
           onClick={toggle}
         />
         <WindowBack />
         {searches.length > 0 && start}
         {searches.length > 0 && (
-          <nav aria-label="Searches">
-            <h2>Searches</h2>
+          <nav aria-label={said.searches}>
+            <h2>{said.searches}</h2>
             {searches.map((one) => (
               <SidebarItem
                 key={one.id}
@@ -79,18 +82,11 @@ export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onT
         />
         <div className="sidebar-foot">
           {windows}
+          <LanguageChoice />
           <BackupTime />
         </div>
       </div>
-      <Edge
-        name="sidebar"
-        label="Width of the sidebar"
-        of="sidebar"
-        side="right"
-        least={180}
-        normal={224}
-        most={420}
-      />
+      <Edge name="sidebar" label={said.width} of="sidebar" side="right" least={180} normal={224} most={420} />
     </header>
   );
 }

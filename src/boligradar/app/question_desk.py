@@ -24,7 +24,7 @@ from boligradar.extraction.answering import (
 from boligradar.extraction.harness import Draft, Event, HarnessError, Question, ToolAnswer, ToolUse
 from boligradar.extraction.numbers import values_in
 from boligradar.facts import FactType
-from boligradar.model import Photo
+from boligradar.model import Language, Photo
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 _TIMEOUT = 300
@@ -63,7 +63,9 @@ class QuestionDesk:
         topic_of: TopicOf,
         fingerprint: Fingerprint,
         clock: Callable[[], datetime] = now,
+        language: Callable[[], Language | None] = lambda: None,
     ) -> None:
+        self._language = language  # the chosen one, read for each question
         self._exchanges = exchanges
         self._model = model
         self._topic_of = topic_of
@@ -166,7 +168,8 @@ class QuestionDesk:
             evidence.texts, evidence.facts, evidence.photos = topic.texts, topic.facts, topic.photos
             evidence.values.update(values_in(topic.notes))
             before = [Earlier(one.question, said(one.parts)) for one in earlier]
-            question = topic.ask(asked.question, today=asked.at.date(), earlier=before)
+            asked_in = self._language()
+            question = topic.ask(asked.question, today=asked.at.date(), earlier=before, language=asked_in)
             reply = self._model.ask(Purpose.ASSISTANT, question, _VERSIONS, _TIMEOUT, report)
             answer = read_answer(reply.answer, evidence)
             current = self._current.get(about)

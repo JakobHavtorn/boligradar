@@ -19,28 +19,29 @@ from boligradar.extraction.harness import Fault, HarnessError, Json, Question
 from boligradar.extraction.marks import as_data
 from boligradar.extraction.numbers import unknown_numbers, values_in
 from boligradar.extraction.quotes import find_quote
+from boligradar.model import Language
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 SCHEMA_VERSION = "1"
 MOST_REASONS = 5
 MOST_CLAIMS = 8
 MOST_QUESTIONS = 12
 _HOUSEHOLD = ("limit", "wish")  # the kinds of points that say what the household wants
 
-_SYSTEM = f"""\
+_SYSTEM = """\
 You help a household to prepare the viewing of a home that is for sale in Denmark. You get points that a
 program found, facts from public registers, and the texts of the listings.
 
 - Never add a fact, and never calculate. Every number must stand in the points, the facts or the texts.
-- `reasons_for` and `reasons_against`: at most {MOST_REASONS} each, the most important first. Each names the
-  id of one point, and says in one short sentence of plain English what it means for the household. Use a
+- `reasons_for` and `reasons_against`: at most {most_reasons} each, the most important first. Each names the
+  id of one point, and says in one short sentence of plain {language} what it means for the household. Use a
   point only on the side that it allows. Give fewer when there are fewer.
-- `disagreements`: one short sentence of plain English for each point of the kind "disagreement": what
+- `disagreements`: one short sentence of plain {language} for each point of the kind "disagreement": what
   differs, and what to look at.
 - `claims`: what the texts claim and a register fact can test, such as a new roof, the size, or that the
   place is quiet. Copy the exact words to `quote`, in their own language. Name the id of the fact. The verdict
   is "fits" or "contradicts". Leave out a claim that no fact tests.
-- `questions`: at most {MOST_QUESTIONS} for the estate agent, the most important first: about contradictions,
+- `questions`: at most {most_questions} for the estate agent, the most important first: about contradictions,
   warnings, and what is unknown. Do not ask what the texts or the facts answer. Give each in Danish and in
   English. The agent reads them, so never name the limits, the wishes or the search of the household.
 - "Unknown" and "not checked" are never "no".
@@ -133,7 +134,13 @@ class Briefing(BaseModel):
     questions: list[AgentQuestion]
 
 
-def question_about(brief: Brief) -> Question:
+def _system(language: Language | None) -> str:
+    """The reasons are in the chosen language, and English without one. A question to the agent is in both."""
+    name = language.name_in_english if language else "English"
+    return _SYSTEM.format(most_reasons=MOST_REASONS, most_questions=MOST_QUESTIONS, language=name)
+
+
+def question_about(brief: Brief, language: Language | None = None) -> Question:
     schema: Json = ViewingNotes.model_json_schema()
     schema["$defs"]["_Said"]["properties"]["point"] = {"type": "string", "enum": list(brief.points) or [""]}
     schema["$defs"]["_Claim"]["properties"]["fact"] = {"type": "string", "enum": list(brief.facts) or [""]}
@@ -150,7 +157,7 @@ def question_about(brief: Brief) -> Question:
             as_data("The texts", "\n\n".join(texts)),
         ]
     )
-    return Question(_SYSTEM, prompt, schema)
+    return Question(_system(language), prompt, schema)
 
 
 def read_notes(answer: Json, brief: Brief) -> Briefing:

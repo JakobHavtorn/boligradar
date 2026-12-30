@@ -1,5 +1,6 @@
 import type { House } from "./api";
-import { formatDate, formatNumber, sourceName, STATUS_NAMES } from "./format";
+import { formatDate, formatNumber, sourceName } from "./format";
+import { texts } from "./texts";
 
 /** The prices since we first saw the home. The newest is on top. */
 export function PriceHistory({ house }: { house: House }) {
@@ -34,7 +35,7 @@ type Point = House["prices"][number];
 function describe(before: Point | undefined, now: Point): string {
   if (!before) return "First seen";
   if (before.status !== now.status) {
-    return now.status === "for_sale" ? "For sale again" : (STATUS_NAMES[now.status] ?? now.status);
+    return now.status === "for_sale" ? "For sale again" : (texts().statuses[now.status] ?? now.status);
   }
   if (now.change !== null)
     return `${now.change < 0 ? "Down" : "Up"} ${formatNumber(Math.abs(now.change))} kr.`;

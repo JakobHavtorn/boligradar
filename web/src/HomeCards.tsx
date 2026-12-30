@@ -2,7 +2,7 @@ import { useEffect, type HTMLAttributes, type RefCallback } from "react";
 
 import type { Field, Row } from "./api";
 import { Failures } from "./Failures";
-import { HOME_TYPE_NAMES } from "./format";
+
 import { besideOthers } from "./comparison";
 import { FieldValue } from "./FieldValue";
 import { TwiceMark, UnknownMarks } from "./HomeTable";
@@ -13,6 +13,7 @@ import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { upperFirst, whyUnknown } from "./unknown";
 import { useRowKeys } from "./useRowKeys";
+import { texts } from "./texts";
 
 interface Props {
   rows: Row[];
@@ -86,7 +87,7 @@ export function HomeCard(props: CardProps) {
         {picks && <PickBox home={row} picks={picks} />}
       </span>
       <small>
-        {row.city}, {HOME_TYPE_NAMES[row.home_type].toLowerCase()},{" "}
+        {row.city}, {texts().homeTypes[row.home_type].toLowerCase()},{" "}
         {show(row.home_type === "plot" ? "plot_size" : "living_area")}
       </small>
       <span className="row spread">

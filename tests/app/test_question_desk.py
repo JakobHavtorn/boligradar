@@ -21,7 +21,7 @@ from boligradar.app.settings import Settings
 from boligradar.app.tool_server import command_for
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
-from boligradar.model import HomeType
+from boligradar.model import HomeType, Language
 
 TOOL_NAMES = (
     *("home", "listing_texts", "costs", "documents", "registers", "distances", "similar_homes"),
@@ -355,3 +355,21 @@ def test_only_the_data_that_an_answer_used_counts(home, database, save):
     assert (before[0] == after[0], before[1] == after[1]) == (False, True)
     strange = [LookUp(tool="costs", arguments={"interest_rate": 900}), LookUp(tool="gone", arguments={})]
     assert tools().fingerprint(strange)
+
+
+def test_a_new_answer_is_in_the_chosen_language_whatever_the_language_of_the_question(asking, database):
+    _, harness, model = asking
+    topics = Topics(HomeDesk.of(database, Settings(), InventedRoads()), database.folder)
+    chosen: dict[str, Language | None] = {"now": None}
+    desk = QuestionDesk(
+        ExchangeStore(database), model, topics.of, lambda *_: "1", language=lambda: chosen["now"]
+    )
+    harness.answers = [ANSWER] * 2
+    desk.ask(HOME, "How old is the roof?", is_private_open=True)
+    desk.wait(5)
+    chosen["now"] = Language.DANISH
+    desk.ask(HOME, "How old is the roof?", is_private_open=True)
+    desk.wait(5)
+    first, second = (question.prompt for question in harness.questions)
+    assert "Answer in its language" in first
+    assert "Write your answer in Danish, whatever the language of the question." in second

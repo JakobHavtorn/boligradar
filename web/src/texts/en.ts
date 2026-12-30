@@ -1,0 +1,73 @@
+import type { HomeType, IfUnknown, LoanType, Op } from "../api";
+import type { Doubt } from "../ask";
+
+/**
+ * The texts of the page in English. `da.ts` must have the same keys, or the type check fails.
+ * A text with values is a function. The terms follow `GLOSSARY.md`.
+ */
+export const en = {
+  yes: "Yes",
+  no: "No",
+  homeTypes: {
+    house: "House",
+    terraced_house: "Terraced house",
+    apartment: "Apartment",
+    holiday_home: "Holiday home",
+    cooperative_home: "Cooperative home",
+    plot: "Plot",
+  } satisfies Record<HomeType, string>,
+  ops: {
+    "<=": "at most",
+    ">=": "at least",
+    "=": "exactly",
+    in: "one of",
+    not_in: "none of",
+  } satisfies Record<Op, string>,
+  statuses: {
+    for_sale: "For sale",
+    sold: "Sold",
+    gone: "No longer for sale",
+  } as Partial<Record<string, string>>,
+  loanTypes: { fixed: "Fixed rate", f5: "F5", f3: "F3", f1: "F1" } satisfies Record<LoanType, string>,
+  ifUnknown: { flag: "show with a mark", keep: "show", exclude: "hide" } satisfies Record<IfUnknown, string>,
+  inventedSource: "Invented source",
+  language: {
+    label: "Language",
+    /** Each language by its own name, so that a user who reads only one finds it. */
+    names: { en: "English", da: "Dansk" },
+  },
+  sidebar: {
+    keepOpen: "Keep the sidebar open",
+    keepOpenKey: "Keep the sidebar open (b)",
+    collapse: "Collapse the sidebar",
+    collapseKey: "Collapse the sidebar (b)",
+    searches: "Searches",
+    width: "Width of the sidebar",
+    back: "Back",
+    backTitle: "Back to the page before",
+    model: "Model",
+    reports: (waiting: number) => (waiting > 0 ? `Reports (${waiting} new)` : "Reports"),
+    keys: "Keys",
+    keyboard: "Keyboard",
+    newSearch: "New search",
+    import: "Import",
+    fileOfSearch: "File with a search",
+    notASearch: (file: string) => `${file} is not a search from Boligradar.`,
+  },
+  doubts: {
+    unknown_number: (numbers: string[]) =>
+      `Boligradar does not know ${numbers.length > 1 ? "these numbers" : "this number"}: ${numbers.join(", ")}`,
+    no_such_quote: () => "The model gave a quote that is in no text of the home",
+    no_such_photo: () => "The model named a photo that it did not look at",
+    no_such_home: () => "The model named a home that it did not find in this search",
+    no_search: () =>
+      "The model gives a number of a search, such as a score or a cost, but does not name that search",
+    no_basis: () => "The model does not say where this is from",
+  } satisfies Record<Doubt, (numbers: string[]) => string>,
+  speech: {
+    inDoubt: (doubt: string) => `In doubt: ${doubt}.`,
+    changed: "The data has changed since this answer.",
+  },
+};
+
+export type Texts = typeof en;

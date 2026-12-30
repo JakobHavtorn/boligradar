@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Field } from "./api";
 import type { AnswerPart, Exchange } from "./ask";
 import { ReadAloud, SpeechHelp } from "./ReadAloud";
+import { showLanguage } from "./language";
 import { speechOf } from "./speech";
 
 const FIELDS = new Map([
@@ -78,6 +79,25 @@ it("reads the text, a Danish quote with a Danish voice, and the doubt, and leave
     said.at(-1)?.onend?.({} as SpeechSynthesisEvent);
   });
   expect(screen.getByRole("button", { name: "Read aloud" })).toBeTruthy();
+});
+
+it("says its own words in the language of the page", () => {
+  showLanguage("da");
+  try {
+    const doubted = {
+      form: "sentence" as const,
+      text: "Det koster 700 kr.",
+      doubts: ["unknown_number" as const],
+      numbers: ["700"],
+    };
+    const { passages } = speechOf(answer([doubted]), FIELDS);
+    expect(passages).toEqual([
+      { text: "Det koster 700 kr.", language: "da" },
+      { text: "Usikkert: Boligradar kender ikke dette tal: 700.", language: "da" },
+    ]);
+  } finally {
+    showLanguage("en");
+  }
 });
 
 it("stops on the same button, and when the answer goes away", async () => {

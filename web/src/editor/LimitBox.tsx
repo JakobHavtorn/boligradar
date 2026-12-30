@@ -1,5 +1,5 @@
 import type { Distribution, Field, Limit, LimitEffect, Op } from "../api";
-import { leastOf, OP_NAMES } from "../format";
+import { leastOf } from "../format";
 import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
 import { FieldNote } from "./FieldNote";
@@ -8,6 +8,7 @@ import { OptionButtons } from "./OptionButtons";
 import { doesNotApply } from "./notApplicable";
 import { RemoveButton } from "./RemoveButton";
 import { YesNoButtons } from "./YesNoButtons";
+import { texts } from "../texts";
 
 interface Props {
   field: Field;
@@ -33,7 +34,7 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
           >
             {field.operators.map((op) => (
               <option key={op} value={op}>
-                {OP_NAMES[op]}
+                {texts().ops[op]}
               </option>
             ))}
           </select>
@@ -89,7 +90,7 @@ const numberOf = (limit: Limit) => (typeof limit.value === "number" ? limit.valu
 function LimitNumber({ field, limit, onChange }: PartProps) {
   return (
     <NumberField
-      label={`${field.label} ${OP_NAMES[limit.op]}`}
+      label={`${field.label} ${texts().ops[limit.op]}`}
       value={numberOf(limit)}
       unit={field.unit}
       step={field.step}

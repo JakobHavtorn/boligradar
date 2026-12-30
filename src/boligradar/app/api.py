@@ -35,6 +35,8 @@ from boligradar.app.key_api import key_routes
 from boligradar.app.keys import DEMO_KEYS, KeyCheck, KeyDesk
 from boligradar.app.label_api import label_routes
 from boligradar.app.label_store import LabelStore
+from boligradar.app.language_api import language_routes
+from boligradar.app.language_store import LanguageStore
 from boligradar.app.map_api import map_routes
 from boligradar.app.map_store import MapStore
 from boligradar.app.measure_desk import MeasureDesk
@@ -226,9 +228,15 @@ def create_api(
     )
     api.include_router(home_routes(database, desk, news, reader, documents))
     topics = Topics(desk, database.folder, is_demo=is_demo)
-    questions = QuestionDesk(ExchangeStore(database), model, topics.of, topics.fingerprint)
+    languages = LanguageStore(database)
+    api.include_router(language_routes(languages))
+    questions = QuestionDesk(
+        ExchangeStore(database), model, topics.of, topics.fingerprint, language=languages.get
+    )
     api.include_router(question_routes(searches, homes, questions))
-    api.include_router(viewing_routes(searches, homes, ViewingDesk(database, desk, model)))
+    api.include_router(
+        viewing_routes(searches, homes, ViewingDesk(database, desk, model, language=languages.get))
+    )
     api.include_router(sale_routes(homes, desk.sales))
     api.include_router(collection_routes(searches, homes, RunStore(database), collector))
 
@@ -248,7 +256,7 @@ def create_api(
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(day_of_reading_routes(auto))
     api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
-    api.include_router(suggestion_routes(desk.questions, model))
+    api.include_router(suggestion_routes(desk.questions, model, languages))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
     api.include_router(
         work_routes(collector, plans, reader, auto, documents, document_reader, questions, maps, roads, homes)

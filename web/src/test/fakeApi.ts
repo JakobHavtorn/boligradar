@@ -2,6 +2,7 @@ import type { Asked, Exchange } from "../ask";
 import type { Collection, RegionCoverage } from "../collection";
 import type { Backup } from "../backup";
 import type { Key } from "../keys";
+import type { Language } from "../language";
 import type { Waiting } from "../reports";
 import type { LocalPlansState } from "../LocalPlans";
 import type { MapState } from "../map/api";
@@ -276,6 +277,7 @@ export function fakeApi(
   /** How often the page asked to collect the regions that are due. */
   const dueChecks = { count: 0 };
   /** The watched folder, its waiting files, and what the page did with them. */
+  const language: { code: Language | null } = { code: null };
   const reports = {
     folder: null as string | null,
     waiting: { files: [], homes: [] } as Waiting,
@@ -559,6 +561,10 @@ export function fakeApi(
       }));
       return [200, { credit: "Border credit", regions }];
     }
+    if (path === "/api/language") {
+      if (method === "PUT") language.code = (body as unknown as { code: Language }).code;
+      return [200, language];
+    }
     if (path === "/api/reports/folder") {
       if (method === "PUT") reports.folder = (body as unknown as { path: string | null }).path;
       return [200, { path: reports.folder }];
@@ -610,6 +616,7 @@ export function fakeApi(
     return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply), { status }));
   });
   return {
+    language,
     stored,
     evaluated,
     grouped,

@@ -19,7 +19,7 @@ from boligradar.extraction.answering import (
 )
 from boligradar.extraction.harness import HarnessError, ToolServer
 from boligradar.facts import text_facts
-from boligradar.model import HomeType, Photo
+from boligradar.model import HomeType, Language, Photo
 
 EVIDENCE = Evidence(
     "What if we put in 200,000 kr. more?",
@@ -329,4 +329,14 @@ def test_a_search_alone_needs_no_name():
 def test_a_number_of_one_search_does_not_go_with_the_name_of_another():
     assert check_across("In Hus i Prøvested, Prøvevej 7 costs 16,900 kr. a month.").doubts == (
         Doubt.NO_SEARCH,
+    )
+
+
+def test_a_chosen_language_decides_the_language_of_the_answer():
+    tools = ToolServer("boligradar", ("boligradar", "tools"), ("costs",))
+    today = date(2026, 12, 30)
+    chosen = question_about("Hvor gammelt er taget?", tools, today, language=Language.ENGLISH).prompt
+    assert chosen.endswith("Write your answer in English, whatever the language of the question.")
+    assert question_about("Hvor gammelt er taget?", tools, today).prompt.endswith(
+        "The question. Answer in its language:\nHvor gammelt er taget?"
     )

@@ -1,4 +1,5 @@
 import type { AnswerPart } from "./ask";
+import { texts } from "./texts";
 
 /** A paragraph, an item or a heading, with the parts that make its text. */
 export type Statement = AnswerPart[];
@@ -38,16 +39,7 @@ export function splitLead(text: string): [lead: string, rest: string] {
 /** What is wrong with these parts, in words, each reason once. */
 export function doubtsOf(parts: AnswerPart[]): string[] {
   const numbers = [...new Set(parts.flatMap((part) => part.numbers))];
-  const words: Record<AnswerPart["doubts"][number], string> = {
-    unknown_number: `Boligradar does not know ${numbers.length > 1 ? "these numbers" : "this number"}: ${numbers.join(", ")}`,
-    no_such_quote: "The model gave a quote that is in no text of the home",
-    no_such_photo: "The model named a photo that it did not look at",
-    no_such_home: "The model named a home that it did not find in this search",
-    no_search:
-      "The model gives a number of a search, such as a score or a cost, but does not name that search",
-    no_basis: "The model does not say where this is from",
-  };
-  return Object.entries(words).flatMap(([doubt, text]) =>
-    parts.some(({ doubts }) => doubts.some((one) => one === doubt)) ? [text] : [],
+  return Object.entries(texts().doubts).flatMap(([doubt, words]) =>
+    parts.some(({ doubts }) => doubts.some((one) => one === doubt)) ? [words(numbers)] : [],
   );
 }

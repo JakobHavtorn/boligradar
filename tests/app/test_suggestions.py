@@ -6,6 +6,7 @@ from tests.app.fake_harness import FakeHarness, FakeSignIns
 from boligradar.app.model_desk import ModelDesk
 from boligradar.app.suggestions import suggest
 from boligradar.extraction.harness import HarnessError
+from boligradar.model import Language
 from boligradar.search.fields import FIELDS
 from boligradar.search.search import Search
 
@@ -118,3 +119,20 @@ def test_the_endpoint_gives_what_the_page_needs(client):
     found = client.post("/api/suggestions", json=body).json()
     assert found["suggestions"][0]["limit"]["value"] == 120
     assert found["not_expressible"][0]["words"] == "charming"
+
+
+def test_a_name_and_a_question_of_the_model_are_in_the_chosen_language(database):
+    empty: dict[str, list[object]] = {
+        "limits": [],
+        "wishes": [],
+        "not_expressible": [],
+        "left_to_the_user": [],
+    }
+    harness = FakeHarness(empty, empty)
+    model = ModelDesk(database, FakeSignIns(harness))
+    model.switch_on(model.account())
+    suggest(TEXT, Search(name="Hemmelig"), FIELDS, model)
+    suggest(TEXT, Search(name="Hemmelig"), FIELDS, model, Language.ENGLISH)
+    first, second = (question.prompt for question in harness.questions)
+    assert first.endswith("The language of the questions and names: that of the description.")
+    assert second.endswith("The language of the questions and names: English.")

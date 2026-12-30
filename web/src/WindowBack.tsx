@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 
 import { SidebarItem } from "./SidebarItem";
+import { texts } from "./texts";
 
 /** Whether the page runs as an installed app, in a window without the buttons of a browser. */
 export function isAppWindow(): boolean {
@@ -14,8 +15,8 @@ export function WindowBack() {
   return (
     <SidebarItem
       icon={<ArrowLeft />}
-      name="Back"
-      title="Back to the page before"
+      name={texts().sidebar.back}
+      title={texts().sidebar.backTitle}
       onClick={() => {
         window.history.back();
       }}

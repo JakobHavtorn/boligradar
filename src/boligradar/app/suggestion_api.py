@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, StringConstraints
 
+from boligradar.app.language_store import LanguageStore
 from boligradar.app.model_desk import ModelDesk, ModelOff
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.suggestions import LeftToUser, NotExpressible, Suggestion, suggest
@@ -29,7 +30,7 @@ class SuggestionsView(BaseModel):
     refused: int  # suggestions that did not pass the check
 
 
-def suggestion_routes(questions: OwnQuestionStore, model: ModelDesk) -> APIRouter:
+def suggestion_routes(questions: OwnQuestionStore, model: ModelDesk, languages: LanguageStore) -> APIRouter:
     routes = APIRouter(prefix="/api/suggestions")
 
     @routes.post("")
@@ -37,7 +38,7 @@ def suggestion_routes(questions: OwnQuestionStore, model: ModelDesk) -> APIRoute
         """Changes nothing. It answers after the model, so it can take a minute."""
         search = Search(name="Description", must=body.must, wishes=body.wishes)
         try:
-            found = suggest(body.text, search, questions.fields(), model)
+            found = suggest(body.text, search, questions.fields(), model, languages.get())
         except (ModelOff, HarnessError) as error:
             raise HTTPException(409, str(error)) from error
         return SuggestionsView(**found._asdict())
