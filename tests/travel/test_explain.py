@@ -25,7 +25,7 @@ class StraightRoads:
             for pair in pairs
         ]
 
-    def line(self, start, end, mode, bike_speed):
+    def line(self, start, end, mode, bike_speed, leaves=None):
         return [start, end]
 
 

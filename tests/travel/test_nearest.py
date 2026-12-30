@@ -20,7 +20,7 @@ class Roads:
         self.ways, self.ferries = ways, ferries
         self.asked = []
 
-    def line(self, start, end, mode, bike_speed):
+    def line(self, start, end, mode, bike_speed, leaves=None):
         raise NotImplementedError
 
     def legs(self, pairs, mode, bike_speed, arrive_by=None):

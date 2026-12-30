@@ -38,8 +38,17 @@ class Explainer:
     """Calculates on the spot, because the user looks at only one home."""
 
     def __init__(
-        self, travel: Travel, home: Point, near: Nearest, places: Places, router: Router, known: Known
+        self,
+        travel: Travel,
+        home: Point,
+        near: Nearest,
+        places: Places,
+        router: Router,
+        known: Known,
+        *,
+        timetables: bool = False,
     ) -> None:
+        self._timetables = timetables
         self._travel = travel
         self._home = home
         self._near = near
@@ -48,7 +57,7 @@ class Explainer:
         self._known = dict(known)
 
     def explain(self, choice: Choice) -> Explained:
-        """`choice` has what the user chose. Raises `NoPlace`.
+        """`choice` has what the user chose. Raises `CannotPlan`.
 
         A fault in another mode or in an option leaves out only that part.
         """
@@ -64,7 +73,7 @@ class Explainer:
         )
 
     def _planner(self, travel: Travel, choice: Choice) -> Planner:
-        return Planner(travel, self._home, self._near, self._places, choice)
+        return Planner(travel, self._home, self._near, self._places, choice, timetables=self._timetables)
 
     def _week(self, travel: Travel, choice: Choice) -> Week:
         planner = self._planner(travel, choice)

@@ -66,8 +66,13 @@ class Router(Protocol):
         """
         ...
 
-    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
-        """The points of a leg, to draw it on a map. Empty when there is no route."""
+    def line(
+        self, start: Point, end: Point, mode: Mode, bike_speed: float, leaves: time | None = None
+    ) -> list[Point]:
+        """The points of a leg, to draw it on a map. Empty when there is no route.
+
+        `leaves` is for public transport: the time to leave on the normal weekday of the timetables.
+        """
         ...
 
 
@@ -124,26 +129,32 @@ class ValhallaRouter:
         while late - early > _MINUTE:
             leave = early + (late - early) / 2
             trip = self._route(_question(start, end, Mode.TRANSIT, ANY_BIKE, leave))
-            arrived = trip and leave + timedelta(seconds=trip["summary"]["time"])
-            if trip is None or arrived is None or arrived > target:
+            if trip is None or leave + timedelta(seconds=trip["summary"]["time"]) > target:
                 late = leave
                 continue
             early = leave
             if _rides(trip):
+                # Down to the minute, so that the leg before can ask for this time again.
+                left = leave.replace(second=0, microsecond=0)
+                arrived = leave + timedelta(seconds=trip["summary"]["time"])
                 summary = trip["summary"]
-                best = Leg(
-                    (arrived - leave).total_seconds() / 60,
-                    summary["length"],
-                    summary["has_ferry"],
-                    leave.time(),
-                )
+                minutes = (arrived - left).total_seconds() / 60
+                best = Leg(minutes, summary["length"], summary["has_ferry"], left.time())
         on_foot = walking.total_seconds() / 60
         if best is None or best.minutes >= on_foot:
-            return Leg(on_foot, walk["summary"]["length"], leaves=(target - walking).time(), walk_only=True)
+            left = (target - walking).replace(second=0, microsecond=0)
+            return Leg(on_foot, walk["summary"]["length"], leaves=left.time(), walk_only=True)
         return best
 
-    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
-        trip = self._threads.submit(self._route, _question(start, end, mode, bike_speed)).result()
+    def line(
+        self, start: Point, end: Point, mode: Mode, bike_speed: float, leaves: time | None = None
+    ) -> list[Point]:
+        leave = None
+        if mode is Mode.TRANSIT:
+            if self._weekday is None or leaves is None:
+                return []
+            leave = datetime.combine(self._weekday, leaves)
+        trip = self._threads.submit(self._route, _question(start, end, mode, bike_speed, leave)).result()
         return [point for leg in trip["legs"] for point in read_line(leg["shape"])] if trip else []
 
     def _leg(self, question: dict[str, Any]) -> Leg | None:

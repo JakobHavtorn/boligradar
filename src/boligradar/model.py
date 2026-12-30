@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
@@ -180,6 +180,7 @@ class TravelMode(StrEnum):
     BIKE = "bike"
     CAR = "car"
     WALK = "walk"
+    TRANSIT = "transit"  # public transport, with the walks to and from it
 
 
 class Trip(Frozen):
@@ -191,6 +192,7 @@ class Trip(Frozen):
     times_per_week: Annotated[Number, Field(gt=0, le=50)]
     mode: TravelMode = TravelMode.AUTO
     bike_max_km: Annotated[Number, Field(ge=0)] | None = None  # instead of that of all trips
+    arrive_by: time = time(8)  # at the last stop, by public transport, on a normal weekday
 
 
 class Travel(Frozen):

@@ -84,7 +84,9 @@ class RoadStore:
                         found.tiles,
                         OpenNetwork(
                             found.info,
-                            ValhallaRouter(found.tiles),
+                            ValhallaRouter(
+                                found.tiles, found.info.timetables and found.info.timetables.weekday
+                            ),
                             load_places(found.places),
                             Answers(found.answers),
                         ),

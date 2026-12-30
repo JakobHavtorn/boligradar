@@ -18,7 +18,7 @@ from boligradar.travel.faults import left_out
 from boligradar.travel.nearest import Nearest, nearest
 from boligradar.travel.places import Place, Places
 from boligradar.travel.router import Mode
-from boligradar.travel.trips import Choice, NoPlace, Planner, Week, legs_for
+from boligradar.travel.trips import CannotPlan, Choice, Planner, Week, legs_for
 
 NO_NETWORK = "the road network is not on this computer"
 NO_POSITION = "we do not know where the home is"
@@ -169,8 +169,16 @@ class TravelDesk:
             return None
         network = used.network
         known = network.answers.legs
-        explainer = Explainer(travel, start, near, network.places, network.router, known)
-        with left_out("the trips of a home"), contextlib.suppress(NoPlace):
+        explainer = Explainer(
+            travel,
+            start,
+            near,
+            network.places,
+            network.router,
+            known,
+            timetables=bool(network.info.timetables),
+        )
+        with left_out("the trips of a home"), contextlib.suppress(CannotPlan):
             return explainer.explain(with_district(home, travel, choice, network.places))
         return None
 
@@ -181,15 +189,15 @@ class TravelDesk:
             return []
         speed = float(travel.bike_speed)
         legs = {
-            (*pair, trip.journey.way.mode): None
+            (*pair, trip.journey.way.mode, trip.journey.way.leaves): None
             for trip in explained.trips
             if trip.journey.way
             for pair in pairwise(trip.journey.stops)
         }
         lines = []
-        for start, end, mode in legs:
+        for start, end, mode, leaves in legs:
             with left_out("the line of a route"):
-                lines.append((mode, used.network.router.line(start, end, mode, speed)))
+                lines.append((mode, used.network.router.line(start, end, mode, speed, leaves)))
         return lines
 
     def wait(self, timeout: float) -> None:
@@ -224,7 +232,7 @@ class TravelDesk:
                 if planner.missing(network.answers.legs):
                     return None
                 week = planner.week(network.answers.legs)
-            except NoPlace as problem:
+            except CannotPlan as problem:
                 week = str(problem)
             if len(used.weeks) >= _MOST_WEEKS:
                 used.weeks = {}
@@ -290,11 +298,18 @@ def _find_legs(network: OpenNetwork, tasks: Iterable[_Task]) -> None:
     for task in tasks:
         near = network.answers.nearest(task.start)
         if task.travel and near:
-            with contextlib.suppress(NoPlace):
+            with contextlib.suppress(CannotPlan):
                 planners.append(_planner(network, task, near))
     network.answers.add_legs(legs_for(planners, network.answers.legs, network.router))
 
 
 def _planner(network: OpenNetwork, task: _Task, near: Nearest) -> Planner:
     assert task.travel is not None
-    return Planner(task.travel, task.start, near, network.places, dict(task.choice))
+    return Planner(
+        task.travel,
+        task.start,
+        near,
+        network.places,
+        dict(task.choice),
+        timetables=bool(network.info.timetables),
+    )
