@@ -5,11 +5,14 @@ import { send, type Value } from "./api";
 import type { Subject } from "./chats";
 
 /** What is wrong with a part of an answer. */
-export type Doubt = "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home" | "no_such_photo";
+export type Doubt =
+  "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home" | "no_such_photo" | "no_search";
 
 export interface NamedHome {
   id: number;
   address: string;
+  /** The search that the model looked in, in an answer about all searches. */
+  search?: number | null;
 }
 
 /** Homes beside each other, with a value for each field. Null is unknown. */
@@ -76,7 +79,9 @@ export interface Asked {
 const ASKS_EVERY = 500;
 
 const pathOf = ({ search, home }: Subject) =>
-  `/api/searches/${search}${home === null ? "" : `/homes/${home}`}/questions`;
+  search === null
+    ? "/api/questions"
+    : `/api/searches/${search}${home === null ? "" : `/homes/${home}`}/questions`;
 
 /** The questions and answers of a conversation. While the model answers, it asks again. */
 export const conversationQuery = (subject: Subject) =>
@@ -98,8 +103,9 @@ export function useConversation(subject: Subject) {
   return { exchanges, error, ask, stop, forget };
 }
 
-/** What each tool looks up in all homes of a search. */
+/** What each tool looks up in all homes of a search, or of all searches. */
 export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
+  searches: "Your searches",
   find_homes: "The homes of this search",
   listing_texts: "The listing texts",
   home: "All fields of a home",

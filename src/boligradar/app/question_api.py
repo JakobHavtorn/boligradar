@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints
 
-from boligradar.app.exchange_store import About, Exchange, State
+from boligradar.app.exchange_store import ALL_SEARCHES, About, Exchange, State
 from boligradar.app.home_store import HomeStore
 from boligradar.app.model_desk import ModelOff
 from boligradar.app.question_desk import Busy, QuestionDesk
@@ -60,6 +60,7 @@ def question_routes(searches: SearchStore, homes: HomeStore, desk: QuestionDesk)
             raise HTTPException(404, "There is no such home.")
         return About(search_id, home.id)
 
+    routes.include_router(_conversation(desk, lambda: ALL_SEARCHES), prefix="/api/questions")
     routes.include_router(_conversation(desk, of_search), prefix="/api/searches/{search_id}/questions")
     routes.include_router(
         _conversation(desk, of_home), prefix="/api/searches/{search_id}/homes/{home_id}/questions"

@@ -174,6 +174,7 @@ export function Conversation(props: ConversationProps) {
                 }}
               />{" "}
               The model may see what you entered
+              {subject.search === null && " in all searches"}
             </label>
           </small>
         )}

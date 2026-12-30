@@ -1,10 +1,20 @@
 import { useMemo, useSyncExternalStore } from "react";
 
-/** What a conversation is about: a home as a search sees it, or with `null` all homes of the search. */
+/**
+ * What a conversation is about: a home as a search sees it, or with `null` all homes of the search.
+ * Without a search too, it is about the homes of all searches.
+ */
 export interface Subject {
-  search: number;
+  search: number | null;
   home: number | null;
 }
+
+/** What a page shows. It always belongs to a search. */
+export interface PageSubject extends Subject {
+  search: number;
+}
+
+export const ALL_SEARCHES: Subject = { search: null, home: null };
 
 /** A conversation with a place in the bar. The server keeps the questions and the answers. */
 export interface Chat extends Subject {
@@ -26,7 +36,8 @@ const KEY = "boligradar:chats";
 const CHANGED = "boligradar:chats";
 const NONE: Chats = { all: [], open: null, isLarge: false };
 
-export const keyOf = ({ search, home }: Subject) => (home === null ? `${search}` : `${search}/${home}`);
+export const keyOf = ({ search, home }: Subject) =>
+  search === null ? "all" : home === null ? `${search}` : `${search}/${home}`;
 export const isSame = (one: Subject, other: Subject) => keyOf(one) === keyOf(other);
 
 const parse = (text: string | null): Chats => (text === null ? NONE : (JSON.parse(text) as Chats));

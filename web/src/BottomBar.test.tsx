@@ -224,3 +224,33 @@ it("puts conversations in a menu when they do not fit", async () => {
   expect(place("Prøvevej 1")).toBeTruthy();
   expect(place("Prøvevej 3")).toBeNull();
 });
+
+it("asks about all searches, and each home of an answer opens in the search that the model looked in", async () => {
+  const both = exchange({
+    question: "Which is largest?",
+    looked_up: ["searches", "find_homes"],
+    parts: [
+      {
+        ...part("In West, Prøvevej 2 is the largest.", "find_homes"),
+        homes: [{ id: 2, address: "Prøvevej 2, 8000 Aarhus C", search: 2 }],
+      },
+      {
+        ...part("Prøvevej 2 scores 81.", "find_homes"),
+        doubts: ["no_search"],
+        homes: [{ id: 2, address: "Prøvevej 2, 8000 Aarhus C", search: 2 }],
+      },
+    ],
+  });
+  const { user, asking } = show("/searches/1", [both]);
+  await user.click(await screen.findByRole("button", { name: "All searches" }));
+  const box = within(screen.getByRole("region", { name: "All searches" }));
+  expect(box.getByText("The homes of all 2 searches")).toBeTruthy();
+  expect(box.getByText(/The model may see what you entered in all searches/)).toBeTruthy();
+  expect(box.getAllByText(/does not name that search/).length).toBeGreaterThan(0);
+  await user.type(box.getByRole("textbox", { name: "Your question" }), "Which is cheapest?{Enter}");
+  expect(asking.paths).toEqual(["/api/questions"]);
+  await user.click(box.getAllByRole("link", { name: "Prøvevej 2" })[0] as HTMLElement);
+  await waitFor(() => {
+    expect(window.location.pathname).toBe("/searches/2/homes/2");
+  });
+});

@@ -321,7 +321,7 @@ export function fakeApi(
     asked: [] as object[],
   };
   /** Every conversation has the same questions. */
-  const asking = { exchanges: [] as Exchange[], asked: [] as Asked[] };
+  const asking = { exchanges: [] as Exchange[], asked: [] as Asked[], paths: [] as string[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
   const drawings = {
@@ -484,7 +484,10 @@ export function fakeApi(
     }
     if (path.endsWith("/questions")) {
       if (method === "GET") return [200, asking.exchanges];
-      if (method === "POST") asking.asked.push(body as unknown as Asked);
+      if (method === "POST") {
+        asking.asked.push(body as unknown as Asked);
+        asking.paths.push(path);
+      }
       if (method === "DELETE") asking.exchanges = [];
       return [method === "POST" ? 202 : 204];
     }

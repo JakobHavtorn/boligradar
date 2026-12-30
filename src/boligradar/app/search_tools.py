@@ -136,17 +136,26 @@ class SearchTools(Tools):
             raise Refused("The household keeps its budget, places, notes and assessments private.")
         return wanted(self._search, self.fields)
 
+    def counts(self) -> Json:
+        """How many homes the search has, for a question about all searches."""
+        within = len(self._matches(self._search.sort))
+        return {
+            "homes_in_the_regions": within + len(self._matches(self._search.sort, hidden=True)),
+            "within_the_limits_of_the_household": within,
+        }
+
+    @cached_property
+    def calculated_keys(self) -> frozenset[str]:
+        """The fields that this search calculates, such as costs and trips. Another search can differ."""
+        return frozenset[str]().union(*(subject.calculated for subject in self._subjects))
+
+    @property
+    def home_ids(self) -> set[int]:
+        """The homes for sale in the regions and of the types of the search."""
+        return {subject.home.id for subject in self._subjects}
+
     def _stable(self, answer: Json) -> object:
-        """Another home in the search changes the counts, but not what an answer says about its homes."""
-        homes = answer.get("homes")
-        if not isinstance(homes, list):
-            return answer
-        for one in homes:
-            for values in (one, one.get("values", {}), one.get("known", {})):
-                values.pop(_CHANGES_EACH_DAY, None)
-                values.pop(f"{self.fields[_CHANGES_EACH_DAY].label} (days)", None)
-                values.pop("since_the_last_sale", None)
-        return homes
+        return stable_homes(answer, self.fields)
 
     def _home(self, home_id: int) -> Home:
         for subject in self._subjects:
@@ -203,6 +212,19 @@ class SearchTools(Tools):
         if match.score and match.score.value is not None:
             row[SCORE] = round(match.score.value * 100)  # as the page shows it
         return row
+
+
+def stable_homes(answer: Json, fields: Mapping[str, Field]) -> object:
+    """Another home in the search changes the counts, but not what an answer says about its homes."""
+    homes = answer.get("homes")
+    if not isinstance(homes, list):
+        return answer
+    for one in homes:
+        for values in (one, one.get("values", {}), one.get("known", {})):
+            values.pop(_CHANGES_EACH_DAY, None)
+            values.pop(f"{fields[_CHANGES_EACH_DAY].label} (days)", None)
+            values.pop("since_the_last_sale", None)
+    return homes
 
 
 def _head(home: Home) -> Json:

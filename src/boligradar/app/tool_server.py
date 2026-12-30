@@ -70,14 +70,15 @@ def command_for(
     data: Path, about: About, tools: tuple[str, ...], *, is_private_open: bool, is_demo: bool
 ) -> ToolServer:
     """The command that starts the tools with these names."""
-    options = [] if about.home_id is None else ["--home", str(about.home_id)]
+    options = [] if about.search_id is None else ["--search", str(about.search_id)]
+    options += [] if about.home_id is None else ["--home", str(about.home_id)]
     options += ["--private"] * is_private_open + ["--demo"] * is_demo
     return ToolServer(
         SERVER_NAME,
         # -P keeps the folder where the program runs out of the places that Python loads code from.
         (
             *(sys.executable, "-P", "-m", "boligradar.app.cli", "--data", str(data), "tools"),
-            *("--search", str(about.search_id), *options),
+            *options,
         ),
         tools,
     )
