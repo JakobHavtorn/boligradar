@@ -6,7 +6,7 @@ import shapely
 from boligradar.model import HOME, PlaceKind, StopPlace, Travel, TravelMode, Trip
 from boligradar.travel.answers import Answers
 from boligradar.travel.distance import distance_km
-from boligradar.travel.places import Entry, NearPlace, Places
+from boligradar.travel.places import Entry, NearPlace, Place, Places
 from boligradar.travel.router import Leg, Mode
 from boligradar.travel.trips import NoPlace, Planner, Question
 
@@ -178,3 +178,49 @@ def test_legs_are_kept_beside_their_network(tmp_path):
     found = {question: Leg(12.5, 6.1, True), question._replace(mode=Mode.BIKE): None}
     Answers(tmp_path / "answers.sqlite3").add_legs(found)
     assert Answers(tmp_path / "answers.sqlite3").legs == found
+
+
+def school_entries(*named):
+    return [Entry(PlaceKind.SCHOOL, name, shapely.Point(point)) for name, point in named]
+
+
+@pytest.mark.parametrize(
+    ("district", "found"),
+    [
+        ("Opdigtet Skole", "Opdigtet Skole"),
+        ("Opdigtet Skole_Udskoling", "Opdigtet Skole"),
+        ("Opdigtet", "Opdigtet Skole, afd. Nord"),
+        ("Anden Skole", None),
+        ("Skolen", None),
+    ],
+)
+def test_the_school_of_a_district_is_found_by_its_name(district, found):
+    places = Places(school_entries(("Opdigtet Skole", ON_THE_WAY), ("Opdigtet Skole, afd. Nord", BEHIND)))
+    if found == "Opdigtet Skole, afd. Nord":
+        places = Places(school_entries(("Opdigtet Skole, afd. Nord", BEHIND)))
+    place = places.named(PlaceKind.SCHOOL, HOUSE, district)
+    assert (place and place.name) == found
+
+
+def test_a_school_of_a_district_far_away_is_not_found():
+    places = Places(school_entries(("Opdigtet Skole", (10.5, 56.0))))
+    assert places.named(PlaceKind.SCHOOL, HOUSE, "Opdigtet Skole", within_km=15) is None
+
+
+def test_the_school_of_the_district_needs_a_choice_or_the_trip_is_unknown():
+    school = StopPlace(name="school", kind=PlaceKind.SCHOOL, in_district=True)
+    travel = Travel(places=(school,), trips=(trip(HOME, "school"),))
+    near: dict[PlaceKind, NearPlace | None] = {PlaceKind.SCHOOL: NearPlace("Nærmeste Skole", 1, 12, AT_HOME)}
+    with pytest.raises(NoPlace, match="school of the district"):
+        Planner(travel, HOUSE, near, Places([]))
+    chosen = Place(PlaceKind.SCHOOL, "Opdigtet Skole", ON_THE_WAY)
+    planner = Planner(travel, HOUSE, near, Places([]), {"school": chosen})
+    assert [question.end for question in planner.missing({})] == [ON_THE_WAY]
+
+
+@pytest.mark.parametrize(
+    "changes", [{"kind": PlaceKind.DAYCARE}, {"kind": PlaceKind.SCHOOL, "on_the_way": True}]
+)
+def test_only_a_school_can_be_that_of_the_district(changes):
+    with pytest.raises(ValueError, match="that of the district"):
+        StopPlace(name="school", in_district=True, **changes)

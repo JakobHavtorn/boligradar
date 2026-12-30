@@ -107,6 +107,9 @@ class Planner:
                 self._points[place.name] = own.point
             elif place.point:
                 self._points[place.name] = place.point
+            elif place.in_district:
+                # The caller puts the school of the district in `choice`, when it finds it on the map.
+                raise NoPlace(f"we could not find the school of the district on the map, for {place.name}")
             elif place.on_the_way:
                 on_the_way.append(place)
             elif place.kind:

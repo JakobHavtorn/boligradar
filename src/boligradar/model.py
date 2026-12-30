@@ -147,11 +147,15 @@ class StopPlace(Frozen):
     kind: PlaceKind | None = None  # for an automatic one, which Boligradar chooses for each home
     # Whether an automatic one is the best for the trips, and not the closest to the home.
     on_the_way: bool = False
+    # Whether an automatic school is the public school of the district of each home.
+    in_district: bool = False
 
     @model_validator(mode="after")
     def is_fixed_or_automatic(self) -> Self:
         if (self.point is None) == (self.kind is None):
             raise ValueError("a place has a point or a kind, and not both")
+        if self.in_district and (self.kind is not PlaceKind.SCHOOL or self.on_the_way):
+            raise ValueError("only a school can be that of the district, and then not the best on the way")
         if self.kind is not None and self.kind not in VISITED:
             raise ValueError(f"Boligradar cannot choose a {self.kind}")
         if self.name.casefold() == HOME:
@@ -400,6 +404,21 @@ class Noise(Frozen):
     airport: NoiseLevel
 
 
+class SchoolDistrict(Frozen):
+    """The public school whose district holds a home, for some grades. The municipality decides it."""
+
+    school: str  # as the municipality names the district, which is mostly the name of the school
+    first_grade: str  # as the municipality writes it, such as "0. klasse"
+    last_grade: str
+    starts_at: int  # the code of the first grade, which orders the districts of one place
+
+
+class SchoolDistricts(Frozen):
+    """The school districts that hold a home, the youngest grades first. Empty when it is in none."""
+
+    districts: tuple[SchoolDistrict, ...]
+
+
 class Valuation(Frozen):
     """The newest public valuation of a home, and the rate that its municipality takes of the land."""
 
@@ -521,6 +540,7 @@ class Surroundings(Frozen):
     plans: Checked[Plans] | None = None
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None
+    school_district: Checked[SchoolDistricts] | None = None
 
 
 class ParkingKind(StrEnum):

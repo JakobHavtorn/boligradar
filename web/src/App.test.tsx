@@ -742,6 +742,7 @@ describe("a home", () => {
           soil: null,
           noise: null,
           valuation: null,
+          school_district: null,
           ...surroundings,
         },
       });
@@ -913,6 +914,7 @@ describe("a home", () => {
         soil: null,
         noise: null,
         valuation: null,
+        school_district: null,
       },
     });
     show("/searches/1/homes/1");
@@ -974,6 +976,7 @@ describe("a home", () => {
         soil: null,
         noise: null,
         valuation: null,
+        school_district: null,
       },
       stated: {
         living_area: [
@@ -1144,6 +1147,26 @@ describe("the editor", () => {
     await user.click(place.getByRole("button", { name: "Remove all" }));
     await waitFor(() => {
       expect(stored[0]?.search.travel).toMatchObject({ places: [], trips: [] });
+    });
+  });
+
+  it("lets a school be the school of the district of each home, and only a school", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a place" }), "Daycare");
+    const daycare = await screen.findByRole("combobox", { name: "Which daycare" });
+    expect(within(daycare).queryByRole("option", { name: "The school of the district" })).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Add a place" }), "School");
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Which school" }),
+      "The school of the district",
+    );
+    await waitFor(() => {
+      expect(stored[0]?.search.travel.places[1]).toMatchObject({
+        kind: "school",
+        on_the_way: false,
+        in_district: true,
+      });
     });
   });
 
