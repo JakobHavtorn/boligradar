@@ -1,4 +1,4 @@
-import type { Checked, House, NatureType, NoiseLevel, Surroundings } from "./api";
+import type { Checked, House, NatureType, NoiseLevel, OpenWater, Surroundings } from "./api";
 import { formatNumber } from "./format";
 import { noiseStep } from "./noise";
 import { upperFirst } from "./unknown";
@@ -7,7 +7,7 @@ import { upperFirst } from "./unknown";
 export type RiskState = "warning" | "checked" | "unknown";
 
 export interface Risk {
-  key: "water" | "soil" | "noise" | "plans" | "nature" | "heritage";
+  key: "water" | "soil" | "noise" | "plans" | "open_water" | "nature" | "heritage";
   name: string;
   state: RiskState;
   /** The answer in a few words. */
@@ -26,6 +26,7 @@ const FLAGS: Record<Risk["key"], string[]> = {
   soil: ["soil"],
   noise: ["noise"],
   plans: [],
+  open_water: [],
   nature: [],
   heritage: [],
 };
@@ -34,7 +35,7 @@ type Found<Key extends Risk["key"]> = NonNullable<NonNullable<Surroundings[Key]>
 
 /** What each register says about the place of a home. */
 export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
-  const { water, soil, noise, plans, nature, heritage } = surroundings;
+  const { water, soil, noise, plans, open_water: openWater, nature, heritage } = surroundings;
   const risk = <T>(key: Risk["key"], name: string, answer: Checked<T> | null, tell: (found: T) => string) => {
     if (!answer) return { key, name, state: "unknown", short: "Not checked yet" } as const;
     if (!answer.found) {
@@ -48,6 +49,7 @@ export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
     risk("soil", "Contaminated soil", soil, tellSoil),
     risk("noise", "Noise", noise, tellNoise),
     risk("plans", "Local plans", plans, tellPlans),
+    risk("open_water", "Lakes and streams", openWater, tellOpenWater),
     risk("nature", "Protected nature", nature, tellNature),
     risk("heritage", "Protection of the building", heritage, tellHeritage),
   ];
@@ -86,6 +88,19 @@ function tellPlans({ adopted, proposed, nearby }: Found<"plans">): string {
     proposed.length + nearby.length > 0 && `${formatNumber(proposed.length + nearby.length)} proposed`,
   ].filter((one) => typeof one === "string");
   return upperFirst(words.join(", "));
+}
+
+export const WATER_NAMES: Record<OpenWater["type"], string> = {
+  lake: "lake or pond (sø)",
+  stream: "stream (vandløb)",
+};
+
+function tellOpenWater({ waters }: Found<"open_water">): string {
+  const names = (some: OpenWater[]) => [...new Set(some.map(({ type }) => WATER_NAMES[type]))].join(", ");
+  const onPlot = waters.filter(({ distance }) => distance === 0);
+  if (onPlot.length > 0) return upperFirst(`${names(onPlot)} on the plot`);
+  if (waters.length > 0) return `None on the plot. Within 100 m: ${names(waters)}`;
+  return "None on the map within 100 m";
 }
 
 export const NATURE_NAMES: Record<NatureType, string> = {

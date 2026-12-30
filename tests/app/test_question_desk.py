@@ -127,7 +127,7 @@ def test_the_registers_say_what_does_not_apply(home, database, home_type, withou
     parts = tools.registers()
     assert {name for name, said in parts.items() if str(said).startswith("does not apply")} == without
     assert parts["soil"] == "not checked"
-    assert len(parts) == 9
+    assert len(parts) == 10
 
 
 def test_an_own_question_is_private_too(home, database, save):

@@ -280,7 +280,8 @@ class HomeTools(Tools):
         """What public registers say: buildings, land, local plans, water, soil, noise, valuation, and the
         protection of buildings (`heritage`) and of nature on the plot and near it (`nature`).
 
-        Nature that is not registered can still be there, such as a small pond or a ditch.
+        `open_water` has the lakes and streams within 100 m, protected or not. A small garden pond is on no
+        map, so it can still be there.
         A part that has not been checked is unknown. That is never "no risk". A part that does not apply is
         one that nobody will ever check.
         """
@@ -303,6 +304,7 @@ class HomeTools(Tools):
             "soil",
             "noise",
             "nature",
+            "open_water",
             "valuation",
         ):
             part: PartView[BaseModel] | None = getattr(view, name)

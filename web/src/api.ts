@@ -424,6 +424,15 @@ export interface NoiseLevel {
   nearby: number | null;
 }
 
+export type OpenWater = {
+  type: "lake" | "stream";
+  /** Metres from the plot. 0 for a lake on it, and for a stream at its edge. */
+  distance: number;
+  /** m² of a lake on the plot. */
+  on_plot: number;
+  is_protected: boolean;
+};
+
 export type NatureType = "lake" | "bog" | "meadow" | "salt_meadow" | "heath" | "grassland" | "unknown";
 
 /** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
@@ -488,6 +497,8 @@ export interface Surroundings {
     types_nearby: NatureType[];
     has_stream_nearby: boolean;
   }> | null;
+  /** The lakes and streams within 100 m of the plot, the nearest first. Small garden ponds are not on the map. */
+  open_water: Checked<{ waters: OpenWater[] }> | null;
   noise: Checked<{
     road: NoiseLevel;
     /** False where the map has only the large roads. */

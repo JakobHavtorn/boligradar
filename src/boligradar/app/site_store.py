@@ -31,6 +31,7 @@ class SiteCheck(NamedTuple):
         "price_index",
         "school_district",
         "nature",
+        "open_water",
     ]
     register: PublicRegister[Site, Any]
     good_for: timedelta

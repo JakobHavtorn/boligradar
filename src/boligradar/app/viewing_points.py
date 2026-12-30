@@ -171,6 +171,10 @@ def _about_the_place(found: Surroundings) -> Iterator[str]:
         kinds = [str(one.type).replace("_", " ") for one in nature.areas] + ["stream"] * nature.has_stream
         if kinds:
             yield f"Protected nature (§ 3) is registered on the plot: {', '.join(dict.fromkeys(kinds))}"
+    if found.open_water and (open_water := found.open_water.found):
+        kinds = [one.type.value for one in open_water.waters if one.distance == 0 and not one.is_protected]
+        if kinds:
+            yield f"Not registered as protected, but on the plot: {', '.join(dict.fromkeys(kinds))}"
     if found.soil and (soil := found.soil.found):
         on_plot = [status for one in soil.cases if one.on_plot for status in one.statuses]
         if on_plot:
