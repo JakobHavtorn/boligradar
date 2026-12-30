@@ -18,7 +18,7 @@ BEHIND, ON_THE_WAY, FAR, LOST = (9.995, 56.0), (10.02, 56.0), (9.95, 56.0), (10.
 class StraightRoads:
     """Nobody can reach LOST."""
 
-    def legs(self, pairs, mode, bike_speed):
+    def legs(self, pairs, mode, bike_speed, arrive_by=None):
         speed = {Mode.BIKE: bike_speed, Mode.CAR: 60, Mode.WALK: 5}[mode]
         return [
             None if LOST in pair else Leg(distance_km(*pair) / speed * 60, distance_km(*pair))
@@ -59,7 +59,7 @@ def test_a_trip_shows_the_time_with_the_other_mode():
 
 def test_a_fault_leaves_out_only_the_other_mode_or_the_option():
     class Faulty(StraightRoads):
-        def legs(self, pairs, mode, bike_speed):
+        def legs(self, pairs, mode, bike_speed, arrive_by=None):
             pairs = list(pairs)
             if mode is Mode.CAR or (mode is Mode.BIKE and any(FAR in pair for pair in pairs)):
                 raise RuntimeError("broken")
