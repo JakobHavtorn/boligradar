@@ -149,8 +149,17 @@ test("two different searches, from the first region to the news of a later run",
     const listings = page.getByRole("region", { name: "Listings of this home" });
     await expect(listings.getByText(/ shows it too$/).first()).toBeVisible();
     await listings.getByRole("button", { name: "Not the same home" }).first().press("Enter");
-    await expect(listings.getByText(/^You keep this home apart from /)).toBeVisible();
-    expect(await homesOnMarket(page)).toBe(found.homes + 1);
+    const apart = listings.getByText(/^You keep this home apart from /);
+    await expect(apart).toBeVisible();
+    const idOf = (path: string) => Number(/\d+$/.exec(path)?.[0]);
+    expect(found.homes).toContain(idOf(found.path));
+    await apart.getByRole("button").press("Enter");
+    await expect(page).not.toHaveURL(new RegExp(`${found.path}$`));
+    const other = idOf(new URL(page.url()).pathname);
+    expect(found.homes).not.toContain(other);
+    // The server reads pages meanwhile, which can change how many homes there are. So this looks at the two.
+    const { homes } = await evaluated(page);
+    expect(homes).toEqual(expect.arrayContaining([idOf(found.path), other]));
   });
 
   await test.step("groups stand beside each other, and their homes can be picked", async () => {
@@ -279,10 +288,8 @@ const combinedHome = async (page: Page) => {
     },
     [search, homes] as const,
   );
-  return { path: `/searches/${search}/homes/${home}`, homes: homes.length };
+  return { path: `/searches/${search}/homes/${home}`, homes };
 };
-
-const homesOnMarket = async (page: Page) => (await evaluated(page)).homes.length;
 
 /** The first search, with all homes in it. */
 const evaluated = (page: Page) =>
