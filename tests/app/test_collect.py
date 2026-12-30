@@ -380,3 +380,15 @@ def test_a_home_with_a_known_agent_is_not_searched_by_address(run):
     agent = FakeFinder({"Prøvevej 1": ["A7"]})
     run(FakeSource(chain(1), listing(2)), agent, FakeAgent())
     assert agent.looked_for == []
+
+
+def test_only_a_home_that_changed_is_built_again(database, save):
+    store = HomeStore(database)
+    save(1)
+    save(2)
+    first, second = store.all()
+    save(2, price=1)
+    same, changed = store.all()
+    assert same is first
+    assert (changed.id, changed.fields.price) == (second.id, Decimal(1))
+    assert store.all() is store.all()
