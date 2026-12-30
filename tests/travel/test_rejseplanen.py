@@ -51,7 +51,7 @@ def test_timetables_build_the_network_again_from_its_roads(roads_only, timetable
 
 
 def test_the_same_timetables_are_not_downloaded_again(roads_only, timetables_file):
-    asked = []
+    asked: list[str | None] = []
     download(roads_only, rejseplanen(timetables_file.read_bytes(), asked))
     network = find_network(roads_only)
     download(roads_only, rejseplanen(timetables_file.read_bytes(), asked))

@@ -73,6 +73,7 @@ from boligradar.sources.base import SourceError
 from boligradar.sources.polite import PoliteClient
 from boligradar.travel.geofabrik import download_network
 from boligradar.travel.network import NetworkError
+from boligradar.travel.rejseplanen import download_timetables
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -109,6 +110,12 @@ def _parser() -> argparse.ArgumentParser:
     background.add_argument("action", choices=["download"], help="get the newest map of Denmark")
     network = commands.add_parser("roads", help="the roads on this computer, to calculate travel times")
     network.add_argument("action", choices=["download"], help="get the newest roads of Denmark")
+    timetables = commands.add_parser(
+        "timetables", help="the timetables of public transport on this computer, from Rejseplanen"
+    )
+    timetables.add_argument(
+        "action", choices=["download"], help="get the newest timetables, and build the roads again with them"
+    )
     measure = commands.add_parser(
         "measure", help="ask a model about the homes that you have labelled, and count what is right"
     )
@@ -209,6 +216,16 @@ def _download_roads(folder: Path, service: Datafordeler) -> int:
         print(error, file=sys.stderr)
         return 1
     print(f"\nThe roads of Denmark are in {folder}")
+    return 0
+
+
+def _download_timetables(folder: Path, service: Datafordeler) -> int:
+    try:
+        download_timetables(folder, _show_download, daycares_of(service))
+    except NetworkError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"\nThe roads in {folder} now have the timetables of Rejseplanen")
     return 0
 
 
@@ -326,6 +343,8 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     service = Datafordeler(lambda: read_register_key(folder))
     if options.command == "roads":
         return _download_roads(folder / ROADS_FOLDER, service)
+    if options.command == "timetables":
+        return _download_timetables(folder / ROADS_FOLDER, service)
     database = Database(folder / DATABASE_FILE)
     if options.command == "measure":
         return _measure(options.models, database, settings)

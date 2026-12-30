@@ -24,10 +24,11 @@ class TimetableInfo(NamedTuple):
     last: date
     weekday: date  # the normal weekday that the travel times use
     changed: str  # `Last-Modified` of the file, to ask for a newer one
+    downloaded: date
 
 
 def read_timetable(file: Path, changed: str, today: date) -> TimetableInfo:
-    """The days of the file, and the weekday with the most departures from tomorrow on."""
+    """The days of the file, and the weekday with the most departures from tomorrow on. We got it `today`."""
     try:
         with zipfile.ZipFile(file) as archive:
             names = set(archive.namelist())
@@ -43,7 +44,7 @@ def read_timetable(file: Path, changed: str, today: date) -> TimetableInfo:
     if not normal:
         raise TimetableError("The timetables end before the next normal weekday. Download newer ones.")
     weekday = max(normal, key=lambda day: (per_day[day], -day.toordinal()))
-    return TimetableInfo(min(per_day), max(per_day), weekday, changed)
+    return TimetableInfo(min(per_day), max(per_day), weekday, changed, today)
 
 
 def _rows(archive: zipfile.ZipFile, name: str) -> Iterator[dict[str, str]]:

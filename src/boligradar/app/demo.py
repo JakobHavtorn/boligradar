@@ -709,6 +709,7 @@ class InventedRoads:
 
     def __init__(self) -> None:
         self.download = Download("roads", lambda _: None, NetworkError)
+        self.timetables = Download("timetables", lambda _: None, NetworkError)
         self._network = OpenNetwork(
             NetworkInfo(date(2026, 1, 2), 0, all_daycares=True, timetables=INVENTED_TIMETABLES),
             InventedRouter(),
@@ -748,7 +749,9 @@ def _invented_places() -> Places:
 
 
 INVENTED_WEEKDAY = date(2027, 1, 28)
-INVENTED_TIMETABLES = TimetableInfo(date(2026, 12, 23), date(2027, 3, 24), INVENTED_WEEKDAY, "")
+INVENTED_TIMETABLES = TimetableInfo(
+    date(2026, 12, 23), date(2027, 3, 24), INVENTED_WEEKDAY, "", downloaded=date(2026, 12, 23)
+)
 
 
 def _invented_ride(km: float, arrive_by: time) -> Leg:

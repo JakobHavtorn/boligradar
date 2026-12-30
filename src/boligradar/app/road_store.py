@@ -19,6 +19,7 @@ from boligradar.travel.answers import Answers
 from boligradar.travel.geofabrik import download_network
 from boligradar.travel.network import GetDaycares, NetworkError, NetworkInfo, find_network
 from boligradar.travel.places import Places, load_places
+from boligradar.travel.rejseplanen import download_timetables
 from boligradar.travel.router import Router, ValhallaRouter
 
 
@@ -49,6 +50,7 @@ class OpenNetwork(NamedTuple):
 
 class Roads(Protocol):
     download: Download
+    timetables: Download  # They build the network again, from its roads.
 
     def network(self) -> OpenNetwork | None:
         """The newest network on this computer. None when there is none."""
@@ -69,6 +71,11 @@ class RoadStore:
         self.download = Download(
             "roads",
             lambda report: download_network(folder, report, get_daycares, transport=transport),
+            NetworkError,
+        )
+        self.timetables = Download(
+            "timetables",
+            lambda report: download_timetables(folder, report, get_daycares, transport=transport),
             NetworkError,
         )
 

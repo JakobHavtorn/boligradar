@@ -69,6 +69,7 @@ class Network:
                 date.fromisoformat(timetables["last"]),
                 date.fromisoformat(timetables["weekday"]),
                 timetables["changed"],
+                date.fromisoformat(timetables["downloaded"]),
             ),
         )
 
@@ -154,7 +155,8 @@ def _build_network(
         info = {"day": day.isoformat(), "size": size, "all_daycares": buildings is not None}
         if timetables:
             info["timetables"] = timetables._asdict() | {
-                key: getattr(timetables, key).isoformat() for key in ("first", "last", "weekday")
+                key: getattr(timetables, key).isoformat()
+                for key in ("first", "last", "weekday", "downloaded")
             }
         (unfinished / "info.json").write_text(json.dumps(info))
         # The time in the name keeps two networks of the same day apart.
