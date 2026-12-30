@@ -66,3 +66,21 @@ def test_the_browser_may_contact_only_this_computer_and_the_servers_of_photos(cl
     assert [part.split()[0] for part in outside] == ["img-src"]
     assert "https://cdn.danbolig.dk" in outside[0]
     assert "https: " not in f"{outside[0]} "
+
+
+def test_the_files_of_the_app_come_with_their_type_and_the_worker_is_never_old(client, tmp_path):
+    page = tmp_path / "page"
+    for name in ("manifest.webmanifest", "worker.js", "not-running.html"):
+        (page / name).write_text(name)
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.headers["content-type"] == "application/manifest+json"
+    worker = client.get("/worker.js")
+    assert (worker.text, worker.headers["Cache-Control"]) == ("worker.js", "no-cache")
+    assert worker.headers["content-type"].startswith("text/javascript")
+    assert "default-src 'self'" in client.get("/not-running.html").headers["Content-Security-Policy"]
+    # Any other file name is a view of the page, so no file of the folder can be read by its name.
+    assert client.get("/settings.toml").text == "<title>Boligradar</title>"
+
+
+def test_a_second_start_knows_the_first_by_its_name(client):
+    assert client.get("/api/about").json() == {"name": "Boligradar"}

@@ -24,7 +24,7 @@ import { storePicks, usePicks } from "./picks";
 import { goTo, useRoute, type Route } from "./route";
 import { SearchPage } from "./SearchPage";
 import { freeName, useSearchChanges, useSearches } from "./searches";
-import { SidebarItem } from "./Sidebar";
+import { SidebarItem } from "./SidebarItem";
 import { ShortcutDialog } from "./ShortcutDialog";
 import { useShortcuts } from "./shortcuts";
 import { storeView } from "./view";

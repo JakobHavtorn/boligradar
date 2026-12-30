@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import logging
+import os
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -10,6 +12,7 @@ from pathlib import Path
 import uvicorn
 
 from boligradar.app.api import PAGE_FOLDER, Services, create_api
+from boligradar.app.autostart import Autostart, AutostartError, StartGuard, start_for
 from boligradar.app.backup import RUNNING_LOCK, BackupError, held
 from boligradar.app.backup_command import list_backups, make_backup, restore
 from boligradar.app.backup_keeper import BackupKeeper
@@ -44,6 +47,7 @@ from boligradar.app.model_desk import ModelDesk
 from boligradar.app.orders_command import show_orders
 from boligradar.app.question_topics import tools_about
 from boligradar.app.road_store import RoadStore, daycares_of
+from boligradar.app.running import LOG_FILE, STARTS_FILE, Owner, log_to, owner_of
 from boligradar.app.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
@@ -84,6 +88,10 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument(
         "--demo", action="store_true", help="collect invented homes, and send no request to a real source"
     )
+    serve.add_argument("--autostarted", action="store_true", help=argparse.SUPPRESS)  # by `autostart on`
+    start = commands.add_parser("autostart", help="start Boligradar by itself when you sign in")
+    start.add_argument("action", choices=["on", "off", "status"])
+    start.add_argument("--port", type=int, default=8765)
     gather = commands.add_parser("collect", help="collect the homes for sale in some areas")
     gather.add_argument("--postcode", type=_postcode, action="append", default=[], dest="areas")
     gather.add_argument(
@@ -219,6 +227,56 @@ def _serve_tools(options: argparse.Namespace, folder: Path, settings: Settings) 
     return 0
 
 
+def _autostart(action: str, folder: Path, port: int) -> int:
+    try:
+        autostart = Autostart(Path.home())
+        match action:
+            case "on":
+                start = start_for(folder, port, os.environ.get("PATH", ""), Path.home())
+                autostart.on(start)
+                print(f"Boligradar now starts when you sign in, on http://localhost:{port}")
+                print(f"Its data is in {folder}")
+                print(f"It made {autostart.file}. `boligradar autostart off` removes it.")
+                if start.missing:
+                    missing = ", ".join(start.missing)
+                    print(f"It does not find {missing}. Switch it on from a terminal that does.")
+            case "off":
+                print("Removed." if autostart.off() else "It was off.")
+            case _:
+                print(f"Autostart is {autostart.state()}.")
+                if (log := folder / LOG_FILE).exists():
+                    print(f"The log is {log}. Its last lines:")
+                    print("".join(log.read_text(errors="replace").splitlines(keepends=True)[-5:]), end="")
+    except AutostartError as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+def _before_serving(options: argparse.Namespace, folder: Path) -> int | None:
+    """An exit code when `serve` must not start.
+
+    A start by the system ends with 0, because the system starts it again after another code.
+    """
+    if options.autostarted:
+        log_to(folder / LOG_FILE)
+        if not StartGuard(folder / STARTS_FILE).allows(now()):
+            logging.getLogger("boligradar").error("It started too often in a short time, so it stops.")
+            return 0
+    match owner_of(options.port):
+        case Owner.BOLIGRADAR:
+            print(f"Boligradar runs already on http://localhost:{options.port}")
+            return 0
+        case Owner.OTHER:
+            problem = (
+                f"Another program uses port {options.port}. Stop it, or start with --port and another number."
+            )
+            logging.getLogger("boligradar").error(problem)
+            print(problem, file=sys.stderr)
+            return 0 if options.autostarted else 1
+    return None
+
+
 def _measure(models: list[str], database: Database, settings: Settings) -> int:
     """Ask each model about each label that it has not seen, and print the counts."""
     model = ModelDesk(database, LocalSignIns(settings.model))
@@ -261,6 +319,10 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
             return restore(folder / DATABASE_FILE, options.place, options.number)
         case "tools":
             return _serve_tools(options, folder, settings)
+        case "autostart":
+            return _autostart(options.action, folder, options.port)
+        case "serve" if (stopped := _before_serving(options, folder)) is not None:
+            return stopped
     service = Datafordeler(lambda: read_register_key(folder))
     if options.command == "roads":
         return _download_roads(folder / ROADS_FOLDER, service)

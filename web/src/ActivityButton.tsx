@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
 
-import { SidebarItem } from "./Sidebar";
+import { SidebarItem } from "./SidebarItem";
 import { isBusy, useWork } from "./work";
 
 /** Opens the list of all that runs, and says how many things run now. */

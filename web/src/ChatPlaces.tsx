@@ -1,6 +1,6 @@
 import { Layers, MessageCircle } from "lucide-react";
 
-import { SidebarItem } from "./Sidebar";
+import { SidebarItem } from "./SidebarItem";
 import type { Talk } from "./talks";
 
 interface Props {

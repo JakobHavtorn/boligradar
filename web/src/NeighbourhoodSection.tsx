@@ -143,7 +143,14 @@ export function SchoolDistrictSection({ house }: { house: House }) {
       {answer && (
         <small>
           Read {formatDate(answer.looked_up)}. {answer.credit} (
-          <a href="https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/">terms</a>).
+          <a
+            href="https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            terms
+          </a>
+          ).
         </small>
       )}
     </section>

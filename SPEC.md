@@ -843,6 +843,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Assessments:** a home has any number of them. Each has the name of its writer, a date, and a rating, a text or both. One person can write several, such as one before and one after a viewing. Each has a random ID, so that two copies of the database can become one later.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 7.
+- **An app:** a browser can install the page, with a manifest and icons of our own, so it opens in its own window. The window has "Back" in the sidebar, and links to other sites open in the browser. A service worker stores only the page "Boligradar is not running". Each other page and each answer of the API comes from the server. `boligradar autostart on` starts the server when the user signs in, by a LaunchAgent on macOS or a systemd service on Linux, for that user only. It stops after 5 starts in 10 minutes, and a second start ends quietly when Boligradar runs already.
 
 ### Design rules
 
