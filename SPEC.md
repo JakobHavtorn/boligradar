@@ -820,7 +820,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 
 - **Map:** the main view. Homes coloured by score, regions drawn with a lasso, and the ranked list at the left of the map. When the map changes its width, it shows all homes again, unless the user moved it.
   - **The map is local.** The streets come from a file on this computer, and the page draws the letters itself. So the map works offline and needs no map service. A content security policy keeps the page local.
-  - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar map download`.
+  - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar download map`.
   - The borders of postcodes and municipalities come from Datafordeler. We simplify them, so they are for the map only and never decide whether a home is in a region.
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **The page of a home:** the photos and the key facts come first. Then the parts stand under each other: the home, risks and rules, costs, neighbourhood, assessment, prepare a viewing, documents and sources. A list beside them has the same names, a short answer for each, and a mark on every part that the window shows. Each fact stands in one place, and values that differ stand there together. An explanation opens from a small sign. A warning, and what is unknown or not checked, always stays in view.

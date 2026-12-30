@@ -64,14 +64,14 @@ def test_a_network_that_cannot_be_read_counts_as_none(open_client, tmp_path):
 
 def test_the_roads_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "download_network", lambda folder, *_: folder.mkdir())
-    assert cli.main(["--data", str(tmp_path), "roads", "download"]) == 0
+    assert cli.main(["--data", str(tmp_path), "download", "roads"]) == 0
     assert (tmp_path / "roads").is_dir()
 
     def fail(*_):
         raise NetworkError("It answered 500.")
 
     monkeypatch.setattr(cli, "download_network", fail)
-    assert cli.main(["--data", str(tmp_path), "roads", "download"]) == 1
+    assert cli.main(["--data", str(tmp_path), "download", "roads"]) == 1
     assert "answered 500" in capsys.readouterr().err
 
 
@@ -113,5 +113,5 @@ def test_the_page_downloads_the_timetables_after_the_roads(open_client, tmp_path
 
 def test_the_timetables_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "download_timetables", lambda folder, *_: folder.mkdir())
-    assert cli.main(["--data", str(tmp_path), "timetables", "download"]) == 0
+    assert cli.main(["--data", str(tmp_path), "download", "timetables"]) == 0
     assert "timetables of Rejseplanen" in capsys.readouterr().out

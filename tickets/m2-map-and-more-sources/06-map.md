@@ -12,7 +12,7 @@ The design follows the map view of the prototype on the branch `prototype/ui`. M
 
 The map file:
 
-- [x] The user downloads it with a button on the page, or with `boligradar map download`. The page shows the progress and can stop it
+- [x] The user downloads it with a button on the page, or with `boligradar download map`. The page shows the progress and can stop it
 - [x] An earlier map stays until the new one is complete
 - [x] The page loads everything from this computer. The browser enforces it, and the end-to-end test checks it
 
