@@ -182,7 +182,7 @@ test("a model answers a question about a home with the numbers of the page", asy
   await answer.getByRole("link", { name: "The costs" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Costs", exact: true })).toBeInViewport();
   await expect(answer).toBeVisible();
-  await expect(answer.getByRole("note", { name: "In doubt" })).toContainText("this number: 12,345");
+  await expect(answer.getByRole("note", { name: "In doubt" })).toContainText(/does not know .*12,345/);
   await expect(answer.getByRole("heading", { level: 4, name: "What we do not know" })).toBeVisible();
   await expect(answer.getByRole("region", { name: "Table: A month" }).getByRole("row")).toHaveCount(2);
   await answer.getByRole("button", { name: "Add to your questions" }).press("Enter");
