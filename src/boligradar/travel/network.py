@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Sequence
 from datetime import date, datetime
@@ -27,6 +28,7 @@ _PLACES = "places.sqlite3"
 _ROADS = "roads.osm.pbf"
 _TIMETABLES = "GTFS.zip"
 _WAIT = 0.2  # seconds between two looks at the builder
+_BUILDING = threading.Lock()  # The roads and the timetables have a download each. Both build here.
 
 # None when no register is there to ask. It raises `NetworkError` when there is one, but it does not answer.
 type GetDaycares = Callable[[], Sequence[Point] | None]
@@ -70,9 +72,15 @@ class Network:
             ),
         )
 
+    def check_roads(self) -> None:
+        """Raises NetworkError when the network lacks the roads to build again from, as older ones do."""
+        if not self.roads.exists():
+            raise NetworkError("The network has no roads to build again from. Download the roads.")
+
     def keep_roads(self, file: Path) -> None:
         """Put the roads of this network in `file`, for a new network. Raises NetworkError without them."""
-        _share(self.roads, file, "The network has no roads to build again from. Download the roads.")
+        self.check_roads()
+        _share(self.roads, file, "")
 
     def keep_timetables(self, file: Path) -> TimetableInfo | None:
         """Put the timetables of this network in `file`, for a new network. None when it has none."""
@@ -115,7 +123,19 @@ def build_network(
     of a register, because the map lacks many. It comes first: when it raises, the earlier network stays,
     and no roads are downloaded for nothing.
     """
-    buildings = get_daycares()
+    with _BUILDING:
+        _build_network(folder, get_roads, still_wanted, get_daycares(), get_timetables)
+    for old in sorted(folder.glob("*/info.json"))[:-1]:
+        shutil.rmtree(old.parent, ignore_errors=True)
+
+
+def _build_network(
+    folder: Path,
+    get_roads: Callable[[Path], object],
+    still_wanted: Callable[[], None],
+    buildings: Sequence[Point] | None,
+    get_timetables: GetTimetables,
+) -> None:
     unfinished = folder / "unfinished"
     try:
         shutil.rmtree(unfinished, ignore_errors=True)
@@ -143,8 +163,6 @@ def build_network(
         raise NetworkError(f"The roads could not be stored: {error.strerror}.") from error
     finally:
         shutil.rmtree(unfinished, ignore_errors=True)
-    for old in sorted(folder.glob("*/info.json"))[:-1]:
-        shutil.rmtree(old.parent, ignore_errors=True)
 
 
 def _day_of(roads: Path) -> date:
@@ -162,8 +180,10 @@ def _add_transit(folder: Path, still_wanted: Callable[[], None]) -> None:
     feed.mkdir(parents=True)
     try:
         shutil.unpack_archive(folder / _TIMETABLES, feed, "zip")
-        for tool in ("valhalla_ingest_transit", "valhalla_convert_transit"):
-            _run([_TOOLS / tool, "-c", _config(folder, folder / "tiles", folder)], folder, still_wanted)
+        config = _config(folder, folder / "tiles", folder)
+        # On all threads, Denmark needs 8 GB at the peak, and on 2 threads 3.7 GB, in 11 minutes.
+        _run([_TOOLS / "valhalla_ingest_transit", "-c", config, "-j", "2"], folder, still_wanted)
+        _run([_TOOLS / "valhalla_convert_transit", "-c", config], folder, still_wanted)
     except (NetworkError, OSError, ValueError) as error:
         raise NetworkError("The timetables could not be added to the network.") from error
     finally:
