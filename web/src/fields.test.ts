@@ -22,6 +22,6 @@ it("leaves out travel times while the search has no trips, unless a limit still 
   const limit = { field: "weekly_travel", op: "<=", value: 300, if_unknown: "flag" } as const;
   expect(fieldsFor([weekly], { ...none, must: [limit] }).size).toBe(1);
   const trip = { name: "To work", people: ["Ea"], stops: ["home", "work"], times_per_week: 5 };
-  const trips = [{ ...trip, mode: "auto" as const, bike_max_km: null }];
+  const trips = [{ ...trip, mode: "auto" as const, bike_max_km: null, arrive_by: "08:00" }];
   expect(fieldsFor([weekly], { ...none, travel: { ...none.travel, trips } }).size).toBe(1);
 });

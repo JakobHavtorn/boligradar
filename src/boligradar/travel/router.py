@@ -6,6 +6,7 @@ import os
 import threading
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from itertools import accumulate
 from pathlib import Path
@@ -29,33 +30,49 @@ _NO_ROUTE = {  # https://valhalla.github.io/valhalla/api/turn-by-turn/api-refere
 }
 
 ANY_BIKE = 18.0  # The speed of a bike changes nothing for a car or a walk.
+_MINUTE = timedelta(minutes=1)  # how exact the time to leave by public transport is
 
 
 class Mode(StrEnum):
     BIKE = "bike"
     CAR = "car"
     WALK = "walk"
+    TRANSIT = "transit"  # public transport, with the walks to and from it
 
 
-_COSTING = {Mode.BIKE: "bicycle", Mode.CAR: "auto", Mode.WALK: "pedestrian"}
+_COSTING = {Mode.BIKE: "bicycle", Mode.CAR: "auto", Mode.WALK: "pedestrian", Mode.TRANSIT: "multimodal"}
 
 
 class Leg(NamedTuple):
     minutes: float  # with the time on a ferry, but without the wait for it
     km: float
     ferry: bool = False
+    leaves: time | None = None  # by public transport: the last time to leave that arrives in time
+    walk_only: bool = False  # by public transport: no line is faster than the walk
 
 
 class Router(Protocol):
-    def legs(self, pairs: Iterable[tuple[Point, Point]], mode: Mode, bike_speed: float) -> list[Leg | None]:
+    def legs(
+        self,
+        pairs: Iterable[tuple[Point, Point]],
+        mode: Mode,
+        bike_speed: float,
+        arrive_by: time | None = None,
+    ) -> list[Leg | None]:
         """The leg from the first to the second point of each pair. None when there is no route.
 
-        `bike_speed` is that of the person on a flat road, in km/h.
+        `bike_speed` is that of the person on a flat road, in km/h. `arrive_by` is for public transport: the
+        time to arrive on the normal weekday of the timetables. The leg starts at the last time to leave.
         """
         ...
 
-    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
-        """The points of a leg, to draw it on a map. Empty when there is no route."""
+    def line(
+        self, start: Point, end: Point, mode: Mode, bike_speed: float, leaves: time | None = None
+    ) -> list[Point]:
+        """The points of a leg, to draw it on a map. Empty when there is no route.
+
+        `leaves` is for public transport: the time to leave on the normal weekday of the timetables.
+        """
         ...
 
 
@@ -66,7 +83,9 @@ class ValhallaRouter:
     the routes: they can be some minutes off, or missing.
     """
 
-    def __init__(self, tiles: Path) -> None:
+    def __init__(self, tiles: Path, weekday: date | None = None) -> None:
+        """`weekday` is the day of the timetables that public transport uses. None without timetables."""
+        self._weekday = weekday
         self._config = get_config(tile_extract="", tile_dir=tiles)
         self._config["mjolnir"]["max_cache_size"] = _CACHE
         for costing in _COSTING.values():
@@ -79,12 +98,63 @@ class ValhallaRouter:
     def _start(self) -> None:
         self._own.planner = Actor(self._config)
 
-    def legs(self, pairs: Iterable[tuple[Point, Point]], mode: Mode, bike_speed: float) -> list[Leg | None]:
+    def legs(
+        self,
+        pairs: Iterable[tuple[Point, Point]],
+        mode: Mode,
+        bike_speed: float,
+        arrive_by: time | None = None,
+    ) -> list[Leg | None]:
+        if mode is Mode.TRANSIT:
+            if self._weekday is None or arrive_by is None:
+                raise ValueError("Public transport needs timetables and a time to arrive.")
+            target = datetime.combine(self._weekday, arrive_by)
+            return list(self._threads.map(lambda pair: self._transit_leg(pair[0], pair[1], target), pairs))
         questions = [_question(start, end, mode, bike_speed) for start, end in pairs]
         return list(self._threads.map(self._leg, questions))
 
-    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
-        trip = self._threads.submit(self._route, _question(start, end, mode, bike_speed)).result()
+    def _transit_leg(self, start: Point, end: Point, target: datetime) -> Leg | None:
+        """The leg that leaves last and still arrives by `target`.
+
+        Valhalla plans only from a time to leave, and counts the wait at the first stop. Who leaves later
+        arrives at the same time or later. So we halve the minutes between a time that arrives in time, the
+        walk, and one that does not, until one minute is left.
+        """
+        walk = self._route(_question(start, end, Mode.WALK, ANY_BIKE))
+        if walk is None:
+            return None
+        walking = timedelta(seconds=walk["summary"]["time"])
+        early, late = target - walking, target  # Who leaves at `target` arrives too late.
+        best: Leg | None = None
+        while late - early > _MINUTE:
+            leave = early + (late - early) / 2
+            trip = self._route(_question(start, end, Mode.TRANSIT, ANY_BIKE, leave))
+            if trip is None or leave + timedelta(seconds=trip["summary"]["time"]) > target:
+                late = leave
+                continue
+            early = leave
+            if _rides(trip):
+                # Down to the minute, so that the leg before can ask for this time again.
+                left = leave.replace(second=0, microsecond=0)
+                arrived = leave + timedelta(seconds=trip["summary"]["time"])
+                summary = trip["summary"]
+                minutes = (arrived - left).total_seconds() / 60
+                best = Leg(minutes, summary["length"], summary["has_ferry"], left.time())
+        on_foot = walking.total_seconds() / 60
+        if best is None or best.minutes >= on_foot:
+            left = (target - walking).replace(second=0, microsecond=0)
+            return Leg(on_foot, walk["summary"]["length"], leaves=left.time(), walk_only=True)
+        return best
+
+    def line(
+        self, start: Point, end: Point, mode: Mode, bike_speed: float, leaves: time | None = None
+    ) -> list[Point]:
+        leave = None
+        if mode is Mode.TRANSIT:
+            if self._weekday is None or leaves is None:
+                return []
+            leave = datetime.combine(self._weekday, leaves)
+        trip = self._threads.submit(self._route, _question(start, end, mode, bike_speed, leave)).result()
         return [point for leg in trip["legs"] for point in read_line(leg["shape"])] if trip else []
 
     def _leg(self, question: dict[str, Any]) -> Leg | None:
@@ -104,14 +174,24 @@ class ValhallaRouter:
         return trip
 
 
-def _question(start: Point, end: Point, mode: Mode, bike_speed: float) -> dict[str, Any]:
-    return {
+def _question(
+    start: Point, end: Point, mode: Mode, bike_speed: float, leave: datetime | None = None
+) -> dict[str, Any]:
+    question: dict[str, Any] = {
         "locations": [_location(start), _location(end)],
         "costing": _COSTING[mode],
         "costing_options": {"bicycle": {"bicycle_type": "City", "cycling_speed": bike_speed}},
-        "directions_type": "none",
+        "directions_type": "maneuvers" if leave else "none",
         "units": "kilometers",
     }
+    if leave:
+        question["date_time"] = {"type": 1, "value": leave.strftime("%Y-%m-%dT%H:%M")}
+    return question
+
+
+def _rides(trip: dict[str, Any]) -> bool:
+    """Whether the trip takes a line, and is not only a walk."""
+    return any(one.get("travel_mode") == "transit" for leg in trip["legs"] for one in leg["maneuvers"])
 
 
 def read_line(text: str) -> list[Point]:

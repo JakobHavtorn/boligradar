@@ -1,6 +1,6 @@
 import type { Travel, TravelMode, Trip } from "../api";
 import { isNameFree } from "../names";
-import { canLeaveOut, HOME, MODE_NAMES, nameOfStop, stopsFor } from "../travel";
+import { canLeaveOut, clockOf, HOME, MODE_NAMES, nameOfStop, stopsFor } from "../travel";
 import { AddMenu } from "./AddMenu";
 import { NumberField } from "./NumberField";
 import { RemoveButton } from "./RemoveButton";
@@ -122,7 +122,20 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
         </select>
       </div>
       <div className="row effect">
-        {trip.mode === "auto" ? (
+        {trip.mode === "transit" ? (
+          <label className="row">
+            <small>Arrive by</small>
+            <input
+              type="time"
+              aria-label="Arrive by, on a normal weekday"
+              value={clockOf(trip.arrive_by)}
+              required
+              onChange={(event) => {
+                if (event.target.value) onChange({ ...trip, arrive_by: event.target.value });
+              }}
+            />
+          </label>
+        ) : trip.mode === "auto" ? (
           <span className="row">
             <small>Bike up to</small>
             <NumberField

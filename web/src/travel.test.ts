@@ -18,6 +18,7 @@ const trip = (name: string, ...stops: string[]): Trip => ({
   times_per_week: 5,
   mode: "auto",
   bike_max_km: null,
+  arrive_by: "08:00",
 });
 const travel: Travel = {
   ...search().travel,

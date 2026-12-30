@@ -17,6 +17,7 @@ export const MODE_NAMES: Record<TravelMode, string> = {
   bike: "By bike",
   car: "By car",
   walk: "On foot",
+  transit: "By public transport",
 };
 
 const PLACE_FIELD = /_distance$/;
@@ -31,7 +32,15 @@ export const isDistance = ({ key }: Pick<Field, "key">) => PLACE_FIELD.test(key)
 export const placeOf = ({ label }: Pick<Field, "label">) => label.replace("Distance to ", "");
 
 /** What the route planner knows. */
-export const WAY_NAMES: Record<WayMode, string> = { bike: "by bike", car: "by car", walk: "on foot" };
+export const WAY_NAMES: Record<WayMode, string> = {
+  bike: "by bike",
+  car: "by car",
+  walk: "on foot",
+  transit: "by public transport",
+};
+
+/** "07:41:00" as "07:41". */
+export const clockOf = (time: string) => time.slice(0, 5);
 
 /** A time in whole minutes. Nothing takes no time. */
 export const minutesOf = (value: number) => `${formatNumber(Math.max(1, Math.round(value)))} min`;
@@ -76,6 +85,7 @@ export function newTrip(travel: Travel, people: string[]): Trip | null {
     times_per_week: 5,
     mode: "auto",
     bike_max_km: null,
+    arrive_by: "08:00",
   };
 }
 

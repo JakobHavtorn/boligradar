@@ -19,7 +19,6 @@ A person in the household sees what a home means for their week: how long the tr
 
 | Left out | Reason |
 |---|---|
-| Public transport | Rejseplanen needs an approval that only the user can ask for. Ticket 10 waits for it |
 | School districts | We found no national source. The road register of CPR once had them, and its public file of 1 December 2026 has none |
 | Queues and rush hour | OpenStreetMap has no traffic data. The page says that car times are without queues |
 | A safe route to school, sports clubs | We have no good measure of either. No ticket yet |
@@ -92,5 +91,5 @@ Acceptance does not wait for 08, 09 and 10, because we do not control their sour
 ## What the user must do
 
 1. Press "Download" once for the route network.
-2. Decide whether to ask for access to [Rejseplanen's API](https://labs.rejseplanen.dk), for ticket 10.
+2. Download the timetables under "Data", for public transport (ticket 10).
 3. Perhaps make a free key for the [education statistics](https://api.uddannelsesstatistik.dk), for ticket 09.

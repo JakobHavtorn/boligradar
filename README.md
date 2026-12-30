@@ -117,7 +117,15 @@ Travel times are calculated on your own computer too. Press "Download the road n
 uv run boligradar roads download
 ```
 
-This gets the roads of Denmark, about 500 MB, and builds a network of about 560 MB in less than a minute. The roads come from [Geofabrik](https://download.geofabrik.de), with data from OpenStreetMap. No place of yours leaves the computer.
+This gets the roads of Denmark, about 500 MB, and builds a network in less than a minute. The network keeps the file of the roads, so it uses about 1.1 GB. The roads come from [Geofabrik](https://download.geofabrik.de), with data from OpenStreetMap. No place of yours leaves the computer.
+
+Trips by public transport need the timetables too. Press "Data" in the sidebar, then "Download the timetables", or run:
+
+```bash
+uv run boligradar timetables download
+```
+
+This gets the timetables of all of Denmark from [Rejseplanen](https://www.rejseplanen.dk), about 50 MB and with no key, and builds the network again with them. That takes about 15 minutes and up to 4 GB of memory, and the network then uses about 1.25 GB. The timetables cover about three months, and have no delays. Download newer ones now and then: the page shows the day of the last download.
 
 ## Model
 

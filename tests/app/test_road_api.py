@@ -1,9 +1,12 @@
+from datetime import date
+
 import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.travel.invented_provider import provider
 from tests.travel.invented_roads import EAST, WEST, write_roads
+from tests.travel.invented_timetables import write_timetables
 
 from boligradar.app import cli
 from boligradar.app.road_api import road_routes
@@ -70,3 +73,45 @@ def test_the_roads_can_be_downloaded_without_the_page(tmp_path, monkeypatch, cap
     monkeypatch.setattr(cli, "download_network", fail)
     assert cli.main(["--data", str(tmp_path), "roads", "download"]) == 1
     assert "answered 500" in capsys.readouterr().err
+
+
+def test_the_page_downloads_the_timetables_after_the_roads(open_client, tmp_path):
+    write_roads(tmp_path / "town.osm.pbf")
+    write_timetables(tmp_path / "GTFS.zip")
+    roads_file, timetables = (tmp_path / "town.osm.pbf").read_bytes(), (tmp_path / "GTFS.zip").read_bytes()
+
+    def answer(request):
+        if "rejseplanen" in request.url.host:
+            headers = {
+                "Last-Modified": "Fri, 01 Jan 2027 06:00:00 GMT",
+                "Content-Length": str(len(timetables)),
+            }
+            return httpx2.Response(200, headers=headers, stream=httpx2.ByteStream(timetables))
+        return geofabrik.handle_request(request)
+
+    geofabrik = provider(roads_file)
+    roads, client = open_client(httpx2.MockTransport(answer))
+    first = client.get("/api/roads/timetables").json()
+    assert (first["installed"], first["needs_roads"], first["credit"]) == (
+        None,
+        True,
+        "Timetables from Rejseplanen",
+    )
+    client.post("/api/roads/timetables/download")
+    roads.timetables.wait(60)
+    assert "roads first" in client.get("/api/roads/timetables").json()["problem"]
+    client.post("/api/roads/download")
+    roads.download.wait(60)
+    client.post("/api/roads/timetables/download")
+    roads.timetables.wait(120)
+    state = client.get("/api/roads/timetables").json()
+    assert (state["download"], state["problem"], state["needs_roads"]) == (None, None, False)
+    assert state["installed"]["downloaded"] == date.today().isoformat()
+    assert state["installed"]["last"] == "2027-12-31"
+    assert roads.network().info.timetables is not None
+
+
+def test_the_timetables_can_be_downloaded_without_the_page(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "download_timetables", lambda folder, *_: folder.mkdir())
+    assert cli.main(["--data", str(tmp_path), "timetables", "download"]) == 0
+    assert "timetables of Rejseplanen" in capsys.readouterr().out

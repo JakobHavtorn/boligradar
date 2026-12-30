@@ -367,6 +367,7 @@ trips:
 - `auto` uses the bike if the **whole trip** by bike route is at most `bike_max_km`, otherwise the car. One mode per trip, since you can't switch from bike to car at daycare.
 - Distance is the routed bike distance, not a straight line.
 - A trip can override `mode` and `bike_max_km`.
+- `transit` is public transport, with the walks to and from the stops. The trip has a time to arrive at its last stop, 08:00 by default. Each leg must arrive when the next leg leaves, and the minutes count the waits between lines. The times are those of one normal weekday in the timetables. When no line is faster, the trip is a walk, and the page says so.
 - Weekly time = sum over trips of minutes x times per week x number of people. This is person-minutes: two adults travelling together count twice.
 - A return journey is its own trip.
 - Also show the time for the mode that was not chosen. A home at 6.1 km should not look very different from one at 5.9 km without the reason being visible.
@@ -707,7 +708,7 @@ Found while researching, to be confirmed against the official documentation befo
 | Earlier sales | By hand from OIS, or the ownership register (EJF) | See "Public data". Sold prices of homes nearby are an open question. |
 | Energy label | The listing | Agents must show it in advertisements. The official source needs an agreement. |
 | Bike, car, walking | OpenStreetMap from Geofabrik, with the route planner Valhalla | Runs inside the program. Ask for single routes, because its matrix gives other times. |
-| Public transport | Rejseplanen API 2.0 | Apply for access. 50,000 free non-commercial calls a month. |
+| Public transport | The open GTFS file of Rejseplanen, `https://www.rejseplanen.info/labs/GTFS.zip`, with Valhalla | No key. The user downloads a newer file now and then, and the network is built again with it. No delays. |
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
 | Daycare | Dagtilbudsregisteret (dagtilbudsregister.stil.dk), which has an export web service. Key figures from Dagtilbudsportalen | Free to use. Institution-level staffing figures cover municipal and self-governing daycare, not private. |
@@ -931,7 +932,6 @@ Each milestone gets its PRD and tickets when we reach it. `AGENTS.md` explains h
 
 | Question | Needed for |
 |---|---|
-| Do we get access to Rejseplanen, for public transport? Only the user can ask. | Milestone 4, ticket 10 |
 | Which mail service sends alerts, and which computer stays on? | Milestone 7 |
 | How does the household open the page on a phone or a second computer, without exposing budget and searches? | Later |
 | Can we get sold prices for nearby homes? The ownership register has them, and needs MitID Erhverv. | Milestone 3, ticket 10 |

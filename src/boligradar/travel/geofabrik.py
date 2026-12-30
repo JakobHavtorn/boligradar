@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx2
 
-from boligradar.travel.network import GetDaycares, NetworkError, build_network
+from boligradar.travel.network import GetDaycares, NetworkError, build_network, find_network
 
 SOURCE = "https://download.geofabrik.de/europe/denmark-latest.osm.pbf"
 USER_AGENT = "boligradar (+https://github.com/JakobHavtorn/boligradar)"
@@ -30,11 +30,12 @@ def download_network(
     transport: httpx2.BaseTransport | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
-    """Get the newest roads, and build the network from them.
+    """Get the newest roads, and build the network from them, with the timetables of the current one.
 
     `report` gets the bytes that we have, and all bytes. The two are equal while we build. When it raises,
     the work stops.
     """
+    current = find_network(folder)
     size = 0
 
     def get_roads(file: Path) -> None:
@@ -42,7 +43,13 @@ def download_network(
         _fetch(file, report, transport, sleep)
         size = file.stat().st_size
 
-    build_network(folder, get_roads, lambda: report(size, size), get_daycares)
+    build_network(
+        folder,
+        get_roads,
+        lambda: report(size, size),
+        get_daycares,
+        current.keep_timetables if current else lambda _: None,
+    )
 
 
 def _fetch(

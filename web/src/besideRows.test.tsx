@@ -13,7 +13,8 @@ const trip = (mode: "bike" | "car", minutes: number): TripOfHome => ({
   stops: ["home", "Office"],
   times_per_week: 5,
   chosen_mode: "auto",
-  way: { mode, minutes, km: 5, ferry: false },
+  arrive_by: "08:00:00",
+  way: { mode, minutes, km: 5, ferry: false, leaves: null, walk_only: false },
   other: null,
   weekly: minutes * 5,
 });

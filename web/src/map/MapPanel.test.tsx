@@ -152,7 +152,7 @@ describe("the map file", () => {
       download: null,
     });
     expect(await screen.findByText("Map of 2 Jan 2026", {}, { timeout: 3000 })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Download a newer map" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Download the newest map" })).toBeDefined();
     await waitFor(async () => {
       expect((await state()).build).toBe("20260102");
     });

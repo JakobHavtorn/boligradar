@@ -63,6 +63,7 @@ export const en = {
     model: "Model",
     reports: (waiting: number) => (waiting > 0 ? `Reports (${waiting} new)` : "Reports"),
     keys: "Keys",
+    data: "Data",
     keyboard: "Keyboard",
     newSearch: "New search",
     import: "Import",

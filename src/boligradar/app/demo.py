@@ -6,7 +6,7 @@ import io
 import random
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
@@ -78,6 +78,7 @@ from boligradar.travel.distance import distance_km
 from boligradar.travel.network import NetworkError, NetworkInfo
 from boligradar.travel.places import Entry, Places
 from boligradar.travel.router import Leg, Mode
+from boligradar.travel.timetables import TimetableInfo
 
 _TOWNS = {"8000": "Aarhus C", "8700": "Horsens", "5700": "Svendborg", "5600": "Faaborg"}
 _CENTRES = {"8000": (56.15, 10.20), "8700": (55.86, 9.85), "5700": (55.06, 10.61), "5600": (55.10, 10.24)}
@@ -708,8 +709,9 @@ class InventedRoads:
 
     def __init__(self) -> None:
         self.download = Download("roads", lambda _: None, NetworkError)
+        self.timetables = Download("timetables", lambda _: None, NetworkError)
         self._network = OpenNetwork(
-            NetworkInfo(date(2026, 1, 2), 0, all_daycares=True),
+            NetworkInfo(date(2026, 1, 2), 0, all_daycares=True, timetables=INVENTED_TIMETABLES),
             InventedRouter(),
             _invented_places(),
             Answers(None),
@@ -746,12 +748,35 @@ def _invented_places() -> Places:
     return Places(entries)
 
 
+INVENTED_WEEKDAY = date(2027, 1, 28)
+INVENTED_TIMETABLES = TimetableInfo(
+    date(2026, 12, 23), date(2027, 3, 24), INVENTED_WEEKDAY, "", downloaded=date(2026, 12, 23)
+)
+
+
+def _invented_ride(km: float, arrive_by: time) -> Leg:
+    minutes = 17 + km / 30 * 60
+    leaves = datetime.combine(INVENTED_WEEKDAY, arrive_by) - timedelta(minutes=minutes)
+    return Leg(minutes=minutes, km=km, leaves=leaves.time())
+
+
 class InventedRouter:
-    def legs(self, pairs: Iterable[tuple[Point, Point]], mode: Mode, bike_speed: float) -> list[Leg | None]:
-        speed = {Mode.BIKE: bike_speed, Mode.CAR: 40.0, Mode.WALK: 5.0}[mode]
+    def legs(
+        self,
+        pairs: Iterable[tuple[Point, Point]],
+        mode: Mode,
+        bike_speed: float,
+        arrive_by: time | None = None,
+    ) -> list[Leg | None]:
         lengths = [distance_km(start, end) * 4 / 3 for start, end in pairs]
+        if mode is Mode.TRANSIT:
+            # A walk of 12 minutes to and from the stops, a wait of 5, and a line at 30 km/h.
+            return [_invented_ride(km, arrive_by or time(8)) for km in lengths]
+        speed = {Mode.BIKE: bike_speed, Mode.CAR: 40.0, Mode.WALK: 5.0}[mode]
         return [Leg(minutes=km / speed * 60, km=km) for km in lengths]
 
-    def line(self, start: Point, end: Point, mode: Mode, bike_speed: float) -> list[Point]:
+    def line(
+        self, start: Point, end: Point, mode: Mode, bike_speed: float, leaves: time | None = None
+    ) -> list[Point]:
         """Around one corner, as in a town with straight streets."""
         return [start, (end[0], start[1]), end]

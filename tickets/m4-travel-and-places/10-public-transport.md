@@ -2,9 +2,9 @@
 
 **What to build:** A trip can use bus and train.
 
-**Blocked by:** m4-04, and access to Rejseplanen
+**Blocked by:** m4-04
 
-**Status:** needs-detail. Rejseplanen makes no new keys before March 2027, and its GTFS download refuses access. The user asked why on 30 December 2026, and waits for the answer
+**Status:** done, with the open GTFS file of Rejseplanen and Valhalla. The user compares 10 trips with rejseplanen.dk. No key is needed, so the request for API 2.0 is no longer needed either
 
 Rejseplanen's [API 2.0](https://labs.rejseplanen.dk) is free for private use, up to 50,000 calls a month. Its help pages refuse programs, so we have not read its terms in full.
 
@@ -115,15 +115,68 @@ From the sources:
 
 A search such as RAPTOR straight on the GTFS files is a few hundred lines. It needs no new program, and gives a time of arrival. It loses the walks on real roads: it can only use the distance in a straight line to and from the stops, or ask Valhalla for each walk. This is our own judgement, not a source. It is a way out if Valhalla fails and MOTIS does not run on a Mac.
 
-To find out first, by a person:
+## The open GTFS file
 
-- [x] How does one ask for access, and how long does it take? See "The answer"
-- May we store the answers?
+On 30 December 2026 a standard answer of Rejseplanen to the first request pointed to a GTFS file that is open to all: `https://www.rejseplanen.info/labs/GTFS.zip`. It needs no key and no profile. The site has no `robots.txt`. So the API is not needed for trip planning: Boligradar downloads a newer file now and then, in place of a key to renew.
 
-Then:
+What it gives up against API 2.0:
 
-- [ ] It is off by default. Before the first request, the page says that the positions of homes and places go to Rejseplanen, and the user agrees
-- [ ] The key stays in the data folder, like the other key
-- [ ] Each home and trip is asked once, for one named weekday and time of arrival. The answer is stored with its date
-- [ ] The number of calls in a month is counted, and stays below the limit
-- [ ] The page names Rejseplanen, the day and the time of the search
+- No delays. GTFS has the timetables only, and SIRI-ET has the delays.
+- The file covers about three months, so the times get old. The page shows the day of the download.
+- Each new file means that the network is built again.
+
+### The file
+
+Downloaded once on 30 December 2026, with the User-Agent of Boligradar. Not in the repository.
+
+- 51.7 MB, `Last-Modified` 23 December 2026. The answer has `Last-Modified`, so a second download asks with `If-Modified-Since`.
+- 26 operators, 1,541 lines, 133,829 trips, 37,221 stops and 3.7 million stop times. Buses, trains, metro, ferries, and 160 lines on demand.
+- The calendar covers 23 December 2026 to 24 March 2027. `transfers.txt` is there. `frequencies.txt` is empty.
+- `attributions.txt` names Rejseplanen. The page gives the credit "Timetables from Rejseplanen".
+- Reading the days of the file takes 0.4 seconds. The normal weekday with the most departures is Thursday 28 January 2027.
+
+### The build of Denmark
+
+On an Apple computer, with the roads of Geofabrik of the same day:
+
+| Step | Time | Peak memory | Disk |
+|---|---|---|---|
+| `valhalla_ingest_transit`, all threads | 5.3 min | 8.0 GB | 760 MB, removed after the build |
+| `valhalla_ingest_transit`, 2 threads | 11.4 min | 3.7 GB | |
+| `valhalla_convert_transit` | 1.7 min | 1.2 GB | |
+| `valhalla_build_tiles` | 1.0 min | 5.6 GB | 689 MB of tiles, against 520 MB without timetables |
+
+Boligradar reads the timetables on 2 threads: 8 GB is too much beside the page on many computers. The whole build takes about 15 minutes.
+
+### Trips on the real data
+
+Public places only, to arrive on Thursday 28 January 2027:
+
+| Trip | Arrive by | Leave | Minutes | Planned in |
+|---|---|---|---|---|
+| København H to Aarhus H | 12:00 | 08:51 | 167 | 4.1 s |
+| Nørreport to DTU Lyngby | 09:00 | 08:21 | 37 | 0.4 s |
+| Roskilde station to Køge station | 08:00 | 07:33 | 25 | 0.2 s |
+| Odense station to Svendborg station | 17:00 | 15:51 | 57 | 0.4 s |
+| Aalborg station to Aalborg Airport | 07:30 | no route | | 0.0 s |
+
+The first four look right, but a person must compare them with rejseplanen.dk. The airport gave no route, not even a walk: the point that we used is probably too far from a road. Look at it in the comparison.
+
+### How Boligradar plans it
+
+- The network keeps its two inputs, the roads and the timetables. New timetables build the network again from the kept roads, with no download from Geofabrik. New roads keep the timetables.
+- Valhalla plans only from a time to leave. So Boligradar halves the time between the walk and the time of arrival, about 8 routes, until it has the last time to leave that still arrives in time, to the minute.
+- A trip with more stops goes from the last leg back: each leg must arrive when the next one leaves. The minutes count the waits between lines.
+- When no line is faster, or none runs, the leg is a walk. The page says "No line is faster than the walk".
+- Without timetables, a trip by public transport says so, and the week is unknown.
+
+## Criteria
+
+- [x] A trip can be "By public transport", with a time to arrive at its last stop, 08:00 by default
+- [x] The timetables come from the open GTFS file. No key, and no position of a home leaves the computer
+- [x] The window "Data" shows the day of the download and the days that the timetables cover, with a button for newer ones. It also holds the map and the roads
+- [x] `boligradar timetables download` does the same without the page
+- [x] A download of the same file again is not made: `If-Modified-Since`
+- [x] The page names Rejseplanen, and says that the times have no delays
+- [x] Tests on an invented road with an invented bus line: the last bus that arrives in time, the walk when no bus is faster, and the walk before the first bus
+- [ ] A person compares 10 trips with rejseplanen.dk, as in m4-11

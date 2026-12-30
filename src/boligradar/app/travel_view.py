@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import time
 from enum import StrEnum
 
 from pydantic import BaseModel
@@ -14,15 +15,24 @@ from boligradar.travel.trips import Choice, Way
 
 class WayView(BaseModel):
     mode: Mode
-    minutes: float  # with the minutes to park
+    minutes: float  # with the minutes to park, or to wait for the next line
     km: float
     ferry: bool
+    leaves: time | None  # by public transport: the last time to leave
+    walk_only: bool  # by public transport: no line is faster than the walk
 
     @classmethod
     def of(cls, way: Way | None) -> WayView | None:
         if way is None:
             return None
-        return cls(mode=way.mode, minutes=round(way.minutes, 1), km=round(way.km, 2), ferry=way.ferry)
+        return cls(
+            mode=way.mode,
+            minutes=round(way.minutes, 1),
+            km=round(way.km, 2),
+            ferry=way.ferry,
+            leaves=way.leaves,
+            walk_only=way.walk_only,
+        )
 
 
 class TripView(BaseModel):
@@ -31,6 +41,7 @@ class TripView(BaseModel):
     stops: list[str]  # names of places in the search, and "home"
     times_per_week: float
     chosen_mode: TravelMode  # what the search says, such as "auto"
+    arrive_by: time  # by public transport
     way: WayView | None  # None when there is no route
     other: WayView | None  # with the other mode, when Boligradar chose
     weekly: float  # what it adds to the week, in minutes for all people
@@ -45,6 +56,7 @@ class TripView(BaseModel):
             stops=list(trip.stops),
             times_per_week=float(trip.times_per_week),
             chosen_mode=trip.mode,
+            arrive_by=trip.arrive_by,
             way=WayView.of(journey.way),
             other=WayView.of(explained.other),
             weekly=round(journey.weekly, 1),

@@ -6,6 +6,7 @@ import json
 import sqlite3
 from collections.abc import Iterator, Mapping
 from contextlib import closing, contextmanager
+from datetime import time
 from pathlib import Path
 
 from boligradar.model import PlaceKind, Point
@@ -32,17 +33,27 @@ class Answers:
             )
             for east, north, answer in db.execute("SELECT longitude, latitude, answer FROM nearest"):
                 self._nearest[east, north] = _read(answer)
+            columns = [row[1] for row in db.execute("PRAGMA table_info(legs)")]
+            if columns and "arrive_by" not in columns:
+                db.execute("DROP TABLE legs")  # from before public transport: we calculate it again
             db.execute(
                 "CREATE TABLE IF NOT EXISTS legs (start_longitude REAL, start_latitude REAL, "
                 "end_longitude REAL, end_latitude REAL, mode TEXT, bike_speed REAL, "
-                "minutes REAL, km REAL, ferry INTEGER, PRIMARY KEY "  # Without a route, minutes is NULL.
-                "(start_longitude, start_latitude, end_longitude, end_latitude, mode, bike_speed))"
+                "arrive_by TEXT NOT NULL, "  # '' when the leg is not by public transport
+                "minutes REAL, km REAL, ferry INTEGER, leaves TEXT, walk_only INTEGER, "
+                "PRIMARY KEY "  # Without a route, minutes is NULL.
+                "(start_longitude, start_latitude, end_longitude, end_latitude, mode, bike_speed, arrive_by))"
             )
-            for east, north, end_east, end_north, mode, speed, minutes, km, ferry in db.execute(
-                "SELECT * FROM legs"
-            ):
-                question = Question((east, north), (end_east, end_north), Mode(mode), speed)
-                self._legs[question] = None if minutes is None else Leg(minutes, km, bool(ferry))
+            for row in db.execute("SELECT * FROM legs"):
+                east, north, end_east, end_north, mode, speed, arrive_by, minutes, km, ferry, leaves, walk = (
+                    row
+                )
+                question = Question((east, north), (end_east, end_north), Mode(mode), speed, _time(arrive_by))
+                self._legs[question] = (
+                    None
+                    if minutes is None
+                    else Leg(minutes, km, bool(ferry), _time(leaves or ""), bool(walk))
+                )
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection | None]:
@@ -70,13 +81,28 @@ class Answers:
 
     def add_legs(self, found: Mapping[Question, Leg | None]) -> None:
         rows = [
-            (*start, *end, mode, speed, *((leg.minutes, leg.km, leg.ferry) if leg else (None, None, None)))
-            for (start, end, mode, speed), leg in found.items()
+            (
+                *start,
+                *end,
+                mode,
+                speed,
+                arrive_by.isoformat() if arrive_by else "",
+                *(
+                    (leg.minutes, leg.km, leg.ferry, leg.leaves and leg.leaves.isoformat(), leg.walk_only)
+                    if leg
+                    else (None,) * 5
+                ),
+            )
+            for (start, end, mode, speed, arrive_by), leg in found.items()
         ]
         with self._connect() as db:
             if db:
-                db.executemany("INSERT OR REPLACE INTO legs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                db.executemany(f"INSERT OR REPLACE INTO legs VALUES ({', '.join('?' * 12)})", rows)
         self._legs.update(found)
+
+
+def _time(text: str) -> time | None:
+    return time.fromisoformat(text) if text else None
 
 
 def _read(answer: str) -> Nearest:

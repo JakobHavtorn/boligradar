@@ -6,6 +6,7 @@ import itertools
 import math
 from collections import ChainMap
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import date, datetime, time, timedelta
 from functools import cache
 from typing import NamedTuple
 
@@ -18,6 +19,7 @@ from boligradar.travel.router import ANY_BIKE, Leg, Mode, Router
 _NEAR = 20  # The places that we look at for one that is on the way, by their detour in a straight line.
 _PAIRS = 40  # When two such places depend on each other: the pairs that we calculate routes for.
 _MODES = {TravelMode.BIKE: Mode.BIKE, TravelMode.CAR: Mode.CAR, TravelMode.WALK: Mode.WALK}
+_ANY_DAY = date(2000, 1, 3)  # to count the minutes between two times of one day
 
 
 class Question(NamedTuple):
@@ -27,15 +29,18 @@ class Question(NamedTuple):
     end: Point
     mode: Mode
     bike_speed: float  # 0 when the leg is not by bike, so that another speed needs no new route
+    arrive_by: time | None = None  # by public transport only
 
 
 class Way(NamedTuple):
     """A whole trip with one mode."""
 
     mode: Mode
-    minutes: float  # one time, with the minutes to park and walk
+    minutes: float  # one time, with the minutes to park and walk, or to wait for the next line
     km: float
     ferry: bool
+    leaves: time | None = None  # by public transport: the last time to leave from the first stop
+    walk_only: bool = False  # by public transport: no line is faster than the walks
 
 
 class Journey(NamedTuple):
@@ -71,8 +76,8 @@ class Week(NamedTuple):
         return None if self.problem else max(one.way.minutes for one in self.journeys if one.way)
 
 
-class NoPlace(Exception):
-    """There is no place of a kind that the trips need. The message is for the user."""
+class CannotPlan(Exception):
+    """The trips cannot be planned, such as when a place is missing. The message is for the user."""
 
 
 class _Missing(Exception):
@@ -89,9 +94,19 @@ class Planner:
     """Plans the trips from one home. It needs the nearest places, and then the legs that are `missing`."""
 
     def __init__(
-        self, travel: Travel, home: Point, near: Nearest, places: Places, choice: Choice | None = None
+        self,
+        travel: Travel,
+        home: Point,
+        near: Nearest,
+        places: Places,
+        choice: Choice | None = None,
+        *,
+        timetables: bool = False,
     ) -> None:
-        """`choice` has the automatic places that the user chose for this home."""
+        """`choice` has the automatic places that the user chose for this home. Without `timetables`, a trip
+        by public transport cannot be planned."""
+        if not timetables and any(trip.mode is TravelMode.TRANSIT for trip in travel.trips):
+            raise CannotPlan("public transport needs the timetables, which are not on this computer")
         self._places = places
         self._travel = travel
         self._points = {HOME: home}
@@ -109,13 +124,13 @@ class Planner:
                 self._points[place.name] = place.point
             elif place.in_district:
                 # The caller puts the school of the district in `choice`, when it finds it on the map.
-                raise NoPlace(f"we could not find the school of the district on the map, for {place.name}")
+                raise CannotPlan(f"we could not find the school of the district on the map, for {place.name}")
             elif place.on_the_way:
                 on_the_way.append(place)
             elif place.kind:
                 found = near[place.kind]
                 if found is None or found.point is None:
-                    raise NoPlace(f"we found no way to {place.name}")
+                    raise CannotPlan(f"we found no way to {place.name}")
                 self._settled[place.name] = Place(place.kind, found.name, found.point)
                 self._points[place.name] = found.point
         self._groups = [
@@ -129,7 +144,7 @@ class Planner:
         for place in on_the_way:
             found = self.candidates(place, _NEAR, trips)
             if not found:
-                raise NoPlace(f"we found no way to {place.name}")
+                raise CannotPlan(f"we found no way to {place.name}")
             lists.append([(place.name, one) for one in found])
         choices = [dict(choice) for choice in itertools.product(*lists)]
         if len(on_the_way) < 2:
@@ -200,6 +215,8 @@ class Planner:
         return Journey(trip, stops, self._way(trip, stops, known))
 
     def _way(self, trip: Trip, stops: Sequence[Point], known: Known) -> Way | None:
+        if trip.mode is TravelMode.TRANSIT:
+            return _by_transit(stops, trip.arrive_by, known)
         if trip.mode is not TravelMode.AUTO:
             return self._by(_MODES[trip.mode], stops, known)
         most = self._travel.bike_max_km if trip.bike_max_km is None else trip.bike_max_km
@@ -231,6 +248,36 @@ class Planner:
         return [choice[stop].point if stop in choice else self._points[stop] for stop in trip.stops]
 
 
+def _by_transit(stops: Sequence[Point], arrive_by: time, known: Known) -> Way | None:
+    """From the last leg back: each leg must arrive when the next one leaves. The minutes count the waits."""
+    legs: list[Leg] = []
+    target = arrive_by
+    for start, end in reversed(list(itertools.pairwise(stops))):
+        question = Question(start, end, Mode.TRANSIT, 0.0, target)
+        if question not in known:
+            raise _Missing([question])
+        leg = known[question]
+        if leg is None or leg.leaves is None:
+            return None
+        legs.append(leg)
+        target = leg.leaves
+    first, last = legs[-1], legs[0]
+    assert first.leaves is not None
+    assert last.leaves is not None
+    arrives = datetime.combine(_ANY_DAY, last.leaves) + timedelta(minutes=last.minutes)
+    minutes = (arrives - datetime.combine(_ANY_DAY, first.leaves)).total_seconds() / 60
+    if minutes < 0:  # the trip goes past midnight
+        minutes += 24 * 60
+    return Way(
+        Mode.TRANSIT,
+        minutes,
+        sum(leg.km for leg in legs),
+        any(leg.ferry for leg in legs),
+        first.leaves,
+        all(leg.walk_only for leg in legs),
+    )
+
+
 def _together(names: Iterable[str], trips: Sequence[Trip]) -> list[tuple[list[str], list[Trip]]]:
     """Trips that share an automatic place on the way, with the names of those places.
 
@@ -257,10 +304,10 @@ def legs_for(planners: Sequence[Planner], known: Known, router: Router) -> dict[
     everything = ChainMap(found, dict(known))
     # An answer can lead to a new question, such as the car when the way by bike is too long.
     while questions := set().union(*(planner.missing(everything) for planner in planners)):
-        by_way: dict[tuple[Mode, float], list[Question]] = {}
+        by_way: dict[tuple[Mode, float, time | None], list[Question]] = {}
         for question in questions:
-            by_way.setdefault((question.mode, question.bike_speed), []).append(question)
-        for (mode, speed), same in by_way.items():
-            legs = router.legs([(one.start, one.end) for one in same], mode, speed or ANY_BIKE)
+            by_way.setdefault((question.mode, question.bike_speed, question.arrive_by), []).append(question)
+        for (mode, speed, arrive_by), same in by_way.items():
+            legs = router.legs([(one.start, one.end) for one in same], mode, speed or ANY_BIKE, arrive_by)
             found |= zip(same, legs, strict=True)
     return found

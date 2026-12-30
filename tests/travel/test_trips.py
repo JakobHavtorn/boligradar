@@ -1,3 +1,6 @@
+import sqlite3
+from contextlib import closing
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -8,7 +11,7 @@ from boligradar.travel.answers import Answers
 from boligradar.travel.distance import distance_km
 from boligradar.travel.places import Entry, NearPlace, Place, Places
 from boligradar.travel.router import Leg, Mode
-from boligradar.travel.trips import NoPlace, Planner, Question
+from boligradar.travel.trips import CannotPlan, Planner, Question
 
 HOUSE = (10.0, 56.0)
 AT_WORK = (10.1, 56.0)  # 6.2 km to the east
@@ -111,7 +114,7 @@ def test_a_trip_without_a_route_makes_the_week_unknown_and_has_a_name():
 
 def test_a_kind_without_a_place_says_so():
     travel = Travel(places=(daycare(),), trips=(trip(HOME, "daycare"),))
-    with pytest.raises(NoPlace, match="no way to daycare"):
+    with pytest.raises(CannotPlan, match="no way to daycare"):
         plan(travel)
 
 
@@ -226,7 +229,7 @@ def test_the_school_of_the_district_needs_a_choice_or_the_trip_is_unknown():
     school = StopPlace(name="school", kind=PlaceKind.SCHOOL, in_district=True)
     travel = Travel(places=(school,), trips=(trip(HOME, "school"),))
     near: dict[PlaceKind, NearPlace | None] = {PlaceKind.SCHOOL: NearPlace("Nærmeste Skole", 1, 12, AT_HOME)}
-    with pytest.raises(NoPlace, match="school of the district"):
+    with pytest.raises(CannotPlan, match="school of the district"):
         Planner(travel, HOUSE, near, Places([]))
     chosen = Place(PlaceKind.SCHOOL, "Opdigtet Skole", ON_THE_WAY)
     planner = Planner(travel, HOUSE, near, Places([]), {"school": chosen})
@@ -239,3 +242,81 @@ def test_the_school_of_the_district_needs_a_choice_or_the_trip_is_unknown():
 def test_only_a_school_can_be_that_of_the_district(changes):
     with pytest.raises(ValueError, match="that of the district"):
         StopPlace(name="school", in_district=True, **changes)
+
+
+def by_transit(question):
+    """A line at 20 km/h each quarter: who must arrive by 08:20 takes the one that arrives at 08:15."""
+    km = distance_km(question.start, question.end)
+    minutes = km / 20 * 60
+    arrives = datetime.combine(date(2027, 1, 6), question.arrive_by)
+    arrives -= timedelta(minutes=arrives.minute % 15)
+    return Leg(minutes, km, leaves=(arrives - timedelta(minutes=minutes)).time())
+
+
+def plan_transit(travel):
+    planner = Planner(travel, HOUSE, {}, Places([]), timetables=True)
+    known: dict[Question, Leg | None] = {}
+    asked = []
+    while missing := planner.missing(known):
+        for question in missing:
+            asked.append(question)
+            known[question] = by_transit(question)
+    return planner.week(known), asked
+
+
+def test_by_public_transport_each_leg_arrives_when_the_next_one_leaves_and_the_wait_counts():
+    club = StopPlace(name="club", point=ON_THE_WAY)  # 3.1 km, and then 3.1 km to work
+    travel = Travel(
+        places=(club, WORK),
+        trips=(trip(HOME, "club", "work", mode=TravelMode.TRANSIT, arrive_by=time(8, 20)),),
+    )
+    week, asked = plan_transit(travel)
+    [journey] = week.journeys
+    # The last line arrives at 08:15. The first must arrive when the last leaves, so it takes an earlier one.
+    assert asked[0].arrive_by == time(8, 20)
+    assert asked[1].arrive_by == by_transit(asked[0]).leaves
+    assert journey.way.mode is Mode.TRANSIT
+    assert journey.way.leaves == by_transit(asked[1]).leaves
+    ride = distance_km(HOUSE, ON_THE_WAY) / 20 * 60 + distance_km(ON_THE_WAY, AT_WORK) / 20 * 60
+    assert journey.way.minutes > ride  # with the wait for the second line
+    assert journey.way.minutes == pytest.approx(
+        (
+            datetime.combine(date(2027, 1, 6), time(8, 15))
+            - datetime.combine(date(2027, 1, 6), journey.way.leaves)
+        ).total_seconds()
+        / 60
+    )
+
+
+def test_a_trip_by_public_transport_without_a_route_is_unknown():
+    travel = Travel(places=(WORK,), trips=(trip(HOME, "work", mode=TravelMode.TRANSIT),))
+    planner = Planner(travel, HOUSE, {}, Places([]), timetables=True)
+    [question] = planner.missing({})
+    assert question.arrive_by == time(8)
+    assert planner.week({question: None}).minutes is None
+
+
+def test_legs_by_public_transport_are_kept_with_their_time(tmp_path):
+    travel = Travel(places=(WORK,), trips=(trip(HOME, "work", mode=TravelMode.TRANSIT),))
+    [question] = Planner(travel, HOUSE, {}, Places([]), timetables=True).missing({})
+    found = {question: Leg(30.5, 7.0, leaves=time(7, 29), walk_only=True)}
+    Answers(tmp_path / "answers.sqlite3").add_legs(found)
+    assert Answers(tmp_path / "answers.sqlite3").legs == found
+
+
+def test_legs_from_before_public_transport_are_calculated_again(tmp_path):
+    file = tmp_path / "answers.sqlite3"
+    with closing(sqlite3.connect(file)) as db, db:
+        db.execute(
+            "CREATE TABLE legs (start_longitude REAL, start_latitude REAL, end_longitude REAL, "
+            "end_latitude REAL, "
+            "mode TEXT, bike_speed REAL, minutes REAL, km REAL, ferry INTEGER)"
+        )
+        db.execute("INSERT INTO legs VALUES (10, 56, 10.1, 56, 'car', 0, 9, 6.5, 0)")
+    assert Answers(file).legs == {}
+
+
+def test_public_transport_without_timetables_cannot_be_planned():
+    travel = Travel(places=(WORK,), trips=(trip(HOME, "work", mode=TravelMode.TRANSIT),))
+    with pytest.raises(CannotPlan, match="timetables"):
+        Planner(travel, HOUSE, {}, Places([]))

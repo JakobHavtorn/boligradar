@@ -877,7 +877,14 @@ describe("a home", () => {
   });
 
   it("shows each trip with both modes, and lets the user choose another place", async () => {
-    const bike = { mode: "bike" as const, minutes: 21.4, km: 6.1, ferry: false };
+    const bike = {
+      mode: "bike" as const,
+      minutes: 21.4,
+      km: 6.1,
+      ferry: false,
+      leaves: null,
+      walk_only: false,
+    };
     const option = { name: "Prøvehuset", point: [10.1, 56.1] as [number, number], difference: 34.2 };
     const { chosen } = fakeApi([search()], undefined, {
       travel: {
@@ -888,7 +895,8 @@ describe("a home", () => {
             stops: ["home", "Daycare", "Office"],
             times_per_week: 5,
             chosen_mode: "auto",
-            way: { mode: "car", minutes: 14, km: 7.25, ferry: true },
+            arrive_by: "08:00:00",
+            way: { mode: "car", minutes: 14, km: 7.25, ferry: true, leaves: null, walk_only: false },
             other: bike,
             weekly: 140,
           },
@@ -898,6 +906,7 @@ describe("a home", () => {
             stops: ["home", "Office"],
             times_per_week: 1,
             chosen_mode: "bike",
+            arrive_by: "08:00:00",
             way: null,
             other: null,
             weekly: 0,
@@ -1188,12 +1197,18 @@ describe("the editor", () => {
     await user.selectOptions(trip.getByRole("combobox", { name: "How" }), "By car");
     await user.click(trip.getByRole("button", { name: "Add the way back" }));
     expect(screen.getByRole("group", { name: "Trip Home to Office, back" })).toBeTruthy();
+    const back = box("Trip Home to Office, back");
+    expect(back.queryByLabelText("Arrive by, on a normal weekday")).toBeNull();
+    await user.selectOptions(back.getByRole("combobox", { name: "How" }), "By public transport");
+    const arrive = back.getByLabelText("Arrive by, on a normal weekday");
+    expect((arrive as HTMLInputElement).value).toBe("08:00");
+    fireEvent.change(arrive, { target: { value: "17:30" } });
     await waitFor(() => {
       expect(stored[0]?.search.travel).toMatchObject({
         places: [{ name: "Office", address: "Prøvegade 1, 8000", point: [10.2, 56.15], kind: null }],
         trips: [
           { stops: ["home", "Office"], people: ["Ea", "Bo"], times_per_week: 5, mode: "car" },
-          { stops: ["Office", "home"], people: ["Ea", "Bo"] },
+          { stops: ["Office", "home"], people: ["Ea", "Bo"], mode: "transit", arrive_by: "17:30" },
         ],
       });
     });
