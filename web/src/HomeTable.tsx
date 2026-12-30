@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import type { Field, Row, Search } from "./api";
 import { Failures } from "./Failures";
 import { FieldValue } from "./FieldValue";
-import { HOME_TYPE_NAMES } from "./format";
+
 import { NewsTags } from "./NewsTags";
 import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
 import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { useRowKeys } from "./useRowKeys";
+import { texts } from "./texts";
 
 const COLUMNS = [
   "price",
@@ -99,7 +100,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                   <TwiceMark row={row} />
                   <Failures failures={row.failures} fields={fields} />
                 </td>
-                <td>{HOME_TYPE_NAMES[row.home_type]}</td>
+                <td>{texts().homeTypes[row.home_type]}</td>
                 {hasScores && <td className="score-cell">{row.score && <ScoreBar score={row.score} />}</td>}
                 {columns.map((field) => (
                   <td key={field.key} className="number">

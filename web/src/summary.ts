@@ -1,10 +1,11 @@
 import type { Field, Limit, Search, Wish } from "./api";
-import { formatNumber, formatValue, HOME_TYPE_NAMES, HOME_TYPES, OP_NAMES } from "./format";
+import { formatNumber, formatValue, HOME_TYPES } from "./format";
+import { texts } from "./texts";
 
 /** The search in a few short parts, for the line above the list. */
 export function sumUp(search: Search, fields: Map<string, Field>): string[] {
   const types = HOME_TYPES.filter((type) => search.home_types.includes(type))
-    .map((type) => HOME_TYPE_NAMES[type])
+    .map((type) => texts().homeTypes[type])
     .join(" or ");
   const regions = search.regions.length
     ? search.regions.map((region) => region.name).join(" and ")
@@ -29,9 +30,9 @@ export function describeLimit(limit: Limit, fields: Map<string, Field>): string 
   const { value } = limit;
   if (!field || value === null || (Array.isArray(value) && value.length === 0)) return null;
   const label = field.label.toLowerCase();
-  if (Array.isArray(value)) return `${label} ${OP_NAMES[limit.op]} ${value.join(", ")}`;
+  if (Array.isArray(value)) return `${label} ${texts().ops[limit.op]} ${value.join(", ")}`;
   if (typeof value === "boolean") return `${label}: ${formatValue(field, value).toLowerCase()}`;
-  return `${label} ${OP_NAMES[limit.op]} ${formatValue(field, value)}`;
+  return `${label} ${texts().ops[limit.op]} ${formatValue(field, value)}`;
 }
 
 /** A wish in a few words, such as "distance to station: best at 0.5 km, no points at 2 km". */
@@ -42,7 +43,7 @@ export function describeWish(wish: Wish, fields: Map<string, Field>): string | n
   const { value, ideal, worst, good } = wish;
   if (Array.isArray(value)) {
     const partly = Object.entries(wish.partly).map(([option, share]) => `${option} for ${share}%`);
-    const full = value.length > 0 ? [`${OP_NAMES[wish.op]} ${value.join(", ")}`] : [];
+    const full = value.length > 0 ? [`${texts().ops[wish.op]} ${value.join(", ")}`] : [];
     return `${label} ${[...full, ...partly].join(", ")}`;
   }
   if (value !== null) return `${label}: ${formatValue(field, value).toLowerCase()}`;

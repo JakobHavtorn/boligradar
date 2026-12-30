@@ -50,6 +50,14 @@ flowchart LR
     t10["10 Assessments with a name"]
     t7 --> t9["09 English and Danish"]
     t14["14 A calmer look, with icons"] --> t15["15 Dictate and read aloud"]
+    t9 --> t16["16 Home page in two languages"]
+    t9 --> t17["17 The rest in two languages"]
+    t9 --> t18["18 Keys from the server"]
+    t18 --> t19["19 Stored sentences"]
+    t9 --> t20["20 Model texts in the language"]
+    t16 --> t21["21 Browser tests in Danish"]
+    t17 --> t21
+    t18 --> t21
 ```
 
 Order that the user chose: 01, 02, then `m5-20`, then 05. 03 and 04 are small and can come between them. Only 01 can start before the PRs of milestones 3 to 6 are merged.

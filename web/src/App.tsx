@@ -28,6 +28,7 @@ import { SidebarItem } from "./SidebarItem";
 import { ShortcutDialog } from "./ShortcutDialog";
 import { useShortcuts } from "./shortcuts";
 import { storeView } from "./view";
+import { texts } from "./texts";
 
 export function App() {
   const route = useRoute();
@@ -115,14 +116,14 @@ export function App() {
       />
       <SidebarItem
         icon={<Bot />}
-        name="Model"
+        name={texts().sidebar.model}
         onClick={() => {
           setShowModel(true);
         }}
       />
       <SidebarItem
         icon={<FileText />}
-        name={waitingReports > 0 ? `Reports (${waitingReports} new)` : "Reports"}
+        name={texts().sidebar.reports(waitingReports)}
         className={waitingReports > 0 ? "waits" : undefined}
         onClick={() => {
           setShowReports(true);
@@ -130,14 +131,14 @@ export function App() {
       />
       <SidebarItem
         icon={<KeyRound />}
-        name="Keys"
+        name={texts().sidebar.keys}
         onClick={() => {
           setShowKeys(true);
         }}
       />
       <SidebarItem
         icon={<Keyboard />}
-        name="Keyboard"
+        name={texts().sidebar.keyboard}
         onClick={() => {
           setShowShortcuts(true);
         }}
@@ -335,19 +336,19 @@ function Start({ onNew, onImport, onProblem }: StartProps) {
     try {
       onImport(JSON.parse(await chosen.text()) as Search);
     } catch {
-      onProblem(`${chosen.name} is not a search from Boligradar.`);
+      onProblem(texts().sidebar.notASearch(chosen.name));
     }
   };
   return (
     <div className="start">
-      <SidebarItem icon={<Plus />} name="New search" onClick={onNew} />
-      <SidebarItem icon={<Upload />} name="Import" onClick={() => file.current?.click()} />
+      <SidebarItem icon={<Plus />} name={texts().sidebar.newSearch} onClick={onNew} />
+      <SidebarItem icon={<Upload />} name={texts().sidebar.import} onClick={() => file.current?.click()} />
       <input
         ref={file}
         type="file"
         accept="application/json,.json"
         hidden
-        aria-label="File with a search"
+        aria-label={texts().sidebar.fileOfSearch}
         onChange={(event) => {
           const chosen = event.target.files?.[0];
           if (chosen) void read(chosen);

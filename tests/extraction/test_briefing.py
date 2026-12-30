@@ -2,6 +2,7 @@ import pytest
 
 from boligradar.extraction.briefing import Brief, Point, Side, Verdict, question_about, read_notes
 from boligradar.extraction.harness import HarnessError
+from boligradar.model import Language
 
 BRIEF = Brief(
     points={
@@ -77,3 +78,11 @@ def test_the_model_chooses_from_our_ids():
     with pytest.raises(HarnessError):
         read(reasons_for=["p1"])
     assert BRIEF.fingerprint != BRIEF._replace(texts={}).fingerprint
+
+
+def test_the_reasons_are_in_the_chosen_language_and_the_questions_in_danish_and_english():
+    brief = Brief(points={}, facts={}, texts={})
+    assert "plain English" in question_about(brief).system
+    danish = question_about(brief, Language.DANISH).system
+    assert "plain Danish" in danish
+    assert "Give each in Danish and in\n  English" in danish

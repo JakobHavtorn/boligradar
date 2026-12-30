@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
 import { FieldOptions } from "../FieldOptions";
-import { HOME_TYPE_NAMES, HOME_TYPES } from "../format";
+import { HOME_TYPES } from "../format";
 import { freeName, isNameFree } from "../names";
 import { isLessBetter } from "../wishes";
 import { AddMenu } from "./AddMenu";
@@ -17,6 +17,7 @@ import { Section } from "./Section";
 import { TextField } from "./TextField";
 import { TravelSection } from "./TravelSection";
 import { WishSection } from "./WishSection";
+import { texts } from "../texts";
 
 interface Props {
   search: Search;
@@ -81,7 +82,7 @@ export function SearchEditor(props: Props) {
                 toggleType(type);
               }}
             >
-              {HOME_TYPE_NAMES[type]}
+              {texts().homeTypes[type]}
             </button>
           ))}
         </div>

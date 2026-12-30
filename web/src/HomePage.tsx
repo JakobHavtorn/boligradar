@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
 import { Failures } from "./Failures";
-import { formatDate, HOME_TYPE_NAMES, sourceName, STATUS_NAMES } from "./format";
+import { formatDate, sourceName } from "./format";
 import { useNoteBook } from "./noteBook";
 import { homeParts } from "./homeParts";
 import { KeyFacts } from "./KeyFacts";
@@ -14,6 +14,7 @@ import type { ListPlace } from "./place";
 import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { useShortcuts } from "./shortcuts";
+import { texts } from "./texts";
 
 interface Props {
   /** The search that the user looks from. Its budget decides the loan, and its order the next home. */
@@ -111,8 +112,8 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
       <div>
         <h1>{house.street}</h1>
         <p>
-          {house.postcode} {house.city}, {HOME_TYPE_NAMES[house.home_type].toLowerCase()}
-          {house.status !== "for_sale" && `, ${STATUS_NAMES[house.status] ?? house.status}`}
+          {house.postcode} {house.city}, {texts().homeTypes[house.home_type].toLowerCase()}
+          {house.status !== "for_sale" && `, ${texts().statuses[house.status] ?? house.status}`}
         </p>
       </div>
       {house.score && <ScoreBar score={house.score} />}

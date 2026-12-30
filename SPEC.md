@@ -14,19 +14,7 @@ Status: agreed design, December 2026. "Proposed" marks a suggestion that nobody 
 
 ## Terms
 
-| Term | Meaning |
-|---|---|
-| Home | One dwelling or plot. It can have several listings. |
-| Listing | One source's page or record about a home. |
-| Source | A website or service that we collect listings from. |
-| Index | A source that shows homes from many estate agents, usually with basic fields only. |
-| Region | A named area in a search. |
-| Field | A named value of a home, such as price or build year. |
-| Fact | A value that the model read from text or photos, with evidence. |
-| Model | The language model that extracts facts. |
-| Harness | The program that runs the model, such as Claude Code or opencode. |
-
-"Agent" always means an estate agent, except in `AGENTS.md` and the tickets, where it means a coding agent.
+[`GLOSSARY.md`](GLOSSARY.md) defines the terms, each with its one Danish term.
 
 ## Principles
 
@@ -864,7 +852,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
 - **Symbols for repeated actions and marks,** such as remove and "read from text and photos". Each has a text label for screen readers.
 - **Changes show at once:** the homes re-rank while the user drags a handle.
 - **Keyboard first:** every action except drawing on the map works from the keyboard. Tab follows the fields, and skips the handles, because each has a field. Arrow keys step numbers and move through the homes. Focus never jumps when the page updates. `?` lists the shortcuts.
-- **Language:** English, with Danish number format and the Danish name where it is the real term, such as ejerudgift.
+- **Language:** the user chooses English or Danish in the sidebar. Until then, the page takes the language of the browser, and English when it is neither. The page holds each text in both languages, and a change shows at once ([ADR 0001](docs/adr/0001-texts-in-two-languages.md)). Numbers keep the Danish format in both. New answers, viewings and suggestions of the model are in the chosen language. A text that the model wrote before keeps its language, a quote stays as in its source, and a question for the estate agent stays in Danish. Today the shell of the page is in both languages: the sidebar, the windows, dates, lists, the names of home types, limits and loans, the doubts of an answer, and what is read aloud. The other parts follow in m8-16 to m8-21.
 
 ## Existing projects
 

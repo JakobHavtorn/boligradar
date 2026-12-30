@@ -1,0 +1,66 @@
+# Glossary
+
+The terms of Boligradar, with the one Danish term for each. Both languages of the page use these terms.
+
+"Agent" always means an estate agent, except in `AGENTS.md` and the tickets, where it means a coding agent.
+
+## Homes and sources
+
+**Home** (_bolig_): One dwelling or plot. It can have several listings.
+_Avoid_: property, house (a house is one type of home)
+
+**Listing** (_annonce_): One source's page or record about a home.
+
+**Source** (_kilde_): A website or service that we collect listings from.
+
+**Index** (_boligportal_): A source that shows homes from many estate agents, usually with basic fields only.
+
+**Estate agent** (_ejendomsmægler_): The person or firm that sells a home.
+
+**Viewing** (_fremvisning_): A visit to a home that is for sale.
+
+## Searches
+
+**Search** (_søgning_): What a household looks for: regions, limits, wishes and a budget.
+
+**Region** (_område_): A named area in a search.
+
+**Limit** (_krav_): A rule that hides each home that breaks it.
+
+**Wish** (_ønske_): A rule that only changes the order of the homes.
+
+**Score** (_score_): How well a home fits the wishes of a search.
+
+**Red flag** (_advarsel_): Something about a home that the household must look at before it buys.
+
+## Values
+
+**Field** (_felt_): A named value of a home, such as price or build year.
+
+**Fact** (_oplysning_): A value that the model read from text or photos, with evidence.
+
+**Unknown** (_ukendt_): No source states the value. Unknown is never "no".
+
+## Money
+
+**Budget** (_budget_): The cash, the loan and the cost a month that a household can pay.
+
+**Cash** (_udbetaling_): The money that the household pays at once.
+
+**Owner cost** (_ejerudgift_): What the owner of a home pays each month for tax, insurance and fees.
+
+**Cost a month** (_månedlig udgift_): All that a home costs each month: owner cost, loan, heating, travel.
+
+## Reports
+
+**Condition report** (_tilstandsrapport_): The report of a building surveyor on the state of a home.
+
+**Electrical report** (_elinstallationsrapport_): The report on the electrical installation of a home.
+
+**Energy label** (_energimærke_): The rating of the energy use of a home, from A to G.
+
+## The model
+
+**Model** (_model_): The language model that reads texts and answers questions.
+
+**Harness** (_harness_): The program that runs the model.

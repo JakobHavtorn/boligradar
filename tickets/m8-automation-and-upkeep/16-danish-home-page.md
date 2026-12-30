@@ -1,0 +1,14 @@
+# 16: The home page in English and Danish
+
+**What to build:** Every text of the home page comes from `web/src/texts`, in both languages: the head, all sections, the chat about a home, the viewing and its printed page.
+
+**Blocked by:** m8-09
+
+**Status:** ready-for-agent
+
+ADR 0001 says how: a key in `texts/en.ts`, the same key in `texts/da.ts`, and a function for a text with values. Use the terms of `GLOSSARY.md`. Add each converted file to the list of the lint rule in `web/eslint.config.js`.
+
+- [ ] Every text of `HomePage.tsx` and of each section that it shows comes from `texts()`: buttons, help texts, errors, empty states, titles and texts for a screen reader
+- [ ] The printed page of a viewing is in the chosen language. A question for the estate agent stays in Danish, with the English beside it in English
+- [ ] Each converted file stands in the list of the lint rule
+- [ ] A test shows the home page in Danish
