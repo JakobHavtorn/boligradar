@@ -99,7 +99,7 @@ it("links each part to its homes, and says how many homes state a fact", async (
     "/searches/1/homes/7",
   ]);
   await user.click(screen.getByRole("link", { name: "Prøvevej 9" }));
-  expect(onOpen).toHaveBeenCalledWith(9, undefined);
+  expect(onOpen).toHaveBeenCalledWith(9, undefined, 1);
 });
 
 it("picks the homes of an answer to compare them", async () => {

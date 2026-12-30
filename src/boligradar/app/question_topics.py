@@ -7,13 +7,14 @@ from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
+from boligradar.app.all_search_tools import AllSearchTools
 from boligradar.app.exchange_store import About, LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_tools import HomeTools, Tools, document_texts, named_texts
 from boligradar.app.question_desk import Topic
 from boligradar.app.search_tools import SearchTools
 from boligradar.app.tool_server import command_for
-from boligradar.extraction.answering import homes_question_about, question_about
+from boligradar.extraction.answering import all_searches_question_about, homes_question_about, question_about
 from boligradar.facts import text_facts
 from boligradar.model import Home
 from boligradar.search.fields import explain
@@ -23,6 +24,8 @@ _REMEMBERS = 5  # seconds
 
 def tools_about(desk: HomeDesk, about: About, *, is_private_open: bool) -> Tools:
     """Raises LookupError when the home or the search is gone."""
+    if about.search_id is None:
+        return AllSearchTools(desk, is_private_open=is_private_open)
     if about.home_id is None:
         return SearchTools(desk, about.search_id, is_private_open=is_private_open)
     return HomeTools(desk, about.home_id, about.search_id, is_private_open=is_private_open)
@@ -43,10 +46,11 @@ class Topics:
         server = command_for(
             self._folder, about, tuple(tools.all()), is_private_open=is_private_open, is_demo=self._is_demo
         )
-        if isinstance(tools, SearchTools):
+        if isinstance(tools, SearchTools | AllSearchTools):
             described = "\n".join(map(explain, tools.fields.values()))
             notes = " ".join(field.note for field in tools.fields.values())
-            return Topic(partial(homes_question_about, tools=server, fields=described), notes=notes)
+            ask = all_searches_question_about if isinstance(tools, AllSearchTools) else homes_question_about
+            return Topic(partial(ask, tools=server, fields=described), notes=notes)
         home = self._desk.homes.get(about.home_id or 0)
         assert home
         facts = text_facts(home.home_type, self._desk.questions.facts())

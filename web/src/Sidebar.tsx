@@ -22,6 +22,8 @@ export interface SidebarProps {
 interface Props extends SidebarProps {
   talks: Talk[];
   onTalk: (talk: Talk) => void;
+  /** Asks about the homes of all searches. */
+  onAskAll: () => void;
 }
 
 const KEY = "boligradar:sidebar";
@@ -31,7 +33,7 @@ const KEY = "boligradar:sidebar";
  * Collapsed, it shows icons, and the styles open it over the page on hover and on keyboard focus.
  * Kept open, it takes its width from the page.
  */
-export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onTalk }: Props) {
+export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onTalk, onAskAll }: Props) {
   const [isKept, setIsKept] = useState(() => localStorage.getItem(KEY) === "kept");
   const toggle = () => {
     localStorage.setItem(KEY, isKept ? "collapsed" : "kept");
@@ -66,7 +68,12 @@ export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onT
             ))}
           </nav>
         )}
-        <ChatPlaces talks={talks} search={chosen} onPress={onTalk} />
+        <ChatPlaces
+          talks={talks}
+          search={chosen}
+          onPress={onTalk}
+          {...(searches.length > 1 && { onAskAll })}
+        />
         <div className="sidebar-foot">
           {windows}
           <BackupTime />

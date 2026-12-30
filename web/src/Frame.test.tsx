@@ -122,7 +122,7 @@ it("comes back after a reload with its form and what the user typed", async () =
   await user.click(screen.getByRole("button", { name: "Show as a box" }));
   await user.click(screen.getByRole("button", { name: "Close this conversation" }));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ask about these homes" }));
-  expect(screen.queryByRole("group", { name: "Conversations" })).toBeNull();
+  expect(place("East")).toBe(within(screen.getByRole("navigation")).getByRole("button", { name: "East" }));
 });
 
 it("shows that the model answers, and says a new answer once", async () => {
@@ -236,4 +236,34 @@ it("keeps the sidebar open with a key, and remembers its width", async () => {
   expect(edge().getAttribute("aria-valuenow")).toBe("224");
   await user.keyboard("b");
   expect(screen.getByRole("button", { name: "Keep the sidebar open" })).toBeTruthy();
+});
+
+it("asks about all searches, and each home of an answer opens in the search that the model looked in", async () => {
+  const both = exchange({
+    question: "Which is largest?",
+    looked_up: ["searches", "find_homes"],
+    parts: [
+      {
+        ...part("In West, Prøvevej 2 is the largest.", "find_homes"),
+        homes: [{ id: 2, address: "Prøvevej 2, 8000 Aarhus C", search: 2 }],
+      },
+      {
+        ...part("Prøvevej 2 scores 81.", "find_homes"),
+        doubts: ["no_search"],
+        homes: [{ id: 2, address: "Prøvevej 2, 8000 Aarhus C", search: 2 }],
+      },
+    ],
+  });
+  const { user, asking } = show("/searches/1", [both]);
+  await user.click(await screen.findByRole("button", { name: "All searches" }));
+  const box = within(screen.getByRole("region", { name: "All searches" }));
+  expect(box.getByText("The homes of all 2 searches")).toBeTruthy();
+  expect(box.getByTitle(/The model may see what you entered in all searches/)).toBeTruthy();
+  expect(box.getAllByText(/does not name that search/).length).toBeGreaterThan(0);
+  await user.type(box.getByRole("textbox", { name: "Your question" }), "Which is cheapest?{Enter}");
+  expect(asking.paths).toEqual(["/api/questions"]);
+  await user.click(box.getAllByRole("link", { name: "Prøvevej 2" })[0] as HTMLElement);
+  await waitFor(() => {
+    expect(window.location.pathname).toBe("/searches/2/homes/2");
+  });
 });

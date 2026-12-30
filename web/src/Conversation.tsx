@@ -154,7 +154,7 @@ export function Conversation(props: ConversationProps) {
               <button
                 type="button"
                 className="chat-lock"
-                title={`${isPrivateOpen ? "The model may see" : "The model does not see"} what you entered: your budget, places, wishes, notes and assessments. Press to change it`}
+                title={`${isPrivateOpen ? "The model may see" : "The model does not see"} what you entered${subject.search === null ? " in all searches" : ""}: your budget, places, wishes, notes and assessments. Press to change it`}
                 onClick={() => {
                   setIsPrivateOpen(!isPrivateOpen);
                 }}

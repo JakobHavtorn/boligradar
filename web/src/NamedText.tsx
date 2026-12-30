@@ -30,7 +30,7 @@ interface Props {
 export const NamedText = ({ text, homes, search, onOpen }: Props) =>
   splitAtStreets(text, homes).map(({ text, home }, at) =>
     home ? (
-      <HomeLink key={at} search={search} home={home.id} onOpen={onOpen}>
+      <HomeLink key={at} search={home.search ?? search} home={home.id} onOpen={onOpen}>
         {text}
       </HomeLink>
     ) : (

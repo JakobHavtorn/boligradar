@@ -4,18 +4,29 @@ import { flushSync } from "react-dom";
 
 import type { Field } from "./api";
 import { ChatBox } from "./ChatBox";
-import { closeChat, HAS_COLUMN, isSame, keyOf, makeSmall, openChat, useChats, type Subject } from "./chats";
+import {
+  ALL_SEARCHES,
+  closeChat,
+  HAS_COLUMN,
+  isSame,
+  keyOf,
+  makeSmall,
+  openChat,
+  useChats,
+  type PageSubject,
+  type Subject,
+} from "./chats";
 import { fieldsFor } from "./fields";
 import { HomeConversation } from "./HomeConversation";
 import type { OpenHome } from "./HomeLink";
-import { SearchConversation } from "./SearchConversation";
+import { AllSearchesConversation, SearchConversation } from "./SearchConversation";
 import { Sidebar, type SidebarProps } from "./Sidebar";
 import { useEscapeInside, useShortcuts } from "./shortcuts";
 import { useSpokenAnswers, useTalks, useTopic, type Talk } from "./talks";
 
 interface Props extends Omit<SidebarProps, "chosen"> {
   /** What the page shows. Without a search there is nothing to ask about. */
-  page: Subject | undefined;
+  page: PageSubject | undefined;
   fields: Field[];
   onModel: () => void;
   onOpenHome: (search: number, home: number, part?: string) => void;
@@ -26,7 +37,7 @@ interface Props extends Omit<SidebarProps, "chosen"> {
   children: ReactNode;
 }
 
-const NOTHING: Subject = { search: 0, home: null };
+const NOTHING: PageSubject = { search: 0, home: null };
 
 /** What stands around every page: the sidebar, and the box of the conversation that is open. */
 export function Frame(props: Props) {
@@ -81,11 +92,23 @@ export function Frame(props: Props) {
     const width = box.current?.getBoundingClientRect().width ?? 0;
     if (width > 0 && width >= document.documentElement.clientWidth) leaveBox(makeSmall);
   };
-  const conversationOf = ({ subject: { search, home }, name }: Talk) => {
-    const openHome: OpenHome = (id, part) => {
-      onOpenHome(search, id, part);
+  const conversationOf = ({ subject: { search: chosen, home }, name }: Talk) => {
+    // A conversation about all searches opens each home in the search that the model looked in.
+    const search = chosen ?? page?.search ?? 0;
+    const openHome: OpenHome = (id, part, inSearch = search) => {
+      onOpenHome(inSearch, id, part);
       uncoverPage();
     };
+    if (chosen === null) {
+      return (
+        <AllSearchesConversation
+          search={search}
+          fields={fieldsFor(fields, undefined)}
+          onModel={onModel}
+          onOpen={openHome}
+        />
+      );
+    }
     const shared = { search, name, onModel, onOpen: openHome };
     const own = searches.find(({ id }) => id === search)?.search;
     const known = { ...shared, fields: fieldsFor(fields, own) };
@@ -102,7 +125,16 @@ export function Frame(props: Props) {
   };
   return (
     <>
-      <Sidebar {...sidebar} searches={searches} chosen={page?.search} talks={talks} onTalk={press} />
+      <Sidebar
+        {...sidebar}
+        searches={searches}
+        chosen={page?.search}
+        talks={talks}
+        onTalk={press}
+        onAskAll={() => {
+          openBox(ALL_SEARCHES);
+        }}
+      />
       {children}
       <footer className="page-foot">
         {below}
@@ -144,12 +176,13 @@ export function Frame(props: Props) {
   );
 }
 
-/** A column stands beside the page, so its conversation changes with the page. */
+/** A column stands beside the page, so its conversation changes with the page. One about all searches stays. */
 function useFollowing(page: Subject | undefined, open: Talk | undefined) {
   const { isColumn } = useChats();
   const key = page && keyOf(page);
   const follow = useEffectEvent(() => {
-    if (page && open && isColumn && window.matchMedia(HAS_COLUMN).matches) openChat(page);
+    if (page && open && open.subject.search !== null && isColumn && window.matchMedia(HAS_COLUMN).matches)
+      openChat(page);
   });
   const last = useRef(key);
   useEffect(() => {

@@ -122,7 +122,7 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
   expect(screen.queryByRole("link")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Source: Costs" }));
   await user.click(screen.getByRole("link", { name: "The costs" }));
-  expect(onOpen).toHaveBeenCalledWith(1, "costs");
+  expect(onOpen).toHaveBeenCalledWith(1, "costs", 1);
 });
 
 it("shows one text with headings and lists, and each reason of doubt once", async () => {

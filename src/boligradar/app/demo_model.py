@@ -13,6 +13,7 @@ from mcp import Client, StdioServerParameters
 from mcp.types import TextContent
 
 from boligradar.app.sign_ins import SignIn
+from boligradar.extraction.answering import SCORE
 from boligradar.extraction.harness import (
     Account,
     Draft,
@@ -220,6 +221,41 @@ def answer_about_invented_homes(question: Question, report: Report) -> Json:
     }
 
 
+def answer_about_invented_searches(question: Question, report: Report) -> Json:
+    """Finds the largest home of each search with the real tools. One part forgets to name its search."""
+    assert question.tools
+    events: list[Event] = []
+    nothing: Json = {}
+    [listed] = anyio.run(_use_tools, question.tools, [("searches", nothing)], events)
+    wanted = {"fields": ["living_area"], "sort_by": "living_area", "descending": True, "most": 1}
+    calls = [("find_homes", wanted | {"search": one["id"]}) for one in listed["searches"]]
+    found = anyio.run(_use_tools, question.tools, calls, events)
+    for event in events:
+        report(event)
+    largest = [
+        (one["name"], home["address"].partition(",")[0], home)
+        for one, answer in zip(listed["searches"], found, strict=True)
+        for home in answer["homes"]
+    ]
+    parts: list[Json] = [
+        {
+            "text": f"In {search}, the largest is {street} with {home['values']['living_area']:,} m².",
+            "homes": [home["id"]],
+        }
+        for search, street, home in largest
+    ]
+    scored = [(street, home) for _, street, home in largest if SCORE in home]
+    if scored:  # the fault that the check finds: a score without its search
+        street, home = scored[0]
+        parts.append({"text": f"{street} scores {home[SCORE]} of 100.", "homes": [home["id"]]})
+    counted = f"{listed['homes_in_all_searches']} homes are in your {len(listed['searches'])} searches."
+    return {
+        "parts": [{"quote": None, "tool": "find_homes", "table": None} | part for part in parts]
+        + [{"text": counted, "quote": None, "tool": "searches", "table": None, "homes": []}],
+        "follow_ups": ["Which of them is the cheapest?"],
+    }
+
+
 def suggest_for_invented_text(question: Question, _: Report) -> Json:
     """Knows a few English words of a description."""
     text = question.prompt.rpartition("The description:")[2]
@@ -279,6 +315,7 @@ class InventedModel:
             "DocumentFindings": read_invented_report,
             "HomeAnswer": answer_invented_question,
             "HomesAnswer": answer_about_invented_homes,
+            "AllSearchesAnswer": answer_about_invented_searches,
             "ViewingNotes": prepare_invented_viewing,
             "SearchSuggestions": suggest_for_invented_text,
         } | dict(answerers or {})

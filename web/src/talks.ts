@@ -30,13 +30,16 @@ export interface Talk extends Topic {
 
 /** A name needs no new answers while the server calculates or reads. */
 const nameQuery = ({ search, home }: Subject) => ({
-  ...houseQuery(search, home ?? 0),
-  enabled: home !== null,
+  ...houseQuery(search ?? 0, home ?? 0),
+  enabled: search !== null && home !== null,
   staleTime: Infinity,
   refetchInterval: false as const,
 });
 
 function topicOf(subject: Subject, house: House | undefined, searches: StoredSearch[]): Topic {
+  if (subject.search === null) {
+    return { current: subject, name: "All searches", detail: `The homes of all ${searches.length} searches` };
+  }
   const search = searches.find(({ id }) => id === subject.search)?.search.name ?? "";
   if (subject.home === null) return { current: subject, name: search, detail: "All homes of the search" };
   if (!house) return { current: subject, name: "this home", detail: `In ${search}` };
@@ -54,7 +57,8 @@ export function useTopic(subject: Subject, searches: StoredSearch[]): Topic {
 
 /** All conversations in the sidebar. Each one goes on, also when no box shows it. */
 export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[] {
-  const chats = all.filter(({ search }) => searches.some(({ id }) => id === search));
+  // A conversation about all searches stays when a search is deleted.
+  const chats = all.filter(({ search }) => search === null || searches.some(({ id }) => id === search));
   const houses = useQueries({ queries: chats.map(nameQuery) });
   const conversations = useQueries({ queries: chats.map(conversationQuery) });
   const talks = chats.map((chat, at): Talk => {
