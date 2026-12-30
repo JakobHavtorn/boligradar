@@ -11,6 +11,7 @@ import { useCollectWhenDue } from "./collection";
 import { KeyNotice } from "./KeyNotice";
 import { KeysDialog } from "./KeysDialog";
 import { ReportsDialog } from "./ReportsDialog";
+import { WindowBack } from "./WindowBack";
 import { useWaitingReports } from "./reports";
 import { LabelPage } from "./LabelPage";
 import { HomesPage } from "./HomesPage";
@@ -101,6 +102,7 @@ export function App() {
   return (
     <>
       <header>
+        <WindowBack />
         <strong>Boligradar</strong>
         {searches && searches.length > 0 && (
           <nav aria-label="Searches">

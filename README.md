@@ -13,6 +13,25 @@ npm --prefix web ci && npm --prefix web run build
 uv run boligradar serve                      # then open http://localhost:8765
 ```
 
+### Open it like an app
+
+After the first start, you need no terminal:
+
+```bash
+uv run boligradar autostart on               # starts Boligradar each time you sign in
+uv run boligradar autostart status           # whether it is on, and the end of its log
+uv run boligradar autostart off              # removes all that `on` made
+```
+
+Run `on` from a terminal in which `claude` or `opencode` works. The system gives a program that it starts a short `PATH`, so `on` stores the `PATH` of that terminal. It says which program it does not find. On macOS it makes a LaunchAgent, and on Linux a systemd service, both for you only. It uses the same data folder as `serve`, and listens on this computer only. After a crash, the system starts it again, but after 5 starts in 10 minutes it stops. The log is `logs/boligradar.log` in the data folder, and it is at most 2 MB.
+
+Then install the page as an app:
+
+- **Chrome:** open http://localhost:8765, and choose "Install Boligradar" in the address bar or in the menu.
+- **Safari:** open http://localhost:8765, and choose File > Add to Dock.
+
+The app has its own window and icon, and "← Back" at the top. Links to agents and registers open in the browser. When Boligradar does not run, the window says so, and how to start it.
+
 Make a search and add a region. Boligradar then collects its homes from danbolig and home, slowly, and shows them as they arrive. It collects again when you press "Collect now". While it runs, it also collects by itself each region whose last run is more than 6 hours old. It checks at start, when you open the page or come back to its tab, and about every 15 minutes. A source that failed waits for "Collect now".
 
 Both show homes from many agents. Boligradar combines them, and shows how many homes each one has. When it combines two homes by mistake, press "Not the same home" on the page of the home.

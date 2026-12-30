@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boligradar is not running</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        max-width: 36rem;
+        margin: 15vh auto;
+        padding: 0 1.5rem;
+        line-height: 1.5;
+      }
+      img {
+        width: 64px;
+        height: 64px;
+      }
+      code {
+        padding: 0.1em 0.3em;
+        border-radius: 4px;
+        background: light-dark(#eaf5f9, #1b313d);
+      }
+    </style>
+  </head>
+  <body>
+    <img src="/icon.svg" alt="" />
+    <h1>Boligradar is not running</h1>
+    <p>The page comes from a program on this computer, and that program does not run now.</p>
+    <p>Start it in a terminal, in the folder of Boligradar:</p>
+    <p><code>uv run boligradar serve</code></p>
+    <p>To start it each time you sign in, run <code>uv run boligradar autostart on</code> once.</p>
+    <p>Then reload this window.</p>
+  </body>
+</html>
