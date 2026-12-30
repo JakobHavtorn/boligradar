@@ -12,6 +12,8 @@ export function doubtsOf({ doubts, numbers }: AnswerPart): string[] {
     no_such_quote: "The model gave a quote that is in no text of the home",
     no_such_photo: "The model named a photo that it did not look at",
     no_such_home: "The model named a home that it did not find in this search",
+    no_search:
+      "The model gives a number of a search, such as a score or a cost, but does not name that search",
     no_basis: "The model does not say where this is from",
   };
   return Object.entries(words).flatMap(([doubt, text]) =>

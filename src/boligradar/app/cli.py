@@ -116,7 +116,7 @@ def _parser() -> argparse.ArgumentParser:
     # Only the program of the model starts this one, so it is not in the help.
     tools = commands.add_parser("tools")
     tools.add_argument("--home", type=int)  # all homes of the search without it
-    tools.add_argument("--search", type=int, required=True)
+    tools.add_argument("--search", type=int)  # all searches without it
     tools.add_argument("--private", action="store_true")
     tools.add_argument("--demo", action="store_true")
     commands.add_parser("backup", help="make a backup of your data now")

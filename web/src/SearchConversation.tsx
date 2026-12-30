@@ -1,6 +1,7 @@
 import { AnswerTable } from "./AnswerTable";
 import type { Field } from "./api";
 import { LOOKED_UP_IN_ALL, type AnswerPart, type Exchange, type NamedHome } from "./ask";
+import { ALL_SEARCHES } from "./chats";
 import { Conversation, type ConversationProps, type ShownPart } from "./Conversation";
 import { sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
@@ -9,6 +10,7 @@ import { PickButton } from "./PickControls";
 import { usePicks } from "./picks";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
+  /** The search of the page, which a home without its own search opens in. */
   search: number;
   fields: Map<string, Field>;
   onOpen: OpenHome;
@@ -28,6 +30,31 @@ export function SearchConversation({ search, name, fields, onModel, onOpen, onSh
       showPart={(shown) => <PartAboutHomes {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={(exchange) => <HomesOfAnswer exchange={exchange} search={search} />}
       showActions={(exchange) => <MapButton homes={homesOf(exchange)} onShowHomes={onShowHomes} />}
+      onModel={onModel}
+    />
+  );
+}
+
+/**
+ * The questions about the homes of all searches. Each home links to the search that the model looked in.
+ * The homes of an answer can be in several searches, so there is no map and no pick.
+ */
+export function AllSearchesConversation({
+  search,
+  fields,
+  onModel,
+  onOpen,
+}: Omit<Props, "name" | "onShowHomes">) {
+  return (
+    <Conversation
+      subject={ALL_SEARCHES}
+      name="all searches"
+      fields={fields}
+      example="Which homes in all our searches are near a forest and within our budget?"
+      nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
+      sourceOf={sourceOf}
+      showPart={(shown) => <PartAboutHomes {...shown} search={search} fields={fields} onOpen={onOpen} />}
+      showMore={() => null}
       onModel={onModel}
     />
   );
@@ -75,7 +102,7 @@ function PartAboutHomes({ part, exchange, mark, search, fields, onOpen }: PartPr
           {unnamed.map((home, at) => (
             <span key={home.id}>
               {at > 0 && ", "}
-              <HomeLink search={search} home={home.id} onOpen={onOpen}>
+              <HomeLink search={home.search ?? search} home={home.id} onOpen={onOpen}>
                 {streetOf(home)}
               </HomeLink>
             </span>

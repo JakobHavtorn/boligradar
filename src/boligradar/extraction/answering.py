@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -34,6 +34,9 @@ PICTURES = "pictures_in_this_order"  # The key under which the tool of the photo
 # The key under which a tool repeats what the model asked with. The model can invent these numbers, so they
 # prove nothing. A number that the household wrote is in the question already.
 ECHO = "what_you_asked_with"
+SEARCH = "search"  # The key under which a tool about all searches gives the search of a home.
+OF_THE_SEARCH = "of_the_search"  # The keys of the values of a home that another search can change.
+type _SearchOf = tuple[int, str]  # the id and the name
 
 _RULES = """\
 - Never calculate. Every number in your answer must be a number that a tool returned, that stands in a
@@ -101,6 +104,29 @@ their search, and only from what your tools return.
 {_RULES}"""
 
 
+_ABOUT_ALL = f"""\
+You answer questions of a household that looks for a home to buy in Denmark. You answer about the homes of
+all their searches, and only from what your tools return.
+
+- Each search has its own regions, budget, limits, wishes and trips, so the same home can have another score,
+  cost or travel time in another search. Call `searches` first, and look in each search that the question is
+  about. Name the search in each part that gives a score, a cost, a travel time or another number of a search.
+  Never compare a number of one search with a number of another one as if they were the same.
+- A home can be in several searches. Count it once, and say which search you looked in.
+- Find homes with `find_homes`, never from memory. Name the fields that the question is about, and sort by
+  the one that matters most. Read the texts of the best few when the fields do not answer the question.
+- Write each part about one home, unless it compares homes. Give the ids of its homes in `homes`. Name a home
+  in the text by its street and number, never by its id. Do not number the parts.
+- When you give the same facts about three homes or more of one search, add one `table` to a part: its
+  `homes`, the best first, and its `fields`, at most 5. Boligradar fills in the values that `find_homes`
+  gave you, so ask for those fields first. "{SCORE}" can be a field too. The text of that part names the
+  search, and says in one sentence what the table shows. Leave `table` null in all other parts.
+- When a fact is known for few homes, say for how many. A home without it can still have it: "unknown" is
+  never "no".
+- When no field and no text can answer the question, say so.
+{_RULES}"""
+
+
 class _Fact(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -161,6 +187,7 @@ class Doubt(StrEnum):
     UNKNOWN_NUMBER = "unknown_number"
     NO_SUCH_PHOTO = "no_such_photo"  # The model did not get the photo that the part names.
     NO_SUCH_HOME = "no_such_home"  # The part names a home that no tool returned, so we left it out.
+    NO_SEARCH = "no_search"  # The part gives numbers of a search, but does not name the search.
 
 
 class ProvenFact(BaseModel):
@@ -175,6 +202,7 @@ class NamedHome(BaseModel):
 
     id: int
     address: str
+    search: int | None = None  # the search that the model looked in, in an answer about all searches
 
 
 class SeenPhoto(BaseModel):
@@ -234,7 +262,12 @@ class _Found:
     """A home that a tool returned."""
 
     address: str
+    # The search that the model first looked in, in an answer about all searches. Fields such as the score
+    # differ between searches, so those of another search do not change the fields here.
+    search: _SearchOf | None = None
     values: set[Decimal] = field(default_factory=set)
+    # By the id of each search that the model looked in: its name, and the values that another search changes.
+    of_the_search: dict[int, tuple[str, set[Decimal]]] = field(default_factory=dict)
     texts: dict[str, str] = field(default_factory=dict)
     fields: dict[str, FactValue | float | None] = field(default_factory=dict)  # with None for unknown
 
@@ -276,14 +309,22 @@ class Evidence:
             self.values.update(values_in(data))
 
     def _add_home(self, tool: str, home: Json) -> None:
-        found = self.homes.setdefault(home.pop("id"), _Found(home["address"]))
+        search, keys = home.pop(SEARCH, None), home.pop(OF_THE_SEARCH, [])
+        searched = (search["id"], search["name"]) if search else None
+        found = self.homes.setdefault(home.pop("id"), _Found(home["address"], searched))
+        if searched:
+            given = home.get("values", {}) | {SCORE: home.get(SCORE)}
+            _, values = found.of_the_search.setdefault(searched[0], (searched[1], set()))
+            values.update(values_in([given.get(key) for key in keys]))
         if tool == _TEXTS:
             found.texts.update(home["texts"])
+        found.values.update(values_in(home if tool != _TEXTS else home["address"]))
+        if found.search != searched:
+            return
         found.fields.update(dict.fromkeys(home.get("unknown", [])))
         found.fields.update(home.get("values", {}))
         if SCORE in home:
             found.fields[SCORE] = home[SCORE]
-        found.values.update(values_in(home if tool != _TEXTS else home["address"]))
 
     def homes_in(self, text: str) -> list[int]:
         """The homes that a text names by street and number. "Vej 7" is not in "Vej 71"."""
@@ -309,11 +350,40 @@ class Evidence:
             fields=tuple(fields),
             rows=tuple(
                 TableRow(
-                    home=NamedHome(id=key, address=one.address),
+                    home=self.named(key),
                     values=tuple(one.fields.get(field) for field in fields),
                 )
                 for key, one in homes.items()
             ),
+        )
+
+    def named(self, key: int, text: str = "") -> NamedHome:
+        """The home, with the search that the text names, or else the first one that the model looked in."""
+        found = self.homes[key]
+        names = text.casefold()
+        named = [search for search, (name, _) in found.of_the_search.items() if name.casefold() in names]
+        search = named[0] if len(named) == 1 else found.search and found.search[0]
+        return NamedHome(id=key, address=found.address, search=search)
+
+    def lacks_search(self, text: str, homes: Collection[int], *, has_table: bool) -> bool:
+        """Whether a part gives a number that depends on a search, such as a score, without its name.
+
+        A table always needs the name, because its values come from one search.
+        """
+        searches = [one for key in homes for one in self.homes[key].of_the_search.values()]
+        if not searches:
+            return False
+        names = text.casefold()
+        if has_table and not any(name.casefold() in names for name, _ in searches):
+            return True
+        # Each such number needs the name of a search that gives it, so a number of one search does not go
+        # with the name of another one.
+        return any(
+            not any(
+                name.casefold() in names for name, values in searches if not unknown_numbers(one.text, values)
+            )
+            for one in numbers_in(text)
+            if any(not unknown_numbers(one.text, values) for _, values in searches)
         )
 
     def about(self, homes: Collection[int]) -> tuple[list[tuple[int | None, str, str]], set[Decimal]]:
@@ -374,6 +444,14 @@ def homes_question_about(
     del schema["$defs"]["_Fact"], schema["$defs"]["Comparison"], schema["properties"]["question_for_agent"]
     schema["required"].remove("question_for_agent")
     return Question(_ABOUT_MANY, _prompt(text, today, f"The fields:\n{fields}", earlier), schema, tools=tools)
+
+
+def all_searches_question_about(
+    text: str, tools: ToolServer, today: date, fields: str, earlier: Sequence[Earlier] = ()
+) -> Question:
+    """A question about the homes of all searches. `fields` describes what the tools can find."""
+    many = homes_question_about(text, tools, today, fields, earlier)
+    return replace(many, system=_ABOUT_ALL, schema=many.schema | {"title": "AllSearchesAnswer"})
 
 
 def _schema(title: str, tools: ToolServer, without: Sequence[str]) -> Json:
@@ -474,6 +552,9 @@ def _check(part: _Part, evidence: Evidence) -> Part:
     numbers = list(dict.fromkeys(one for text in (part.text, *cells) for one in unknown_numbers(text, known)))
     if numbers:
         doubts.append(Doubt.UNKNOWN_NUMBER)
+    shown = [*homes, *named, *(key for key in in_table if key in evidence.homes)]
+    if evidence.lacks_search(part.text, dict.fromkeys(shown), has_table=bool(part.table)):
+        doubts.append(Doubt.NO_SEARCH)
     fact = None
     if part.fact and quote and source and (kind := evidence.facts.get(part.fact.key)):
         claim = ProvenFact(key=part.fact.key, value=part.fact.value)
@@ -487,7 +568,7 @@ def _check(part: _Part, evidence: Evidence) -> Part:
         numbers=tuple(numbers),
         fact=fact,
         photo=photo,
-        homes=tuple(NamedHome(id=key, address=evidence.homes[key].address) for key in homes),
+        homes=tuple(evidence.named(key, part.text) for key in homes),
         quoted_home=quoted,
         table=part.table and evidence.table(part.table),
         comparison=comparison,

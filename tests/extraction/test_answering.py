@@ -224,3 +224,64 @@ def test_only_a_home_with_photos_has_a_place_for_one():
     assert "photo" not in ask("costs").schema["$defs"]["_Part"]["properties"]
     assert "photo" in ask("costs", "photos").schema["$defs"]["_Part"]["required"]
     assert "Photos of the listing" not in ask("costs").system
+
+
+def across():
+    """What the tools say about one home in two searches, with another score in each."""
+    evidence = Evidence("Which home fits best?")
+    for search, name, score, cost in (
+        (1, "Hus i Prøvested", 81, 14_250),
+        (2, "Lejlighed i byen", 47, 16_900),
+    ):
+        home = {
+            "id": 7,
+            "address": "Prøvevej 7, 8000 Aarhus C",
+            "values": {"living_area": 120, "monthly_cost": cost},
+            "score_of_100": score,
+            "search": {"id": search, "name": name},
+            "of_the_search": ["monthly_cost", "score_of_100"],
+        }
+        evidence.add("find_homes", json.dumps({"homes": [home]}))
+    return evidence
+
+
+def check_across(text, table=None):
+    part = {"text": text, "quote": None, "tool": "find_homes", "homes": [7], "table": table}
+    [checked] = read_answer({"parts": [part]}, across()).parts
+    return checked
+
+
+@pytest.mark.parametrize(
+    ("text", "doubts"),
+    [
+        ("In Hus i Prøvested, Prøvevej 7 scores 81.", ()),
+        ("In Lejlighed i byen, Prøvevej 7 costs 16,900 kr. a month.", ()),
+        ("Prøvevej 7 scores 81.", (Doubt.NO_SEARCH,)),
+        ("Prøvevej 7 costs 14,250 kr. a month.", (Doubt.NO_SEARCH,)),
+        ("Prøvevej 7 has 120 m² in all searches.", ()),  # The area is the same in each search.
+    ],
+)
+def test_a_number_of_a_search_stands_with_the_name_of_the_search(text, doubts):
+    assert check_across(text).doubts == doubts
+
+
+def test_a_home_links_to_the_search_that_the_model_looked_in_first_and_keeps_its_values():
+    part = check_across("In Hus i Prøvested, Prøvevej 7 scores 81.")
+    assert [(one.id, one.search) for one in part.homes] == [(7, 1)]
+    assert across().homes[7].fields["score_of_100"] == 81  # not the 47 of the other search
+
+
+def test_a_table_about_all_searches_names_its_search():
+    table = {"homes": [7], "fields": ["score_of_100"]}
+    assert Doubt.NO_SEARCH in check_across("The table shows the scores.", table).doubts
+    assert Doubt.NO_SEARCH not in check_across("The scores in Hus i Prøvested.", table).doubts
+
+
+def test_a_search_alone_needs_no_name():
+    assert check_many("Prøvevej 7 has a plot of 812 m².", [7]).doubts == ()
+
+
+def test_a_number_of_one_search_does_not_go_with_the_name_of_another():
+    assert check_across("In Hus i Prøvested, Prøvevej 7 costs 16,900 kr. a month.").doubts == (
+        Doubt.NO_SEARCH,
+    )

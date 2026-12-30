@@ -21,10 +21,13 @@ class State(StrEnum):
 
 
 class About(NamedTuple):
-    """What a question is about: a home as a search sees it, or all homes of the search."""
+    """What a question is about: a home as a search sees it, all homes of the search, or all searches."""
 
-    search_id: int
+    search_id: int | None  # None for the homes of all searches
     home_id: int | None = None
+
+
+ALL_SEARCHES = About(None)
 
 
 class LookUp(Frozen):
@@ -66,6 +69,9 @@ class ExchangeStore:
     def add(self, about: About, exchange: Exchange) -> None:
         """Nothing happens when the search is gone by now."""
         with self._database.connect() as db:
+            if about.search_id is None:
+                db.execute("INSERT INTO exchanges (body) VALUES (?)", (exchange.model_dump_json(),))
+                return
             home_id = None if about.home_id is None else first_id(db, about.home_id)
             db.execute(
                 """INSERT INTO exchanges (search_id, home_id, body)
@@ -78,9 +84,9 @@ class ExchangeStore:
             db.execute(f"DELETE FROM exchanges WHERE {_ABOUT}", _given(about))
 
 
-# Without a home, it finds the questions about all homes of the search.
-_ABOUT = f"search_id = ? AND (home_id IN {MEMBERS} OR (home_id IS NULL AND ? IS NULL))"
+# Without a home, it finds the questions about all homes of the search, and without a search those about all.
+_ABOUT = f"search_id IS ? AND (home_id IN {MEMBERS} OR (home_id IS NULL AND ? IS NULL))"
 
 
-def _given(about: About) -> tuple[int, int | None, int | None]:
+def _given(about: About) -> tuple[int | None, int | None, int | None]:
     return about.search_id, about.home_id, about.home_id

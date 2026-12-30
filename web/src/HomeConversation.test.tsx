@@ -118,7 +118,7 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
     "/searches/1/homes/1#costs",
   ]);
   await user.click(screen.getByRole("link", { name: "The costs" }));
-  expect(onOpen).toHaveBeenCalledWith(1, "costs");
+  expect(onOpen).toHaveBeenCalledWith(1, "costs", 1);
 });
 
 it("says what the model looks at, and can stop it", async () => {

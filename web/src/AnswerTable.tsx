@@ -99,7 +99,7 @@ const Frame = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 const Street = ({ home, search, onOpen }: { home: NamedHome } & Pick<Props, "search" | "onOpen">) => (
-  <HomeLink search={search} home={home.id} onOpen={onOpen}>
+  <HomeLink search={home.search ?? search} home={home.id} onOpen={onOpen}>
     {streetOf(home)}
   </HomeLink>
 );

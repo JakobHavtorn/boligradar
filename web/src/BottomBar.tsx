@@ -5,17 +5,26 @@ import { ActivityButton } from "./ActivityButton";
 import type { Field, StoredSearch } from "./api";
 import { ChatBox } from "./ChatBox";
 import { ChatPlaces } from "./ChatPlaces";
-import { closeChat, isSame, makeSmall, openChat, useChats, type Subject } from "./chats";
+import {
+  ALL_SEARCHES,
+  closeChat,
+  isSame,
+  makeSmall,
+  openChat,
+  useChats,
+  type PageSubject,
+  type Subject,
+} from "./chats";
 import { fieldsFor } from "./fields";
 import { HomeConversation } from "./HomeConversation";
 import type { OpenHome } from "./HomeLink";
-import { SearchConversation } from "./SearchConversation";
+import { AllSearchesConversation, SearchConversation } from "./SearchConversation";
 import { useEscapeInside, useShortcuts } from "./shortcuts";
 import { useSpokenAnswers, useTalks, useTopic, type Talk } from "./talks";
 
 interface Props {
   /** What the page shows. Without a search there is nothing to ask about. */
-  page: Subject | undefined;
+  page: PageSubject | undefined;
   searches: StoredSearch[];
   fields: Field[];
   onActivity: () => void;
@@ -40,7 +49,7 @@ export function BottomBar({ page, onActivity, children, ...rest }: Props) {
 }
 
 type ConversationsProps = Pick<Props, "searches" | "fields" | "onModel" | "onOpenHome" | "onShowHomes"> & {
-  page: Subject;
+  page: PageSubject;
 };
 
 /** The places of the conversations, the button to ask about the page, and the box of the one that is open. */
@@ -89,11 +98,23 @@ function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHome
     const width = box.current?.getBoundingClientRect().width ?? 0;
     if (width > 0 && width >= document.documentElement.clientWidth) leaveBox(makeSmall);
   };
-  const conversationOf = ({ subject: { search, home }, name }: Talk) => {
-    const openHome: OpenHome = (id, part) => {
-      onOpenHome(search, id, part);
+  const conversationOf = ({ subject: { search: chosen, home }, name }: Talk) => {
+    // A conversation about all searches opens each home in the search that the model looked in.
+    const search = chosen ?? page.search;
+    const openHome: OpenHome = (id, part, inSearch = search) => {
+      onOpenHome(inSearch, id, part);
       uncoverPage();
     };
+    if (chosen === null) {
+      return (
+        <AllSearchesConversation
+          search={search}
+          fields={fieldsFor(fields, undefined)}
+          onModel={onModel}
+          onOpen={openHome}
+        />
+      );
+    }
     const shared = { search, name, onModel, onOpen: openHome };
     const own = searches.find(({ id }) => id === search)?.search;
     const known = { ...shared, fields: fieldsFor(fields, own) };
@@ -140,6 +161,16 @@ function Conversations({ page, searches, fields, onModel, onOpenHome, onShowHome
       >
         Ask <span className="ask-about">about {page.home === null ? "these homes" : "this home"}</span>
       </button>
+      {searches.length > 1 && (
+        <button
+          title="Ask about the homes of all searches"
+          onClick={() => {
+            openBox(ALL_SEARCHES);
+          }}
+        >
+          All searches
+        </button>
+      )}
       <div className="visually-hidden" aria-live="polite" ref={spoken} />
     </>
   );

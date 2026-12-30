@@ -449,6 +449,7 @@ An assistant in a box at the bottom of each page answers questions about one hom
 - **Evidence:** a statement about the listing carries a quote or a photo number. Code checks the quotes in the same way as for facts.
 - **Many homes:** the same box answers questions about all homes of a search.
 - **Subject:** the title of the box is the address of the home or the name of the search. A conversation never changes its subject. When the page shows something else, the box says so, and one press opens the conversation about the page.
+- **All searches:** with two searches or more, the bar can open one conversation about the homes of all searches. Its tools take the search that they look in, and each home comes with its search. A score, a cost or a travel time belongs to one search, so a part that gives one without the name of that search gets a doubt. A home links to the search that its part names. The conversation stays when a search is deleted, and an answer that rests on that search is old. The switch for private data counts for all searches.
 - **Sources:** a small number behind a part leads to one list of sources below the answer, with the quotes.
 - **Tables:** the assistant can put homes beside each other. It chooses the homes and the fields, and Boligradar fills in the values that the tools gave. About one home, it writes the cells itself, and each number is checked as in a text.
 - **Next:** below the newest answer stand up to three questions to ask next. An answer can be copied for a mail, with its tables and with what is in doubt.
