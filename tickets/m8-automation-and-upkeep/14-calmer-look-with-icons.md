@@ -2,9 +2,9 @@
 
 **What to build:** The chat box and the whole page get a neutral colour scheme with one accent, and the common buttons get icons.
 
-**Blocked by:** none
+**Blocked by:** `m5-27`
 
-**Status:** needs-detail
+**Status:** ready-for-agent
 
 The user likes two other tools better: an issue tracker with a chat box in the corner, and a chat app. Both have these things in common:
 
@@ -15,14 +15,17 @@ The user likes two other tools better: an issue tracker with a chat box in the c
 - Below an answer stand small grey icons, such as copy, without a frame. The time stands beside them.
 - A source is a small grey label at the end of the sentence, with its name and not a number.
 
-To decide first, with the user, and with a prototype (`prototype` skill) of the chat box and of the page:
+Decided with the user on 30 December 2026, with a prototype on the branch `prototype/calmer-look` (variant D). It is throwaway code.
 
-- The accent colour, and whether the map keeps its blue water
-- The light scheme, because both examples are dark
-- Whether the font stays
-- Which buttons become an icon alone, which get an icon and a word, and which stay words
-- Where the switch "The model may see what you entered" and the name of the provider go, so that they stay in sight
-- The source of the icons: a small library, or our own SVG files
+- **Colours:** neutral greys, with teal as the one accent in place of pink. Orange stands for warnings only. The light scheme is white and light grey, and the page follows the computer. The map keeps blue water, in a greyer tone.
+- **Font:** Inter, in place of Overpass, also on the map.
+- **Icons:** an icon alone only for send, stop, copy, read aloud, close and the form of the chat box. Other common buttons have an icon and a word. Rare actions keep their words. The icons come from `lucide-react`.
+- **Sidebar:** it takes the place of the bar on top and the bar at the bottom. It holds the searches, the conversations, and Activity, Model, Keys and Keyboard. Collapsed, it shows only icons, and two letters for a search. On hover and on keyboard focus it opens over the page, and nothing below it moves. Kept open, it takes its width from the page.
+- **Chat box:** it opens as a box on the page. One button turns it into a column beside the page, and back. The column follows the page. A conversation without a question does not stay in the sidebar.
+- **Homes:** they stand left of the map.
+- **Widths:** the user can drag the edge of the sidebar, of the homes and of the chat box, also by keyboard. The browser keeps each width. The map keeps at least 240 pixels.
+- **Privacy:** the switch is a small button with a lock in the text field, with its state in a word. The name of the provider stands below the field in small grey text.
+- **Sources of the homes:** the notes about them fold into one line, so that the homes start higher up.
 
 Then:
 
@@ -34,3 +37,6 @@ Then:
 - [ ] An icon without a word has a name for a screen reader, and shows it on hover and focus
 - [ ] Each page is looked at in both schemes at 1200 and 400 pixels
 - [ ] The look follows ticket `m5-27` for the form of the answers and the sources
+- [ ] The sidebar collapses, opens over the page, stays open and changes its width, by mouse and by keyboard. On a phone it is a row on top
+- [ ] The chat box changes between a box and a column, and both keep their own width
+- [ ] When the map changes its width, it shows all homes again, unless the user moved it

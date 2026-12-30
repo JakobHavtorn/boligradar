@@ -4,7 +4,7 @@
 
 **Blocked by:** 14 for the place of the button
 
-**Status:** needs-detail
+**Status:** ready-for-agent
 
 The browser has the Web Speech API, so Boligradar needs no model and no key of its own.
 
@@ -21,10 +21,7 @@ So in Chrome, Danish speech goes to a server of the browser's maker. Safari asks
 
 The dictation of macOS types into any text field, and the user already uses it, with a double press on Cmd. So a microphone of our own adds little, and in Danish it is worse for privacy.
 
-To decide first:
-
-- Whether the chat box gets a microphone of its own. Proposed: no. A page cannot start the dictation of macOS, so the button could only use the recognition of the browser
-- Whether an answer is read aloud only on a press. Proposed: yes
+Decided with the user on 30 December 2026: the chat box gets no microphone of its own, because the user dictates with macOS. An answer is read aloud only on a press.
 
 Then:
 

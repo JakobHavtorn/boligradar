@@ -1,10 +1,11 @@
 import { ComparisonTable } from "./AnswerTable";
 import { useCorrection, useHouse, type Field, type House, type Value } from "./api";
 import { LOOKED_UP, type AnswerPart } from "./ask";
-import { Conversation, type ConversationProps, type ShownPart } from "./Conversation";
+import { Conversation, type ConversationProps } from "./Conversation";
 import { formatValue, sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
 import { useNoteBook } from "./noteBook";
+import type { Source } from "./Sources";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
   search: number;
@@ -17,7 +18,7 @@ type Props = Pick<ConversationProps, "name" | "onModel"> & {
 export function HomeConversation({ search, home, name, fields, onModel, onOpen }: Props) {
   const { data: house, error } = useHouse(search, home);
   /** Only this code makes links, and only to parts of the page of this home. */
-  const sourceOf = ({ source, tool }: AnswerPart) => {
+  const sourceOf = ({ source, tool }: AnswerPart): Source | null => {
     const basis = tool ? LOOKED_UP[tool] : undefined;
     const [section, text] = source
       ? ["proof", `The text of ${sourceName(source)}`]
@@ -28,7 +29,9 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
         {text}
       </HomeLink>
     );
-    return { key: source ?? section, name };
+    // The name of a document says its kind. That of a listing says only who wrote it.
+    const isListing = source && tool !== "documents";
+    return { key: source ?? section, label: isListing ? "Listing" : (source ?? basis?.label ?? ""), name };
   };
   return (
     <>
@@ -41,7 +44,8 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
         example="What if we put in 200,000 kr. more?"
         nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
         sourceOf={sourceOf}
-        showPart={(shown) => house && <PartOfAnswer {...shown} house={house} fields={fields} />}
+        showWords={(words) => words}
+        showBelow={({ part }) => house && <BelowPart part={part} house={house} fields={fields} />}
         showMore={({ question_for_agent: question }) =>
           question && house && <ForAgent question={question} house={house} />
         }
@@ -75,16 +79,12 @@ function ForAgent({ question, house }: { question: string; house: House }) {
   );
 }
 
-type PartProps = Pick<Props, "fields"> & ShownPart & { house: House };
+type BelowProps = Pick<Props, "fields"> & { part: AnswerPart; house: House };
 
-function PartOfAnswer({ part: { text, fact, photo, comparison }, mark, house, fields }: PartProps) {
+function BelowPart({ part: { fact, photo, comparison }, house, fields }: BelowProps) {
   const field = fact ? fields.get(fact.key) : undefined;
   return (
     <>
-      <p>
-        {text}
-        {mark}
-      </p>
       {comparison && <ComparisonTable comparison={comparison} />}
       {photo && (
         <figure className="seen-photo">

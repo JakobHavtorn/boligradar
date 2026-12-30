@@ -148,7 +148,10 @@ def answer_invented_question(question: Question, report: Report) -> Json:
     parts: list[Json] = [
         {"text": f"The monthly cost that we know is {total} kr.", "tool": "costs"},
         {"text": "The agent starts with this.", "quote": quote, "tool": "listing_texts"},
-        {"text": "Nobody states what a neighbour pays. A guess is 12,345 kr.", "tool": "home"},
+        {"form": "heading", "text": "What we do not know"},
+        {"form": "item", "text": "Neighbours: nobody states what they pay.", "tool": "home"},
+        {"form": "sentence", "text": "A guess is 12,345 kr.", "tool": "home"},
+        {"form": "item", "text": "I can also look at the photos.", "about_assistant": True},
     ]
     if sees:
         parts.insert(0, {"text": "A photo shows a light room.", "tool": "photos", "photo": 2})

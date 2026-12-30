@@ -9,11 +9,13 @@ from boligradar.extraction.answering import (
     Doubt,
     Earlier,
     Evidence,
+    Form,
     Part,
     homes_question_about,
     question_about,
     read_answer,
     read_draft,
+    said,
 )
 from boligradar.extraction.harness import HarnessError, ToolServer
 from boligradar.facts import text_facts
@@ -57,6 +59,41 @@ def test_numbers_come_from_a_tool_or_from_the_user():
 def test_a_part_must_rest_on_something_that_the_model_looked_up():
     assert check("It is a fine home.", tool="registers").doubts == (Doubt.NO_BASIS,)
     assert check("It is a fine home.", tool=None).doubts == (Doubt.NO_BASIS,)
+
+
+def test_what_the_assistant_says_about_itself_needs_no_source():
+    def doubts(text, **more):
+        part = {"text": text, "quote": None, "tool": None, "about_assistant": True}
+        return read_answer({"parts": [part | more]}, many()).parts[0].doubts
+
+    assert doubts("I can compare prices and gardens.") == ()
+    # What looks like a statement about a home is one, whatever the model calls it.
+    assert doubts("I know 23 homes.") == (Doubt.NO_BASIS,)
+    assert doubts("Prøvevej 7 has a fine garden.") == (Doubt.NO_BASIS,)
+    assert doubts("It has a fine garden.", homes=[7]) == (Doubt.NO_BASIS,)
+    assert doubts("I looked it up.", about_assistant=False) == (Doubt.NO_BASIS,)
+
+
+def test_an_answer_is_one_text_with_headings_and_lists():
+    forms = [
+        ("Yes.", "paragraph"),
+        ("It is new.", "sentence"),
+        ("The rest", "heading"),
+        ("Roof: old.", "item"),
+    ]
+    parts = [{"form": form, "text": text, "quote": None, "tool": "costs"} for text, form in forms]
+    assert said(read_answer({"parts": parts}, EVIDENCE).parts) == "Yes. It is new.\nThe rest\n- Roof: old."
+
+
+def test_a_heading_needs_no_source_but_a_statement_does():
+    def check(text):
+        part = {"form": "heading", "text": text, "quote": None, "tool": None}
+        [heading] = read_answer({"parts": [part]}, EVIDENCE).parts
+        return heading.form, heading.doubts
+
+    assert check("What we do not know") == (Form.HEADING, ())
+    assert check("Homes under 999 kr") == (Form.HEADING, (Doubt.UNKNOWN_NUMBER,))
+    assert check("The roof is as good as new.") == (Form.PARAGRAPH, (Doubt.NO_BASIS,))
 
 
 def test_a_draft_gives_the_parts_that_are_complete():
@@ -194,7 +231,15 @@ def test_an_answer_about_many_homes_has_its_own_form():
     question = homes_question_about("Why?", ToolServer("x", ("run",), ("a",)), date(2026, 1, 2), "- price")
     assert question.schema["title"] == "HomesAnswer"
     assert question.schema["required"] == ["parts", "follow_ups"]
-    assert question.schema["$defs"]["_Part"]["required"] == ["text", "quote", "tool", "homes", "table"]
+    assert question.schema["$defs"]["_Part"]["required"] == [
+        "form",
+        "text",
+        "quote",
+        "tool",
+        "about_assistant",
+        "homes",
+        "table",
+    ]
     assert "- price" in question.prompt
 
 

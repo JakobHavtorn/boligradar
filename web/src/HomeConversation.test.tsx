@@ -23,6 +23,7 @@ const FIELDS = new Map([
 ]);
 
 const part = (changes: Partial<AnswerPart>): AnswerPart => ({
+  form: "paragraph",
   text: "",
   quote: null,
   source: null,
@@ -105,20 +106,64 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
       ],
     }),
   ]);
-  // Two parts rest on something, and the numbers behind them lead to the list below the answer.
-  await user.click(await screen.findByRole("button", { name: "Source 1" }));
-  expect(document.activeElement?.textContent).toContain("Taget er fra 2015");
+  // The label at the end of a statement opens the quote. Escape closes it, and only it.
+  await user.click(await screen.findByRole("button", { name: "Source: Listing" }));
   expect(screen.getByText("Taget er fra 2015").tagName).toBe("Q");
-  expect(screen.getByText("2 sources")).toBeTruthy();
-  expect(screen.getByText(/does not know this number: 700/)).toBeTruthy();
-  expect(screen.getByText(/does not say where this is from/)).toBeTruthy();
-  // The answer cannot make a link. Those that show lead to parts of the page of this home.
-  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-    "/searches/1/homes/1#proof",
-    "/searches/1/homes/1#costs",
-  ]);
+  expect(screen.getByRole("link").getAttribute("href")).toBe("/searches/1/homes/1#proof");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByText("Taget er fra 2015")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Listing");
+  expect(screen.getByRole("note", { name: "In doubt" }).textContent).toBe(
+    "Boligradar does not know this number: 700. The model does not say where this is from.",
+  );
+  expect(screen.getAllByRole("button", { name: "About this doubt" })).toHaveLength(2);
+  // The answer cannot make a link. The one that shows leads to a part of the page of this home.
+  expect(screen.queryByRole("link")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Source: Costs" }));
   await user.click(screen.getByRole("link", { name: "The costs" }));
   expect(onOpen).toHaveBeenCalledWith(1, "costs", 1);
+});
+
+it("shows one text with headings and lists, and each reason of doubt once", async () => {
+  const lost = { tool: null, doubts: ["no_basis" as const] };
+  const { user } = show([
+    exchange({
+      parts: [
+        part({ text: "It costs more.", form: "paragraph" }),
+        part({ text: "The loan is larger.", form: "sentence" }),
+        part({ text: "What to look at", form: "heading", tool: null }),
+        part({ text: "Roof: it is old.", form: "item", ...lost }),
+        part({ text: "It leaks.", form: "sentence", ...lost }),
+        part({ text: "Garden: it is wet.", form: "item", ...lost }),
+      ],
+    }),
+  ]);
+  expect(await screen.findByRole("heading", { level: 4, name: "What to look at" })).toBeTruthy();
+  const items = screen.getAllByRole("listitem").map((item) => item.textContent);
+  expect(items).toHaveLength(2);
+  expect(items[0]).toContain("Roof: it is old.");
+  expect(items[0]).toContain("It leaks.");
+  // Two sentences beside each other rest on the same thing, so its name stands once.
+  expect(screen.getAllByRole("button", { name: "Source: Costs" })).toHaveLength(1);
+  expect(screen.getByRole("note").textContent).toBe("The model does not say where this is from.");
+
+  const copied: Record<string, Blob>[] = [];
+  vi.stubGlobal(
+    "ClipboardItem",
+    vi.fn(function (content: Record<string, Blob>) {
+      copied.push(content);
+    }),
+  );
+  vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
+  await user.click(screen.getByRole("button", { name: "Copy the answer" }));
+  expect(await screen.findByText("Copied")).toBeTruthy();
+  const text = await copied[0]?.["text/plain"]?.text();
+  expect(text).toContain(
+    "It costs more. The loan is larger.\n\nWhat to look at\n\n- Roof: it is old. (The model",
+  );
+  expect(await copied[0]?.["text/html"]?.text()).toContain(
+    "<h4>What to look at</h4><ul><li>Roof: it is old.",
+  );
 });
 
 it("says what the model looks at, and can stop it", async () => {
@@ -177,7 +222,7 @@ it("shows the photo that an answer rests on, as less certain", async () => {
   expect(image.getAttribute("src")).toBe(photo.url);
   expect(image.getAttribute("referrerpolicy")).toBe("no-referrer");
   expect(screen.getByText(/less certain than a text/)).toBeDefined();
-  await user.click(screen.getByRole("button", { name: "Source 1" }));
+  await user.click(screen.getByRole("button", { name: "Source: Photo" }));
   expect(screen.getByRole("link", { name: "The photos" }).getAttribute("href")).toBe(
     "/searches/1/homes/1#photos",
   );

@@ -23,13 +23,14 @@ from boligradar.extraction.reading import is_proven
 from boligradar.facts import FactKind, FactType
 from boligradar.model import FactValue, Photo
 
-PROMPT_VERSION = "8"
-SCHEMA_VERSION = "6"
+PROMPT_VERSION = "9"
+SCHEMA_VERSION = "7"
 _TEXTS = "listing_texts"
 SCORE = "score_of_100"  # The key under which a tool gives the score of a home.
 _DOCUMENTS = "documents"
 _PHOTOS = "photos"
 _MOST_FOLLOW_UPS = 3
+_LONGEST_HEADING = 80  # characters. A longer one is a statement.
 PICTURES = "pictures_in_this_order"  # The key under which the tool of the photos names what the model got.
 # The key under which a tool repeats what the model asked with. The model can invent these numbers, so they
 # prove nothing. A number that the household wrote is in the question already.
@@ -43,10 +44,23 @@ _RULES = """\
   quote, or that the household wrote.
 - Write numbers in digits, never in words. Write a point between thousands, such as 4.240.000 kr. Never in a
   year.
-- Answer in short parts of one or two sentences. Put the answer to the question in the first part.
+- The page joins your parts to one text. `form` says what each part is:
+  `paragraph` starts a paragraph. `sentence` goes on in the paragraph or the item before it. `item` is an
+  entry of a list. `heading` is a few words over what follows, without a full stop and without a statement.
+- Put the answer to the question in the first paragraph, in one or two sentences. Then add only what the
+  household needs to judge it. Use items for three things or more of the same kind, never a row of short
+  paragraphs. Use headings only when the answer has two subjects or more. A short answer needs neither.
+- Keep it short: most answers need fewer than 120 words, in sentences of at most 25 words. Say each thing
+  once. Do not write a sentence for each place where you found nothing: say in one sentence what is unknown.
+- An item can start with one to four words and a colon, such as "Heating: ...", to say what it is about.
 - Each part rests on one thing. Name the tool that returned it in `tool`. When it rests on the text of a
   listing or on a document, also copy the exact words, in their own language, to `quote`. Leave `quote` null
-  for anything else.
+  for anything else. Start a new part, mostly a `sentence`, where the next words rest on something else.
+- When you looked and found nothing, name the tool that you looked with.
+- `about_assistant` is true only for a part that says what you can do or how Boligradar works. Such a part
+  has no number, names no home and says nothing about one. Its `tool` is null. It is false for all others.
+- When they ask what you can do or what information you have, write one sentence, and then at most six items,
+  one for each kind of information. Do not list your tools, and do not look anything up for it.
 - Say so when a value is an estimate, or when a model read it in a text.
 - Write plain text without Markdown and without links. Answer in the language of the question, also when all
   that you find is Danish.
@@ -127,6 +141,15 @@ all their searches, and only from what your tools return.
 {_RULES}"""
 
 
+class Form(StrEnum):
+    """What a part is in the text of an answer."""
+
+    PARAGRAPH = "paragraph"
+    SENTENCE = "sentence"  # goes on in the paragraph or the item before it
+    ITEM = "item"  # of a list
+    HEADING = "heading"
+
+
 class _Fact(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -161,9 +184,11 @@ class Comparison(BaseModel):
 class _Part(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    form: Form = Form.PARAGRAPH
     text: str
     quote: str | None
     tool: str | None
+    about_assistant: bool = False  # It says what the assistant can do, so it needs no source.
     fact: _Fact | None = None  # only in an answer about one home
     photo: int | None = None  # the number of the picture that shows it, only in an answer about one home
     homes: list[int] = []  # only in an answer about many
@@ -183,7 +208,7 @@ class Doubt(StrEnum):
     """What is wrong with a part of an answer."""
 
     NO_SUCH_QUOTE = "no_such_quote"  # The quote is in none of the texts, so we left it out.
-    NO_BASIS = "no_basis"  # The part names nothing that the model looked up.
+    NO_BASIS = "no_basis"  # The part says something about a home, and names nothing that the model looked up.
     UNKNOWN_NUMBER = "unknown_number"
     NO_SUCH_PHOTO = "no_such_photo"  # The model did not get the photo that the part names.
     NO_SUCH_HOME = "no_such_home"  # The part names a home that no tool returned, so we left it out.
@@ -227,6 +252,7 @@ class Table(BaseModel):
 class Part(BaseModel):
     """A part of an answer after the checks."""
 
+    form: Form = Form.PARAGRAPH  # Answers from before have no other form.
     text: str
     quote: str | None = None  # exactly as it stands in the source
     source: str | None = None  # the name of the text with the quote
@@ -242,11 +268,17 @@ class Part(BaseModel):
 
     @property
     def said(self) -> str:
-        """The part in plain text, for the next question."""
+        """The part in plain text."""
         rows = [f"[In a table: {row.home.address}]" for row in self.table.rows] if self.table else []
         if self.comparison:
             rows += [f"[{' | '.join(row)}]" for row in (self.comparison.columns, *self.comparison.rows)]
         return " ".join([self.text, *rows])
+
+
+def said(parts: Sequence[Part]) -> str:
+    """An answer in plain text, for the next question."""
+    before = {Form.SENTENCE: " ", Form.ITEM: "\n- "}
+    return "".join(before.get(part.form, "\n") + part.said for part in parts).strip()
 
 
 class Answer(NamedTuple):
@@ -513,6 +545,7 @@ def read_draft(draft: str, evidence: Evidence) -> list[Part]:
 
 def _check(part: _Part, evidence: Evidence) -> Part:
     doubts, source, quote, quoted = [], None, None, None
+    is_heading = part.form is Form.HEADING and len(part.text) <= _LONGEST_HEADING and part.text[-1:] != "."
     homes = [key for key in dict.fromkeys(part.homes) if key in evidence.homes]
     in_table = part.table.homes if part.table else []
     if any(key not in evidence.homes for key in (*part.homes, *in_table)):
@@ -535,7 +568,9 @@ def _check(part: _Part, evidence: Evidence) -> Part:
         else:
             doubts.append(Doubt.NO_SUCH_PHOTO)
     tool = part.tool if part.tool in evidence.tools else None
-    if tool is None and quote is None and photo is None:
+    names_something = bool(part.homes or in_table or named or part.comparison or any(numbers_in(part.text)))
+    needs_basis = not is_heading and (names_something or not part.about_assistant)
+    if needs_basis and tool is None and quote is None and photo is None:
         doubts.append(Doubt.NO_BASIS)
     known = [
         *values,
@@ -560,6 +595,7 @@ def _check(part: _Part, evidence: Evidence) -> Part:
         claim = ProvenFact(key=part.fact.key, value=part.fact.value)
         fact = claim if is_proven(kind, claim.value, quote, evidence.texts[source]) else None
     return Part(
+        form=Form.PARAGRAPH if part.form is Form.HEADING and not is_heading else part.form,
         text=part.text,
         quote=quote,
         source=source,

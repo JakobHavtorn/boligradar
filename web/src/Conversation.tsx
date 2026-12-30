@@ -1,35 +1,25 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
-import { doubtsOf } from "./answerCopy";
+import { AnswerText, type AnswerTextProps } from "./AnswerText";
 import type { Field } from "./api";
-import { useConversation, usePrivacy, type AnswerPart, type Exchange } from "./ask";
+import { useConversation, usePrivacy, type Exchange } from "./ask";
 import { keyOf, useChats, writeDraft, type Subject } from "./chats";
 import { CopyAnswer } from "./CopyAnswer";
 import { formatDate } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
-import { useSources, type SourceOf } from "./Sources";
 
-/** A part of an answer, with the number of its source for the end of its text. */
-export interface ShownPart {
-  part: AnswerPart;
-  exchange: Exchange;
-  mark: ReactNode;
-}
-
-export interface ConversationProps {
+export interface ConversationProps extends Omit<AnswerTextProps, "exchange"> {
   subject: Subject;
   /** The address of the home, or the name of the search. */
   name: string;
   fields: Map<string, Field>;
-  /** Whether `showPart` can show the parts already. */
+  /** Whether the parts can be shown already. */
   isReady?: boolean;
   /** A question to show before the first one. */
   example: string;
   /** Says what a tool looks at. */
   nameOf: (tool: string) => string;
-  sourceOf: SourceOf;
-  showPart: (shown: ShownPart) => ReactNode;
   /** What stands below an answer. */
   showMore: (exchange: Exchange) => ReactNode;
   /** What stands in the row of buttons of a finished answer, before the one to copy it. */
@@ -48,7 +38,8 @@ export function Conversation(props: ConversationProps) {
     example,
     nameOf,
     sourceOf,
-    showPart,
+    showWords,
+    showBelow,
     showMore,
     showActions,
     onModel,
@@ -84,7 +75,8 @@ export function Conversation(props: ConversationProps) {
       fields={fields}
       nameOf={nameOf}
       sourceOf={sourceOf}
-      showPart={showPart}
+      showWords={showWords}
+      showBelow={showBelow}
       showMore={showMore}
       showActions={showActions}
       onStop={() => {
@@ -201,37 +193,19 @@ export function Conversation(props: ConversationProps) {
   );
 }
 
-type AnswerProps = Pick<
-  ConversationProps,
-  "fields" | "nameOf" | "sourceOf" | "showPart" | "showMore" | "showActions"
-> & {
-  exchange: Exchange;
-  onStop: () => void;
-};
+type AnswerProps = Omit<AnswerTextProps, "exchange"> &
+  Pick<ConversationProps, "fields" | "nameOf" | "showMore" | "showActions"> & {
+    exchange: Exchange;
+    onStop: () => void;
+  };
 
-function Answer({
-  exchange,
-  fields,
-  nameOf,
-  sourceOf,
-  showPart,
-  showMore,
-  showActions,
-  onStop,
-}: AnswerProps) {
-  const { question, state, parts, remarks, problem } = exchange;
-  const sources = useSources(parts, sourceOf);
+function Answer({ exchange, fields, nameOf, showMore, showActions, onStop, ...text }: AnswerProps) {
+  const { question, state, remarks, problem } = exchange;
   const names = exchange.looked_up.map((tool) => nameOf(tool).toLowerCase());
   return (
     <div className="answer">
       <h3>{question}</h3>
-      {parts.map((part, index) => (
-        <div key={index} className="part">
-          {showPart({ part, exchange, mark: sources.markOf(index) })}
-          <Doubts part={part} />
-        </div>
-      ))}
-      {sources.list}
+      <AnswerText exchange={exchange} {...text} />
       {remarks.map((remark) => (
         <small key={remark}>{remark}</small>
       ))}
@@ -258,11 +232,3 @@ function Answer({
     </div>
   );
 }
-
-/** What is wrong with a part of an answer. */
-const Doubts = ({ part }: { part: AnswerPart }) =>
-  doubtsOf(part).map((doubt) => (
-    <small className="doubt" key={doubt}>
-      {doubt}
-    </small>
-  ));

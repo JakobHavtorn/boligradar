@@ -1,13 +1,15 @@
 import { AnswerTable } from "./AnswerTable";
 import type { Field } from "./api";
 import { LOOKED_UP_IN_ALL, type AnswerPart, type Exchange, type NamedHome } from "./ask";
+import type { ShownPart } from "./AnswerText";
 import { ALL_SEARCHES } from "./chats";
-import { Conversation, type ConversationProps, type ShownPart } from "./Conversation";
+import { Conversation, type ConversationProps } from "./Conversation";
 import { sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
 import { NamedText, splitAtStreets, streetOf } from "./NamedText";
 import { PickButton } from "./PickControls";
 import { usePicks } from "./picks";
+import type { Source } from "./Sources";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
   /** The search of the page, which a home without its own search opens in. */
@@ -27,7 +29,16 @@ export function SearchConversation({ search, name, fields, onModel, onOpen, onSh
       example="Which three have the best garden for children, and why?"
       nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
       sourceOf={sourceOf}
-      showPart={(shown) => <PartAboutHomes {...shown} search={search} fields={fields} onOpen={onOpen} />}
+      showWords={(words, { part, exchange }) => (
+        // The homes of this part come first, for when two homes have the same street and number.
+        <NamedText
+          text={words}
+          homes={[...part.homes, ...homesOf(exchange)]}
+          search={search}
+          onOpen={onOpen}
+        />
+      )}
+      showBelow={(shown) => <BelowPart {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={(exchange) => <HomesOfAnswer exchange={exchange} search={search} />}
       showActions={(exchange) => <MapButton homes={homesOf(exchange)} onShowHomes={onShowHomes} />}
       onModel={onModel}
@@ -53,18 +64,27 @@ export function AllSearchesConversation({
       example="Which homes in all our searches are near a forest and within our budget?"
       nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
       sourceOf={sourceOf}
-      showPart={(shown) => <PartAboutHomes {...shown} search={search} fields={fields} onOpen={onOpen} />}
+      showWords={(words, { part, exchange }) => (
+        <NamedText
+          text={words}
+          homes={[...part.homes, ...homesOf(exchange)]}
+          search={search}
+          onOpen={onOpen}
+        />
+      )}
+      showBelow={(shown) => <BelowPart {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={() => null}
       onModel={onModel}
     />
   );
 }
 
-function sourceOf({ source, homes, quoted_home: quoted }: AnswerPart) {
+function sourceOf({ source, homes, quoted_home: quoted }: AnswerPart): Source | null {
   if (!source) return null;
   const home = homes.find((one) => one.id === quoted);
   return {
     key: `${source} ${quoted}`,
+    label: "Listing",
     name: `The text of ${sourceName(source)}${home ? ` about ${streetOf(home)}` : ""}`,
   };
 }
@@ -78,10 +98,10 @@ const homesOf = ({ parts }: Exchange): NamedHome[] => [
   ).values(),
 ];
 
-type PartProps = Pick<Props, "search" | "fields" | "onOpen"> & ShownPart;
+type BelowProps = Pick<Props, "search" | "fields" | "onOpen"> & ShownPart;
 
-function PartAboutHomes({ part, exchange, mark, search, fields, onOpen }: PartProps) {
-  const { text, homes, table } = part;
+function BelowPart({ part, exchange, search, fields, onOpen }: BelowProps) {
+  const { homes, table } = part;
   const all = homesOf(exchange);
   const isNamed = ({ id }: NamedHome) =>
     exchange.parts.some(
@@ -92,11 +112,6 @@ function PartAboutHomes({ part, exchange, mark, search, fields, onOpen }: PartPr
   const unnamed = homes.filter((home) => !isNamed(home));
   return (
     <>
-      <p>
-        {/* The homes of this part come first, for when two homes have the same street and number. */}
-        <NamedText text={text} homes={[...homes, ...all]} search={search} onOpen={onOpen} />
-        {mark}
-      </p>
       {unnamed.length > 0 && (
         <small>
           {unnamed.map((home, at) => (
