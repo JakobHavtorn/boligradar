@@ -277,8 +277,10 @@ class HomeTools(Tools):
         return tidy(answer)
 
     def registers(self) -> Json:
-        """What public registers say: buildings, land, local plans, water, soil, noise, protection, valuation.
+        """What public registers say: buildings, land, local plans, water, soil, noise, valuation, and the
+        protection of buildings (`heritage`) and of nature on the plot and near it (`nature`).
 
+        Nature that is not registered can still be there, such as a small pond or a ditch.
         A part that has not been checked is unknown. That is never "no risk". A part that does not apply is
         one that nobody will ever check.
         """
@@ -292,7 +294,17 @@ class HomeTools(Tools):
             reason = "does not apply to this home alone, because the association owns the land"
             left_out |= {"property": reason, "valuation": reason}
         parts: Json = {}
-        for name in ("property", "buildings", "plans", "heritage", "water", "soil", "noise", "valuation"):
+        for name in (
+            "property",
+            "buildings",
+            "plans",
+            "heritage",
+            "water",
+            "soil",
+            "noise",
+            "nature",
+            "valuation",
+        ):
             part: PartView[BaseModel] | None = getattr(view, name)
             if name in left_out:
                 parts[name] = left_out[name]

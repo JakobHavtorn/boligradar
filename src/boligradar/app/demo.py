@@ -40,6 +40,9 @@ from boligradar.model import (
     ListingId,
     ListingRef,
     LocalPlan,
+    Nature,
+    NatureArea,
+    NatureType,
     Noise,
     NoiseLevel,
     Parcel,
@@ -216,6 +219,7 @@ def invented_site_checks() -> list[SiteCheck]:
         SiteCheck("heritage", InventedPlaces(_heritage), good_for),
         SiteCheck("water", InventedPlaces(_water), good_for),
         SiteCheck("soil", InventedPlaces(_soil), good_for),
+        SiteCheck("nature", InventedPlaces(_nature), good_for),
         SiteCheck("noise", InventedPlaces(_noise), good_for),
         SiteCheck("valuation", InventedPlaces(_valuation), good_for, WITH_OWN_PROPERTY),
         SiteCheck("price_index", InventedPlaces(_price_index), good_for, WITH_PRICE_INDEX),
@@ -320,6 +324,19 @@ def _soil(chance: random.Random) -> Soil:
         near=100,
         in_classified_area=chance.random() < 0.5,
         report_url=None,
+    )
+
+
+def _nature(chance: random.Random) -> Nature:
+    kinds = [one for one in (NatureType.LAKE, NatureType.MEADOW) if chance.random() < 0.15]
+    areas = tuple(NatureArea(type=one, on_plot=Decimal(chance.randrange(100, 200))) for one in kinds)
+    has_stream = chance.random() < 0.1
+    return Nature(
+        areas=areas,
+        share=Decimal(20 * len(areas)),
+        has_stream=has_stream,
+        types_nearby=(*kinds, NatureType.BOG) if chance.random() < 0.1 else tuple(kinds),
+        has_stream_nearby=has_stream or chance.random() < 0.1,
     )
 
 

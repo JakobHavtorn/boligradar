@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from itertools import batched
 from typing import Any, NamedTuple
 
 import httpx2
+import shapely
 
 from boligradar.model import Point
 from boligradar.registers.base import Unavailable
@@ -15,6 +17,10 @@ from boligradar.registers.courier import Courier
 from boligradar.registers.shapes import Ring, distance_to
 
 _MOST = 100  # objects per question
+_MOST_IN_BOXES = 1000  # objects per question about boxes
+_BOXES = 20  # per question, because the service refuses a long one
+
+type Box = tuple[float, float, float, float]  # west, south, east and north, in metres
 
 
 class Layer(NamedTuple):
@@ -78,6 +84,26 @@ class MapService:
             return [one["properties"] for one in inside]
         except (LookupError, TypeError, ValueError):
             return self.unreadable
+
+    def in_boxes(
+        self, layer: Layer, boxes: Sequence[Box]
+    ) -> list[tuple[shapely.Geometry, dict[str, Any]]] | Unavailable:
+        """The areas or lines that share a point with a box, each with its shape. One can come twice."""
+        with_shape = layer._replace(columns=(*layer.columns, layer.shape))
+        found: list[tuple[shapely.Geometry, dict[str, Any]]] = []
+        for some in batched(boxes, _BOXES):
+            where = " OR ".join(f"BBOX({layer.shape},{','.join(f'{at:.1f}' for at in box)})" for box in some)
+            features = self._features(with_shape, {"cql_filter": where}, _MOST_IN_BOXES)
+            if isinstance(features, Unavailable):
+                return features
+            if len(features) == _MOST_IN_BOXES:  # The service leaves out the rest without a word.
+                return Unavailable(f"{self._courier.name} has too many objects here for one answer.")
+            try:
+                shapes = shapely.make_valid([shapely.geometry.shape(one["geometry"]) for one in features])
+            except (LookupError, TypeError, ValueError, AttributeError, shapely.errors.ShapelyError):
+                return self.unreadable
+            found += zip(shapes, (one["properties"] for one in features), strict=True)
+        return found
 
     def has_any(self, layer: Layer, column: str, number: int) -> bool | Unavailable:
         """Whether the layer has an object with this number in the column."""

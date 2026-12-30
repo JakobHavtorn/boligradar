@@ -117,6 +117,9 @@ def test_an_apartment_says_what_does_not_apply_and_what_its_costs_leave_open(cli
         "is_for_all_year",
         "floors",
         "basement_area",
+        "lake_on_plot",
+        "stream_on_plot",
+        "nature_share",
         "weekly_travel",
         "longest_trip",
     ]

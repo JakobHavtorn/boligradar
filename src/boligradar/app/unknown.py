@@ -8,6 +8,9 @@ from boligradar.model import HomeType, Surroundings
 from boligradar.search.fields import FIELDS, Field, Subject, is_known
 from boligradar.search.market import Basis, Gap
 
+# Why a register that answered has no value, for those where "not in the register" would say something else.
+_NOT_THERE = {"noise": "not mapped here", "nature": "its plot is not in the register"}
+
 
 def reasons_of(subject: Subject, fields: Mapping[str, Field]) -> dict[str, str]:
     """A reason for each unknown value of these fields that the home can have, by the key of the field."""
@@ -55,7 +58,7 @@ def _what_we_did(field: Field, subject: Subject) -> str:
     if field.register:
         if not is_checked(field.register, subject.home.surroundings):
             return "not checked yet"
-        return "not mapped here" if field.register == "noise" else "not in the register"
+        return _NOT_THERE.get(field.register, "not in the register")
     if not subject.home.is_read:
         return "not read yet"
     return "could not be read" if is_unreadable(field, subject) else "not found"

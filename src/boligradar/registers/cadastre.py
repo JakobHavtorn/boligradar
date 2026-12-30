@@ -7,6 +7,8 @@ from decimal import Decimal
 from functools import partial
 from typing import Any, NamedTuple
 
+import shapely
+
 from boligradar.model import Parcel, Property, Site
 from boligradar.registers.base import Answer
 from boligradar.registers.datafordeler import Datafordeler
@@ -50,6 +52,17 @@ def find_parcels(service: Datafordeler, site: Site) -> list[ParcelKey]:
         )
     }
     return [ParcelKey(int(codes[one["ejerlavLokalId"]]), one["matrikelnummer"]) for one in parcels]
+
+
+def find_outline(service: Datafordeler, site: Site) -> shapely.Geometry | None:
+    """The land of a home in metres, also when others share it. None without land. Raises `NoAnswer`."""
+    land = _find_land(service, find_dwelling(service, site, "id_lokalId").house_number)
+    parcels = _find_valid_parcels(service, land) if land else []
+    surfaces = service.find(
+        "MAT_Lodflade", "status geometri {wkt}", jordstykkeLokalId=[one["id_lokalId"] for one in parcels]
+    )
+    shapes = [shapely.from_wkt(one["geometri"]["wkt"]) for one in surfaces if one["status"] == _VALID]
+    return shapely.union_all(shapely.make_valid(shapes)) if shapes else None
 
 
 def find_property(service: Datafordeler, site: Site) -> Property | None:
@@ -103,7 +116,7 @@ def _find_land(service: Datafordeler, house_number: str) -> str | None:
 
 
 def _find_valid_parcels(service: Datafordeler, land: str) -> list[dict[str, Any]]:
-    columns = "matrikelnummer ejerlavLokalId registreretAreal status"
+    columns = "id_lokalId matrikelnummer ejerlavLokalId registreretAreal status"
     found = service.find("MAT_Jordstykke", columns, samletFastEjendomLokalId=[land])
     return [one for one in found if one["status"] == _VALID]
 

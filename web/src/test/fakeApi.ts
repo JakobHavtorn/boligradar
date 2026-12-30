@@ -225,6 +225,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     property: null,
     buildings: null,
     plans: null,
+    nature: null,
     heritage: null,
     water: null,
     soil: null,

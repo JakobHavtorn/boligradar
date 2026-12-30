@@ -22,6 +22,7 @@ from boligradar.model import (
     Home,
     HomeType,
     ListingFields,
+    Nature,
     ParkingKind,
     PlaceKind,
     Roof,
@@ -112,7 +113,7 @@ class Field:
     compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
     note: str = ""  # what the user must know to read the value
     # For a value that only a public register gives: the part of `Surroundings` that has it.
-    register: Literal["buildings", "noise"] | None = None
+    register: Literal["buildings", "noise", "nature"] | None = None
     # Whether a model can read the value in a text, as the fact with the same key. What a listing or a
     # register states comes before it.
     is_fact: bool = False
@@ -270,6 +271,41 @@ def _road_noise(subject: Subject) -> Decimal | None:
     if noise.road.day is not None:
         return Decimal(noise.road.day)
     return Decimal(FIRST_STEP - STEP) if noise.all_roads_mapped else None
+
+
+_NOTE_OF_NATURE = "From the register of protected nature (§ 3), which can lack a small pond or a ditch."
+
+
+def _of_nature(
+    key: str,
+    label: str,
+    kind: Kind,
+    read: Callable[[Nature], Value],
+    note: str = "",
+    *,
+    is_of_plot: bool = True,
+) -> Field:
+    """What the register of protected nature has on or near the plot. Unknown until it has found the plot."""
+
+    def value(subject: Subject) -> Value | None:
+        answer = subject.home.surroundings.nature
+        return read(answer.found) if answer and answer.found else None
+
+    is_number = kind is Kind.NUMBER
+    return Field(
+        key,
+        label,
+        kind,
+        Group.LOCATION,
+        value,
+        "%" if is_number else "",
+        Decimal(5 if is_number else 1),
+        (0, 100) if is_number else (0, 1),
+        is_whole=is_number,
+        applies_when=_can_have_plot if is_of_plot else lambda _: True,
+        register="nature",
+        note=f"{note}{_NOTE_OF_NATURE}",
+    )
 
 
 WEEKLY_TRAVEL, LONGEST_TRIP = "weekly_travel", "longest_trip"
@@ -662,6 +698,29 @@ FIELDS: dict[str, Field] = {
             is_whole=True,
             note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
             register="noise",
+        ),
+        _of_nature("lake_on_plot", "Lake or pond on the plot", Kind.YES_NO, lambda found: found.has_lake),
+        _of_nature(
+            "stream_on_plot",
+            "Stream on the plot",
+            Kind.YES_NO,
+            lambda found: found.has_stream,
+            "A stream at the edge of the plot counts too. ",
+        ),
+        _of_nature(
+            "nature_share",
+            "Protected nature, of the plot",
+            Kind.NUMBER,
+            lambda found: found.share,
+            "Lakes, bogs, meadows, heaths and grassland. To change them, you need a permit. ",
+        ),
+        _of_nature(
+            "nature_nearby",
+            "Protected nature within 100 m",
+            Kind.YES_NO,
+            lambda found: found.is_nearby,
+            "A lake, stream, bog, meadow, heath or grassland on the plot or within 100 m of it. ",
+            is_of_plot=False,
         ),
         _travel_time(
             WEEKLY_TRAVEL,

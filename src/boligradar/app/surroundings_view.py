@@ -11,6 +11,7 @@ from boligradar.model import (
     Checked,
     Heritage,
     Home,
+    Nature,
     Noise,
     Plans,
     Property,
@@ -22,6 +23,7 @@ from boligradar.model import (
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.heritage import HeritageRegister
+from boligradar.registers.nature import NatureRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.plans import PlanRegister
 from boligradar.registers.school_districts import SchoolDistrictRegister
@@ -63,6 +65,7 @@ class SurroundingsView(BaseModel):
     water: PartView[WaterView] | None
     soil: PartView[Soil] | None
     noise: PartView[Noise] | None
+    nature: PartView[Nature] | None
     valuation: PartView[Valuation] | None
     school_district: PartView[SchoolDistricts] | None
 
@@ -94,6 +97,7 @@ class SurroundingsView(BaseModel):
             water=water,
             soil=_part(about.soil, SoilRegister.credit),
             noise=_part(about.noise, NoiseRegister.credit),
+            nature=_part(about.nature, NatureRegister.credit),
             valuation=_part(about.valuation, ValuationRegister.credit),
             school_district=_part(about.school_district, SchoolDistrictRegister.credit),
         )

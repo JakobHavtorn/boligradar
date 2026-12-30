@@ -5,14 +5,14 @@ import { formatDate, formatNumber } from "./format";
 import { PlanDocuments } from "./LocalPlans";
 import { MoreLine } from "./MoreLine";
 import { RedFlagList } from "./RedFlags";
-import { risksOf, STATE_NAMES, type Risk } from "./risks";
+import { NATURE_NAMES, natureNearby, risksOf, STATE_NAMES, type Risk } from "./risks";
 import { noiseStep } from "./noise";
-import { NOT_FOUND_IN_REGISTER } from "./unknown";
+import { NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
 
 /** The warnings, and what the registers say about the place of a home. Each line opens to show the details. */
 export function SurroundingsSection({ house }: { house: House }) {
   const { surroundings, red_flags: flags } = house;
-  const { plans, heritage, water, soil, noise } = surroundings;
+  const { plans, nature, heritage, water, soil, noise } = surroundings;
   const details: Record<Risk["key"], ReactNode> = {
     water: water?.found && <Water water={water.found} />,
     soil: soil?.found && <Soil soil={soil.found} />,
@@ -26,9 +26,15 @@ export function SurroundingsSection({ house }: { house: House }) {
         {plans.found.adopted.some(({ rules }) => rules) && <BuiltNow house={house} />}
       </>
     ),
+    nature: nature?.found && (
+      <Nature
+        nature={nature.found}
+        isShared={house.home_type === "apartment" || house.home_type === "cooperative_home"}
+      />
+    ),
     heritage: heritage?.found && <p>{describeHeritage(heritage.found)}</p>,
   };
-  const answers = [water, soil, noise, plans, heritage].filter((answer) => answer !== null);
+  const answers = [water, soil, noise, plans, nature, heritage].filter((answer) => answer !== null);
   return (
     <>
       <RedFlagList flags={flags} />
@@ -145,6 +151,39 @@ function SoilCases({ cases }: { cases: SoilCase[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+type NatureFound = NonNullable<NonNullable<Surroundings["nature"]>["found"]>;
+
+function Nature({ nature, isShared }: { nature: NatureFound; isShared: boolean }) {
+  const { areas, has_stream: hasStream } = nature;
+  const hasNature = areas.length > 0 || hasStream;
+  const nearby = natureNearby(nature);
+  return (
+    <>
+      {isShared && <p>The homes of the building share this land.</p>}
+      {hasNature && (
+        <ul className="plans">
+          {areas.map(({ type, on_plot: size }, at) => (
+            <li key={at}>
+              {upperFirst(NATURE_NAMES[type])}, {formatNumber(size)} m² of it on the plot
+            </li>
+          ))}
+          {hasStream && <li>Stream (vandløb), on the plot or at its edge</li>}
+        </ul>
+      )}
+      {hasNature && (
+        <p>
+          The law protects this nature (§ 3). To change it, such as to dig, drain or build, you need a permit
+          from the municipality.
+        </p>
+      )}
+      {nearby.length > 0 && <p>Near the plot, within 100 m: {nearby.join(", ")}.</p>}
+      <p>
+        The register is a guide. A small pond, a ditch, or nature that nobody registered can still be there.
+      </p>
+    </>
   );
 }
 
