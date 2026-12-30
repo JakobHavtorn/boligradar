@@ -33,6 +33,7 @@ from boligradar.model import (
 )
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
+from boligradar.registers.nature import NatureRegister
 from boligradar.registers.noise import NoiseRegister
 from boligradar.registers.price_index import PriceIndexRegister
 from boligradar.search.evaluate import score_of
@@ -339,7 +340,11 @@ _COMPARED = ("price", "living_area")
 
 
 # The registers whose values a search can use, by their part of `Surroundings`.
-_REGISTER_NAMES = {"buildings": BuildingRegister.name, "noise": NoiseRegister.name}
+_REGISTER_NAMES = {
+    "buildings": BuildingRegister.name,
+    "noise": NoiseRegister.name,
+    "nature": NatureRegister.name,
+}
 
 
 type _Snapshots = Mapping[int, Sequence[Snapshot]]  # by listing

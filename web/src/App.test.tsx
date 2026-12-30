@@ -742,6 +742,7 @@ describe("a home", () => {
           property: null,
           buildings: null,
           plans: null,
+          nature: null,
           heritage: null,
           water: null,
           soil: null,
@@ -758,7 +759,7 @@ describe("a home", () => {
       return text;
     };
     expect(await section({ can_check: false })).toMatch(/Not checked, because the address register/);
-    expect((await section({}))?.match(/Not checked yet/g)).toHaveLength(5);
+    expect((await section({}))?.match(/Not checked yet/g)).toHaveLength(6);
     expect(await section({ water: { ...checked, found: water } })).toMatch(
       /^Risks and rules.*Not marked, and not in a hollow.*has not marked this place.*Read 28 Dec 2026\..*Test credit$/,
     );
@@ -766,6 +767,15 @@ describe("a home", () => {
     expect(await section({ water: { ...checked, found: unmarked } })).toContain(
       "has not marked any place for flooding or erosion, so this tells nothing about the home",
     );
+    const nature = { areas: [], share: 0, has_stream: false };
+    expect(await section({ nature: { ...checked, found: nature } })).toContain(
+      "None registered, which does not mean none",
+    );
+    const wet = { areas: [{ type: "lake", on_plot: 320 }], share: 12, has_stream: true };
+    const shown = await section({ nature: { ...checked, found: wet } });
+    expect(shown).toContain("Lake or pond (sø), stream (vandløb); 12% of the plot");
+    expect(shown).toContain("Lake or pond (sø), 320 m² of it on the plot");
+    expect(shown).toContain("you need a permit from the municipality");
     expect(await section({ heritage: { ...checked, found: null } })).toContain(
       "The register does not have this home",
     );
@@ -914,6 +924,7 @@ describe("a home", () => {
             near: 500,
           },
         },
+        nature: null,
         heritage: { ...checked, found: { is_listed: false, preservation_value: 3 } },
         water: null,
         soil: null,
@@ -976,6 +987,7 @@ describe("a home", () => {
         property,
         buildings,
         plans: null,
+        nature: null,
         heritage: null,
         water: null,
         soil: null,

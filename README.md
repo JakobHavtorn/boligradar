@@ -93,7 +93,7 @@ OIS shows the earlier sales of a home, and allows only lookups by hand. So the p
 
 After each collection, Boligradar asks open services of the authorities about the place of each home that a search wants. It sends the coordinates of the home and the code of its municipality. This needs no key of its own, but it needs the address of the home, so see "The key for public registers".
 
-The page of a home shows its local plans, proposals nearby, its preservation value, whether rain or the sea can be a problem, and whether a region has registered contaminated soil on the plot or near it. It also shows the noise from roads, railways and Copenhagen Airport. A search can have a limit or a wish for road noise. Outside the largest towns the noise map has only the large roads, so there the road noise is often unknown. A home can also have a warning in the list. "Not checked" never means "no risk".
+The page of a home shows its local plans, proposals nearby, its preservation value, whether rain or the sea can be a problem, and whether a region has registered contaminated soil on the plot or near it. It also shows the noise from roads, railways and Copenhagen Airport. A search can have a limit or a wish for road noise, for a lake or a stream on the plot, and for how much of the plot is protected nature. The register of that nature lacks small ponds and ditches, so a wish hides less than a limit. Outside the largest towns the noise map has only the large roads, so there the road noise is often unknown. A home can also have a warning in the list. "Not checked" never means "no risk".
 
 ## Map
 

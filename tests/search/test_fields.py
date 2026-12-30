@@ -6,7 +6,16 @@ from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
 from boligradar.facts import FACTS
-from boligradar.model import Heating, HomeType, ListingFields, Noise, NoiseLevel
+from boligradar.model import (
+    Heating,
+    HomeType,
+    ListingFields,
+    Nature,
+    NatureArea,
+    NatureType,
+    Noise,
+    NoiseLevel,
+)
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 
 
@@ -28,23 +37,23 @@ def test_a_garage_or_carport_counts_with_its_total_area(parking, garages, carpor
 
 
 # The fields of a cooperative home or a plot only.
+_PLOT = {"plot_size", "lake_on_plot", "stream_on_plot", "nature_share"}
 _OTHER_TYPES = {"technical_price", "plot_price_per_m2", "is_for_all_year"}
 
 
 @pytest.mark.parametrize(
     ("home", "fields"),
     [
-        ({"home_type": HomeType.APARTMENT}, {"plot_size", "floors", "basement_area"} | _OTHER_TYPES),
+        ({"home_type": HomeType.APARTMENT}, {"floors", "basement_area"} | _PLOT | _OTHER_TYPES),
         ({"home_type": HomeType.HOUSE}, {"floor", "has_lift", "association_fee"} | _OTHER_TYPES),
         ({"home_type": HomeType.HOLIDAY_HOME}, {"floor", "has_lift", "association_fee"} | _OTHER_TYPES),
         (
             {"home_type": HomeType.COOPERATIVE_HOME},
-            {"plot_size", "floors", "basement_area", "association_fee"}
-            | (_OTHER_TYPES - {"technical_price"}),
+            {"floors", "basement_area", "association_fee"} | _PLOT | (_OTHER_TYPES - {"technical_price"}),
         ),
         (
             {"home_type": HomeType.TERRACED_HOUSE, "is_plot_shared": True},
-            {"plot_size", "floor", "has_lift", "association_fee"} | _OTHER_TYPES,
+            {"floor", "has_lift", "association_fee"} | _PLOT | _OTHER_TYPES,
         ),
     ],
 )
@@ -97,3 +106,19 @@ def test_road_noise_is_unknown_and_not_low_where_the_map_lacks_roads(day, all_ro
     road = NoiseLevel(day=day, night=None, nearby=day)
     noise = Noise(road=road, all_roads_mapped=all_roads_mapped, rail=quiet, airport=quiet)
     assert FIELDS["road_noise"].read(subject(registers={"noise": noise})) == value
+
+
+def test_nature_is_unknown_until_the_register_found_the_plot():
+    lake = Nature(
+        areas=(NatureArea(type=NatureType.LAKE, on_plot=Decimal(300)),), share=Decimal(30), has_stream=False
+    )
+    none = Nature(areas=(), share=Decimal(0), has_stream=False)
+    keys = ("lake_on_plot", "stream_on_plot", "nature_share")
+
+    def read(home):
+        return [FIELDS[key].read(home) for key in keys]
+
+    assert read(subject()) == [None, None, None]
+    assert read(subject(registers={"nature": None})) == [None, None, None]
+    assert read(subject(registers={"nature": none})) == [False, False, 0]
+    assert read(subject(registers={"nature": lake})) == [True, False, 30]

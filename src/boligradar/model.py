@@ -533,6 +533,35 @@ class Water(Frozen):
     municipality_has_marks: bool
 
 
+class NatureType(StrEnum):
+    """The nature that § 3 of the law on nature protection (naturbeskyttelsesloven) protects."""
+
+    LAKE = "lake"  # sø, also a pond
+    BOG = "bog"  # mose
+    MEADOW = "meadow"  # eng
+    SALT_MEADOW = "salt_meadow"  # strandeng
+    HEATH = "heath"  # hede
+    GRASSLAND = "grassland"  # overdrev
+    UNKNOWN = "unknown"  # The register does not say which.
+
+
+class NatureArea(Frozen):
+    type: NatureType
+    on_plot: Decimal  # m² of it that lie on the plot
+
+
+class Nature(Frozen):
+    """The protected nature on the plot of a home. The register is a guide, so nature can be missing in it."""
+
+    areas: tuple[NatureArea, ...]  # the largest first
+    share: Decimal  # percent of the plot that they cover together. Above 0 as soon as there is one.
+    has_stream: bool  # on the plot or at its edge
+
+    @property
+    def has_lake(self) -> bool:
+        return any(one.type is NatureType.LAKE for one in self.areas)
+
+
 class Checked[T](Frozen):
     """What a register answered about the place of a home."""
 
@@ -553,6 +582,7 @@ class Surroundings(Frozen):
     heritage: Checked[Heritage] | None = None
     water: Checked[Water] | None = None
     school_district: Checked[SchoolDistricts] | None = None
+    nature: Checked[Nature] | None = None
 
 
 class ParkingKind(StrEnum):

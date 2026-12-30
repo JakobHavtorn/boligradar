@@ -424,6 +424,8 @@ export interface NoiseLevel {
   nearby: number | null;
 }
 
+export type NatureType = "lake" | "bog" | "meadow" | "salt_meadow" | "heath" | "grassland" | "unknown";
+
 /** What the registers say about a home and its place. `null` is "not checked", and never "no risk". */
 export interface Surroundings {
   /** Whether we know the place, because the address register found the home. */
@@ -473,6 +475,15 @@ export interface Surroundings {
     near: number;
     in_classified_area: boolean;
     report_url: string | null;
+  }> | null;
+  /** The nature that the law protects (§ 3), as far as it is registered. */
+  nature: Checked<{
+    /** The largest first. `on_plot` is in m². */
+    areas: { type: NatureType; on_plot: number }[];
+    /** How much of the plot they cover together, in percent. */
+    share: number;
+    /** On the plot or at its edge. */
+    has_stream: boolean;
   }> | null;
   noise: Checked<{
     road: NoiseLevel;

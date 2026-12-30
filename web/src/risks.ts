@@ -1,4 +1,4 @@
-import type { Checked, House, NoiseLevel, Surroundings } from "./api";
+import type { Checked, House, NatureType, NoiseLevel, Surroundings } from "./api";
 import { formatNumber } from "./format";
 import { noiseStep } from "./noise";
 import { upperFirst } from "./unknown";
@@ -7,7 +7,7 @@ import { upperFirst } from "./unknown";
 export type RiskState = "warning" | "checked" | "unknown";
 
 export interface Risk {
-  key: "water" | "soil" | "noise" | "plans" | "heritage";
+  key: "water" | "soil" | "noise" | "plans" | "nature" | "heritage";
   name: string;
   state: RiskState;
   /** The answer in a few words. */
@@ -26,6 +26,7 @@ const FLAGS: Record<Risk["key"], string[]> = {
   soil: ["soil"],
   noise: ["noise"],
   plans: [],
+  nature: [],
   heritage: [],
 };
 
@@ -33,7 +34,7 @@ type Found<Key extends Risk["key"]> = NonNullable<NonNullable<Surroundings[Key]>
 
 /** What each register says about the place of a home. */
 export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
-  const { water, soil, noise, plans, heritage } = surroundings;
+  const { water, soil, noise, plans, nature, heritage } = surroundings;
   const risk = <T>(key: Risk["key"], name: string, answer: Checked<T> | null, tell: (found: T) => string) => {
     if (!answer) return { key, name, state: "unknown", short: "Not checked yet" } as const;
     if (!answer.found) {
@@ -47,7 +48,8 @@ export function risksOf({ surroundings, red_flags: flags }: House): Risk[] {
     risk("soil", "Contaminated soil", soil, tellSoil),
     risk("noise", "Noise", noise, tellNoise),
     risk("plans", "Local plans", plans, tellPlans),
-    risk("heritage", "Protection", heritage, tellHeritage),
+    risk("nature", "Protected nature on the plot", nature, tellNature),
+    risk("heritage", "Protection of the building", heritage, tellHeritage),
   ];
 }
 
@@ -84,6 +86,25 @@ function tellPlans({ adopted, proposed, nearby }: Found<"plans">): string {
     proposed.length + nearby.length > 0 && `${formatNumber(proposed.length + nearby.length)} proposed`,
   ].filter((one) => typeof one === "string");
   return upperFirst(words.join(", "));
+}
+
+export const NATURE_NAMES: Record<NatureType, string> = {
+  lake: "lake or pond (sø)",
+  bog: "bog (mose)",
+  meadow: "meadow (eng)",
+  salt_meadow: "salt meadow (strandeng)",
+  heath: "heath (hede)",
+  grassland: "grassland (overdrev)",
+  unknown: "nature of a type that is not stated",
+};
+
+function tellNature({ areas, share, has_stream: hasStream }: Found<"nature">): string {
+  const kinds = [
+    ...new Set(areas.map(({ type }) => NATURE_NAMES[type])),
+    ...(hasStream ? ["stream (vandløb)"] : []),
+  ];
+  if (kinds.length === 0) return "None registered, which does not mean none";
+  return upperFirst(`${kinds.join(", ")}${areas.length > 0 ? `; ${share}% of the plot` : ""}`);
 }
 
 const tellHeritage = ({ is_listed: isListed, preservation_value: value }: Found<"heritage">) =>
