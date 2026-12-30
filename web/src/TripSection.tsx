@@ -55,6 +55,7 @@ const REASONS: Record<ChosenPlace["reason"], string> = {
   closest: "The closest to the home on foot.",
   on_the_way: "The best on the way, for all trips together.",
   by_user: "Your choice for this home.",
+  in_district: "The public school of the district of this home.",
 };
 
 const nameOf = ({ name }: { name: string }) => name || "A place without a name";

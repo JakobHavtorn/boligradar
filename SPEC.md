@@ -333,6 +333,7 @@ places:
 - **Categories:** daycare, kindergarten, school, grocery, station, park and so on. Each has its own fields for `where` and `rank_by`, in the same form as `must`.
 - **choose:** `closest` or `best` (needs `rank_by` and `within`).
 - **closest_to:** `home` by default. `route` picks the place that gives the lowest weekly time over all trips that use it, which may be a different daycare from the one nearest home. A home has one such place, not one for each trip.
+- **The school of the district:** an automatic school can be the public school of the district of each home (`in_district`). The district for the youngest grades counts. Its name in GeoFA is matched to a school of the map within 15 km, apart from common words such as "skole". When we cannot match it, or the home has no known district, the trip is unknown.
 - **Order:** apply `where`, then `within`, then `choose`. Ties go to the shortest travel time.
 - **No match:** say so and leave the trip out as "unknown". Don't quietly use a place outside the limits.
 - **Missing figures:** never count as a bad rating. With `best`, places without figures are listed separately.
@@ -713,7 +714,7 @@ Found while researching, to be confirmed against the official documentation befo
 | Shops, parks, playgrounds | OpenStreetMap | |
 | Schools | Institution register (STIL) for addresses, Uddannelsesstatistik.dk for results | Show results against the socioeconomic reference, not only grades. |
 | Daycare | Dagtilbudsregisteret (dagtilbudsregister.stil.dk), which has an export web service. Key figures from Dagtilbudsportalen | Free to use. Institution-level staffing figures cover municipal and self-governing daycare, not private. |
-| School districts | [GeoFA](https://www.opendata.dk/andres-data/skoledistriktsdata), WFS | Each municipality keeps its own there. CC BY 4.0. Verify the answers in ticket `m4-13`. Until then, the page shows nearby schools. |
+| School districts | [GeoFA](https://www.opendata.dk/andres-data/skoledistriktsdata), WFS `fkg:fkg.t_5710_born_skole_dis` at `https://geofa.geodanmark.dk/ows/fkg/fkg` | Each municipality keeps its own districts there, with the grades of each. The service reads no `cql_filter`, so we ask by a box and check the shape ourselves. Only districts of the type "Skole" with the status "Gældende / Vedtaget" count. CC BY 4.0, with the credit "@geodanmark" and a link to the [terms](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/). The page of a home names the school of each district that holds it. |
 
 ## Alerts
 

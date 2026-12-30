@@ -16,7 +16,7 @@ from boligradar.model import Home, PlaceKind, Point, Travel
 from boligradar.travel.explain import Explained, Explainer
 from boligradar.travel.faults import left_out
 from boligradar.travel.nearest import Nearest, nearest
-from boligradar.travel.places import Place
+from boligradar.travel.places import Place, Places
 from boligradar.travel.router import Mode
 from boligradar.travel.trips import Choice, NoPlace, Planner, Week, legs_for
 
@@ -50,6 +50,23 @@ class Journeys(NamedTuple):
 def start_of(home: Home) -> Point | None:
     position = home.position
     return (position.longitude, position.latitude) if position else None
+
+
+def with_district(home: Home, travel: Travel, choice: Choice, places: Places) -> Choice:
+    """The choice of the user, with the school of the district for each place that asks for it.
+
+    The district for the youngest grades counts, because it comes first. A school that we cannot find on the
+    map is left out, and its trips are then unknown.
+    """
+    start, about = start_of(home), home.surroundings.school_district
+    districts = about.found.districts if about and about.found else ()
+    added = {}
+    for place in travel.places:
+        if place.in_district and place.name not in choice and start and districts:
+            found = places.named(PlaceKind.SCHOOL, start, districts[0].school)
+            if found:
+                added[place.name] = found
+    return {**choice, **added}
 
 
 class _Task(NamedTuple):
@@ -123,7 +140,8 @@ class TravelDesk:
                 why = NO_NETWORK if used is None else NO_POSITION
                 found[home.id] = Journeys(why, why if has_trips else None)
                 continue
-            choice = tuple(sorted(choices.get(home.id, {}).items())) if has_trips else ()
+            own = with_district(home, travel, choices.get(home.id, {}), used.network.places)
+            choice = tuple(sorted(own.items())) if has_trips else ()
             task = _Task(start, travel if has_trips else None, choice)
             found[home.id] = self._know(used, task)
             if found[home.id].follows:
@@ -153,7 +171,7 @@ class TravelDesk:
         known = network.answers.legs
         explainer = Explainer(travel, start, near, network.places, network.router, known)
         with left_out("the trips of a home"), contextlib.suppress(NoPlace):
-            return explainer.explain(choice)
+            return explainer.explain(with_district(home, travel, choice, network.places))
         return None
 
     def lines(self, home: Home, travel: Travel, choice: Choice) -> list[tuple[Mode, list[Point]]]:

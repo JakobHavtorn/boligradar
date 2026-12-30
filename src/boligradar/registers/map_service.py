@@ -53,11 +53,29 @@ class MapService:
         with_shape = layer._replace(columns=(*layer.columns, layer.shape))
         here = to_metres(*point)
         where = f"DWITHIN({layer.shape},POINT({here[0]} {here[1]}),{metres},meters)"
-        features = self._features(with_shape, where)
+        features = self._features(with_shape, {"cql_filter": where})
         if isinstance(features, Unavailable):
             return features
         try:
             return [(distance_to(here, _polygons(one["geometry"])), one["properties"]) for one in features]
+        except (LookupError, TypeError, ValueError):
+            return self.unreadable
+
+    def containing(self, layer: Layer, point: Point) -> list[dict[str, Any]] | Unavailable:
+        """The areas of a layer that hold the point, for a service that filters by a box only.
+
+        Some services do not read `cql_filter`, and give the first objects of the layer instead. So this asks
+        for the areas whose box holds the point, and keeps those whose shape holds it.
+        """
+        with_shape = layer._replace(columns=(*layer.columns, layer.shape))
+        here = to_metres(*point)
+        box = f"{here[0] - 1},{here[1] - 1},{here[0] + 1},{here[1] + 1},urn:ogc:def:crs:EPSG::25832"
+        features = self._features(with_shape, {"bbox": box})
+        if isinstance(features, Unavailable):
+            return features
+        try:
+            inside = [one for one in features if distance_to(here, _polygons(one["geometry"])) == 0]
+            return [one["properties"] for one in inside]
         except (LookupError, TypeError, ValueError):
             return self.unreadable
 
@@ -67,10 +85,13 @@ class MapService:
         return found if isinstance(found, Unavailable) else bool(found)
 
     def _ask(self, layer: Layer, where: str, most: int = _MOST) -> list[dict[str, Any]] | Unavailable:
-        features = self._features(layer, where, most)
+        features = self._features(layer, {"cql_filter": where}, most)
         return features if isinstance(features, Unavailable) else [one["properties"] for one in features]
 
-    def _features(self, layer: Layer, where: str, most: int = _MOST) -> list[dict[str, Any]] | Unavailable:
+    def _features(
+        self, layer: Layer, where: dict[str, str], most: int = _MOST
+    ) -> list[dict[str, Any]] | Unavailable:
+        """`where` is the filter: `cql_filter`, or `bbox` for a service that reads no other."""
         question = {
             "service": "WFS",
             "version": "2.0.0",
@@ -79,7 +100,7 @@ class MapService:
             "propertyName": ",".join(layer.columns),
             "count": str(most),
             "outputFormat": "application/json",
-            "cql_filter": where,
+            **where,
         }
         reply = self._courier.ask(question)
         return reply if isinstance(reply, Unavailable) else self._read(reply)

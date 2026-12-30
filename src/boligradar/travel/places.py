@@ -173,6 +173,16 @@ class _Areas(NamedTuple):
     tree: shapely.STRtree
 
 
+_NAMED_WITHIN = 15.0  # km. A school of a district lies in the municipality of the home.
+# Words that say nothing about which school it is. A district can be named "Vestre Skole_Udskoling".
+_COMMON_WORDS = frozenset({"skole", "skolen", "skoles", "afd", "afdeling", "udskoling", "indskoling", "og"})
+
+
+def _words(name: str) -> frozenset[str]:
+    cleaned = "".join(letter if letter.isalnum() else " " for letter in name.casefold())
+    return frozenset(cleaned.split()) - _COMMON_WORDS
+
+
 class Places:
     """The places of one network, ready to search."""
 
@@ -201,6 +211,24 @@ class Places:
         places, metres = self._points[kind]
         distances = np.hypot(*(metres - _TO_METRES.transform(*start)).T) / 1000
         return ((float(distances[one]), places[one]) for one in np.argsort(distances, kind="stable"))
+
+    def named(
+        self, kind: PlaceKind, start: Point, name: str, within_km: float = _NAMED_WITHIN
+    ) -> Place | None:
+        """The nearest place of a kind whose name agrees with this one, such as the school of a district.
+
+        Names agree when the words of one hold those of the other, apart from common words such as "skole".
+        """
+        wanted = _words(name)
+        if not wanted:
+            return None
+        for km, place in self.by_distance(kind, start):
+            if km > within_km:
+                return None
+            found = _words(place.name)
+            if found and (wanted <= found or found <= wanted):
+                return place
+        return None
 
     def on_the_way(
         self, kind: PlaceKind, trips: Sequence[tuple[Point, Point | None, float]], most: int

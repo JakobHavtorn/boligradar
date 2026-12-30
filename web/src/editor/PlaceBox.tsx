@@ -59,13 +59,15 @@ export function PlaceBox({ place, places, at, trips, onChange, onRemove }: Props
       {place.kind ? (
         <select
           aria-label={`Which ${KIND_NAMES[place.kind].toLowerCase()}`}
-          value={String(place.on_the_way)}
+          value={place.in_district ? "district" : place.on_the_way ? "on_the_way" : "closest"}
           onChange={(event) => {
-            onChange({ ...place, on_the_way: event.target.value === "true" });
+            const chosen = event.target.value;
+            onChange({ ...place, on_the_way: chosen === "on_the_way", in_district: chosen === "district" });
           }}
         >
-          <option value="false">The closest to the home</option>
-          <option value="true">The best on the way</option>
+          <option value="closest">The closest to the home</option>
+          <option value="on_the_way">The best on the way</option>
+          {place.kind === "school" && <option value="district">The school of the district</option>}
         </select>
       ) : isMoving ? (
         <PlaceFinder

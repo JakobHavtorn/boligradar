@@ -57,6 +57,7 @@ class Reason(StrEnum):
     CLOSEST = "closest"
     ON_THE_WAY = "on_the_way"
     BY_USER = "by_user"
+    IN_DISTRICT = "in_district"
 
 
 class OptionView(BaseModel):
@@ -106,6 +107,8 @@ class TravelView(BaseModel):
                 spots.append(SpotView(name=place.name, point=place.point))
                 continue
             reason = Reason.ON_THE_WAY if place.on_the_way else Reason.CLOSEST
+            if place.in_district:
+                reason = Reason.IN_DISTRICT
             if choice.get(place.name) == found:
                 reason = Reason.BY_USER
             options = [OptionView.of(option) for option in explained.options[place.name]]
