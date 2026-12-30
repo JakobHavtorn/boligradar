@@ -100,14 +100,28 @@ class HomeStore:
         self._watch = database.watch()
         self._lock = threading.Lock()
         self._cached: list[Home] = []
+        self._built: dict[int, tuple[list[sqlite3.Row], Home]] = {}  # each home with the rows it comes from
 
     def all(self) -> list[Home]:
-        """All homes. It reads them again only after a change, also one by another process."""
+        """All homes. It reads them again only after a change, also one by another process.
+
+        While a collection writes, that is almost each time. So a home whose rows are the same stays the same
+        object, because to build all homes costs far more than to compare their rows.
+        """
         with self._lock:
             if self._watch.has_changed():
                 with self._database.connect() as db:
-                    self._cached = _homes(db.execute(f"{_SELECT} {_ORDER}").fetchall())
+                    rows = db.execute(f"{_SELECT} {_ORDER}").fetchall()
+                self._built = {
+                    home_id: self._build(home_id, list(group))
+                    for home_id, group in groupby(rows, itemgetter("first_id"))
+                }
+                self._cached = [home for _, home in self._built.values()]
             return self._cached
+
+    def _build(self, home_id: int, rows: list[sqlite3.Row]) -> tuple[list[sqlite3.Row], Home]:
+        built = self._built.get(home_id)
+        return built if built and built[0] == rows else (rows, _home(rows))
 
     def get(self, home_id: int) -> Home | None:
         """The home with this id, or the one that it is combined with."""
@@ -478,12 +492,8 @@ def read_home(db: sqlite3.Connection, home_id: int) -> Home | None:
     return _home(rows) if rows else None
 
 
-def _homes(rows: Iterable[sqlite3.Row]) -> list[Home]:
-    """One home for all rows with the same home. The rows are in the order of the homes."""
-    return [_home(list(group)) for _, group in groupby(rows, itemgetter("first_id"))]
-
-
 def _home(rows: Sequence[sqlite3.Row]) -> Home:
+    """One home for all rows with the same home."""
     first = rows[0]
     return Home(
         id=first["home_id"],
