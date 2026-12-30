@@ -1,5 +1,6 @@
 import { useBackup } from "./backup";
 import { formatMoment } from "./format";
+import { texts } from "./texts";
 
 /** Warns when the user's changes have no backup. */
 export function BackupNotice() {
@@ -22,13 +23,12 @@ export function BackupNotice() {
 export function BackupTime() {
   const { data: backup } = useBackup();
   if (!backup) return <span className="last" />;
+  const said = texts().sidebar;
   return (
     <small className="last">
-      {backup.last_made ? `Last backup: ${formatMoment(backup.last_made)}` : "No backup yet"}
+      {backup.last_made ? said.lastBackup(formatMoment(backup.last_made)) : said.noBackup}
       {backup.has_second &&
-        (backup.second_made
-          ? `, in the second folder: ${formatMoment(backup.second_made)}`
-          : ", and none in the second folder")}
+        (backup.second_made ? said.secondBackup(formatMoment(backup.second_made)) : said.noSecondBackup)}
     </small>
   );
 }

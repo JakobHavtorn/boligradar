@@ -24,6 +24,7 @@ _IN_USE = "Anlagt"  # status. The others are planned or gone.
 _OPEN = "Almindelig"  # vandloebstype. The others run in a pipe or through a lake.
 # The two maps draw the middle of the same stream up to this many metres apart.
 _SAME_STREAM = 10
+_TOUCHES = 0.5  # metres around a line, so that two pieces of a stream touch
 
 
 class _Mapped(NamedTuple):
@@ -114,7 +115,10 @@ def _lake(plot: shapely.Geometry, shape: shapely.Geometry, is_protected: bool) -
 
 
 def _streams(mapped: _Mapped, protected: Protected) -> list[OpenWater]:
-    """At most one that is protected and one that is not, each with the distance to its nearest part."""
+    """Each stream near the plot, with the distance to its nearest part.
+
+    The maps draw a stream in many pieces. Those that touch, and have the same protection, count as one.
+    """
     surroundings = mapped.plot.buffer(NEARBY)
     near = [line for one in mapped.open_streams if (line := one.intersection(surroundings)).length]
     registered = [line for one in protected.streams if (line := one.intersection(surroundings)).length]
@@ -133,9 +137,15 @@ def _streams(mapped: _Mapped, protected: Protected) -> list[OpenWater]:
             is_protected=is_protected,
         )
         for is_protected, lines in by_protection.items()
-        if lines
-        for distance in [min(line.distance(mapped.plot) for line in lines)]
+        for stream in _joined(lines)
+        for distance in [min(line.distance(mapped.plot) for line in stream)]
     ]
+
+
+def _joined(lines: list[shapely.Geometry]) -> list[list[shapely.Geometry]]:
+    """The pieces of each stream."""
+    streams = shapely.get_parts(shapely.union_all([line.buffer(_TOUCHES) for line in lines]))
+    return [[line for line in lines if line.intersects(one)] for one in streams if not one.is_empty]
 
 
 def _runs_along(line: shapely.Geometry, others: list[shapely.Geometry]) -> bool:

@@ -920,9 +920,13 @@ class HomeDocument(Frozen):
     part: ReportPart | None = None  # for the report of an apartment
 
     @property
-    def newest_first(self) -> tuple[bool, date, datetime]:
-        """The order of reports of one kind: the one whose period starts last, and else the last added."""
-        return (self.period_start is not None, self.period_start or date.min, self.added)
+    def newest_first(self) -> tuple[date, datetime, int]:
+        """The order of reports of one kind: the one whose period starts last.
+
+        A report whose period we do not know counts from the day that it was added, because an older report
+        must not replace it.
+        """
+        return (self.period_start or self.added.date(), self.added, self.id)
 
 
 class Correction(Frozen):

@@ -16,7 +16,7 @@ import {
   type Risk,
 } from "./risks";
 import { noiseStep } from "./noise";
-import { NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
+import { isShared, lowerFirst, NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
 
 /** The warnings, and what the registers say about the place of a home. Each line opens to show the details. */
 export function SurroundingsSection({ house }: { house: House }) {
@@ -41,12 +41,7 @@ export function SurroundingsSection({ house }: { house: House }) {
         {openWater?.found && <OpenWaterList waters={openWater.found.waters} />}
       </>
     ),
-    nature: nature?.found && (
-      <Nature
-        nature={nature.found}
-        isShared={house.home_type === "apartment" || house.home_type === "cooperative_home"}
-      />
-    ),
+    nature: nature?.found && <Nature nature={nature.found} isShared={isShared(house)} />,
     heritage: heritage?.found && <p>{describeHeritage(heritage.found)}</p>,
   };
   const answers = [water, soil, noise, plans, openWater, nature, heritage].filter(
@@ -183,8 +178,6 @@ function WaterNotOnMap({ house }: { house: House }) {
     );
   });
 }
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 function OpenWaterList({ waters }: { waters: OpenWater[] }) {
   const isUnprotected = waters.some((one) => one.distance === 0 && !one.is_protected);

@@ -35,7 +35,7 @@ def red_flags(home: Home) -> list[RedFlag]:
 
 def _about_reports(home: Home) -> list[RedFlag]:
     reasons = []
-    for document in home.documents:
+    for document in home.current_documents:
         type_ = DOCUMENT_TYPES[document.kind]
         found = [
             f"{one.about} (page {one.page})"

@@ -185,6 +185,17 @@ def test_a_source_that_is_down_for_a_day_gets_no_requests_and_makes_no_other_sou
     assert len(up.areas) == 2 + 3  # at the first check after each 6 hours
 
 
+def test_a_source_that_is_down_makes_no_other_source_collect_again_after_a_restart(database, clock):
+    down, up = RecordingSource(SourceBlocked("answered 403")), OtherSource(listing(2))
+    wanted = dict.fromkeys((FIRST, SECOND), DEFAULT_HOME_TYPES)
+    for _ in range(3):
+        started = Collector(database, Sources({down.name: lambda: down, up.name: lambda: up}), clock)
+        started.collect_due(wanted)
+        started.wait(5)
+        clock.time += timedelta(minutes=10)
+    assert len(up.areas) == 2
+
+
 def test_an_index_that_does_not_cover_a_region_never_makes_it_due(database, source, clock):
     source.homes = [AreaNotCovered("no page for this postcode")]
     wanted = {FIRST: DEFAULT_HOME_TYPES}

@@ -15,11 +15,10 @@ Rapportnummer: TR-20-123456
 Rapporten er gyldig fra 01.03.2026 til 01.09.2026"""
 
 
-def test_page_1_of_a_condition_report_gives_its_kind_period_and_number():
+def test_page_1_of_a_condition_report_gives_its_kind_and_period():
     page = read_first_page(PAGE)
     assert page.kind is DocumentKind.CONDITION
     assert page.period == (date(2026, 3, 1), date(2026, 9, 1))
-    assert page.number == "TR-20-123456"
 
 
 def test_an_electrical_report_names_the_condition_report_and_is_still_electrical():
@@ -33,7 +32,7 @@ def test_an_electrical_report_names_the_condition_report_and_is_still_electrical
 
 def test_a_page_without_a_known_form_gives_unknown_and_not_a_guess():
     page = read_first_page("Salgsopstilling\nDato 31.12.2026")
-    assert page == (None, (None, None), None)
+    assert page == (None, (None, None))
 
 
 @pytest.mark.parametrize(

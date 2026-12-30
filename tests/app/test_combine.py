@@ -6,7 +6,7 @@ import pytest
 from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
 
 from boligradar.app.assessment_store import AssessmentStore, NewAssessment
-from boligradar.app.collector import Collector, collect_round
+from boligradar.app.collector import Collector, Visit, collect_round
 from boligradar.app.combine import allow_together, combine_homes, keep_apart
 from boligradar.app.coverage import coverage
 from boligradar.app.database import Database, migrations
@@ -57,9 +57,8 @@ class World:
         """Collect from these indexes. The others are switched off."""
         self.now += timedelta(days=1)
         sources = Sources({index.name: lambda index=index: index for index in indexes or (self.a, self.b)})
-        found = collect_round(
-            sources, [(AREA, frozenset(home_types))], self.database, lambda _: None, {}, self.clock
-        )
+        visit = Visit(AREA, frozenset(home_types), frozenset(sources.indexes))
+        found = collect_round(sources, [visit], self.database, lambda _: None, {}, self.clock)
         return [one.result for one in found]
 
     def events(self, after=0):
@@ -475,11 +474,8 @@ def test_an_area_that_one_index_does_not_cover_stops_nothing(world):
     world.a.homes, world.b.homes = [AreaNotCovered("no such postcode")], [entry("b", 1)]
     stopped: dict[str, SourceError] = {}
     sources = Sources({"a": lambda: world.a, "b": lambda: world.b})
-    list(
-        collect_round(
-            sources, [(AREA, frozenset(HomeType))], world.database, lambda _: None, stopped, world.clock
-        )
-    )
+    visit = Visit(AREA, frozenset(HomeType), frozenset(sources.indexes))
+    list(collect_round(sources, [visit], world.database, lambda _: None, stopped, world.clock))
     assert (stopped, len(world.homes.all())) == ({}, 1)
     result = RunStore(world.database).results()["a", AREA]
     assert (result.complete, result.message) == (False, "no such postcode")

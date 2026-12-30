@@ -15,6 +15,8 @@ export default tseslint.config(
     files: [
       "src/Sidebar.tsx",
       "src/SidebarItem.tsx",
+      "src/ActivityButton.tsx",
+      "src/ChatPlaces.tsx",
       "src/WindowBack.tsx",
       "src/LanguageChoice.tsx",
       "src/LanguageRoot.tsx",
@@ -31,6 +33,12 @@ export default tseslint.config(
         {
           selector:
             "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label)$/] > Literal[value=/\\p{L}/u]",
+          message: "Take the words from texts(), so that they are in English and Danish.",
+        },
+        {
+          // The name of the program is the same in both languages.
+          selector:
+            "JSXOpeningElement[name.name='SidebarItem'] > JSXAttribute[name.name='name'] > Literal[value=/^(?!Boligradar$)/]",
           message: "Take the words from texts(), so that they are in English and Danish.",
         },
       ],

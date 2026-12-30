@@ -2,6 +2,7 @@ import { Layers, MessageCircle } from "lucide-react";
 
 import { SidebarItem } from "./SidebarItem";
 import type { Talk } from "./talks";
+import { texts } from "./texts";
 
 interface Props {
   talks: Talk[];
@@ -16,16 +17,12 @@ interface Props {
 export function ChatPlaces({ talks, search, onPress, onAskAll }: Props) {
   const canAskAll = onAskAll && !talks.some(({ subject }) => subject.search === null);
   if (talks.length === 0 && !canAskAll) return null;
+  const said = texts().sidebar;
   return (
-    <div role="group" aria-label="Conversations">
-      <h2>Conversations</h2>
+    <div role="group" aria-label={said.conversations}>
+      <h2>{said.conversations}</h2>
       {canAskAll && (
-        <SidebarItem
-          icon={<Layers />}
-          name="All searches"
-          title="Ask about the homes of all searches"
-          onClick={onAskAll}
-        />
+        <SidebarItem icon={<Layers />} name={said.allSearches} title={said.askAll} onClick={onAskAll} />
       )}
       {talks.map((talk) => {
         const { detail, state, isOpen, subject } = talk;
@@ -37,7 +34,7 @@ export function ChatPlaces({ talks, search, onPress, onAskAll }: Props) {
             className={state === "new" ? "waits" : undefined}
             icon={state === "quiet" ? <MessageCircle /> : <i className={`talk-sign ${state}`} />}
             name={name}
-            label={name + SIGNS[state]}
+            label={name + said.signs[state]}
             title={`${talk.name}. ${detail}`}
             isOpen={isOpen}
             onClick={() => {
@@ -49,10 +46,3 @@ export function ChatPlaces({ talks, search, onPress, onAskAll }: Props) {
     </div>
   );
 }
-
-/** What each sign says to a screen reader. */
-const SIGNS: Record<Talk["state"], string> = {
-  answering: ", the model answers",
-  new: ", new answer",
-  quiet: "",
-};

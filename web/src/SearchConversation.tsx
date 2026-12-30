@@ -19,6 +19,14 @@ type Props = Pick<ConversationProps, "name" | "onModel"> & {
   onShowHomes: (homes: number[]) => void;
 };
 
+/** Shows the words of a part with links to its homes. */
+const withHomes =
+  (search: number, onOpen: OpenHome): ConversationProps["showWords"] =>
+  (words, { part, exchange }) => (
+    // The homes of this part come first, for when two homes have the same street and number.
+    <NamedText text={words} homes={[...part.homes, ...homesOf(exchange)]} search={search} onOpen={onOpen} />
+  );
+
 /** The questions about all homes of a search. */
 export function SearchConversation({ search, name, fields, onModel, onOpen, onShowHomes }: Props) {
   return (
@@ -29,15 +37,7 @@ export function SearchConversation({ search, name, fields, onModel, onOpen, onSh
       example="Which three have the best garden for children, and why?"
       nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
       sourceOf={sourceOf}
-      showWords={(words, { part, exchange }) => (
-        // The homes of this part come first, for when two homes have the same street and number.
-        <NamedText
-          text={words}
-          homes={[...part.homes, ...homesOf(exchange)]}
-          search={search}
-          onOpen={onOpen}
-        />
-      )}
+      showWords={withHomes(search, onOpen)}
       showBelow={(shown) => <BelowPart {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={(exchange) => <HomesOfAnswer exchange={exchange} search={search} />}
       showActions={(exchange) => <MapButton homes={homesOf(exchange)} onShowHomes={onShowHomes} />}
@@ -64,14 +64,7 @@ export function AllSearchesConversation({
       example="Which homes in all our searches are near a forest and within our budget?"
       nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
       sourceOf={sourceOf}
-      showWords={(words, { part, exchange }) => (
-        <NamedText
-          text={words}
-          homes={[...part.homes, ...homesOf(exchange)]}
-          search={search}
-          onOpen={onOpen}
-        />
-      )}
+      showWords={withHomes(search, onOpen)}
       showBelow={(shown) => <BelowPart {...shown} search={search} fields={fields} onOpen={onOpen} />}
       showMore={() => null}
       onModel={onModel}

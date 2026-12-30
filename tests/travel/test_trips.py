@@ -205,6 +205,21 @@ def test_the_school_of_a_district_is_found_by_its_name(district, found):
     assert (place and place.name) == found
 
 
+@pytest.mark.parametrize(
+    "others",
+    [
+        ["Prøveby Privatskole"],
+        ["Prøveby Friskole", "Prøveby International School"],
+        ["Prøveby Skole, Nord", "Prøveby Skole, Syd"],  # Which of the two it is, we do not know.
+    ],
+)
+def test_a_school_that_only_shares_the_name_of_the_town_is_not_the_school_of_the_district(others):
+    entries = school_entries(*((name, ON_THE_WAY) for name in others))
+    assert Places(entries).named(PlaceKind.SCHOOL, HOUSE, "Prøveby") is None
+    places = Places([*entries, *school_entries(("Prøveby Skole", BEHIND))])
+    assert places.named(PlaceKind.SCHOOL, HOUSE, "Prøveby").name == "Prøveby Skole"
+
+
 def test_a_school_of_a_district_far_away_is_not_found():
     places = Places(school_entries(("Opdigtet Skole", (10.5, 56.0))))
     assert places.named(PlaceKind.SCHOOL, HOUSE, "Opdigtet Skole", within_km=15) is None

@@ -176,11 +176,31 @@ class _Areas(NamedTuple):
 _NAMED_WITHIN = 15.0  # km. A school of a district lies in the municipality of the home.
 # Words that say nothing about which school it is. A district can be named "Vestre Skole_Udskoling".
 _COMMON_WORDS = frozenset({"skole", "skolen", "skoles", "afd", "afdeling", "udskoling", "indskoling", "og"})
+# Parts of words that mark a school without a district. Such a school can have the name of the town, so that
+# "Helsingør Privatskole" has all words of the district "Helsingør".
+_WITHOUT_DISTRICT = (
+    "privat",
+    "friskole",
+    "realskole",
+    "efterskole",
+    "lilleskole",
+    "steiner",
+    "montessori",
+    "international",
+    "kristne",
+    "katolsk",
+    "gymnasium",
+    "specialskole",
+)
 
 
 def _words(name: str) -> frozenset[str]:
     cleaned = "".join(letter if letter.isalnum() else " " for letter in name.casefold())
     return frozenset(cleaned.split()) - _COMMON_WORDS
+
+
+def _has_no_district(words: frozenset[str]) -> bool:
+    return any(part in word for word in words for part in _WITHOUT_DISTRICT)
 
 
 class Places:
@@ -215,20 +235,24 @@ class Places:
     def named(
         self, kind: PlaceKind, start: Point, name: str, within_km: float = _NAMED_WITHIN
     ) -> Place | None:
-        """The nearest place of a kind whose name agrees with this one, such as the school of a district.
+        """The place of a kind that this name means, such as the school of a district. None when in doubt.
 
-        Names agree when the words of one hold those of the other, apart from common words such as "skole".
+        It is the nearest one with the same words, apart from common words such as "skole". Without such a
+        place, it is the only one where the words of one name hold those of the other.
         """
         wanted = _words(name)
         if not wanted:
             return None
+        partly: dict[frozenset[str], Place] = {}
         for km, place in self.by_distance(kind, start):
             if km > within_km:
-                return None
+                break
             found = _words(place.name)
-            if found and (wanted <= found or found <= wanted):
+            if found == wanted:
                 return place
-        return None
+            if found and (wanted < found or found < wanted) and not _has_no_district(found - wanted):
+                partly.setdefault(found, place)
+        return next(iter(partly.values())) if len(partly) == 1 else None
 
     def on_the_way(
         self, kind: PlaceKind, trips: Sequence[tuple[Point, Point | None, float]], most: int
