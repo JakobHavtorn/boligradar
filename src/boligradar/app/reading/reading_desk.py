@@ -18,6 +18,7 @@ from boligradar.app.storage.reading_store import Reading, ReadingStore, Versions
 from boligradar.app.work import Worker, in_words
 from boligradar.extraction.harness import Event, HarnessError, Question, Reply, StillWorking
 from boligradar.extraction.photos import PROMPT_VERSION as PHOTO_PROMPT_VERSION
+from boligradar.extraction.photos import Known
 from boligradar.extraction.quotes import normalise, tidy
 from boligradar.extraction.reading import PROMPT_VERSION, read_text
 from boligradar.facts import PHOTO_SCHEMA_VERSION, SCHEMA_VERSION, FactType, text_facts
@@ -184,10 +185,11 @@ class ReadingDesk:
         home = self._homes.get(home_id)
         if home is None:
             return
-        for unseen in self._photos.unseen([home], self._questions.facts(), again=again).values():
+        facts = self._questions.facts()
+        for unseen in self._photos.unseen([home], facts, again=again).values():
             self._photos.look(
                 unseen,
-                known_fields(home),
+                known_for_photos(home, facts),
                 lambda question: self._model.ask(Purpose.PHOTOS, question, PHOTO_VERSIONS, report=self._look),
                 lambda: self._look(StillWorking()),
             )
@@ -245,6 +247,39 @@ _TYPES = {
 
 def known_type(home: Home) -> str:
     return f"type: {_TYPES[home.home_type]}"
+
+
+_MOST_FINDINGS = 40  # of all reports together, so that the question stays short
+_LONGEST_QUOTE = 240
+
+
+def known_for_photos(home: Home, facts: Mapping[str, FactType]) -> Known:
+    """All that we know of a home before a model looks at its photos: the fields, the facts that the texts
+    state with their quotes, what the reports found, and the texts themselves.
+
+    What a model saw in photos before is left out, so that it does not repeat itself.
+    """
+    lines: dict[str, str] = {}
+    for listing in home.ranked:
+        if listing.reading is None or listing.reading.is_old:
+            continue
+        for key, quoted in listing.reading.found.facts.items():
+            if key in facts and key not in lines:
+                lines[key] = (
+                    f"{facts[key].label}: {quoted.value}. The text says {quoted.quote[:_LONGEST_QUOTE]!r}"
+                )
+    for key, correction in home.corrections.items():
+        if key in facts and correction.value is not None:
+            lines[key] = f"{facts[key].label}: {correction.value}. The household says so"
+    found = [
+        f"The {document.kind} report, page {finding.page}, about {finding.about}"
+        f"{f', grade {finding.grade}' if finding.grade else ''}: {finding.quote[:_LONGEST_QUOTE]!r}"
+        for document in home.documents
+        if document.reading
+        for finding in document.reading.findings
+    ][:_MOST_FINDINGS]
+    texts = "\n\n".join(text for _, text in texts_of(home))
+    return Known(known_fields(home), "\n".join([*lines.values(), *found]), texts)
 
 
 def known_fields(home: Home) -> str:

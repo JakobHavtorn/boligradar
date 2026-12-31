@@ -206,6 +206,7 @@ export const group = (key: string, changes: Partial<HomeGroup> = {}): HomeGroup 
 export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
   documents: [],
+  not_fitting: {},
   reading: {
     state: "idle",
     problem: null,

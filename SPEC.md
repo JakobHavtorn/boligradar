@@ -409,10 +409,14 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 - Give the model the known fields as input, so it describes the garage that exists.
 - When a field and the model disagree, show both.
 - A fact from photos needs a photo number, and the page shows it as less certain. Measure photo accuracy separately from text accuracy.
+- The model judges the photos with all that we know: the fields, the facts of the texts with their quotes, what the reports found, and the listing text. It asks once for all photo facts of a home, and it may reason first. We never store the reasoning.
+- A photo shows how a room looks. The text shows how old it is. A room renewed at most five years ago is "New" unless a photo shows damage. The build year alone says nothing about a room renewed since.
+- A fact from photos may also cite a quote of the text. Code checks the quote, as for a text fact, and leaves out a fact whose quote is not in the text.
+- When a state from photos does not fit the year of renewal in a text, the page shows both: "Dated" with a renewal less than 15 years ago, or "New" with one more than five years ago.
 - Send photos only when a wanted fact is still missing after the text, because photos cost more.
 - A picture of how the home could look proves nothing: a visualisation, an illustration, an example, or added furniture. We do not keep one whose caption says so. The model names the others, and code leaves out each fact that rests on one.
 - What the photos do not show stays unknown. Only a few facts, such as a closed kitchen, can get a "no" from a photo.
-- The answer about photos has room for numbers and fixed words only. So the model cannot describe a person.
+- The answer about photos has room for numbers, fixed words and quotes of the text only. So the model cannot describe a person: code drops a quote that is not in the text.
 
 ### Garage and carport
 

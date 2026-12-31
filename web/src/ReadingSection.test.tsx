@@ -112,6 +112,7 @@ const photos: House["reading"]["photos"] = {
       photo: "/api/photos/a.jpg",
       caption: "Trappe",
       counts: true,
+      quote: null,
     },
     {
       key: "bedrooms",
@@ -121,6 +122,7 @@ const photos: House["reading"]["photos"] = {
       photo: null,
       caption: null,
       counts: false,
+      quote: null,
     },
   ],
   not_seen: ["Daylight"],
@@ -163,4 +165,12 @@ it("always offers to read again, and says what is new or that nothing is", async
   cleanup();
   show({ texts: [{ ...text, is_old: false }], has_new_text: true });
   screen.getByText(/Boligradar looks for more in the texts now/);
+});
+
+it("shows the words of the text that a fact from a photo also rests on", () => {
+  const [lift, ...rest] = photos.seen;
+  if (!lift) throw new Error("a fact is missing");
+  show({ photos: { ...photos, seen: [{ ...lift, quote: "elevatoren er fra 2020" }, ...rest] } });
+  const [shown] = screen.getAllByRole("listitem");
+  expect(shown?.querySelector("q")?.textContent).toBe("elevatoren er fra 2020");
 });

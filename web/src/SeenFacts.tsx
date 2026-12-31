@@ -35,7 +35,7 @@ export function SeenFacts({ house, fields }: { house: House; fields: Map<string,
 }
 
 function Seen({ fact, house, field }: { fact: SeenFact; house: House; field: Field | undefined }) {
-  const { label, photo, caption, counts, confidence } = fact;
+  const { label, photo, caption, counts, confidence, quote } = fact;
   const value = formatValue({ unit: field?.unit ?? "" }, fact.value);
   return (
     <li>
@@ -49,6 +49,7 @@ function Seen({ fact, house, field }: { fact: SeenFact; house: House; field: Fie
       <div>
         <span>{label}</span>
         <b>{counts ? <span className="read seen">{value}</span> : <del>{value}</del>}</b>
+        {quote && <q lang="da">{quote}</q>}
         {!counts && <small>Something better states this fact</small>}
         {confidence === "low" && <small>The model is not sure</small>}
         {field && counts && <FactForm home={house.id} field={field} value={fact.value} />}

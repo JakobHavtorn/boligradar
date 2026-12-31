@@ -95,6 +95,8 @@ def _arguments(question: Question, model: str) -> list[str]:
         *("--system-prompt", question.system),
         *("--json-schema", json.dumps(question.schema)),
     ]
+    if question.effort:
+        arguments += ["--effort", question.effort]
     if server := question.tools:
         program, *rest = server.command
         servers = {"mcpServers": {server.name: {"command": program, "args": rest}}}

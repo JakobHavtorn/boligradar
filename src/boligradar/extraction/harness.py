@@ -30,6 +30,14 @@ class HarnessError(Exception):
         self.until = until  # when a limit ends, if we know it
 
 
+class Effort(StrEnum):
+    """How long the model may reason before it answers. The harness keeps what it reasons."""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
 class Account(NamedTuple):
     """Who gets the data."""
 
@@ -58,6 +66,7 @@ class Question:
     schema: Json  # of the answer
     pictures: tuple[Picture, ...] = ()
     tools: ToolServer | None = None
+    effort: Effort | None = None  # None leaves it to the harness and the model
 
 
 class Reply(NamedTuple):
