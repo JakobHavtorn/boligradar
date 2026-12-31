@@ -13,7 +13,7 @@ from typing import Annotated, Literal, Self
 import platformdirs
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from boligradar.costs.financing import LoanTerms, PurchaseRates
+from boligradar.costs.financing import LoanSettings, PurchaseRates
 from boligradar.costs.heating import HeatingRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.costs.owner_cost import FixedCosts
@@ -134,25 +134,28 @@ insurance = {owner_cost.insurance}
 # estimate fits what agents state for most houses.
 other = {owner_cost.other}
 
-# The loan that a new search uses. Rates are in percent. A search can change the first four.
-# These are examples, not market rates. Enter the rates of today, and the date.
+# The loan that a new search uses. Rates are in percent. A search can change the type, the years, the tax
+# value, and the interest rate of its type.
 [loan]
-# fixed, f5, f3 or f1
+# fixed, f5, f3, f1, destr or cibor
 type = "{loan.type}"
 term_years = {loan.term_years}
-interest_rate = {loan.interest_rate}
+# Years without repayment (afdragsfrihed), at most 10. 0 means none.
+interest_only_years = {loan.interest_only_years}
 # The tax value of interest and bidrag, up to a yearly limit. Above the limit it is 8 points lower.
 # 33.6 is close to the average of 2026. Yours depends on your municipality and church tax.
 tax_rate = {loan.tax_rate}
 # "couple": the limit is 100,000 kr. per year, for a married couple. "one_person": it is 50,000 kr.
 # Personskatteloven section 11: https://danskelove.dk/personskatteloven/11
 tax_deduction = "{loan.tax_deduction}"
-interest_rate_entered = {today}
-# Bidrag to the mortgage institution.
-contribution_rate = {loan.contribution_rate}
 # The bank loan covers what the mortgage may not: the part above 80% of the price.
 bank_interest_rate = {loan.bank_interest_rate}
 bank_term_years = {loan.bank_term_years}
+
+# The rates of each loan type: the interest rate, the bidrag, and the bidrag without repayment. A short
+# rate (destr, cibor) is the reference rate plus the margin of the lender.
+# These are examples, not market rates. Enter the rates of today, the date, and who gave them.
+{loan_rates}
 
 # What it costs to buy a home, in kr. and percent.
 [purchase]
@@ -269,7 +272,7 @@ class Settings(BaseModel):
     maintenance: MaintenanceRates = MaintenanceRates()
     heating: HeatingRates = HeatingRates()
     owner_cost: FixedCosts = FixedCosts()
-    loan: LoanTerms = LoanTerms()
+    loan: LoanSettings = LoanSettings()
     purchase: PurchaseRates = PurchaseRates()
     surroundings: SurroundingsSettings = SurroundingsSettings()
     model: ModelSettings = ModelSettings()
@@ -327,6 +330,19 @@ def _switch(source: type[Source], task: str) -> str:
     return "\n".join([*lines, f"enabled = {str(is_on).lower()}"])
 
 
+def _loan_rates(loan: LoanSettings) -> str:
+    tables = [
+        f"[loan.rates.{loan_type}]\n"
+        f"interest_rate = {rates.interest_rate}\n"
+        f"contribution_rate = {rates.contribution_rate}\n"
+        f"interest_only_contribution_rate = {rates.interest_only_contribution_rate}\n"
+        f"entered = {date.today()}\n"
+        f'source = "{rates.source}"'
+        for loan_type, rates in loan.rates.items()
+    ]
+    return "\n\n".join(tables)
+
+
 def _default_text() -> str:
     defaults = Settings()
     return TEMPLATE.format(
@@ -336,6 +352,7 @@ def _default_text() -> str:
         heating=defaults.heating,
         owner_cost=defaults.owner_cost,
         loan=defaults.loan,
+        loan_rates=_loan_rates(defaults.loan),
         purchase=defaults.purchase,
         surroundings=defaults.surroundings,
         model=defaults.model,

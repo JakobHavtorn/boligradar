@@ -6,10 +6,10 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import TODAY, subject
 
-from boligradar.app.judging.assess import assess
+from boligradar.app.judging.assess import assess, costs_of
 from boligradar.app.judging.travel_desk import Journeys
 from boligradar.app.storage.settings import Settings
-from boligradar.model import Budget, Heating, HomeType, PlaceKind, Valuation
+from boligradar.model import Budget, Heating, HomeType, LoanChoice, LoanType, PlaceKind, Valuation
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 from boligradar.search.market import Market
 
@@ -98,3 +98,19 @@ def test_roads_from_before_the_lakes_ask_for_new_ones_and_never_say_that_there_i
     )
     assert found.reasons["shop_distance"] == "we found no way to one"
     assert "Get them again" in found.reasons["lake_distance"]
+
+
+def test_the_payment_of_the_interest_only_years_counts_for_the_limits():
+    home = subject(**FACTS, **PLACE).home
+    plain = costs_of(home, Budget(), Settings(), TODAY)
+    loan = LoanChoice(type=LoanType.F5, interest_only_years=10)
+    interest_only = costs_of(home, Budget(loan=loan), Settings(), TODAY)
+    assert interest_only.financing
+    assert plain.financing
+    assert interest_only.financing.payment_after
+    assert interest_only.payment_changes_in == TODAY.year + 10
+    assert plain.payment_changes_in is None
+    # The heating of this home is unknown, so the known part of the month is what we compare.
+    lower = plain.financing.payment - interest_only.financing.payment
+    assert lower > 0
+    assert plain.monthly.known - interest_only.monthly.known == pytest.approx(lower)

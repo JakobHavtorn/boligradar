@@ -5,7 +5,16 @@ import pytest
 from boligregner.engine import calculate
 from boligregner.models import CalculatorInput, FinancingAlternative, TaxDeduction
 
-from boligradar.costs.financing import LoanTerms, PurchaseRates, finance, loan_specs
+from boligradar.costs.financing import (
+    EXAMPLE_RATES,
+    SEARCH,
+    LoanRates,
+    LoanSettings,
+    LoanTerms,
+    PurchaseRates,
+    finance,
+    loan_specs,
+)
 from boligradar.model import HomeType, LoanChoice, LoanType
 
 RATES = PurchaseRates()
@@ -102,14 +111,20 @@ def test_one_person_reaches_the_limit_before_a_couple():
     assert extra == pytest.approx(50_000 * Decimal("0.08") / 12)
 
 
+def terms_of(loan_type, interest_only_years=0, **changes):
+    rates = {"rates": EXAMPLE_RATES[loan_type], "interest_only_years": interest_only_years}
+    return TERMS.model_copy(update={"type": loan_type} | rates | changes)
+
+
+@pytest.mark.parametrize("interest_only_years", [0, 10])
 @pytest.mark.parametrize("loan_type", LoanType)
 @pytest.mark.parametrize("tax_deduction", ["one_person", "couple"])
 @pytest.mark.parametrize("cash", [0, 400_000, 2_000_000])
 @pytest.mark.parametrize("home_type", [HomeType.HOUSE, HomeType.HOLIDAY_HOME, HomeType.PLOT])
 def test_the_payment_agrees_with_asking_the_calculator_for_this_home(
-    home_type, cash, tax_deduction, loan_type
+    home_type, cash, tax_deduction, loan_type, interest_only_years
 ):
-    terms = TERMS.model_copy(update={"tax_deduction": tax_deduction, "type": loan_type})
+    terms = terms_of(loan_type, interest_only_years, tax_deduction=tax_deduction)
     result = buy(cash=cash, terms=terms, home_type=home_type)
     mortgage, bank_loan = loan_specs(terms, result.mortgage / result.loan)
     if loan_type is LoanType.FIXED:
@@ -125,6 +140,24 @@ def test_the_payment_agrees_with_asking_the_calculator_for_this_home(
     )
     [answer] = calculate(question).alternatives
     assert float(result.payment) == pytest.approx(float(answer.monthly_ydelse_after_tax), abs=10)
+    if not interest_only_years:
+        assert result.payment_after is None
+        return
+    # After the interest-only years the debt is the same, the years are fewer, and the bidrag is lower.
+    after = mortgage.model_copy(
+        update={
+            "interest_only_years": 0,
+            "maturity_years": mortgage.maturity_years - interest_only_years,
+            "bidragssats": terms.rates.contribution_rate / 100,
+        }
+    )
+    question = question.model_copy(
+        update={"alternatives": [FinancingAlternative(label="Loan", components=[after, bank_loan])]}
+    )
+    [answer_after] = calculate(question).alternatives
+    assert result.payment_after is not None
+    assert float(result.payment_after) == pytest.approx(float(answer_after.monthly_ydelse_after_tax), abs=10)
+    assert result.payment < result.payment_after
 
 
 def test_the_loan_for_a_share_agrees_with_the_calculator():
@@ -149,9 +182,44 @@ def test_the_kursfradrag_is_not_counted_twice():
 
 
 def test_a_search_changes_only_what_it_chooses():
-    base = LoanTerms(interest_rate_entered=date(2026, 1, 1))
-    longer = base.changed_by(LoanChoice(term_years=20, type=LoanType.F5))
-    assert (longer.term_years, longer.interest_rate) == (20, Decimal(4))
-    assert longer.interest_rate_entered == date(2026, 1, 1)
-    other = base.changed_by(LoanChoice(interest_rate=Decimal(3), interest_rate_entered=date(2026, 5, 1)))
-    assert other.interest_rate_entered == date(2026, 5, 1)
+    base = LoanSettings()
+    longer = base.terms(LoanChoice(term_years=20, type=LoanType.F5, interest_only_years=5))
+    assert (longer.term_years, longer.interest_only_years, longer.rates) == (
+        20,
+        5,
+        EXAMPLE_RATES[LoanType.F5],
+    )
+    other = base.terms(LoanChoice(interest_rate=Decimal(3), interest_rate_entered=date(2026, 5, 1)))
+    assert (other.rates.interest_rate, other.rates.entered, other.rates.source) == (
+        Decimal(3),
+        date(2026, 5, 1),
+        SEARCH,
+    )
+    assert other.rates.contribution_rate == EXAMPLE_RATES[LoanType.FIXED].contribution_rate
+    assert base.terms(LoanChoice()) == LoanTerms()  # A search from before has no interest-only years.
+
+
+def test_another_source_gives_the_rates_and_the_search_still_wins():
+    class Live:
+        def rates_of(self, loan_type):
+            return LoanRates(
+                interest_rate=Decimal("2.2"),
+                contribution_rate=Decimal("0.9"),
+                interest_only_contribution_rate=Decimal("1.2"),
+                entered=date(2026, 12, 31),
+                source=f"live {loan_type}",
+            )
+
+    terms = LoanSettings().terms(LoanChoice(type=LoanType.DESTR), Live())
+    assert (terms.rates.interest_rate, terms.rates.source) == (Decimal("2.2"), "live destr")
+    own = LoanSettings().terms(LoanChoice(type=LoanType.DESTR, interest_rate=Decimal(3)), Live())
+    assert (own.rates.interest_rate, own.rates.contribution_rate, own.rates.source) == (
+        Decimal(3),
+        Decimal("0.9"),
+        SEARCH,
+    )
+
+
+def test_a_choice_follows_the_rules_for_interest_only_years():
+    with pytest.raises(ValueError, match="less than or equal to 10"):
+        LoanChoice(interest_only_years=11)

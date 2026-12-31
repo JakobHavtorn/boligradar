@@ -1186,12 +1186,23 @@ class Home(Frozen):
 
 
 class LoanType(StrEnum):
-    """The Danish mortgage types that a search can choose."""
+    """The Danish mortgage types that a search can choose.
+
+    CITA is not one of them: its reference rate became DESTR on 1 January 2026. CIBOR loans are still issued.
+    """
 
     FIXED = "fixed"
     F5 = "f5"
     F3 = "f3"
     F1 = "f1"
+    DESTR = "destr"  # a short rate that changes every day
+    CIBOR = "cibor"  # a short rate that changes every three months
+
+
+# The longest interest-only period (afdragsfrihed) for a home all year and for a holiday home. Finans Danmark,
+# "Lånegrænser, løbetider og afdragsfrihed", read on 31 December 2026:
+# https://finansdanmark.dk/gode-raad/forstaa-dit-realkreditlaan/laanegraenser-loebetider-og-afdragsfrihed
+MOST_INTEREST_ONLY_YEARS = 10
 
 
 Percent = Annotated[Number, Field(ge=0, le=100)]
@@ -1205,6 +1216,8 @@ class LoanChoice(Frozen):
     term_years: Annotated[int, Field(ge=1, le=40)] | None = None
     interest_rate: Annotated[Number, Field(ge=0, le=20)] | None = None  # percent per year
     interest_rate_entered: date | None = None
+    # Years without repayment at the start of the mortgage (afdragsfrihed). 0 means none.
+    interest_only_years: Annotated[int, Field(ge=0, le=MOST_INTEREST_ONLY_YEARS)] | None = None
     tax_rate: Percent | None = None  # the tax value of interest, in percent
 
 
