@@ -66,3 +66,16 @@ it("says when nothing runs", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
   expect(await screen.findByText("Nothing runs, and nothing waits.")).toBeDefined();
 });
+
+it("lets the model read more homes today when the limit of today stops it", async () => {
+  const { work, model, autoReading } = fakeApi([search()]);
+  model.is_on = true;
+  Object.assign(autoReading, { waiting: 46, read_today: 50 });
+  work.push(job("homes", { waiting: 46, reason: "The limit of 50 homes for today is reached" }));
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: /^Activity/ }));
+  const reading = within(await screen.findByRole("region", { name: /Reading listings/ }));
+  await userEvent.click(await reading.findByRole("button", { name: "Read 50 more today" }));
+  expect(autoReading.limit).toBe(100);
+  expect(reading.queryByRole("button", { name: "Read 50 more today" })).toBeNull();
+});

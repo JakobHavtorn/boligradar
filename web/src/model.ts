@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { send } from "./api";
 import { OWN_QUESTIONS } from "./ownQuestions";
+import { WORK } from "./work";
 import type { AccountView, AutoReadingView, ModelView, OfferView } from "./server";
 
 /** Who gets the data. */
@@ -77,11 +78,15 @@ export const useDayOfReading = (isModelOn: boolean) =>
     refetchInterval: READS_EVERY,
   });
 
-/** Raises the limit of today by as many homes as a day has. */
+/** Raises the limit of today by as many homes as a day has. The list of activity then says what goes on. */
 export function useMoreReadings() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => send("/api/readings/more", "POST"),
-    onSettled: () => client.invalidateQueries({ queryKey: READINGS }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: READINGS }),
+        client.invalidateQueries({ queryKey: WORK }),
+      ]),
   });
 }

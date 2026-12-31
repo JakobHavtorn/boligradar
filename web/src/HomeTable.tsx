@@ -1,3 +1,4 @@
+import { Bot } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { Field, Row, Search } from "./api";
@@ -95,6 +96,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                 </td>
                 <td>
                   <b>{row.street}</b>
+                  <ReadMark row={row} />
                   <small>
                     {row.postcode} {row.city}
                   </small>
@@ -159,4 +161,15 @@ export function UnknownMarks({ row }: { row: Row }) {
 /** Says that the list may show the same home twice. The page of the home names the other one. */
 export function TwiceMark({ row }: { row: Row }) {
   return row.may_be_twice && <small className="unknown-marks">May be in the list twice</small>;
+}
+
+/** A small sign that a model has read the home. */
+export function ReadMark({ row }: { row: Row }) {
+  if (!row.read_by_model) return null;
+  const words = texts().readByModel;
+  return (
+    <span className="read-mark" role="img" aria-label={words} title={words}>
+      <Bot aria-hidden="true" />
+    </span>
+  );
 }

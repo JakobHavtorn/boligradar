@@ -166,6 +166,7 @@ class HomeView(BaseModel):
     status: Status
     # Whether we have read the listing's own page. Until then, an unknown value can still be on it.
     is_read: bool
+    read_by_model: bool  # whether a model has read a text or looked at the photos of one of its listings
     # Every field of the registry. None means that it is unknown, or that it is in `not_applicable`.
     values: dict[str, PlainValue]
     estimated: list[str]  # the fields that a listing normally states, and that we estimated for this home
@@ -186,6 +187,7 @@ class HomeView(BaseModel):
             home_type=home.home_type,
             status=home.status,
             is_read=home.is_read,
+            read_by_model=any(one.reading or one.photo_reading for one in home.listings),
             values=values,
             estimated=[key for key, field in fields.items() if field.is_filled_by_estimate(subject)],
             from_model=(from_model := [key for key, field in fields.items() if field.is_from_model(subject)]),

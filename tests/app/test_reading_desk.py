@@ -215,11 +215,14 @@ def test_a_fact_is_a_value_that_a_search_can_use(client, database, save):
     search = {"name": "A", "must": [{"field": "roof_year", "op": ">=", "value": 2010}]}
     search_id = client.post("/api/searches", json=search).json()["id"]
     page = f"/api/searches/{search_id}/homes/1"
-    assert client.get(page).json()["reasons"]["roof_year"] == "the text is not read yet"
+    before = client.get(page).json()
+    assert before["reasons"]["roof_year"] == "the text is not read yet"
+    assert before["read_by_model"] is False
 
     reader.answers(roof(2015, "Taget er fra 2015"))
     reader.read()
     home = client.get(page).json()
+    assert home["read_by_model"] is True
     assert (home["values"]["roof_year"], home["failures"]) == (2015, [])
     assert "roof_year" in home["from_model"]
     assert home["stated"]["roof_year"][0]["model_found_it_in"] == "text"

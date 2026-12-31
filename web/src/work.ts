@@ -8,7 +8,7 @@ export type WorkItem = ItemView;
 
 export type Job = JobView;
 
-const WORK = ["work"];
+export const WORK = ["work"];
 const [OPEN, BUSY, CALM] = [1_000, 4_000, 15_000];
 
 export const isBusy = (jobs: Job[] | undefined) => jobs?.some((job) => job.items.length > 0) ?? false;

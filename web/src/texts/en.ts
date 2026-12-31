@@ -32,6 +32,7 @@ export const en = {
   loanTypes: { fixed: "Fixed rate", f5: "F5", f3: "F3", f1: "F1" } satisfies Record<LoanType, string>,
   ifUnknown: { flag: "show with a mark", keep: "show", exclude: "hide" } satisfies Record<IfUnknown, string>,
   inventedSource: "Invented source",
+  readByModel: "The model has read this home",
   language: {
     label: "Language",
     /** Each language by its own name, so that a user who reads only one finds it. */
