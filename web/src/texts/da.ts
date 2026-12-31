@@ -27,6 +27,7 @@ export const da: Texts = {
   loanTypes: { fixed: "Fast rente", f5: "F5", f3: "F3", f1: "F1" },
   ifUnknown: { flag: "vis med et mærke", keep: "vis", exclude: "skjul" },
   inventedSource: "Opdigtet kilde",
+  readByModel: "Modellen har læst denne bolig",
   language: {
     label: "Sprog",
     names: { en: "English", da: "Dansk" },

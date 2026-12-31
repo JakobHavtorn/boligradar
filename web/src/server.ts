@@ -625,6 +625,7 @@ export interface components {
             home_type: components["schemas"]["HomeType"];
             status: components["schemas"]["Status"];
             is_read: boolean;
+            read_by_model: boolean;
             values: {
                 [key: string]: components["schemas"]["PlainValue"];
             };
@@ -1541,6 +1542,7 @@ export interface components {
             home_type: components["schemas"]["HomeType"];
             status: components["schemas"]["Status"];
             is_read: boolean;
+            read_by_model: boolean;
             values: {
                 [key: string]: components["schemas"]["PlainValue"];
             };

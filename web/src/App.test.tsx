@@ -32,6 +32,14 @@ describe("the list of homes", () => {
     expect(screen.getAllByText("not found").length).toBeGreaterThan(0);
   });
 
+  it.each(["table", "map"])("marks the homes that the model has read in the %s", async (view) => {
+    fakeApi([search()], [row(1, { read_by_model: true }), row(2)]);
+    show("/", view);
+    const [mark, ...others] = await screen.findAllByRole("img", { name: "The model has read this home" });
+    expect(others).toEqual([]);
+    expect(mark?.closest("tr, li")?.textContent).toContain("Prøvevej 1");
+  });
+
   it.each(["table", "map"])("marks a warning beside the home in the %s", async (view) => {
     const flag = { key: "flood", label: "Flood risk", reason: "The municipality has marked it." };
     fakeApi([search()], [row(1, { red_flags: [flag] }), row(2)]);

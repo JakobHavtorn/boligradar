@@ -5,7 +5,7 @@ import { Failures } from "./Failures";
 
 import { besideOthers } from "./comparison";
 import { FieldValue } from "./FieldValue";
-import { TwiceMark, UnknownMarks } from "./HomeTable";
+import { ReadMark, TwiceMark, UnknownMarks } from "./HomeTable";
 import { NewsTags } from "./NewsTags";
 import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
@@ -89,6 +89,7 @@ export function HomeCard(props: CardProps) {
     >
       <span className="card-head">
         <b>{row.street}</b>
+        <ReadMark row={row} />
         <StarBox home={row} tags={tags} />
         {picks && <PickBox home={row} picks={picks} />}
       </span>

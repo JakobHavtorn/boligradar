@@ -494,6 +494,14 @@ tbody tr:focus-visible {
   color: var(--brick);
 }
 
+.read-mark svg {
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-start: 0.35em;
+  vertical-align: -0.1em;
+  color: var(--mute);
+}
+
 .unknown {
   color: var(--mute);
   border-bottom: 2px dotted var(--mute);
