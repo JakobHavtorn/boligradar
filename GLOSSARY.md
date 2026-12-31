@@ -58,6 +58,11 @@ _Avoid_: label (a label is the truth that a person states about a text or photos
 
 **Cost a month** (_månedlig udgift_): All that a home costs each month: owner cost, loan, heating, travel.
 
+**Loan type** (_lånetype_): How the interest rate of a mortgage is set: fixed for the whole term, reset every few years (F1, F3, F5), or a short variable rate such as DESTR.
+
+**Interest-only period** (_afdragsfrihed_): Years in which the household pays interest and bidrag on a mortgage, but no principal.
+_Avoid_: grace period
+
 ## Reports
 
 **Condition report** (_tilstandsrapport_): The report of a building surveyor on the state of a home.

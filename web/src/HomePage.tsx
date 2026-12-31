@@ -14,6 +14,8 @@ import type { ListPlace } from "./place";
 import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
 import { useShortcuts } from "./shortcuts";
+import { StarButton, TagRow } from "./TagControls";
+import { useTags, type Tags } from "./tags";
 import { texts } from "./texts";
 
 interface Props {
@@ -33,6 +35,7 @@ interface Props {
 export function HomePage({ search, id, fields, place, picks, onBack, onMove, onLabel, onOpen }: Props) {
   const { data: home, error } = useHouse(search.id, id);
   const { data: evaluation } = useEvaluation(search.id, search.search, place.rows, place.show);
+  const tags = useTags();
   const order = evaluation?.order ?? [];
   const at = order.indexOf(id);
   const step = (by: number) => {
@@ -53,6 +56,9 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
     x: () => {
       if (home) picks.toggle(home.id);
     },
+    f: () => {
+      if (home) tags.toggleFavourite(home.id);
+    },
   });
   return (
     <main className="house home-page">
@@ -60,6 +66,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
         <button className="first" onClick={onBack}>
           <ArrowLeft /> Back
         </button>
+        {home && <StarButton home={home} tags={tags} />}
         {home && <PickButton home={home} picks={picks} />}
         {at >= 0 && (
           <small>
@@ -80,6 +87,7 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
           search={search}
           house={home}
           fields={fields}
+          tags={tags}
           onLabel={onLabel}
           onOpen={onOpen}
         />
@@ -88,15 +96,15 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
   );
 }
 
-type SectionsProps = Pick<Props, "search" | "fields" | "onLabel" | "onOpen"> & { house: House };
+type SectionsProps = Pick<Props, "search" | "fields" | "onLabel" | "onOpen"> & { house: House; tags: Tags };
 
-function Sections({ search, house, fields, onLabel, onOpen }: SectionsProps) {
+function Sections({ search, house, fields, tags, onLabel, onOpen }: SectionsProps) {
   const notes = useNoteBook(house);
   return (
     <PageParts
       head={
         <>
-          <Head house={house} fields={fields} />
+          <Head house={house} fields={fields} tags={tags} />
           <PhotoSection house={house} />
           <KeyFacts house={house} fields={fields} />
         </>
@@ -106,7 +114,7 @@ function Sections({ search, house, fields, onLabel, onOpen }: SectionsProps) {
   );
 }
 
-function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
+function Head({ house, fields, tags }: { house: House; fields: Map<string, Field>; tags: Tags }) {
   return (
     <div className="house-head">
       <div>
@@ -119,6 +127,7 @@ function Head({ house, fields }: { house: House; fields: Map<string, Field> }) {
       {house.score && <ScoreBar score={house.score} />}
       <RedFlagMarks flags={house.red_flags} />
       <NewsTags news={house.news} />
+      <TagRow home={house} tags={tags} />
       <Failures failures={house.failures} fields={fields} />
       <Seller house={house} />
     </div>

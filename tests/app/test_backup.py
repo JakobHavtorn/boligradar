@@ -27,6 +27,7 @@ from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.note_store import Notes, NoteStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import DATABASE_FILE, MAP_FILE, REGISTER_KEY_FILE, SETTINGS_FILE
+from boligradar.app.storage.tag_store import TagStore
 from boligradar.search.search import Search
 
 NOW = datetime(2026, 6, 1, 12, tzinfo=UTC)
@@ -50,6 +51,8 @@ def fill(database):
     [home] = homes.all()
     AssessmentStore(database).add(search, home.id, NewAssessment(person="Ea", rating=2))
     NoteStore(database).save(home.id, Notes(text="By the sea"))
+    tags = TagStore(database)
+    tags.put(home.id, tags.all()[0].id)
 
 
 def backups(file):
@@ -106,7 +109,7 @@ def test_the_way_back_gives_all_again_and_keeps_what_was_there(file):
     made = back_up(file, Reason.ASKED, NOW)
 
     with Database(file).connect() as db:
-        for table in ("searches", "assessments", "notes", "snapshots"):
+        for table in ("searches", "assessments", "notes", "home_tags", "snapshots"):
             db.execute(f"DELETE FROM {table}")
     SearchStore(Database(file)).add(Search(name="Later"))
     (data / SETTINGS_FILE).write_text("people = ['Bo']")
@@ -120,6 +123,7 @@ def test_the_way_back_gives_all_again_and_keeps_what_was_there(file):
     [search] = SearchStore(Database(file)).all()
     assert [one.rating for one in AssessmentStore(Database(file)).of_home(search, home.id)] == [2]
     assert NoteStore(Database(file)).get(home.id).text == "By the sea"
+    assert TagStore(Database(file)).of_homes() == {home.id: [1]}
     assert "Ea" in (data / SETTINGS_FILE).read_text()
     assert {one.name: one.read_text() for one in (data / "documents").iterdir()} == {"1.pdf": "report"}
 

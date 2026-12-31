@@ -4,6 +4,7 @@ import { formatValue } from "./format";
 import { countText, groupName } from "./groups";
 import { HomeCard } from "./HomeCards";
 import type { Picks } from "./picks";
+import { useTags } from "./tags";
 import { useRowKeys } from "./useRowKeys";
 
 /** A median of fewer homes says more about one home than about the group. The API has the same number. */
@@ -25,11 +26,12 @@ interface Props {
 export function GroupColumns({ search, groups, field, fields, startAt, picks, onOpen, onShowAll }: Props) {
   const ids = groups.flatMap((group) => group.rows.map((row) => row.id));
   const starts = groups.map((_, at) => groups.slice(0, at).reduce((sum, one) => sum + one.rows.length, 0));
+  const tags = useTags();
   const { list, itemProps } = useRowKeys<HTMLDivElement>({
     ids,
     startAt,
     onOpen,
-    onPick: picks.toggle,
+    actions: { x: picks.toggle, f: tags.toggleFavourite },
   });
   // One scale for each number, so that its bars can be compared between the groups.
   const most = (key: string) =>
@@ -71,6 +73,7 @@ export function GroupColumns({ search, groups, field, fields, startAt, picks, on
                     row={row}
                     fields={fields}
                     picks={picks}
+                    tags={tags}
                     showsComparison
                     itemProps={itemProps(row.id, (starts[at] ?? 0) + index)}
                   />

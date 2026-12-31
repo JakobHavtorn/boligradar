@@ -9,6 +9,8 @@ import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
 import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
+import { StarBox, TagMarks } from "./TagControls";
+import { useTags } from "./tags";
 import { useRowKeys } from "./useRowKeys";
 import { texts } from "./texts";
 
@@ -49,11 +51,12 @@ interface Props {
 /** All homes with their main fields. A press on a heading sorts by it, and a second press turns the order. */
 export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen }: Props) {
   const rows = groups.flatMap((group) => group.rows);
+  const tags = useTags();
   const { list, itemProps } = useRowKeys<HTMLTableElement>({
     ids: rows.map((row) => row.id),
     startAt,
     onOpen,
-    onPick: picks.toggle,
+    actions: { x: picks.toggle, f: tags.toggleFavourite },
   });
   const starts = groups.map((_, at) => groups.slice(0, at).reduce((sum, one) => sum + one.rows.length, 0));
   const hasScores = rows.some((row) => row.score !== null);
@@ -65,7 +68,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
         <thead>
           <tr>
             <th>
-              <span className="visually-hidden">Pick to compare</span>
+              <span className="visually-hidden">Favourite, and pick to compare</span>
             </th>
             <th>Home</th>
             <th>Type</th>
@@ -86,7 +89,8 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
             )}
             {group.rows.map((row, index) => (
               <tr key={row.id} {...itemProps(row.id, (starts[at] ?? 0) + index)}>
-                <td>
+                <td className="marks-cell">
+                  <StarBox home={row} tags={tags} />
                   <PickBox home={row} picks={picks} />
                 </td>
                 <td>
@@ -96,6 +100,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                   </small>
                   <RedFlagMarks flags={row.red_flags} />
                   <NewsTags news={row.news} />
+                  <TagMarks home={row} tags={tags} />
                   <UnknownMarks row={row} />
                   <TwiceMark row={row} />
                   <Failures failures={row.failures} fields={fields} />
