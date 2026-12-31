@@ -26,7 +26,7 @@ The user asked for it on 31 December 2026. The loan came in `m1-05`, and the loa
 
 | Left out | Reason |
 |---|---|
-| Live rates from the mortgage banks | The spec puts live rates in the calculator. Until it has them, the user enters the rates |
+| Live rates from the mortgage banks | The user is building them in the calculator. This milestone gets the rates through one interface, so that live rates can plug in later. Until then, the user enters the rates |
 | Advice on which loan to choose | Boligradar shows what a choice costs. It does not recommend one |
 | T-lån and CITA | The user did not ask for them. The calculator has them, so a later ticket is small |
 
