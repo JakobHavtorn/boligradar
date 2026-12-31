@@ -57,11 +57,11 @@ const exchange = (changes: Partial<Exchange>): Exchange => ({
   ...changes,
 });
 
-function show(answers: Exchange[], isOn = true, beforeRender = (_: Asking) => {}) {
+function show(answers: Exchange[], isOn = true, beforeRender?: (asking: Asking) => void) {
   const { model, asking, corrections, notes } = fakeApi([search()]);
   model.is_on = isOn;
   asking.exchanges = answers;
-  beforeRender(asking);
+  beforeRender?.(asking);
   const [onOpen, onModel] = [vi.fn(), vi.fn()];
   openChat({ search: 1, home: 1 });
   render(
