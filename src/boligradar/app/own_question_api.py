@@ -32,6 +32,7 @@ class OwnQuestionView(BaseModel):
     key: str  # of its field
     name: str
     text: str
+    # Homes for sale, in all searches together.
     yes: int
     no: int
     not_stated: int

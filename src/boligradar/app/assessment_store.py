@@ -22,7 +22,7 @@ type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 class Opinion(Frozen):
     """What a person can change in an assessment."""
 
-    rating: Rating | None = None
+    rating: Rating | None = None  # 0 is no, 1 is maybe and 2 is yes
     text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)] = ""
 
     @model_validator(mode="after")

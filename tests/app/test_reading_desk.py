@@ -9,7 +9,7 @@ from boligradar.app.home_store import HomeStore
 from boligradar.app.model_desk import ModelDesk, ModelOff
 from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.photo_view import PhotosView
-from boligradar.app.reading_desk import ReadingDesk, State
+from boligradar.app.reading_desk import ReadingDesk, ReadingState
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
 from boligradar.extraction.harness import Fault, HarnessError
@@ -193,11 +193,11 @@ def test_the_user_can_stop_it(reader):
     home = reader.home.id
     reader.desk.read(home)
     started.wait(5)
-    assert reader.desk.progress(home).state is State.READING
+    assert reader.desk.progress(home).state is ReadingState.READING
     reader.desk.stop(home)
     stopped.set()
     reader.desk.wait(5)
-    assert reader.desk.progress(home) == (State.IDLE, None)
+    assert reader.desk.progress(home) == (ReadingState.IDLE, None)
     assert reader.view().has_new_text
 
 
@@ -265,7 +265,7 @@ def test_one_fault_of_the_database_does_not_end_all_readings(reader, monkeypatch
     reader.desk.read(home)
     reader.desk.wait(5)
     progress = reader.desk.progress(home)
-    assert (progress.state, progress.problem is None) == (State.IDLE, False)
+    assert (progress.state, progress.problem is None) == (ReadingState.IDLE, False)
     reader.read()
     assert reader.desk.progress(home).problem is None
     assert reader.home.facts["roof_year"].value == 2015

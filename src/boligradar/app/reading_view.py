@@ -11,7 +11,7 @@ from itertools import pairwise
 from pydantic import BaseModel
 
 from boligradar.app.photo_view import PhotosView
-from boligradar.app.reading_desk import Progress, State, texts_of, to_read
+from boligradar.app.reading_desk import Progress, ReadingState, texts_of, to_read
 from boligradar.app.reading_store import Reading
 from boligradar.facts import FactType, text_facts
 from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking
@@ -59,21 +59,22 @@ class ReadTextView(BaseModel):
     listing_id: int
     source: str
     text: str  # as it is now
-    read: datetime | None
+    read: datetime | None  # None when nobody has read it
     model: str | None
     is_old: bool  # whether the text has changed since
     facts: list[FactView]
     not_stated: list[str]  # the labels of what the text does not say
     unverified: list[str]  # the labels of what the model claimed without a proof
-    changes: list[ChangeOfText]
+    changes: list[ChangeOfText]  # what the agent changed in the text, by sentence, with the newest first
 
 
 class ReadingView(BaseModel):
-    state: State
+    state: ReadingState
     problem: str | None
     has_new_text: bool  # whether the model has not read a text as it is now
     photos: PhotosView
     texts: list[ReadTextView]
+    # What the user says about the facts. The value None only rejects what the model read.
     corrections: list[CorrectionView]
     questions: list[str]  # that the model suggests for the agent
 

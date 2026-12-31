@@ -15,12 +15,12 @@ class FailedView(BaseModel):
 
 class LocalPlansView(BaseModel):
     is_on: bool  # in the settings
-    waiting: int
+    waiting: int  # plans that we have not asked for yet
     is_fetching: bool
     is_stopped: bool
     problem: str | None
     fetched: int
-    without_text: int
+    without_text: int  # of the fetched ones, those that are only pictures
     failed: list[FailedView]
 
 

@@ -23,7 +23,7 @@ class FindingView(BaseModel):
     quote: str
     page: int
     is_seen: bool  # whether the quote comes from a picture, so nothing proves it
-    grade: GradeView | None
+    grade: GradeView | None  # None when the document states none that we can prove
 
 
 class UnreadView(BaseModel):

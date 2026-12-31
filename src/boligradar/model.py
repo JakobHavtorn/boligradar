@@ -8,7 +8,7 @@ from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
 from itertools import pairwise
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
@@ -145,7 +145,8 @@ class PlaceKind(StrEnum):
 
 
 # The kinds that a household goes to. The others count for the place of a home only.
-VISITED = (PlaceKind.SHOP, PlaceKind.SCHOOL, PlaceKind.DAYCARE, PlaceKind.STATION)
+type Visited = Literal[PlaceKind.SHOP, PlaceKind.SCHOOL, PlaceKind.DAYCARE, PlaceKind.STATION]
+VISITED: tuple[Visited, ...] = get_args(Visited.__value__)
 MOST_ON_THE_WAY = 2  # places of a household that share trips
 HOME = "home"  # the stop that is the home itself
 
@@ -156,7 +157,7 @@ class StopPlace(Frozen):
     name: Annotated[str, Field(min_length=1, max_length=40)]
     address: str = ""  # what the user typed, for a fixed one
     point: Point | None = None  # for a fixed one
-    kind: PlaceKind | None = None  # for an automatic one, which Boligradar chooses for each home
+    kind: Visited | None = None  # for an automatic one, which Boligradar chooses for each home
     # Whether an automatic one is the best for the trips, and not the closest to the home.
     on_the_way: bool = False
     # Whether an automatic school is the public school of the district of each home.
@@ -168,8 +169,6 @@ class StopPlace(Frozen):
             raise ValueError("a place has a point or a kind, and not both")
         if self.in_district and (self.kind is not PlaceKind.SCHOOL or self.on_the_way):
             raise ValueError("only a school can be that of the district, and then not the best on the way")
-        if self.kind is not None and self.kind not in VISITED:
-            raise ValueError(f"Boligradar cannot choose a {self.kind}")
         if self.name.casefold() == HOME:
             raise ValueError("the name home is taken")
         return self
@@ -549,14 +548,14 @@ class NatureType(StrEnum):
 
 class NatureArea(Frozen):
     type: NatureType
-    on_plot: Decimal  # m² of it that lie on the plot
+    on_plot: Number  # m² of it that lie on the plot
 
 
 class Nature(Frozen):
     """The protected nature on the plot of a home. The register is a guide, so nature can be missing in it."""
 
     areas: tuple[NatureArea, ...]  # the largest first
-    share: Decimal  # percent of the plot that they cover together. Above 0 as soon as there is one.
+    share: Number  # percent of the plot that they cover together. Above 0 as soon as there is one.
     has_stream: bool  # on the plot or at its edge
     # Within 100 m of the plot, and also on it.
     types_nearby: tuple[NatureType, ...]
@@ -576,8 +575,8 @@ class OpenWater(Frozen):
     """A lake, or all streams near a plot with the same protection."""
 
     type: OpenWaterType
-    distance: Decimal  # whole metres from the plot. 0 for a lake on the plot, and for a stream at its edge.
-    on_plot: Decimal  # m² of a lake that lie on the plot. 0 for streams.
+    distance: Number  # whole metres from the plot. 0 for a lake on the plot, and for a stream at its edge.
+    on_plot: Number  # m² of a lake that lie on the plot. 0 for streams.
     is_protected: bool  # registered as protected nature (§ 3)
 
 

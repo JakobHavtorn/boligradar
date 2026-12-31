@@ -99,7 +99,7 @@ class Wish(Frozen):
     """
 
     field: str
-    weight: Weight = NORMAL_WEIGHT
+    weight: Weight = NORMAL_WEIGHT  # from 1 to 5
     op: Op = Op.EQUAL
     value: StrictBool | tuple[str, ...] | None = None
     # The percentage of the points for an option of a category that is good, but not the best.

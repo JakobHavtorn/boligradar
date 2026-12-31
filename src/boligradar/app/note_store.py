@@ -16,7 +16,7 @@ class Question(Frozen):
 
 class Notes(Frozen):
     text: str = ""
-    questions: tuple[Question, ...] = ()
+    questions: tuple[Question, ...] = ()  # for the agent
 
 
 class NoteStore:

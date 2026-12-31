@@ -132,7 +132,7 @@ it("reads a second answer while the first one is read", async () => {
 });
 
 it("reads a table as rows", () => {
-  const home = { id: 1, address: "Prøvevej 1, 8000 Aarhus C" };
+  const home = { id: 1, address: "Prøvevej 1, 8000 Aarhus C", search: null };
   const table = { fields: ["price"], rows: [{ home, values: [null] }] };
   const comparison = { columns: ["", "Now", "Later"], rows: [["Heating", "gas", "a heat pump"]] };
   const { passages } = speechOf(answer([{ text: "These are the homes.", table }, { comparison }]), FIELDS);

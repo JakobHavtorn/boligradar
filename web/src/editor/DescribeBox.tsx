@@ -1,30 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { send, type Field, type Limit, type Search, type Wish } from "../api";
+import { send, type Field, type Search } from "../api";
 import { useModel } from "../model";
 import { useOwnQuestions } from "../ownQuestions";
 import { describeLimit, describeWish } from "../summary";
 import { upperFirst } from "../unknown";
 import { withWishes } from "../wishes";
+import type { Suggestion, SuggestionsView } from "../server";
 
-/** A limit or a wish that the model proposes. Our code has checked that a search can use it. */
-export interface Suggestion {
-  /** The part of the text that asks for it. */
-  words: string;
-  limit: Limit | null;
-  wish: Wish | null;
-  /** Whether the model chose a number that the text does not give. */
-  has_own_number: boolean;
-}
+export type { Suggestion } from "../server";
 
-export interface Suggestions {
-  suggestions: Suggestion[];
-  not_expressible: { words: string; name: string | null; question: string | null }[];
-  left_to_user: { words: string; about: keyof typeof TOPICS }[];
-  /** How many did not pass the check. */
-  refused: number;
-}
+export type Suggestions = SuggestionsView;
 
 const TOPICS = {
   region: "Regions",

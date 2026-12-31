@@ -166,7 +166,7 @@ def test_trips_that_make_no_sense_are_refused(trips, why):
     ],
 )
 def test_a_place_is_fixed_or_automatic(place):
-    with pytest.raises(ValueError, match=r"a place has|cannot choose|is taken"):
+    with pytest.raises(ValueError, match=r"a place has|Input should be|is taken"):
         StopPlace.model_validate(place)
 
 

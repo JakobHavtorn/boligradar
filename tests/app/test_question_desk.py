@@ -10,7 +10,7 @@ from tests.app.fake_harness import FakeHarness, FakeSignIns
 from boligradar.app.cli import main
 from boligradar.app.database import Database
 from boligradar.app.demo import InventedRoads
-from boligradar.app.exchange_store import About, ExchangeStore, LookUp, State
+from boligradar.app.exchange_store import About, AnswerState, ExchangeStore, LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
 from boligradar.app.home_tools import HomeTools
@@ -206,7 +206,7 @@ def test_an_answer_shows_each_part_after_its_check(asking):
         (["costs"], 1),
     ]
     done = latest(desk)
-    assert (done.state, done.parts[0].doubts) == (State.DONE, ())
+    assert (done.state, done.parts[0].doubts) == (AnswerState.DONE, ())
     assert done.question_for_agent == "Hvor gammelt er taget?"
     assert harness.asked == ["claude-opus-5-5"]
     assert desk.conversation(About(2, 1)) == []
@@ -268,11 +268,11 @@ def test_the_user_can_stop_an_answer_and_ask_one_question_at_a_time(asking):
     desk.stop(HOME)
     stopped.set()
     desk.wait(5)
-    assert latest(desk).state is State.STOPPED
+    assert latest(desk).state is AnswerState.STOPPED
 
     desk.ask(HOME, "Why?", is_private_open=True)
     desk.wait(5)
-    assert (latest(desk).state, latest(desk).problem) == (State.FAILED, "The limit is reached.")
+    assert (latest(desk).state, latest(desk).problem) == (AnswerState.FAILED, "The limit is reached.")
     model.switch_off()
     with pytest.raises(ModelOff):
         desk.ask(HOME, "Why?", is_private_open=True)
@@ -340,7 +340,7 @@ def test_nobody_stores_an_answer_of_a_deleted_conversation(asking):
     assert desk.conversation(HOME) == []
     desk.ask(HOME, "Why not?", is_private_open=True)
     desk.wait(5)
-    assert latest(desk).state is State.DONE
+    assert latest(desk).state is AnswerState.DONE
 
 
 def test_only_the_data_that_an_answer_used_counts(home, database, save):
@@ -396,6 +396,6 @@ def test_one_fault_of_the_database_does_not_block_a_conversation(home, database)
     desk.ask(HOME, "Hvor gammelt er taget?", is_private_open=True)
     desk.wait(5)
     assert desk.answering() == []
-    assert desk.conversation(HOME)[-1].state is State.FAILED
+    assert desk.conversation(HOME)[-1].state is AnswerState.FAILED
     desk.ask(HOME, "Og nu?", is_private_open=True)  # Not Busy.
     desk.wait(5)

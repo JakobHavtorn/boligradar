@@ -5,7 +5,7 @@ from boligradar.app.all_search_tools import AllSearchTools
 from boligradar.app.database import Database
 from boligradar.app.demo import InventedRoads
 from boligradar.app.demo_model import InventedModel
-from boligradar.app.exchange_store import ALL_SEARCHES, About, ExchangeStore, LookUp, State
+from boligradar.app.exchange_store import ALL_SEARCHES, About, AnswerState, ExchangeStore, LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_tools import Refused
 from boligradar.app.model_desk import ModelDesk
@@ -98,7 +98,7 @@ def test_a_conversation_about_all_searches_stays_when_a_search_is_deleted(asking
     asking.ask(ALL_SEARCHES, "Which are the largest?", is_private_open=True)
     asking.wait(60)
     [exchange] = asking.conversation(ALL_SEARCHES)
-    assert (exchange.state, exchange.problem) == (State.DONE, None)
+    assert (exchange.state, exchange.problem) == (AnswerState.DONE, None)
     named = [part for part in exchange.parts if part.homes]
     assert [part.text.split(",")[0] for part in named[:2]] == ["In Billigt", "In Stort"]
     assert [one.search for part in named[:2] for one in part.homes] == [1, 2]

@@ -3,42 +3,16 @@ import { useEffect } from "react";
 
 import { send } from "./api";
 import { OWN_QUESTIONS } from "./ownQuestions";
+import type { AccountView, AutoReadingView, ModelView, OfferView } from "./server";
 
 /** Who gets the data. */
-export interface Account {
-  provider: string;
-  name: string;
-}
+export type Account = AccountView;
 
 /** The language model, and the program that runs it. */
-export interface ModelState {
-  /** Which one of the accounts on this computer. */
-  sign_in: string;
-  harness: string;
-  /** `null` when the program cannot be used. `problem` says why. */
-  account: Account | null;
-  is_on: boolean;
-  fault: string | null;
-  problem: string | null;
-  until: string | null;
-  /** The model that reads homes, and the one that answers questions. */
-  reading: string;
-  assistant: string;
-  calls_today: number;
-  /** In dollars, at list price. */
-  cost_today: number;
-}
+export type ModelState = ModelView;
 
 /** An account on this computer that the user can choose. */
-export interface Offer {
-  sign_in: string;
-  harness: string;
-  account: Account;
-  /** Empty when the user has to choose a model. */
-  reading: string;
-  assistant: string;
-  models: string[];
-}
+export type Offer = OfferView;
 
 export const MODEL = ["model"];
 
@@ -65,19 +39,7 @@ export function useModelSwitch() {
 }
 
 /** How far the readings without a press are, for one search. */
-export interface AutoReading {
-  waiting: number;
-  /** Homes whose reading failed, or that the user stopped. They do not count as waiting. */
-  skipped: number;
-  is_reading: boolean;
-  /** For all searches together. */
-  read_today: number;
-  /** Of today, with what the user allowed above `per_day`. */
-  limit: number;
-  per_day: number;
-  problem: string | null;
-  until: string | null;
-}
+export type AutoReading = AutoReadingView;
 
 const READINGS = ["readings"];
 const READS_EVERY = 5_000;

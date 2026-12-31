@@ -66,4 +66,10 @@ BOLIGRADAR_LIVE_MAP_SERVICES=1 uv run pytest tests/registers -k real_services
 
 Always pass `--demo` to `serve` during development. Without it, a search with a region sends requests to a real source.
 
+After a change to what the API sends or gets, write the types of the page again. Never edit `web/src/server.ts` by hand:
+
+```bash
+npm --prefix web run types
+```
+
 To change the database, add the next numbered file in `src/boligradar/app/migrations/`. Never change a migration that is on `main`.

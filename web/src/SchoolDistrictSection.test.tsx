@@ -9,6 +9,7 @@ const district = (school: string, first_grade: string, last_grade: string): Scho
   school,
   first_grade,
   last_grade,
+  starts_at: 0,
 });
 
 function show(districts: SchoolDistrict[] | null, isChecked = true) {

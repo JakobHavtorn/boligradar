@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { send } from "./api";
+import type { Language } from "./server";
 
-/** The language of the page, and of all that a model writes for it. Numbers keep the Danish format in both. */
-export type Language = "en" | "da";
+export type { Language } from "./server";
 
 export const LANGUAGES: Language[] = ["en", "da"];
 

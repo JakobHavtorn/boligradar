@@ -3,21 +3,10 @@ import { useEffect } from "react";
 
 import { send, type LocalPlan } from "./api";
 import type { HomeDocument } from "./documents";
+import type { LocalPlansView } from "./server";
 
 /** How far the fetching of local plans is. */
-export interface LocalPlansState {
-  /** In the settings. */
-  is_on: boolean;
-  /** Plans that we have not asked for yet. */
-  waiting: number;
-  is_fetching: boolean;
-  is_stopped: boolean;
-  problem: string | null;
-  fetched: number;
-  /** Of the fetched ones, those that are only pictures. */
-  without_text: number;
-  failed: { url: string; problem: string }[];
-}
+export type LocalPlansState = LocalPlansView;
 
 const PLANS = ["local-plans"];
 const READS_EVERY = 5_000;

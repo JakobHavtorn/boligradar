@@ -1,38 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { send } from "./api";
+import type { Waiting } from "./server";
 
-/** What code read on page 1 of a file in the watched folder. */
-export interface ReportSuggestion {
-  kind: "condition" | "electrical" | null;
-  /** The homes whose address or parcel page 1 names, the best first. */
-  homes: number[];
-  period_start: string | null;
-  period_end: string | null;
-  /** Why code could not read the file. */
-  problem: string | null;
-}
-
-export interface WaitingFile {
-  id: number;
-  name: string;
-  found: string;
-  suggestion: ReportSuggestion;
-}
-
-export interface HomeChoice {
-  id: number;
-  street: string;
-  postcode: string;
-  is_apartment: boolean;
-}
-
-export interface Waiting {
-  files: WaitingFile[];
-  homes: HomeChoice[];
-  /** Why the server cannot look in the folder. */
-  problem: string | null;
-}
+export type { HomeChoice, ReportSuggestion, Waiting, WaitingFile } from "./server";
 
 const FOLDER = ["reports", "folder"];
 const WAITING = ["reports", "waiting"];

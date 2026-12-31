@@ -44,7 +44,7 @@ export function NewPlaceBox({ places, onAdd, onCancel }: Props) {
         places={places}
         isReady={isValid}
         onFind={(found) => {
-          onAdd({ name, kind: null, on_the_way: false, ...found });
+          onAdd({ name, kind: null, on_the_way: false, in_district: false, ...found });
         }}
       />
     </div>

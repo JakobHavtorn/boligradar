@@ -2,32 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { useDownload, type DownloadState } from "./downloads";
+import type { RoadsView, TimetablesView } from "./server";
 
 /** The road network on this computer, which travel times need. */
-export type RoadState = DownloadState<{
-  day: string;
-  size: number;
-  /** Whether a register added the daycares that the map lacks. */
-  all_daycares: boolean;
-}> & { credit: string };
+export type RoadState = RoadsView;
 
 /** What a table of nearest places must say while the map alone tells where the daycares are. */
 export const FEW_DAYCARES =
   "The map lacks about half of all daycares. Add a key for the public registers, and download the roads again.";
 
 /** The timetables of public transport, which are part of the road network. */
-export type TimetableState = DownloadState<{
-  downloaded: string;
-  /** The days that the timetables cover. */
-  first: string;
-  last: string;
-  /** The normal weekday that the travel times by public transport use. */
-  weekday: string;
-}> & {
-  /** The timetables build the network again from its roads, so the roads come first. */
-  needs_roads: boolean;
-  credit: string;
-};
+export type TimetableState = TimetablesView;
 
 /** The road network on this computer. */
 export const useRoads = () => useNewNetwork(useDownload<RoadState>("roads"));

@@ -2,35 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { send } from "./api";
 import { COLLECTION } from "./collection";
+import type { KeyView } from "./server";
 
-/** "unknown" when the service did not answer. Then the key can still be good. */
-export type KeyState = "works" | "missing" | "refused" | "unknown";
+export type { KeyState } from "./server";
 
-export interface Key {
-  id: string;
-  name: string;
-  /** What does not work without it. */
-  without: string;
-  cost: string;
-  account_url: string;
-  guide_url: string;
-  steps: string[];
-  /** What to know just after making one. */
-  wait: string | null;
-  /** Whether the day when it was made tells when it ends. */
-  asks_made: boolean;
-  state: KeyState;
-  /** The last characters. The page never gets more of it. */
-  tail: string | null;
-  added: string | null;
-  made: string | null;
-  worked: string | null;
-  ends: string | null;
-  is_ending: boolean;
-  is_hidden: boolean;
-  /** A key that waits to replace this one. */
-  new: { state: KeyState; tail: string | null } | null;
-}
+export type Key = KeyView;
 
 const KEYS = ["keys"];
 const HOUR = 3_600_000;

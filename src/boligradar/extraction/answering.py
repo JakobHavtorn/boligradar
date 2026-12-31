@@ -259,9 +259,9 @@ class Part(BaseModel):
     tool: str | None = None  # what the model looked up for it
     doubts: tuple[Doubt, ...] = ()
     numbers: tuple[str, ...] = ()  # those that nothing supports
-    fact: ProvenFact | None = None
-    photo: SeenPhoto | None = None
-    homes: tuple[NamedHome, ...] = ()
+    fact: ProvenFact | None = None  # that the quote proves, so the user can save it
+    photo: SeenPhoto | None = None  # that shows it, which is less certain than a text
+    homes: tuple[NamedHome, ...] = ()  # that the part is about, in an answer about all homes of a search
     quoted_home: int | None = None  # the one whose text has the quote, in an answer about many
     table: Table | None = None
     comparison: Comparison | None = None

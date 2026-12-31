@@ -13,7 +13,7 @@ from boligradar.extraction.harness import Json
 from boligradar.model import Frozen
 
 
-class State(StrEnum):
+class AnswerState(StrEnum):
     ANSWERING = "answering"
     DONE = "done"
     STOPPED = "stopped"
@@ -44,7 +44,7 @@ class Exchange(Frozen):
     question: str
     at: datetime
     is_private_open: bool
-    state: State = State.ANSWERING
+    state: AnswerState = AnswerState.ANSWERING
     problem: str | None = None
     looked_up: tuple[LookUp, ...] = ()
     parts: tuple[Part, ...] = ()

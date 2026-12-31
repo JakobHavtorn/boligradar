@@ -1,80 +1,22 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { send, type Value } from "./api";
+import { send } from "./api";
 import type { Subject } from "./chats";
+import type { ExchangeView, Part, QuestionBody, Table } from "./server";
 
-/** What is wrong with a part of an answer. */
-export type Doubt =
-  "no_such_quote" | "no_basis" | "unknown_number" | "no_such_home" | "no_such_photo" | "no_search";
-
-export interface NamedHome {
-  id: number;
-  address: string;
-  /** The search that the model looked in, in an answer about all searches. */
-  search?: number | null;
-}
+export type { Comparison, Doubt, NamedHome } from "./server";
 
 /** Homes beside each other, with a value for each field. Null is unknown. */
-export interface AnswerTable {
-  fields: string[];
-  rows: { home: NamedHome; values: (Value | null)[] }[];
-}
-
-/** Values of one home beside each other, as the model wrote them. The first cell of a row is its name. */
-export interface Comparison {
-  columns: string[];
-  rows: string[][];
-}
+export type AnswerTable = Table;
 
 /** A part of an answer after the checks. */
-export interface AnswerPart {
-  /** What it is in the text of the answer. A sentence goes on in the paragraph or the item before it. */
-  form: "paragraph" | "sentence" | "item" | "heading";
-  text: string;
-  /** Exactly as it stands in the source. */
-  quote: string | null;
-  source: string | null;
-  /** What the model looked up for it. */
-  tool: string | null;
-  doubts: Doubt[];
-  /** The numbers that nothing supports. */
-  numbers: string[];
-  /** A fact that the quote proves. The user can save it. */
-  fact: { key: string; value: Value } | null;
-  /** The photo that shows it, which is less certain than a text. */
-  photo: { url: string; caption: string | null } | null;
-  /** Those that the part is about, in an answer about all homes of a search. */
-  homes: NamedHome[];
-  /** The one whose text has the quote. */
-  quoted_home: number | null;
-  table: AnswerTable | null;
-  comparison: Comparison | null;
-}
+export type AnswerPart = Part;
 
 /** A question and its answer, as far as it is there. */
-export interface Exchange {
-  question: string;
-  at: string;
-  is_private_open: boolean;
-  state: "answering" | "done" | "stopped" | "failed";
-  problem: string | null;
-  looked_up: string[];
-  parts: AnswerPart[];
-  /** How many homes state a fact that the answer is about. */
-  remarks: string[];
-  question_for_agent: string | null;
-  /** What the user can ask next. */
-  follow_ups: string[];
-  model: string | null;
-  /** Whether the data that the answer rests on has changed since. */
-  is_old: boolean;
-}
+export type Exchange = ExchangeView;
 
-export interface Asked {
-  text: string;
-  is_private_open: boolean;
-}
+export type Asked = QuestionBody;
 
 const ASKS_EVERY = 500;
 

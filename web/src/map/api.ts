@@ -1,28 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { send, type Region } from "../api";
-import { useDownload, type DownloadState } from "../downloads";
+import { useDownload } from "../downloads";
+import type { MapView, RegionView, RegionsView } from "../server";
 
 /** Longitude and latitude. */
 export type Point = [number, number];
 
 /** The map file on this computer, and its download. */
-export type MapState = DownloadState<{ build: string; day: string; size: number }>;
+export type MapState = MapView;
 
 /** A region of a search, as it stands on the map. */
-export interface RegionBorders {
-  name: string;
-  /** The coordinates of a GeoJSON MultiPolygon. */
-  borders: Point[][][];
-  /** The postcodes and municipality codes without a known border. */
-  missing: string[];
-}
+export type RegionBorders = RegionView;
 
-export interface Regions {
-  regions: RegionBorders[];
-  /** Must stand wherever the borders are shown. */
-  credit: string;
-}
+export type Regions = RegionsView;
 
 export const useMapFile = () => useDownload<MapState>("map");
 

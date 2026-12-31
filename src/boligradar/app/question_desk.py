@@ -8,7 +8,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import NamedTuple
 
-from boligradar.app.exchange_store import About, Exchange, ExchangeStore, LookUp, State
+from boligradar.app.exchange_store import About, AnswerState, Exchange, ExchangeStore, LookUp
 from boligradar.app.home_store import now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
 from boligradar.app.work import Task, Tasks, in_words
@@ -101,7 +101,7 @@ class QuestionDesk:
 
     def is_old(self, about: About, exchange: Exchange) -> bool:
         """Whether the data that the answer rests on has changed since."""
-        if exchange.state is not State.DONE:
+        if exchange.state is not AnswerState.DONE:
             return False
         is_open = exchange.is_private_open
         return any(self._fingerprint(about, is_open, (one,)) != one.fingerprint for one in exchange.looked_up)
@@ -173,7 +173,7 @@ class QuestionDesk:
                     "question_for_agent": answer.question_for_agent,
                     "follow_ups": answer.follow_ups,
                     "model": reply.model,
-                    "state": State.DONE,
+                    "state": AnswerState.DONE,
                 }
             )
             with self._lock:
@@ -182,12 +182,12 @@ class QuestionDesk:
                 self._exchanges.add(about, done)
                 del self._current[about]
         except _Stopped:
-            self._change(about, state=State.STOPPED)
+            self._change(about, state=AnswerState.STOPPED)
         except (ModelOff, HarnessError) as error:
-            self._change(about, state=State.FAILED, problem=str(error))
+            self._change(about, state=AnswerState.FAILED, problem=str(error))
 
     def _fail(self, about: About, error: Exception) -> None:
-        self._change(about, state=State.FAILED, problem=in_words("The question got no answer", error))
+        self._change(about, state=AnswerState.FAILED, problem=in_words("The question got no answer", error))
 
     def _change(self, about: About, **changes: object) -> None:
         with self._lock:

@@ -2,47 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { send, type Region, type Search } from "./api";
+import type { Area, AreaView, CollectionView, RegionCoverage } from "./server";
 
-export interface Area {
-  kind: "postcode" | "municipality";
-  code: string;
-}
+export type { Area, RegionCoverage } from "./server";
 
 /** How the last run for one area of a search went. */
-export interface AreaState {
-  source: string;
-  area: Area;
-  last_complete: string | null;
-  failed: boolean;
-  message: string | null;
-}
+export type AreaState = AreaView;
 
-export interface Collection {
-  is_running: boolean;
-  activity: { source: string; area: Area; found: number; pages_read: number; pages: number | null } | null;
-  /** How far the questions to the registers about the places of the homes are. */
-  checking: { done: number; all: number } | null;
-  waiting: number;
-  problem: string | null;
-  /** Why some addresses, borders or places have not been looked up. */
-  register_problem: string | null;
-  sources: string[];
-  areas: AreaState[];
-}
-
-export interface RegionCoverage {
-  region: string;
-  /** Homes for sale that any index shows, before the limits. */
-  homes: number;
-  indexes: {
-    source: string;
-    homes: number;
-    /** Homes that no other index shows. */
-    only_here: number;
-    /** Whether the last run was complete in the whole region. */
-    is_complete: boolean;
-  }[];
-}
+export type Collection = CollectionView;
 
 /** What each index shows in the regions of a stored search. It follows the collection, like the homes. */
 export const useCoverage = (search: number) =>
