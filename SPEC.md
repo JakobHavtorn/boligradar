@@ -927,6 +927,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 7 | **Alerts** | Email alerts, followed homes, small agents | |
 | 8 | **Automation and upkeep** | Backups, one page for all keys, collecting by itself while the tool runs, an app with its own window that starts by itself | |
 | 9 | **The user's own marks** | Favourites and tags of the user's own, on every view, and a filter that shows them also when a limit hides them or they are gone | |
+| 10 | **Financing** | More loan types, among them short variable rates, and interest-only periods, with a rate for each, so that the monthly cost follows the household's choice | |
 
 Milestone 8 does not wait for milestone 7. Its tickets come first, because they protect the user's data and take away work by hand.
 
