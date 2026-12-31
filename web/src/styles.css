@@ -24,6 +24,37 @@
   --under-box: 0px;
 }
 
+/* The user's own tags. Each colour has a light and a dark value, like those above. */
+.own-tag.grey,
+.own-tag-dot.grey {
+  --tag: var(--mute);
+}
+
+.own-tag.teal,
+.own-tag-dot.teal {
+  --tag: var(--deep);
+}
+
+.own-tag.blue,
+.own-tag-dot.blue {
+  --tag: light-dark(#2f5fb3, #8fb0ee);
+}
+
+.own-tag.green,
+.own-tag-dot.green {
+  --tag: light-dark(#2e7a3c, #7fcf8e);
+}
+
+.own-tag.purple,
+.own-tag-dot.purple {
+  --tag: light-dark(#6b4aa8, #b9a1ea);
+}
+
+.own-tag.pink,
+.own-tag-dot.pink {
+  --tag: light-dark(#a8326e, #ee9cc6);
+}
+
 :root:has(.sidebar.kept) {
   --nav: min(var(--sidebar-width, 224px), 30vw);
 }
@@ -3104,4 +3135,85 @@ mark {
 
 .sidebar:not(.kept, :hover, :has(:focus-visible)) .language-choice {
   visibility: hidden;
+}
+
+.own-tags,
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.own-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--tag);
+  border-radius: 4px;
+  color: var(--tag);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.own-tag .remove {
+  width: 16px;
+  min-height: 16px;
+  color: inherit;
+}
+
+.own-tag-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tag);
+}
+
+.tag-field {
+  max-width: 160px;
+}
+
+.star-box,
+.star-button {
+  color: var(--mute);
+}
+
+.star-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 19px;
+  min-height: 19px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.star-box.on,
+.star-button.on {
+  color: var(--signal);
+}
+
+.marks-cell {
+  white-space: nowrap;
+}
+
+.marks-cell > * {
+  vertical-align: middle;
+}
+
+.tag-dialog ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-dialog input[type="text"] {
+  width: 200px;
 }

@@ -1,5 +1,5 @@
 import { PenLine } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { HomeType, Place, Region } from "../api";
 import { useMapFile, useRegions } from "./api";
@@ -9,6 +9,8 @@ import { LazyMap } from "./LazyMap";
 import { MapFileBar } from "./MapFileBar";
 import { byAddress, isPlaced } from "./pins";
 import { PickBox, PickButton } from "../PickControls";
+import { StarButton } from "../TagControls";
+import { useTags } from "../tags";
 import type { Picks } from "../picks";
 import { freeName, isNameFree } from "../names";
 
@@ -66,6 +68,13 @@ export function MapPanel(props: Props) {
   const hasBorders = borders !== undefined || error !== null;
   const isReady = places !== undefined && file.state !== undefined && hasBorders;
   const elsewhere = places?.filter((place) => !isPlaced(place)) ?? [];
+  const tags = useTags();
+  // Only a new list or a new star draws the pins again.
+  const starKey = (places ?? []).flatMap((place) => (tags.isFavourite(place.id) ? [place.id] : [])).join();
+  const placed = useMemo(() => {
+    const starred = new Set(starKey.split(",").map(Number));
+    return (places ?? []).filter(isPlaced).map((place) => ({ ...place, isFavourite: starred.has(place.id) }));
+  }, [places, starKey]);
   const shownRegions = (borders?.regions ?? []).filter((_, index) => index !== drawing?.at);
   const shape = check.data?.drawing ?? check.variables;
   if (drawing && shape) shownRegions.push(drawnBorders(shape));
@@ -92,7 +101,7 @@ export function MapPanel(props: Props) {
       {isReady && (
         <LazyMap
           label="Map of the homes"
-          places={places.filter(isPlaced)}
+          places={placed}
           regions={shownRegions}
           chosen={chosen}
           pointed={pointed}
@@ -131,6 +140,7 @@ export function MapPanel(props: Props) {
       {!drawing && here.length === 0 && current && (
         <div className="map-note at-top row" role="group" aria-label="Chosen home">
           <b>{current.street}</b>
+          <StarButton home={current} tags={tags} />
           <PickButton home={current} picks={picks} />
         </div>
       )}

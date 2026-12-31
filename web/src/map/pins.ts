@@ -6,7 +6,7 @@ import type { Colours } from "./theme";
 /** From this many points that could still come, the pin has a dashed edge. */
 const MUCH_UNKNOWN = 35;
 
-export type Placed = Place & { point: Point };
+export type Placed = Place & { point: Point; isFavourite?: boolean };
 
 /** A place with a name that is not a home. */
 export interface Spot {
@@ -26,11 +26,13 @@ export const byAddress = (one: Place, other: Place) => order.compare(addressOf(o
 /**
  * The name of the picture for a home. Homes with the same look share it.
  * A home without a score is a dot when the search has no wishes, and a "?" when no wish is known.
+ * A favourite has a star.
  */
-export function pinOf({ score }: Pick<Place, "score">): string {
-  if (!score) return "pin dot";
+export function pinOf({ score, isFavourite = false }: Pick<Placed, "score" | "isFavourite">): string {
+  const star = isFavourite ? " star" : "";
+  if (!score) return `pin dot${star}`;
   const points = score.points === null ? "?" : Math.round(score.points);
-  return `pin ${points}${score.best - (score.points ?? 0) > MUCH_UNKNOWN ? " dashed" : ""}`;
+  return `pin ${points}${score.best - (score.points ?? 0) > MUCH_UNKNOWN ? " dashed" : ""}${star}`;
 }
 
 export const homeFeatures = (places: Placed[]) => ({
@@ -96,10 +98,16 @@ export function boundsOf(points: Point[]): Bounds | null {
 
 /** Draws the picture with a name from `pinOf`, or `group <count>` for homes that stand close together. */
 export function drawPin(name: string, colours: Colours, scale: number): ImageData {
-  const [kind, text = "", dashed] = name.split(" ");
+  const [kind, text = "", ...marks] = name.split(" ");
+  const dashed = marks.includes("dashed");
   if (kind === "group") return drawGroup(text, colours, scale);
   const size = text === "dot" ? 18 : 32;
-  const pen = canvas(size, size, scale);
+  const hasStar = marks.includes("star");
+  // The map centres the picture, so a margin on all sides keeps the pin in its place and gives the star room.
+  const margin = hasStar ? STAR : 0;
+  const whole = size + 2 * margin;
+  const pen = canvas(whole, whole, scale);
+  pen.translate(margin, margin);
   const score = Number(text);
   const strength = text === "dot" ? 1 : Number.isNaN(score) ? 0 : 0.12 + 0.88 * (score / 100);
   pen.beginPath();
@@ -120,7 +128,8 @@ export function drawPin(name: string, colours: Colours, scale: number): ImageDat
   }
   pen.stroke();
   if (text !== "dot") write(pen, text, size / 2, size / 2, strength > 0.5 ? colours.land : colours.ink);
-  return pen.getImageData(0, 0, size * scale, size * scale);
+  if (hasStar) drawStar(pen, size - 1, 1, colours);
+  return pen.getImageData(0, 0, whole * scale, whole * scale);
 }
 
 /** A square, so that a count never looks like a score. */
@@ -137,6 +146,27 @@ function drawGroup(text: string, colours: Colours, scale: number): ImageData {
   pen.stroke();
   write(pen, text, width / 2, height / 2, colours.land);
   return pen.getImageData(0, 0, width * scale, height * scale);
+}
+
+/** The radius of the star on a favourite. It is the same on every pin, so that it is easy to find. */
+const STAR = 7;
+
+/** A five-pointed star with a light edge, so that it shows on any pin and any map. */
+function drawStar(pen: CanvasRenderingContext2D, x: number, y: number, colours: Colours) {
+  const radius = STAR;
+  pen.beginPath();
+  for (let point = 0; point < 10; point++) {
+    const reach = point % 2 === 0 ? radius : radius / 2.4;
+    const angle = -Math.PI / 2 + (point * Math.PI) / 5;
+    pen.lineTo(x + reach * Math.cos(angle), y + reach * Math.sin(angle));
+  }
+  pen.closePath();
+  pen.setLineDash([]);
+  pen.lineWidth = 1.5;
+  pen.strokeStyle = colours.land;
+  pen.stroke();
+  pen.fillStyle = colours.ink;
+  pen.fill();
 }
 
 function write(pen: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {

@@ -1783,6 +1783,31 @@ export interface components {
             home: components["schemas"]["NamedHome"];
             values: (components["schemas"]["FactValue"] | number | null)[];
         };
+        /** TagBody */
+        TagBody: {
+            name: string;
+            colour: components["schemas"]["TagColour"];
+        };
+        /**
+         * TagColour
+         * @enum {string}
+         */
+        TagColour: "grey" | "teal" | "blue" | "green" | "purple" | "pink";
+        /** TagView */
+        TagView: {
+            id: number;
+            name: string;
+            colour: components["schemas"]["TagColour"];
+            is_favourite: boolean;
+            homes: number;
+        };
+        /** TagsView */
+        TagsView: {
+            tags: components["schemas"]["TagView"][];
+            homes: {
+                [key: string]: number[];
+            };
+        };
         /** TimetablesView */
         TimetablesView: {
             installed: components["schemas"]["InstalledTimetablesView"] | null;
@@ -2181,6 +2206,10 @@ export type SuggestionsView = components['schemas']['SuggestionsView'];
 export type SurroundingsView = components['schemas']['SurroundingsView'];
 export type Table = components['schemas']['Table'];
 export type TableRow = components['schemas']['TableRow'];
+export type TagBody = components['schemas']['TagBody'];
+export type TagColour = components['schemas']['TagColour'];
+export type TagView = components['schemas']['TagView'];
+export type TagsView = components['schemas']['TagsView'];
 export type TimetablesView = components['schemas']['TimetablesView'];
 export type Topic = components['schemas']['Topic'];
 export type Travel = components['schemas']['Travel'];

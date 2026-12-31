@@ -53,3 +53,8 @@ it("starts with the regions, then the homes, then the country", () => {
   expect(startBounds([{ name: "A", borders: [], missing: ["8000"] }], homes)).toEqual([11, 55.5, 12, 56]);
   expect(startBounds([], [])).toEqual([8, 54.5, 12.8, 57.8]);
 });
+
+it("puts a star on a favourite, with or without a score", () => {
+  expect(pinOf({ score: { points: 41.6, best: 80 }, isFavourite: true })).toBe("pin 42 dashed star");
+  expect(pinOf({ score: null, isFavourite: true })).toBe("pin dot star");
+});

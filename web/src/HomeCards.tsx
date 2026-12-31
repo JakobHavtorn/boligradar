@@ -11,6 +11,8 @@ import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
 import { RedFlagMarks } from "./RedFlags";
 import { ScoreBar } from "./ScoreBar";
+import { StarBox, TagMarks } from "./TagControls";
+import { useTags, type Tags } from "./tags";
 import { upperFirst, whyUnknown } from "./unknown";
 import { useRowKeys } from "./useRowKeys";
 import { texts } from "./texts";
@@ -30,12 +32,13 @@ interface Props {
 
 /** The ranked homes in a narrow column, beside the map or the open search editor. */
 export function HomeCards({ rows, fields, onOpen, chosen = null, onChoose, onPoint, picks }: Props) {
+  const tags = useTags();
   const { list, itemProps } = useRowKeys<HTMLUListElement>({
     ids: rows.map((row) => row.id),
     startAt: chosen,
     onOpen,
     onCurrent: onChoose,
-    onPick: picks?.toggle,
+    actions: { x: picks?.toggle, f: tags.toggleFavourite },
   });
   // The user can choose a home on the map, and its card must then be in sight.
   useEffect(() => {
@@ -49,6 +52,7 @@ export function HomeCards({ rows, fields, onOpen, chosen = null, onChoose, onPoi
           row={row}
           fields={fields}
           picks={picks}
+          tags={tags}
           isChosen={row.id === chosen}
           onPoint={onPoint}
           itemProps={itemProps(row.id, index)}
@@ -62,6 +66,7 @@ interface CardProps {
   row: Row;
   fields: Map<string, Field>;
   picks?: Picks | undefined;
+  tags: Tags;
   isChosen?: boolean;
   /** Whether to say how the price lies beside similar homes. */
   showsComparison?: boolean;
@@ -70,7 +75,7 @@ interface CardProps {
 }
 
 export function HomeCard(props: CardProps) {
-  const { row, fields, picks, isChosen = false, showsComparison = false, onPoint, itemProps } = props;
+  const { row, fields, picks, tags, isChosen = false, showsComparison = false, onPoint, itemProps } = props;
   const show = (key: string) => {
     const field = fields.get(key);
     return field && <FieldValue field={field} home={row} />;
@@ -84,6 +89,7 @@ export function HomeCard(props: CardProps) {
     >
       <span className="card-head">
         <b>{row.street}</b>
+        <StarBox home={row} tags={tags} />
         {picks && <PickBox home={row} picks={picks} />}
       </span>
       <small>
@@ -101,6 +107,7 @@ export function HomeCard(props: CardProps) {
       {showsComparison && <BesideSimilar row={row} fields={fields} />}
       <RedFlagMarks flags={row.red_flags} />
       <NewsTags news={row.news} />
+      <TagMarks home={row} tags={tags} />
       <UnknownMarks row={row} />
       <TwiceMark row={row} />
       <Failures failures={row.failures} fields={fields} />
