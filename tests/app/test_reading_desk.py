@@ -1,3 +1,4 @@
+import sqlite3
 import threading
 
 import pytest
@@ -254,3 +255,21 @@ def test_only_a_value_that_the_fact_can_have_is_stored(client, save):
     assert client.put("/api/homes/1/facts/has_lift", json={"value": 1}).status_code == 422
     assert client.put("/api/homes/1/facts/view", json={"value": "Mars"}).status_code == 422
     assert client.put("/api/homes/1/facts/price", json={"value": 1}).status_code == 404
+
+
+def test_one_fault_of_the_database_does_not_end_all_readings(reader, monkeypatch):
+    home, get = reader.home.id, reader.homes.get
+    faults = [sqlite3.OperationalError("database is locked")]
+    monkeypatch.setattr(reader.homes, "get", lambda one: fail(faults.pop()) if faults else get(one))
+    reader.answers(roof(2015, "Taget er fra 2015"))
+    reader.desk.read(home)
+    reader.desk.wait(5)
+    progress = reader.desk.progress(home)
+    assert (progress.state, progress.problem is None) == (State.IDLE, False)
+    reader.read()
+    assert reader.desk.progress(home).problem is None
+    assert reader.home.facts["roof_year"].value == 2015
+
+
+def fail(error):
+    raise error

@@ -12,6 +12,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from boligradar.app.road_store import OpenNetwork, Roads
+from boligradar.app.work import Worker
 from boligradar.model import Home, PlaceKind, Point, Travel
 from boligradar.travel.explain import Explained, Explainer
 from boligradar.travel.faults import left_out
@@ -95,7 +96,7 @@ class TravelDesk:
         self._waiting: dict[tuple[int | None, Point], _Task] = {}
         self._done = 0  # since the last time that nothing waited
         self._answered = 0  # since the program started
-        self._thread: threading.Thread | None = None
+        self._worker = Worker("travel times", self._step)
         self._used: _InUse | None = None
 
     @property
@@ -202,8 +203,7 @@ class TravelDesk:
 
     def wait(self, timeout: float) -> None:
         """Until nothing waits. For tests."""
-        if thread := self._thread:
-            thread.join(timeout)
+        self._worker.wait(timeout)
 
     def _open(self) -> _InUse | None:
         network = self._roads.network()
@@ -242,26 +242,26 @@ class TravelDesk:
     def _calculate(self, tasks: list[_Task], search_id: int | None) -> None:
         with self._lock:
             self._waiting |= {(search_id, task.start): task for task in tasks}
-            if self._waiting and self._thread is None:
-                self._thread = threading.Thread(target=self._work, name="travel", daemon=True)
-                self._thread.start()
+            has_work = bool(self._waiting)
+        if has_work:
+            self._worker.wake()
 
-    def _work(self) -> None:
-        while True:
-            used = self._open()
-            with self._lock:
-                batch = dict(list(self._waiting.items())[:_AT_ONCE])
-                if used is None or not batch:
-                    self._waiting.clear()
-                    self._done, self._thread = 0, None
-                    return
-            self._answer(used, list(batch.values()))
-            with self._lock:
-                for key, task in batch.items():
-                    if self._waiting.get(key) == task:  # The search can have changed meanwhile.
-                        del self._waiting[key]
-                        self._done += 1
-                self._answered += len(batch)
+    def _step(self) -> bool:
+        used = self._open()
+        with self._lock:
+            batch = dict(list(self._waiting.items())[:_AT_ONCE])
+            if used is None or not batch:
+                self._waiting.clear()
+                self._done = 0
+                return False
+        self._answer(used, list(batch.values()))
+        with self._lock:
+            for key, task in batch.items():
+                if self._waiting.get(key) == task:  # The search can have changed meanwhile.
+                    del self._waiting[key]
+                    self._done += 1
+            self._answered += len(batch)
+        return True
 
     def _answer(self, used: _InUse, tasks: list[_Task]) -> None:
         """Calculate for these homes. One that causes a fault does not take the others with it."""

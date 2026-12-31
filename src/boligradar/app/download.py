@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Callable
 from typing import NamedTuple
+
+from boligradar.app.work import Worker, in_words
 
 
 class Progress(NamedTuple):
@@ -22,11 +23,10 @@ class Download:
         self, name: str, work: Callable[[Callable[[int, int], None]], None], failure: type[Exception]
     ) -> None:
         """`work` gets a function to report its progress. A `failure` that it raises is for the user."""
-        self._name = name
         self._work = work
         self._failure = failure
         self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
+        self._worker = Worker(name, self._run, on_fault=self._fail)
         self._stop = threading.Event()
         self.progress: Progress | None = None  # None when no download runs
         self.problem: str | None = None  # why the last download failed
@@ -34,21 +34,22 @@ class Download:
     def start(self) -> None:
         """Start, unless it already runs."""
         with self._lock:
-            if self._thread is None:
-                self._stop.clear()
-                self.progress, self.problem = Progress(0, 0), None
-                self._thread = threading.Thread(target=self._run, name=self._name, daemon=True)
-                self._thread.start()
+            if self.progress is not None:
+                return
+            self._stop.clear()
+            self.progress, self.problem = Progress(0, 0), None
+        self._worker.wake()
 
     def stop(self) -> None:
         self._stop.set()
 
     def wait(self, seconds: float) -> None:
         """Wait until the download ends. For tests."""
-        if thread := self._thread:
-            thread.join(seconds)
+        self._worker.wait(seconds)
 
-    def _run(self) -> None:
+    def _run(self) -> bool:
+        if self.progress is None:
+            return False
         problem = None
         try:
             self._work(self._report)
@@ -56,12 +57,15 @@ class Download:
             pass
         except self._failure as error:
             problem = str(error)
-        except Exception as error:
-            # The thread must end in a known state, or the page would show a download that never ends.
-            logging.getLogger(__name__).exception("the download of the %s stopped", self._name)
-            problem = f"The download stopped because of a fault: {type(error).__name__}"
+        self._end(problem)
+        return False
+
+    def _fail(self, error: Exception) -> None:
+        self._end(in_words("The download stopped", error))
+
+    def _end(self, problem: str | None) -> None:
         with self._lock:
-            self.progress, self.problem, self._thread = None, problem, None
+            self.progress, self.problem = None, problem
 
     def _report(self, done: int, total: int) -> None:
         if self._stop.is_set():

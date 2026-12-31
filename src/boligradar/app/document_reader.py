@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import logging
-import threading
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 
@@ -11,7 +9,7 @@ from boligradar.app.database import Database
 from boligradar.app.document_desk import DocumentDesk, context_of
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff
-from boligradar.app.work import Queue
+from boligradar.app.work import Queue, Worker, in_words
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, Status
 
@@ -51,18 +49,23 @@ class DocumentReader:
         self._waiting = 0  # documents, without the one that it reads now
         self._has_reached_limit = False
         self._is_waiting = True  # whether there can be a document to read without a change of the data
+        self._worker = Worker("documents", self._step, on_fault=self._rest_after, every=_LOOK_EVERY)
 
     def start(self) -> None:
         """Work in the background from now on."""
+        self._worker.wake()
 
-        def work() -> None:
-            pause = threading.Event()
-            while True:
-                if self._watch.has_changed() or self._is_waiting:
-                    self.work()
-                pause.wait(_LOOK_EVERY)
+    def close(self) -> None:
+        self._worker.close()
 
-        threading.Thread(target=work, name="document readings", daemon=True).start()
+    def _step(self) -> bool:
+        if self._watch.has_changed() or self._is_waiting:
+            self.work()
+        return False
+
+    def _rest_after(self, error: Exception) -> None:
+        self._problem = in_words("It stopped", error)
+        self._rests_until = self._clock() + _PAUSE
 
     def queue(self) -> Queue:
         """The documents that wait, and why none of them is next."""
@@ -75,14 +78,8 @@ class DocumentReader:
 
     def work(self) -> None:
         """Read until nothing waits, or something stops it."""
-        try:
-            while self._read_next():
-                pass
-        except Exception as error:
-            # Without this, the thread would end, and nobody would know.
-            logging.getLogger(__name__).exception("cannot read documents")
-            self._problem = f"A fault stopped it: {type(error).__name__}"
-            self._rests_until = self._clock() + _PAUSE
+        while self._read_next():
+            pass
 
     def _read_next(self) -> bool:
         """Whether to go on."""

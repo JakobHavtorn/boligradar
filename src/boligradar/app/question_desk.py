@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -12,6 +11,7 @@ from typing import NamedTuple
 from boligradar.app.exchange_store import About, Exchange, ExchangeStore, LookUp, State
 from boligradar.app.home_store import now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
+from boligradar.app.work import Task, Tasks, in_words
 from boligradar.extraction.answering import (
     PROMPT_VERSION,
     SCHEMA_VERSION,
@@ -74,27 +74,23 @@ class QuestionDesk:
         self._lock = threading.Lock()
         # The last question about each, until its answer is stored. One that failed is never stored.
         self._current: dict[About, Exchange] = {}
-        self._stops: dict[About, threading.Event] = {}  # one for each answer that is being written
-        self._threads: list[threading.Thread] = []
+        self._answers = Tasks[About]("questions")
 
     def ask(self, about: About, text: str, *, is_private_open: bool) -> None:
         """Raises Busy, and ModelOff or HarnessError when no model can be asked."""
         if not self._model.is_on():
             raise ModelOff
-        stop = threading.Event()
+        exchange = Exchange(question=text, at=self._clock(), is_private_open=is_private_open)
+        task = self._answers.claim(about)
+        if task is None:
+            raise Busy
         with self._lock:
-            if about in self._stops:
-                raise Busy
-            self._stops[about] = stop
-            self._current[about] = Exchange(question=text, at=self._clock(), is_private_open=is_private_open)
-            thread = threading.Thread(target=self._answer, args=(about, stop), name="question", daemon=True)
-            self._threads = [*(one for one in self._threads if one.is_alive()), thread]
-            thread.start()
+            self._current[about] = exchange
+        task.start(lambda: self._answer(about, task), lambda error: self._fail(about, error))
 
     def answering(self) -> list[About]:
         """What the answers that are being written are about."""
-        with self._lock:
-            return list(self._stops)
+        return self._answers.running()
 
     def conversation(self, about: About) -> list[Exchange]:
         """The oldest question comes first."""
@@ -111,24 +107,20 @@ class QuestionDesk:
         return any(self._fingerprint(about, is_open, (one,)) != one.fingerprint for one in exchange.looked_up)
 
     def stop(self, about: About) -> None:
-        with self._lock:
-            if stop := self._stops.get(about):
-                stop.set()
+        self._answers.stop(about)
 
     def delete(self, about: About) -> None:
         """Forget the conversation. An answer that is being written stops, and nobody stores it."""
         with self._lock:
-            if stop := self._stops.get(about):
-                stop.set()
+            self._answers.stop(about)
             self._current.pop(about, None)
             self._exchanges.delete(about)
 
     def wait(self, seconds: float) -> None:
         """Until all questions have an answer. For tests."""
-        for thread in self._threads:
-            thread.join(seconds)
+        self._answers.wait(seconds)
 
-    def _answer(self, about: About, stop: threading.Event) -> None:
+    def _answer(self, about: About, task: Task[About]) -> None:
         asked = self._current[about]
         is_open = asked.is_private_open
         earlier = [
@@ -144,7 +136,7 @@ class QuestionDesk:
 
         def report(event: Event) -> None:
             nonlocal drafted
-            if stop.is_set():
+            if task.is_stopped:
                 raise _Stopped
             match event:
                 case ToolUse(tool, arguments):
@@ -185,7 +177,7 @@ class QuestionDesk:
                 }
             )
             with self._lock:
-                if stop.is_set():
+                if task.is_stopped:
                     raise _Stopped
                 self._exchanges.add(about, done)
                 del self._current[about]
@@ -193,14 +185,9 @@ class QuestionDesk:
             self._change(about, state=State.STOPPED)
         except (ModelOff, HarnessError) as error:
             self._change(about, state=State.FAILED, problem=str(error))
-        except Exception as error:
-            # Without this, the page would show an answer that never ends.
-            logging.getLogger(__name__).exception("cannot answer a question")
-            problem = f"The question got no answer because of a fault: {type(error).__name__}"
-            self._change(about, state=State.FAILED, problem=problem)
-        finally:
-            with self._lock:
-                del self._stops[about]
+
+    def _fail(self, about: About, error: Exception) -> None:
+        self._change(about, state=State.FAILED, problem=in_words("The question got no answer", error))
 
     def _change(self, about: About, **changes: object) -> None:
         with self._lock:

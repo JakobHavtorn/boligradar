@@ -794,6 +794,7 @@ flowchart TD
 - The modules never import `app` or each other. CI checks this. Shared types, such as `Home` and `Listing`, live in one small `model` module.
 - `sources`, `registers` and `extraction` do not know about searches.
 - Only `app` reads and writes the database.
+- Only `app/work.py` starts threads in `app`. A job gives it a step, and it takes care of faults, so that no page waits forever.
 - The API rejects a request with a foreign `Host` or `Origin` header. Without this, a website in the user's browser could read the budget from localhost.
 
 ### Backups

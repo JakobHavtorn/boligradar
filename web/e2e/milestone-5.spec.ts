@@ -212,6 +212,7 @@ test("a conversation stays with its home, and its answer waits in the sidebar", 
   const title = page.getByRole("heading", { level: 1 });
   const first = await title.innerText();
   await page.getByRole("button", { name: "Ask about this home" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
   await page.keyboard.type("Is it next to a park?");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: `${first}, the model answers` })).toBeVisible();

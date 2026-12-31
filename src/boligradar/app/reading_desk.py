@@ -15,6 +15,7 @@ from boligradar.app.own_question_store import OwnQuestionStore
 from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.photo_files import PhotosUnavailable
 from boligradar.app.reading_store import Reading, ReadingStore
+from boligradar.app.work import Worker, in_words
 from boligradar.extraction.harness import Event, HarnessError, Question, Reply, StillWorking
 from boligradar.extraction.photos import PROMPT_VERSION as PHOTO_PROMPT_VERSION
 from boligradar.extraction.quotes import normalise, tidy
@@ -68,11 +69,10 @@ class ReadingDesk:
         self._clock = clock
         self._lock = threading.Lock()
         self._waiting: list[int] = []
-        self._is_woken = False  # whether something changed since the supply last had no home
         self._current: int | None = None
         self._stop = threading.Event()
         self._problems: dict[int, str] = {}
-        self._thread: threading.Thread | None = None
+        self._worker = Worker("readings", self._step)
 
     def read(self, home_id: int) -> None:
         """Read this home next: what is new, or all of it again when nothing is new.
@@ -89,11 +89,7 @@ class ReadingDesk:
 
     def wake(self) -> None:
         """Start to work, if there can be a home to read."""
-        with self._lock:
-            self._is_woken = True
-            if self._thread is None:
-                self._thread = threading.Thread(target=self._work, name="readings", daemon=True)
-                self._thread.start()
+        self._worker.wake()
 
     def stop(self, home_id: int) -> None:
         with self._lock:
@@ -120,39 +116,34 @@ class ReadingDesk:
 
     def wait(self, seconds: float) -> None:
         """Wait until all is read. For tests."""
-        if thread := self._thread:
-            thread.join(seconds)
+        self._worker.wait(seconds)
 
-    def _work(self) -> None:
-        while True:
-            with self._lock:
-                asked = self._waiting.pop(0) if self._waiting else None
-                self._current = asked
-                self._stop.clear()
-                self._is_woken = False
-            supplied = self._supplied() if asked is None else None
-            home_id = supplied if asked is None else asked
-            if home_id is None:
-                with self._lock:
-                    if self._waiting or self._is_woken:
-                        continue
-                    self._thread = None
-                    return
-            with self._lock:
-                self._current = home_id
-            error = self._read(home_id, is_asked=asked is not None)
-            with self._lock:
-                self._current = None
-                if error and not isinstance(error, Stopped):
-                    self._problems[home_id] = _in_words(error)
-            if supplied is not None and self.supply:
-                self.supply.done(home_id, error)
+    def _step(self) -> bool:
+        """Read one home. False when there is none."""
+        with self._lock:
+            asked = self._waiting.pop(0) if self._waiting else None
+            self._current = asked
+            self._stop.clear()
+        supplied = self._supplied() if asked is None else None
+        home_id = supplied if asked is None else asked
+        if home_id is None:
+            return False
+        with self._lock:
+            self._current = home_id
+        error = self._read(home_id, is_asked=asked is not None)
+        with self._lock:
+            self._current = None
+            if error and not isinstance(error, Stopped):
+                self._problems[home_id] = _in_words(error)
+        if supplied is not None and self.supply:
+            self.supply.done(home_id, error)
+        return True
 
     def _supplied(self) -> int | None:
         try:
             return self.supply.next() if self.supply else None
         except Exception:
-            # Without this, one fault would end all readings until the next start.
+            # The homes that the user asked for do not need the supply.
             logging.getLogger(__name__).exception("cannot choose a home to read")
             return None
 
@@ -161,10 +152,10 @@ class ReadingDesk:
 
         When the user asked and nothing needs it, the model reads all of the home again.
         """
-        home = self._homes.get(home_id)
-        if home is None:
-            return None
         try:
+            home = self._homes.get(home_id)
+            if home is None:
+                return None
             facts = text_facts(home.home_type, self._questions.facts())
             readings = self._readings.of_listings(one.id for one in home.listings)
             new = to_read(home, readings, facts)
@@ -183,7 +174,7 @@ class ReadingDesk:
         except (Stopped, ModelOff, HarnessError, PhotosUnavailable) as error:
             return error
         except Exception as error:
-            # The thread must go on, or the page would show a reading that never ends.
+            # The other homes that wait must still get their turn.
             logging.getLogger(__name__).exception("cannot read a home")
             return error
         return None
@@ -209,7 +200,7 @@ class ReadingDesk:
 def _in_words(error: Exception) -> str:
     if isinstance(error, (ModelOff, HarnessError, PhotosUnavailable)):
         return str(error)
-    return f"The home could not be read because of a fault: {type(error).__name__}"
+    return in_words("The home could not be read", error)
 
 
 def texts_of(home: Home) -> list[tuple[Listing, str]]:

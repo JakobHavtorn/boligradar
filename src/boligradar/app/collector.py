@@ -17,6 +17,7 @@ from boligradar.app.read_pages import PageReading
 from boligradar.app.run_store import RunStore, Wanted
 from boligradar.app.site_store import Checking, look_up_sites
 from boligradar.app.source_list import Sources
+from boligradar.app.work import Worker, in_words
 from boligradar.model import Area, HomeType
 from boligradar.sources.base import AreaNotCovered, PageReader, SourceError
 
@@ -112,7 +113,8 @@ class Collector:
         self._clock = clock
         self._runs = RunStore(database)
         self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
+        self._must_look_up = False  # also when no area waits
+        self._worker = Worker("collecting", self._step, on_fault=self._fail, on_rest=lambda: self.on_done())
         self._waiting: dict[Area, Visit] = {}
         self._reading: Visit | None = None
         # The sources that failed, with the reason. They get no requests until the user asks.
@@ -138,7 +140,7 @@ class Collector:
 
     @property
     def is_running(self) -> bool:
-        return self._thread is not None
+        return self._worker.is_working
 
     def collect_all(self, wanted: Wanted) -> None:
         """Collect all these areas, because the user asked for it. Sources that failed get a new chance."""
@@ -203,8 +205,7 @@ class Collector:
 
     def wait(self, seconds: float) -> None:
         """Wait until all work is done. For tests."""
-        if thread := self._thread:
-            thread.join(seconds)
+        self._worker.wait(seconds)
 
     def _add(self, visits: Iterable[Visit], *, start: bool = False) -> None:
         """`start` also starts the work when no area waits."""
@@ -213,28 +214,36 @@ class Collector:
                 area = visit.area
                 if not (self._reading and self._reading.area == area and self._reading.holds(visit)):
                     self._waiting[area] = visit.with_(self._waiting.get(area, visit))
-            has_work = start or self._waiting
-            if has_work and self._thread is None:
-                self._thread = threading.Thread(target=self._work, name="collector", daemon=True)
-                self._thread.start()
+            # A round that runs now looks things up at its end, so it needs no second one.
+            self._must_look_up |= start and not self.is_running
+            has_work = self._must_look_up or bool(self._waiting)
+        if has_work:
+            self._worker.wake()
 
-    def _work(self) -> None:
-        while True:
-            problem = None
-            self._look_up()  # Before the round, so that a new region has its border on the map at once.
-            if self._waiting:
-                problem = self._run_round()
-                self._look_up()
-            self.activity = None
-            self._look_up_sites()
-            with self._lock:
-                self.checking, self.problem, self._reading = None, problem, None
-                if problem:
-                    self._waiting.clear()
-                if not self._waiting:
-                    self._thread = None
-                    break
-        self.on_done()
+    def _step(self) -> bool:
+        with self._lock:
+            has_work, self._must_look_up = self._must_look_up or bool(self._waiting), False
+        if not has_work:
+            return False
+        problem = None
+        self._look_up()  # Before the round, so that a new region has its border on the map at once.
+        if self._waiting:
+            problem = self._run_round()
+            self._look_up()
+        self.activity = None
+        self._look_up_sites()
+        self._end(problem)
+        return bool(self._waiting)
+
+    def _end(self, problem: str | None) -> None:
+        with self._lock:
+            self.activity, self.checking, self._reading = None, None, None
+            self.problem = problem
+            if problem:
+                self._waiting.clear()
+
+    def _fail(self, error: Exception) -> None:
+        self._end(in_words("Collecting stopped", error))
 
     def _run_round(self) -> str | None:
         try:
@@ -245,7 +254,6 @@ class Collector:
         except AlreadyCollecting as error:
             return str(error)
         except Exception as error:
-            # The thread must end in a known state, or the page would show a collection that never ends.
             logging.getLogger(__name__).exception("collecting stopped")
             return f"Collecting stopped because of a fault: {error}"
         return None
@@ -258,7 +266,7 @@ class Collector:
             combine_homes(self._database, self._clock)
         except Exception as error:
             logging.getLogger(__name__).exception("looking up in the registers stopped")
-            self.register_problem = f"Looking up addresses stopped because of a fault: {type(error).__name__}"
+            self.register_problem = in_words("Looking up addresses stopped", error)
 
     def _look_up_sites(self) -> None:
         """Ask about the places of the homes. An area that arrives in the meantime comes first."""
@@ -275,7 +283,7 @@ class Collector:
             self.register_problem = self.register_problem or problem
         except Exception as error:
             logging.getLogger(__name__).exception("asking about the places of the homes stopped")
-            self.register_problem = f"Checking the places stopped because of a fault: {type(error).__name__}"
+            self.register_problem = in_words("Checking the places stopped", error)
 
     def _next_areas(self) -> Iterator[Visit]:
         """The waiting areas, also those that arrive during the round."""

@@ -182,9 +182,9 @@ def create_api(
     document_reader = DocumentReader(database, homes, documents, model, settings.model.plans_per_day)
 
     def after_collecting() -> None:
-        desk.photos.tidy()
         auto.wake()
         plans.wake()
+        desk.photos.tidy()  # The last one, so that a fault of the disk stops nothing else.
 
     collector.on_done = after_collecting
 
@@ -199,6 +199,8 @@ def create_api(
         document_reader.start()
         yield
         keep_fresh.stop()
+        plans.close()
+        document_reader.close()
 
     api = FastAPI(
         title="Boligradar",
