@@ -853,6 +853,7 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - Each limit and wish has its own box. All boxes share one grid and one style.
 - **House page:** score with its groups and parts, red flags, cost parts, fields with their source, facts with their evidence, "Read this home", a small map with the home and the places, notes, questions for the agent, price history, register data with warnings and credits, routes, and links to all listings.
 - **Assessments:** a home has any number of them. Each has the name of its writer, a date, and a rating, a text or both. One person can write several, such as one before and one after a viewing. Each has a random ID, so that two copies of the database can become one later.
+- **Favourites and tags:** a star makes a home a favourite, and the user puts tags of their own on homes. Both belong to the home in all searches, stay when its listings are gone, and never change the score. The list, the table and the map can show only the homes with one tag.
 - **New since last visit:** marks new homes and changed prices. It replaces alerts until milestone 7.
 - **An app:** a browser can install the page, with a manifest and icons of our own, so it opens in its own window. The window has "Back" in the sidebar, and links to other sites open in the browser. A service worker stores only the page "Boligradar is not running". Each other page and each answer of the API comes from the server. `boligradar autostart on` starts the server when the user signs in, by a LaunchAgent on macOS or a systemd service on Linux, for that user only. It stops after 5 starts in 10 minutes, and a second start ends quietly when Boligradar runs already.
 
@@ -925,6 +926,7 @@ Each milestone gives something usable, and adds its own part of the web page.
 | 6 | **The remaining home types** | Loan, costs and fair price of each type, and what does not apply to it | + holiday homes, cooperative homes, plots |
 | 7 | **Alerts** | Email alerts, followed homes, small agents | |
 | 8 | **Automation and upkeep** | Backups, one page for all keys, collecting by itself while the tool runs, an app with its own window that starts by itself | |
+| 9 | **The user's own marks** | Favourites and tags of the user's own, on every view, and a filter that shows them also when a limit hides them or they are gone | |
 
 Milestone 8 does not wait for milestone 7. Its tickets come first, because they protect the user's data and take away work by hand.
 

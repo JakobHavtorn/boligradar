@@ -19,6 +19,13 @@ _Avoid_: property, house (a house is one type of home)
 
 **Viewing** (_fremvisning_): A visit to a home that is for sale.
 
+## The user's marks
+
+**Tag** (_etiket_): A name that the user puts on homes, such as "View on Saturday". It belongs to the home in all searches.
+_Avoid_: label (a label is the truth that a person states about a text or photos, to measure the model)
+
+**Favourite** (_favorit_): A home with the tag that always exists. The page shows it as a star.
+
 ## Searches
 
 **Search** (_søgning_): What a household looks for: regions, limits, wishes and a budget.
