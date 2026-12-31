@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import threading
 
 import anyio
@@ -373,3 +374,28 @@ def test_a_new_answer_is_in_the_chosen_language_whatever_the_language_of_the_que
     first, second = (question.prompt for question in harness.questions)
     assert "Answer in its language" in first
     assert "Write your answer in Danish, whatever the language of the question." in second
+
+
+def fail():
+    raise LookupError
+
+
+def test_one_fault_of_the_database_does_not_block_a_conversation(home, database):
+    class Exchanges(ExchangeStore):
+        faults = 1
+
+        def of(self, about):
+            if threading.current_thread() is not threading.main_thread() and self.faults:
+                self.faults -= 1
+                raise sqlite3.OperationalError("database is locked")
+            return super().of(about)
+
+    model = ModelDesk(database, FakeSignIns(FakeHarness()))
+    model.switch_on(model.account())
+    desk = QuestionDesk(Exchanges(database), model, lambda *_: fail(), lambda *_: "")
+    desk.ask(HOME, "Hvor gammelt er taget?", is_private_open=True)
+    desk.wait(5)
+    assert desk.answering() == []
+    assert desk.conversation(HOME)[-1].state is State.FAILED
+    desk.ask(HOME, "Og nu?", is_private_open=True)  # Not Busy.
+    desk.wait(5)

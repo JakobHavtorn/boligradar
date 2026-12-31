@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import logging
 import threading
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
@@ -17,7 +16,7 @@ from boligradar.app.document_files import NotReadable, has_text
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.plan_store import PlanStore
 from boligradar.app.search_store import SearchStore
-from boligradar.app.work import AFTER_COLLECTING, Queue
+from boligradar.app.work import AFTER_COLLECTING, Queue, Worker, in_words
 from boligradar.model import DocumentKind, Home, LocalPlan, Status
 from boligradar.sources.base import FileRefused, PageMissing, SourceBlocked, SourceError
 from boligradar.sources.local_plans import LEAST_PAUSE, is_plan_link
@@ -83,31 +82,38 @@ class PlanFetcher:
         self._client: PlanClient | None = None
         self._is_collecting = is_collecting
         self._clock = clock
-        self._bell = threading.Event()
+        self._is_started = False
+        self._is_asked = False  # to look, also when the data is the same
         self._stop = threading.Event()
         self._waiting = 0
         self._is_fetching = False
         self._problem: str | None = None
         self._is_blocked = False  # The site refused us, so only the user starts it again.
         self._rests_until: datetime | None = None
+        self._worker = Worker("local plans", self._step, on_fault=self._rest_after, every=_LOOK_EVERY)
 
     def start(self) -> None:
         """Work in the background from now on."""
+        self._is_started = self.is_on
+        self.wake()
 
-        def work() -> None:
-            while True:
-                rang = self._bell.wait(_LOOK_EVERY)
-                self._bell.clear()
-                if rang or self._watch.has_changed() or self._waiting:
-                    self.work()
+    def close(self) -> None:
+        self._worker.close()
 
-        if self.is_on:
-            self._bell.set()
-            threading.Thread(target=work, name="local plans", daemon=True).start()
+    def _step(self) -> bool:
+        is_asked, self._is_asked = self._is_asked, False
+        if is_asked or self._watch.has_changed() or self._waiting:
+            self.work()
+        return False
+
+    def _rest_after(self, error: Exception) -> None:
+        self._pause(in_words("It stopped", error))
 
     def wake(self) -> None:
         """Something changed, so there can be a plan to fetch."""
-        self._bell.set()
+        self._is_asked = True
+        if self._is_started:
+            self._worker.wake()
 
     def stop(self) -> None:
         """Until `resume`, or a new start of the program."""
@@ -153,10 +159,6 @@ class PlanFetcher:
                 self._fetch(url)
         except _Stopped:
             pass
-        except Exception as error:
-            # Without this, the thread would end, and nobody would know.
-            logging.getLogger(__name__).exception("cannot fetch local plans")
-            self._pause(f"A fault stopped it: {type(error).__name__}")
         finally:
             self._is_fetching = False
 

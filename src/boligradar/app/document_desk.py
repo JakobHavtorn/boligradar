@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import threading
 from collections.abc import Callable
 from datetime import datetime
@@ -16,6 +15,7 @@ from boligradar.app.document_store import DocumentStore, ReportAbout
 from boligradar.app.home_store import HomeStore, now
 from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
 from boligradar.app.reading_desk import known_fields, known_type
+from boligradar.app.work import Task, Tasks, in_words
 from boligradar.documents import DOCUMENT_TYPES, DocumentType
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
 from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
@@ -40,6 +40,9 @@ class DocumentProgress(NamedTuple):
     problem: str | None = None  # why the last reading failed
 
 
+_AT_REST = DocumentProgress()
+
+
 class DocumentStopped(Exception):
     """The user stopped the reading, or removed the document."""
 
@@ -59,9 +62,8 @@ class DocumentDesk:
         self._model = model
         self._clock = clock
         self._lock = threading.Lock()
-        self._stops: dict[int, threading.Event] = {}  # one for each reading that goes on
+        self._readings = Tasks[int]("documents")
         self._progress: dict[int, DocumentProgress] = {}
-        self._threads: list[threading.Thread] = []
 
     def add(
         self,
@@ -101,12 +103,12 @@ class DocumentDesk:
 
     def progress(self, document_id: int) -> DocumentProgress:
         with self._lock:
-            return self._progress.get(document_id, DocumentProgress())
+            return self._progress.get(document_id, _AT_REST)
 
     def reading(self) -> dict[int, int]:
         """The documents that the model reads now, and how many pages of each it has read."""
         with self._lock:
-            return {one: self._progress[one].pages for one in self._stops}
+            return {one: self._progress.get(one, _AT_REST).pages for one in self._readings.running()}
 
     def read(self, document_id: int, *, has_pictures: bool) -> None:
         """Start to read. `has_pictures` allows pictures of the pages, where the text does not help.
@@ -118,76 +120,78 @@ class DocumentDesk:
             raise LookupError("There is no such document.")
         if not self._model.is_on():
             raise ModelOff
-        if stop := self._begin(document_id):
-            thread = threading.Thread(
-                target=self._work, args=(*found, has_pictures, stop), name="document", daemon=True
-            )
-            with self._lock:
-                self._threads = [*(one for one in self._threads if one.is_alive()), thread]
-            thread.start()
+        if task := self._claim(document_id):
+
+            def work() -> None:
+                self._work(task, *found, has_pictures)
+
+            task.start(work, lambda error: self._fail(document_id, error))
 
     def read_now(self, document_id: int) -> Exception | None:
         """Read the text in this thread. Gives why it ended early."""
-        found, stop = self.find(document_id), self._begin(document_id)
-        if stop is None:
-            return DocumentStopped()  # The user has just started to read it.
-        if found is None:
-            self._end(document_id)
-            return DocumentStopped()
-        return self._work(*found, False, stop)
+        found = self.find(document_id)
+        task = self._claim(document_id) if found else None
+        if found is None or task is None:
+            return DocumentStopped()  # The document is gone, or the user has just started to read it.
+        ended: Exception | None = None
+
+        def work() -> None:
+            nonlocal ended
+            ended = self._work(task, *found, False)
+
+        def fail(error: Exception) -> None:
+            nonlocal ended
+            ended = error
+            self._fail(document_id, error)
+
+        task.run(work, fail)
+        return ended
 
     def take_over(self, document_id: int, reading: DocumentReading) -> None:
         """Store what a model read in the same file for another home."""
         self._store.add_reading(document_id, reading)
 
-    def _begin(self, document_id: int) -> threading.Event | None:
-        """What stops the reading. None when one goes on."""
-        with self._lock:
-            if document_id in self._stops:
-                return None
-            self._progress[document_id] = DocumentProgress(is_reading=True)
-            stop = self._stops[document_id] = threading.Event()
-            return stop
+    def _claim(self, document_id: int) -> Task[int] | None:
+        """None when a reading of it goes on."""
+        task = self._readings.claim(document_id)
+        if task:
+            self._set(document_id, DocumentProgress(is_reading=True))
+        return task
 
-    def _end(self, document_id: int, problem: str | None = None) -> None:
+    def _set(self, document_id: int, progress: DocumentProgress) -> None:
         with self._lock:
-            del self._stops[document_id]
-            self._progress[document_id] = DocumentProgress(problem=problem)
+            self._progress[document_id] = progress
+
+    def _fail(self, document_id: int, error: Exception) -> None:
+        self._set(document_id, DocumentProgress(problem=in_words("The document could not be read", error)))
 
     def stop(self, document_id: int) -> None:
-        with self._lock:
-            if stop := self._stops.get(document_id):
-                stop.set()
+        self._readings.stop(document_id)
 
     def wait(self, seconds: float) -> None:
         """Until all is read. For tests."""
-        for thread in self._threads:
-            thread.join(seconds)
+        self._readings.wait(seconds)
 
     def _work(
-        self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event
+        self, task: Task[int], home: Home, document: HomeDocument, has_pictures: bool
     ) -> Exception | None:
+        """Gives why it ended early."""
         problem: str | None = None
         ended: Exception | None = None
         try:
-            self._read(home, document, has_pictures, stop)
+            self._read(home, document, has_pictures, task)
         except DocumentStopped as error:
             ended = error
         except (ModelOff, HarnessError, NotReadable) as error:
             problem, ended = str(error), error
-        except Exception as error:
-            # Without this, the page would show a reading that never ends.
-            logging.getLogger(__name__).exception("cannot read a document")
-            problem = f"The document could not be read because of a fault: {type(error).__name__}"
-            ended = error
-        self._end(document.id, problem)
+        self._set(document.id, DocumentProgress(problem=problem))
         return ended
 
-    def _read(self, home: Home, document: HomeDocument, has_pictures: bool, stop: threading.Event) -> None:
+    def _read(self, home: Home, document: HomeDocument, has_pictures: bool, task: Task[int]) -> None:
         model = ""
 
         def look(_: Event | None = None) -> None:
-            if stop.is_set():
+            if task.is_stopped:
                 raise DocumentStopped
 
         def ask(question: Question) -> Reply:
@@ -201,8 +205,7 @@ class DocumentDesk:
             return self.files.draw(document.id, page)
 
         def report(pages: int) -> None:
-            with self._lock:
-                self._progress[document.id] = DocumentProgress(is_reading=True, pages=pages)
+            self._set(document.id, DocumentProgress(is_reading=True, pages=pages))
 
         pages = self.files.pages(document.id)
         type_, known = _asked(home, document.kind)

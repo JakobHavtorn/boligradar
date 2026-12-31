@@ -225,7 +225,7 @@ def test_a_fault_of_the_route_planner_leaves_the_rest_of_a_home_alone():
 
 def test_a_newer_version_of_a_search_takes_the_place_of_the_old_one(monkeypatch):
     desk, homes = TravelDesk(Roads(InventedRouter())), [home(1, **AARHUS)]
-    monkeypatch.setattr(desk, "_thread", object())  # So nothing runs yet.
+    monkeypatch.setattr(desk._worker, "wake", lambda: None)  # So nothing runs yet.
     desk.look(homes, travel(), 1)
     desk.look(homes, travel(times=2), 1)
     assert desk.progress == (0, 1)

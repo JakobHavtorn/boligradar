@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -23,6 +22,7 @@ from boligradar.app.backup import (
     last_change,
 )
 from boligradar.app.home_store import now
+from boligradar.app.work import Worker, in_words
 
 _LOOK_EVERY = 900.0  # seconds
 _LATE = timedelta(days=7)
@@ -49,17 +49,18 @@ class BackupKeeper:
         self._clock = clock
         self._problem: str | None = None
         self._second_problem: str | None = None
+        self._worker = Worker("backups", self._step, on_fault=self._fail, every=_LOOK_EVERY)
 
     def start(self) -> None:
         """Work in the background, so that neither the start nor a collection waits."""
+        self._worker.wake()
 
-        def work() -> None:
-            while True:
-                self.work()
-                pause.wait(_LOOK_EVERY)
+    def _step(self) -> bool:
+        self.work()
+        return False
 
-        pause = threading.Event()
-        threading.Thread(target=work, name="backup", daemon=True).start()
+    def _fail(self, error: Exception) -> None:
+        self._problem = in_words("The backup stopped", error)
 
     def work(self) -> None:
         """Make today's backup when something has changed, and copy it to the second folder."""
