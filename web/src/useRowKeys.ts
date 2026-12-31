@@ -9,8 +9,8 @@ interface Options {
   onOpen: (id: number) => void;
   /** Tells which home the focus moved to. */
   onCurrent?: ((id: number) => void) | undefined;
-  /** Picks the current home to compare it, or takes it away. */
-  onPick?: ((id: number) => void) | undefined;
+  /** What a key does with the current home, such as x to pick it and f to star it. */
+  actions?: Partial<Record<string, ((id: number) => void) | undefined>>;
 }
 
 /** A place in the list. The place decides when a home is in it twice. */
@@ -20,7 +20,13 @@ const startOf = (home: number | null) => ({ id: home ?? -1, index: -1 });
  * Keyboard movement through a list of homes. One item is in the tab order, and the arrow keys move to the others.
  * Put `itemProps` on each item, in the order of `ids`. A home that is in two groups is in `ids` twice.
  */
-export function useRowKeys<T extends HTMLElement>({ ids, startAt, onOpen, onCurrent, onPick }: Options) {
+export function useRowKeys<T extends HTMLElement>({
+  ids,
+  startAt,
+  onOpen,
+  onCurrent,
+  actions = {},
+}: Options) {
   const [current, setCurrent] = useState(startOf(startAt));
   const [lastStart, setLastStart] = useState(startAt);
   if (startAt !== lastStart) {
@@ -51,10 +57,15 @@ export function useRowKeys<T extends HTMLElement>({ ids, startAt, onOpen, onCurr
     k: () => {
       step(-1);
     },
-    x: () => {
-      const id = ids[found];
-      if (id !== undefined) onPick?.(id);
-    },
+    ...Object.fromEntries(
+      Object.entries(actions).map(([key, action]) => [
+        key,
+        () => {
+          const id = ids[found];
+          if (id !== undefined) action?.(id);
+        },
+      ]),
+    ),
   });
 
   const itemProps = (id: number, index: number) => ({

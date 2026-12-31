@@ -1,5 +1,6 @@
 import type { HomeType, IfUnknown, LoanType, Op } from "../api";
 import type { Doubt } from "../ask";
+import type { TagColour } from "../server";
 
 /**
  * The texts of the page in English. `da.ts` must have the same keys, or the type check fails.
@@ -80,6 +81,38 @@ export const en = {
       "The model gives a number of a search, such as a score or a cost, but does not name that search",
     no_basis: () => "The model does not say where this is from",
   } satisfies Record<Doubt, (numbers: string[]) => string>,
+  tags: {
+    favourite: "Favourite",
+    tags: "Tags",
+    star: (home: string) => `Make ${home} a favourite (f)`,
+    unstar: (home: string) => `Take the star from ${home} (f)`,
+    tagsOf: (home: string) => `Tags of ${home}`,
+    add: "Add a tag",
+    addTo: (home: string) => `Add a tag to ${home}`,
+    takeAway: (tag: string) => `Take the tag ${tag} away`,
+    edit: "Edit tags",
+    name: "Name",
+    nameOf: (tag: string) => `Name of the tag ${tag}`,
+    colour: "Colour",
+    colourOf: (tag: string) => `Colour of the tag ${tag}`,
+    colours: {
+      grey: "Grey",
+      teal: "Teal",
+      blue: "Blue",
+      green: "Green",
+      purple: "Purple",
+      pink: "Pink",
+    } satisfies Record<TagColour, string>,
+    remove: (tag: string) => `Delete the tag ${tag}`,
+    askRemove: (tag: string, homes: number) =>
+      `Delete the tag "${tag}"?${homes === 0 ? "" : ` ${homes} ${homes === 1 ? "home has" : "homes have"} it.`}`,
+    homes: (homes: number) => `${homes} ${homes === 1 ? "home" : "homes"}`,
+    newTag: "New tag",
+    make: "Add",
+    none: "No tags yet besides the favourite.",
+    close: "Close",
+    cannotStore: (reason: string) => `Cannot store the tag. ${reason}`,
+  },
   speech: {
     inDoubt: (doubt: string) => `In doubt: ${doubt}.`,
     changed: "The data has changed since this answer.",

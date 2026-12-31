@@ -47,6 +47,7 @@ from boligradar.app.storage.photo_files import PhotoClient
 from boligradar.app.storage.road_store import Roads
 from boligradar.app.storage.run_store import RunStore
 from boligradar.app.storage.settings import Settings
+from boligradar.app.storage.tag_store import TagStore
 from boligradar.app.web.collection_api import collection_routes
 from boligradar.app.web.document_api import document_routes
 from boligradar.app.web.drawing_api import Postcodes, drawing_routes
@@ -71,6 +72,7 @@ from boligradar.app.web.road_api import road_routes
 from boligradar.app.web.sale_api import sale_routes
 from boligradar.app.web.search_api import search_routes
 from boligradar.app.web.suggestion_api import suggestion_routes
+from boligradar.app.web.tag_api import tag_routes
 from boligradar.app.web.viewing_api import viewing_routes
 from boligradar.app.web.work_api import work_routes
 from boligradar.sources import local_plans
@@ -232,6 +234,7 @@ def create_api(
     topics = Topics(desk, database.folder, is_demo=is_demo)
     languages = LanguageStore(database)
     api.include_router(language_routes(languages))
+    api.include_router(tag_routes(TagStore(database)))
     questions = QuestionDesk(
         ExchangeStore(database), model, topics.of, topics.fingerprint, language=languages.get
     )

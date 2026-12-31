@@ -7,6 +7,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
   ["m or t", "Show the homes on the map or in the table"],
   ["s", "Compare groups of homes side by side"],
   ["x", "Pick a home to compare, or take it away"],
+  ["f", "Make the home a favourite, or take the star away"],
   ["v", "Compare the picked homes side by side"],
   ["a", "Ask the model about the home or the search on the page"],
   ["b", "Keep the sidebar open, or collapse it"],

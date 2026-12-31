@@ -17,6 +17,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.note_store import Notes, NoteStore
 from boligradar.app.storage.run_store import RunStore
 from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.tag_store import TagColour, TagStore
 from boligradar.model import (
     DEFAULT_HOME_TYPES,
     Address,
@@ -373,6 +374,23 @@ def test_ratings_and_notes_survive_a_match_and_its_end(world):
     allow_together(world.database, 1, world.clock)
     [home] = world.homes.all()
     assert (sources_of(home), notes.get(1).text) == (["a", "b"], "one, two and three")
+
+
+def test_a_combined_home_has_the_tags_of_both_and_each_keeps_its_own_when_apart(world):
+    world.a.homes, world.b.homes = [entry("a", 1, "Prøvevej 1")], [entry("b", 1, "Prøvegade 1")]
+    world.round()
+    tags = TagStore(world.database)
+    [favourite] = tags.all()
+    roof, garden = (tags.add(name, TagColour.GREY).id for name in ("Roof", "Garden"))
+    tags.put(1, roof)
+    tags.put(2, garden)
+    world.register(Prøvevej_1="x", Prøvegade_1="x")
+    assert tags.of_homes() == {1: [roof, garden]}
+    tags.put(2, favourite.id)
+    tags.take(2, garden)
+    assert tags.of_homes() == {1: [favourite.id, roof]}
+    keep_apart(world.database, 2, world.clock)
+    assert tags.of_homes() == {1: [favourite.id, roof]}
 
 
 def test_the_price_history_of_both_listings_stays(world):

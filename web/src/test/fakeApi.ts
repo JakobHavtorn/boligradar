@@ -13,6 +13,7 @@ import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, Consent, ModelState, Offer } from "../model";
 import type { RoadState, TimetableState } from "../roads";
 import type { Job } from "../work";
+import type { TagBody, TagsView } from "../server";
 import { vi } from "vitest";
 
 import type {
@@ -328,6 +329,11 @@ export function fakeApi(
   const asking = { exchanges: [] as Exchange[], asked: [] as Asked[], paths: [] as string[] };
   const corrections: [fact: string, body: unknown][] = [];
   const routes: RouteLine[] = [];
+  /** The tags of the user, with the favourite that always exists. */
+  const tagged: TagsView = {
+    tags: [{ id: 1, name: "Favourite", colour: "teal", is_favourite: true, homes: 0 }],
+    homes: {},
+  };
   const drawings = {
     problem: null as string | null,
     refusal: null as string | null,
@@ -427,6 +433,8 @@ export function fakeApi(
   const answer = (path: string, method: string, body: Search): [status: number, body?: unknown] => {
     const id = Number(/\/(\d+)$/.exec(path)?.[1]);
     if (path === "/api/catalogue") return [200, CATALOGUE];
+    if (path.startsWith("/api/tags") || /^\/api\/homes\/\d+\/tags\//.test(path))
+      return answerTags(tagged, path, method, body);
     if (path.endsWith("/assessments")) {
       const all = details.assessments ?? [];
       const added = { id: `a${all.length + 1}`, written: "2026-01-02T10:00:00Z", changed: null };
@@ -662,6 +670,7 @@ export function fakeApi(
     key,
     keyService,
     localPlans,
+    tagged,
     asked: () => asked,
   };
 }
@@ -691,4 +700,27 @@ function evaluationOf(body: Search, rows: Row[]): Evaluation {
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
     distributions: Object.fromEntries([...body.must, ...body.wishes].map((one) => [one.field, spread])),
   };
+}
+
+/** Stores tags as the server does, without its checks of names. */
+function answerTags(tagged: TagsView, path: string, method: string, body: unknown): [number, unknown?] {
+  const [, , kind, first, , second] = path.split("/");
+  if (kind === "homes") {
+    const [home, tag] = [Number(first), Number(second)];
+    const before = tagged.homes[home] ?? [];
+    tagged.homes[home] =
+      method === "PUT" ? [...new Set([...before, tag])] : before.filter((one) => one !== tag);
+    return [204];
+  }
+  if (method === "GET") return [200, tagged];
+  if (method === "POST") {
+    const made = { id: tagged.tags.length + 1, is_favourite: false, homes: 0, ...(body as TagBody) };
+    tagged.tags.push(made);
+    return [201, made];
+  }
+  const id = Number(first);
+  if (method === "PUT")
+    tagged.tags = tagged.tags.map((one) => (one.id === id ? { ...one, ...(body as TagBody) } : one));
+  if (method === "DELETE") tagged.tags = tagged.tags.filter((one) => one.id !== id);
+  return [204];
 }
