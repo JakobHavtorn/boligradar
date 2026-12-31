@@ -17,7 +17,7 @@ class AddressBody(BaseModel):
     postcode: Annotated[str, Field(pattern=r"^\d{4}$")]
 
 
-class PlaceView(BaseModel):
+class FoundPlaceView(BaseModel):
     point: Point
 
 
@@ -25,7 +25,7 @@ def place_routes(addresses: Addresses) -> APIRouter:
     routes = APIRouter(prefix="/api/places")
 
     @routes.post("/find")
-    def find(body: AddressBody) -> PlaceView:
+    def find(body: AddressBody) -> FoundPlaceView:
         """Ask the address register. A key that is missing or refused has its own reason."""
         [answer] = addresses.lookup([Address(street=body.street, postcode=body.postcode, city="")])
         if isinstance(answer, Unavailable):
@@ -36,6 +36,6 @@ def place_routes(addresses: Addresses) -> APIRouter:
                 "The address register does not know this address. Check the number and the postcode, or "
                 "choose the place on the map.",
             )
-        return PlaceView(point=(answer.value.longitude, answer.value.latitude))
+        return FoundPlaceView(point=(answer.value.longitude, answer.value.latitude))
 
     return routes

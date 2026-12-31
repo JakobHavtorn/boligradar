@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints
 
-from boligradar.app.exchange_store import ALL_SEARCHES, About, Exchange, State
+from boligradar.app.exchange_store import ALL_SEARCHES, About, AnswerState, Exchange
 from boligradar.app.home_store import HomeStore
 from boligradar.app.model_desk import ModelOff
 from boligradar.app.question_desk import Busy, QuestionDesk
@@ -27,7 +27,7 @@ class ExchangeView(BaseModel):
     question: str
     at: datetime
     is_private_open: bool
-    state: State
+    state: AnswerState
     problem: str | None
     looked_up: list[str]  # the tools, in the order of their first use
     parts: list[Part]

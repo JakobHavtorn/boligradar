@@ -7,18 +7,10 @@ import { usePrivacy } from "./ask";
 import { formatMoment } from "./format";
 import { useModel } from "./model";
 import type { NoteBook } from "./noteBook";
+import type { PreparationView } from "./server";
 
 /** What the model prepared for a viewing. The page itself comes from the API, as one file. */
-export interface Preparation {
-  at: string;
-  /** Whether the data has changed since. */
-  is_old: boolean;
-  is_private_open: boolean;
-  reasons_for: number;
-  reasons_against: number;
-  disagreements: number;
-  questions: { danish: string; english: string }[];
-}
+export type Preparation = PreparationView;
 
 interface Props {
   search: number;

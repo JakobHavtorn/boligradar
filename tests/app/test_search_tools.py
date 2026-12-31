@@ -6,7 +6,7 @@ from tests.app.fake_harness import FakeSignIns
 from boligradar.app.database import Database
 from boligradar.app.demo import InventedRoads
 from boligradar.app.demo_model import InventedModel
-from boligradar.app.exchange_store import About, ExchangeStore, LookUp, State
+from boligradar.app.exchange_store import About, AnswerState, ExchangeStore, LookUp
 from boligradar.app.home_desk import HomeDesk
 from boligradar.app.home_store import now
 from boligradar.app.home_tools import Refused
@@ -150,7 +150,7 @@ def test_a_question_about_the_search_has_its_own_conversation(desk, database):
     asking.ask(ALL, "Which are the largest?", is_private_open=True)
     asking.wait(30)
     [exchange] = asking.conversation(ALL)
-    assert (exchange.state, exchange.problem) == (State.DONE, None)
+    assert (exchange.state, exchange.problem) == (AnswerState.DONE, None)
     assert [len(part.homes) for part in exchange.parts][-1] == 0
     assert exchange.remarks
     assert not asking.is_old(ALL, exchange)

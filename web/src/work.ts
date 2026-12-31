@@ -1,31 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { send } from "./api";
-import type { Area } from "./collection";
+import type { ItemView, JobView } from "./server";
 
 /** One thing that goes on now. */
-export interface WorkItem {
-  home: number | null;
-  street: string | null;
-  document: number | null;
-  /** Of the document. */
-  name: string | null;
-  source: string | null;
-  area: Area | null;
-  /** Pages, homes or bytes. `total` is 0 while nobody knows it. */
-  done: number;
-  total: number;
-}
+export type WorkItem = ItemView;
 
-export interface Job {
-  kind: "collecting" | "registers" | "plans" | "homes" | "documents" | "questions" | "map" | "roads";
-  /** Empty while the job only waits. */
-  items: WorkItem[];
-  waiting: number;
-  /** Why it does not go on, or what went wrong last. */
-  reason: string | null;
-  until: string | null;
-}
+export type Job = JobView;
 
 const WORK = ["work"];
 const [OPEN, BUSY, CALM] = [1_000, 4_000, 15_000];

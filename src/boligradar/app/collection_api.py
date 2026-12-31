@@ -47,7 +47,7 @@ class CheckingView(BaseModel):
 class CollectionView(BaseModel):
     is_running: bool
     activity: ActivityView | None
-    checking: CheckingView | None
+    checking: CheckingView | None  # how far the questions to the registers about the places are
     waiting: int
     problem: str | None
     register_problem: str | None  # why some addresses, borders or places have not been looked up

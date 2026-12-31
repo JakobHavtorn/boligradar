@@ -2,20 +2,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { send, type HomeType } from "../api";
 import type { Point, RegionBorders } from "./api";
+import type { DrawingView } from "../server";
 
 /** What a drawing would mean as a region. Nothing is stored or collected yet. */
-export interface CheckedDrawing {
-  /** The shape, without small loops where the line crossed itself. */
-  drawing: Point[];
-  /** All postcodes that the drawing touches. */
-  postcodes: string[];
-  /** The postcodes that we have to collect first. */
-  new_postcodes: string[];
-  /** Collected homes inside the drawing. */
-  homes: number;
-  /** Collected homes in its postcodes whose place we do not know. */
-  unplaced: number;
-}
+export type CheckedDrawing = DrawingView;
 
 /** Why the user cannot draw now, or `null`. */
 export const useDrawingProblem = (isAsked: boolean) =>

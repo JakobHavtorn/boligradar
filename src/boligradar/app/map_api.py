@@ -37,7 +37,7 @@ class RegionView(BaseModel):
 
 class RegionsView(BaseModel):
     regions: list[RegionView]
-    credit: str
+    credit: str  # must stand wherever the borders are shown
 
 
 def map_routes(borders: BorderStore, maps: MapStore) -> APIRouter:

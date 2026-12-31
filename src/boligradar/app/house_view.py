@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel
@@ -16,7 +17,7 @@ from boligradar.app.note_store import Notes
 from boligradar.app.reading_view import FactView, ReadingView, parking_facts
 from boligradar.app.surroundings_view import SurroundingsView
 from boligradar.app.travel_view import TravelView
-from boligradar.app.views import ChangeView, FailureView, HomeView, PlainValue, ScoreView, plain
+from boligradar.app.views import ChangeView, FailureView, HomeView, KnownValue, ScoreView, plain
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
 from boligradar.model import (
@@ -46,7 +47,7 @@ from boligradar.search.search import Search
 from boligradar.travel.nearest import Nearest
 
 
-class PartView(BaseModel):
+class WishPartView(BaseModel):
     """What one wish adds to the score, in points of 100."""
 
     field: str
@@ -59,7 +60,7 @@ class GroupScoreView(BaseModel):
     most: float
     points: float
     unknown: float  # points that could still come from unknown values
-    parts: list[PartView]
+    parts: list[WishPartView]
 
 
 def _by_group(score: Score | None) -> list[GroupScoreView]:
@@ -74,7 +75,7 @@ def _by_group(score: Score | None) -> list[GroupScoreView]:
                     points=sum(part.points for part in parts) * 100,
                     unknown=sum(part.share for part in parts if part.fulfilment is None) * 100,
                     parts=[
-                        PartView(
+                        WishPartView(
                             field=part.wish.field,
                             most=part.share * 100,
                             points=None if part.fulfilment is None else part.points * 100,
@@ -122,7 +123,7 @@ class CostsView(BaseModel):
     monthly_total: float | None
     monthly_known: float
     monthly_missing: list[str]
-    remarks: list[RemarkView]
+    remarks: list[RemarkView]  # what no amount can say
     maintenance: list[EstimateLineView]
     maintenance_missing: list[str]  # the fields that we did not know
     heating: list[EstimateLineView]
@@ -331,7 +332,7 @@ class StatedView(BaseModel):
     """What one source states."""
 
     source: str | None  # None when the user says it
-    value: PlainValue
+    value: KnownValue
     since: datetime  # when we first read this value
     model_found_it_in: Literal["text", "photo"] | None = None  # None when the source states it in a field
 
@@ -419,8 +420,8 @@ class NeighbourView(BaseModel):
     postcode: str
     city: str
     home_type: HomeType
-    area: PlainValue  # the living area, or the size of a plot
-    price_per_m2: PlainValue
+    area: float  # the living area, or the size of a plot
+    price_per_m2: float
 
 
 def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
@@ -433,10 +434,13 @@ def _neighbours(subject: Subject) -> dict[str, list[NeighbourView]]:
                 id=other.id,
                 **other.address.model_dump(),
                 home_type=other.home_type,
-                area=plain(compared_area(other)),
-                price_per_m2=plain(price_per_m2.read(Subject(other, subject.today))),
+                area=float(area),
+                price_per_m2=float(price),
             )
             for other in subject.market.compare(subject.home, field.compared_with).others
+            # The market compares only homes that have both.
+            if (area := compared_area(other)) is not None
+            and isinstance(price := price_per_m2.read(Subject(other, subject.today)), Decimal)
         ]
         for key, field in subject.fields.items()
         if field.compared_with
@@ -519,8 +523,8 @@ class HouseView(HomeView):
     failures: list[FailureView]
     costs: CostsView
     listing: ListingView
-    other_listings: list[OtherListingView]
-    related: list[RelatedView]
+    other_listings: list[OtherListingView]  # where else the home is for sale
+    related: list[RelatedView]  # homes that may be the same one, or that the user keeps apart
     address: AddressView
     surroundings: SurroundingsView
     near: list[NearPlaceView]

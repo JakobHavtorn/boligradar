@@ -1,4 +1,4 @@
-import type { PlaceKind, Travel } from "../api";
+import type { PlaceKind, StopPlace, Travel } from "../api";
 import { withNumber } from "../names";
 import { RoadBar } from "../RoadBar";
 import { changePlace, KIND_NAMES, newTrip, removePlace, tripsTo, wayBack } from "../travel";
@@ -34,7 +34,14 @@ export function TravelSection({ travel, people, onChange, onAdd }: Props) {
     }
     onAdd(".places .box");
     const name = withNumber(places, KIND_NAMES[kind as PlaceKind]);
-    const place = { name, address: "", point: null, kind: kind as PlaceKind, on_the_way: false };
+    const place: StopPlace = {
+      name,
+      address: "",
+      point: null,
+      kind: kind as PlaceKind,
+      on_the_way: false,
+      in_district: false,
+    };
     onChange({ ...travel, places: [...places, place] });
   };
   return (

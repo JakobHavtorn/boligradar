@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { House } from "./api";
+import type { Building, House } from "./api";
 import { App } from "./App";
 import { fakeApi, group, house, region, row, search } from "./test/fakeApi";
 
@@ -433,7 +433,7 @@ describe("a home", () => {
     expect(await screen.findByDisplayValue("Nice garden")).toBeTruthy();
   });
 
-  const point = { status: "for_sale", source: "danbolig", change: null };
+  const point = { status: "for_sale", source: "danbolig", change: null } as const;
 
   it("shows where each value comes from, what is unknown, and what the price did", async () => {
     fakeApi([search()], undefined, {
@@ -1013,7 +1013,7 @@ describe("a home", () => {
     const parcels = [{ number: "12a", district: "Prøveby", area: 640 }];
     const found = { number: 7, land_number: 7, has_own_land: true, parcels };
     const property = { looked_up: "2026-12-28T12:00:00Z", credit: "Test credit", found };
-    const building = {
+    const building: Building = {
       kind: "home",
       build_year: 1972,
       rebuilt_year: null,
@@ -1027,6 +1027,7 @@ describe("a home", () => {
       roof: "Clay tiles",
       heating: "Heat pump",
       extra_heating: null,
+      can_have_asbestos_roof: false,
     };
     const buildings = {
       ...property,
@@ -1036,7 +1037,7 @@ describe("a home", () => {
         basement: 0,
         basement_to_live_in: 0,
         used_attic: 40,
-        others: [{ ...building, kind: "garage", footprint: 40, build_year: 1980 }],
+        others: [{ ...building, kind: "garage" as const, footprint: 40, build_year: 1980 }],
       },
     };
     fakeApi([search()], undefined, {

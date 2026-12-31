@@ -14,8 +14,8 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const seven = { id: 7, address: "Prøvevej 7, 8000 Aarhus C" };
-const nine = { id: 9, address: "Prøvevej 9, 8000 Aarhus C" };
+const seven = { id: 7, address: "Prøvevej 7, 8000 Aarhus C", search: null };
+const nine = { id: 9, address: "Prøvevej 9, 8000 Aarhus C", search: null };
 
 const part = (changes: Partial<AnswerPart>): AnswerPart => ({
   form: "paragraph",

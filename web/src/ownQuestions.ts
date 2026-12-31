@@ -1,19 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { send } from "./api";
+import type { OwnQuestionView } from "./server";
 
 /** A question that the household asks of every home. Its answer is a field with the same key. */
-export interface OwnQuestion {
-  key: string;
-  name: string;
-  text: string;
-  /** Homes for sale, in all searches together. */
-  yes: number;
-  no: number;
-  not_stated: number;
-  /** Homes with a text that nobody has read with this question. */
-  waiting: number;
-}
+export type OwnQuestion = OwnQuestionView;
 
 export const OWN_QUESTIONS = ["own-questions"];
 

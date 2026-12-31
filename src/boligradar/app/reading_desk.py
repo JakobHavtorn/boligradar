@@ -27,14 +27,14 @@ TEXT_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 PHOTO_VERSIONS = Versions(PHOTO_PROMPT_VERSION, PHOTO_SCHEMA_VERSION)
 
 
-class State(StrEnum):
+class ReadingState(StrEnum):
     IDLE = "idle"
     WAITING = "waiting"
     READING = "reading"
 
 
 class Progress(NamedTuple):
-    state: State
+    state: ReadingState
     problem: str | None  # why the last reading of this home failed
 
 
@@ -100,9 +100,9 @@ class ReadingDesk:
     def progress(self, home_id: int) -> Progress:
         with self._lock:
             if home_id == self._current:
-                state = State.READING
+                state = ReadingState.READING
             else:
-                state = State.WAITING if home_id in self._waiting else State.IDLE
+                state = ReadingState.WAITING if home_id in self._waiting else ReadingState.IDLE
             return Progress(state, self._problems.get(home_id))
 
     @property

@@ -67,10 +67,10 @@ class SurroundingsView(BaseModel):
     water: PartView[WaterView] | None
     soil: PartView[Soil] | None
     noise: PartView[Noise] | None
-    nature: PartView[Nature] | None
-    open_water: PartView[OpenWaters] | None
+    nature: PartView[Nature] | None  # that the law protects (§ 3), as far as it is registered
+    open_water: PartView[OpenWaters] | None  # within 100 m of the plot, without small garden ponds
     valuation: PartView[Valuation] | None
-    school_district: PartView[SchoolDistricts] | None
+    school_district: PartView[SchoolDistricts] | None  # Its list is empty when the home is in none.
 
     @classmethod
     def of(cls, home: Home) -> SurroundingsView:

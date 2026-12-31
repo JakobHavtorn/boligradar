@@ -20,7 +20,7 @@ from boligradar.app.photo_desk import PhotoDesk
 from boligradar.app.photo_files import PHOTOS_FOLDER, PhotoClient, PhotoFiles
 from boligradar.app.photo_store import PhotoStore
 from boligradar.app.photo_view import PhotosView
-from boligradar.app.reading_desk import Progress, State
+from boligradar.app.reading_desk import Progress, ReadingState
 from boligradar.app.reading_store import ReadingStore
 from boligradar.app.reading_view import ReadingView
 from boligradar.app.road_store import Roads
@@ -33,7 +33,7 @@ from boligradar.model import Home
 from boligradar.search.search import Search
 from boligradar.sources.polite import PoliteClient
 
-_IDLE = Progress(State.IDLE, None)
+_IDLE = Progress(ReadingState.IDLE, None)
 _AT_REST = DocumentProgress()
 
 

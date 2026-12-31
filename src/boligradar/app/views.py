@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, overload
 
 from pydantic import BaseModel
 
@@ -18,7 +18,7 @@ from boligradar.extraction.accuracy import Accuracy
 from boligradar.model import HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
-from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject
+from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject, Value
 from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
 from boligradar.search.market import Basis
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -26,9 +26,14 @@ from boligradar.search.red_flags import red_flags
 from boligradar.search.score import Score
 from boligradar.search.search import OPERATORS, Op, Search
 
-type PlainValue = bool | int | float | str | None
+type KnownValue = bool | int | float | str
+type PlainValue = KnownValue | None
 
 
+@overload
+def plain(answer: Value) -> KnownValue: ...
+@overload
+def plain(answer: Answer) -> PlainValue: ...
 def plain(answer: Answer) -> PlainValue:
     """None for an unknown value, and for one that does not apply. The page gets the names of the latter."""
     if isinstance(answer, NotApplicable):
@@ -54,9 +59,9 @@ class FieldView(BaseModel):
     needs: list[str]  # For a calculated value: the fields without which it is unknown.
     options: list[str]
     operators: list[Op]
-    is_whole: bool
+    is_whole: bool  # whether a number is always whole
     compared_with: Basis | None  # for a percentage above or below other homes
-    note: str
+    note: str  # what the user must know to read the value
     is_of_one_type: bool  # whether only one type of home can have a value
     only_in_text: bool  # whether only a model that reads a text can give the value
     accuracy: list[str]  # For a value from a model: how often it is right, or that nobody has measured it.
@@ -96,6 +101,7 @@ class LoanView(BaseModel):
     interest_rate: float
     interest_rate_entered: date | None
     tax_rate: float
+    # Whose yearly limit counts. Above it, the tax value is 8 points lower.
     tax_deduction: Literal["one_person", "couple"]
 
     @classmethod
@@ -247,7 +253,7 @@ class ChangeView(BaseModel):
 
 class RowView(HomeView):
     news: list[ChangeView]
-    score: ScoreView | None
+    score: ScoreView | None  # None for a search without wishes
     may_be_twice: bool  # another home in the database may be the same one
     unknown: list[str]  # the labels of what we could not check for this home
     failures: list[FailureView]
@@ -294,7 +300,7 @@ def having_news(matches: Sequence[Match], news: Collection[int]) -> list[Match]:
 class DistributionView(BaseModel):
     counts: list[int]
     unknown: int
-    not_applicable: int
+    not_applicable: int  # homes that cannot have a value, such as a plot for an apartment
     low: float
     high: float
 
@@ -384,25 +390,27 @@ class EvaluationView(BaseModel):
 
 class MedianView(BaseModel):
     field: str
-    value: PlainValue  # None when too few homes have a known value
+    value: float | None  # None when too few homes have a known value
     known: int
     unknown: int
     not_applicable: int
 
     @classmethod
     def of(cls, median: Median) -> MedianView:
-        return cls(**median._asdict() | {"value": plain(median.value)})
+        value = None if median.value is None else plain_number(median.value)
+        return cls(**median._asdict() | {"value": value})
 
 
 class GroupView(BaseModel):
     """Homes that have something in common, such as a region or a range of build years."""
 
     key: str
+    # Unknown values have a group of their own, and so do homes to which the field does not apply.
     membership: Membership
-    value: PlainValue
-    low: float | None
+    value: str | bool | None  # The region, the option, or yes or no.
+    low: float | None  # the first number in the group. `high` is the first number above it.
     high: float | None
-    considered: int
+    considered: int  # homes before the limits
     count: int  # the homes that the page asked for: those that fit, those with news, or the hidden ones
     rows: list[RowView]  # the first of them
     medians: list[MedianView]
@@ -412,7 +420,7 @@ class GroupView(BaseModel):
         return cls(
             key=group.key,
             membership=group.membership,
-            value=plain(group.value),
+            value=group.value,
             low=None if group.low is None else float(group.low),
             high=None if group.high is None else float(group.high),
             considered=group.considered,

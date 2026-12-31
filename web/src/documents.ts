@@ -1,49 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { send, sendFile } from "./api";
+import type { DocumentView, FindingView } from "./server";
 
-export interface Finding {
-  about: string;
-  quote: string;
-  page: number;
-  /** Whether the quote comes from a picture, so nothing proves it. */
-  is_seen: boolean;
-  /** `null` when the document states none that we can prove. */
-  grade: { label: string; is_most_serious: boolean; is_seen: boolean } | null;
-}
+export type Finding = FindingView;
 
 /** A document that the user added to a home, or that the tool fetched. */
-export interface HomeDocument {
-  id: number;
-  kind: string;
-  label: string;
-  name: string;
-  added: string;
-  pages: number;
-  /** Where the tool fetched it. `null` when the user added it. */
-  url: string | null;
-  has_grades: boolean;
-  advice: "technical" | "legal";
-  is_reading: boolean;
-  pages_read: number;
-  problem: string | null;
-  /** The period in which a report is valid, as page 1 states it. */
-  period_start: string | null;
-  period_end: string | null;
-  /** For the report of an apartment: the apartment itself, or the common property. */
-  part: "home" | "common" | null;
-  /** Whether a newer report of the same kind and part counts instead. */
-  is_replaced: boolean;
-  reading: {
-    at: string;
-    model: string;
-    has_pictures: boolean;
-    findings: Finding[];
-    unread: { reason: "no_text" | "too_long" | "bad_reply"; pages: number[] }[];
-    /** The pages with a finding that had no real quote. */
-    unproven: number[];
-  } | null;
-}
+export type HomeDocument = DocumentView;
 
 /** The kinds that the user can add, with the Danish name on the paper. Some can give a warning. */
 export const DOCUMENT_KINDS = [

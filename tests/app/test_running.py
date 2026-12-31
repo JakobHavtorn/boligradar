@@ -1,4 +1,5 @@
 import _socket
+import contextlib
 import json
 import logging
 import socket
@@ -60,7 +61,8 @@ def test_a_program_that_is_no_web_server_is_another_one():
                     caller, _ = server.accept()
                 except OSError:
                     return
-                with caller:
+                # The one who asked can hang up first.
+                with caller, contextlib.suppress(OSError):
                     caller.sendall(b"SSH-2.0-invented\r\n")
                     caller.recv(1_000)
 

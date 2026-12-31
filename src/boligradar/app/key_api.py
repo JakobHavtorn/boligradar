@@ -20,22 +20,22 @@ class NewKeyView(BaseModel):
 class KeyView(BaseModel):
     id: str
     name: str
-    without: str
+    without: str  # what does not work without it
     cost: str
     account_url: str
     guide_url: str
     steps: list[str]
-    wait: str | None
+    wait: str | None  # what to know just after making one
     asks_made: bool  # whether the day when it was made tells when it ends
     state: KeyState
-    tail: str | None
+    tail: str | None  # the last characters. The page never gets more of it.
     added: datetime | None
     made: date | None
     worked: datetime | None
     ends: date | None
     is_ending: bool
     is_hidden: bool
-    new: NewKeyView | None
+    new: NewKeyView | None  # a key that waits to replace this one
 
     @classmethod
     def of(cls, key: Key) -> KeyView:

@@ -27,6 +27,7 @@ class QuestionView(BaseModel):
     ask: str
     kind: FactKind
     options: list[ChoiceView]
+    # A photo can often show only a yes, because what it does not show can still be there.
     can_be_no: bool
 
 
@@ -35,7 +36,7 @@ class PictureView(BaseModel):
     caption: str | None
 
 
-class PartView(BaseModel):
+class LabelPartView(BaseModel):
     """One text or some photos to label. What the model says stays out until there is a label."""
 
     medium: Medium
@@ -43,14 +44,14 @@ class PartView(BaseModel):
     text: str | None
     photos: list[PictureView]
     questions: list[QuestionView]
-    label: Mapping[str, FactValue | None] | None
+    label: Mapping[str, FactValue | None] | None  # what a person says. None in it means "not stated".
     model: Mapping[str, FactValue] | None  # what a model read here for the home
 
 
 class LabelView(BaseModel):
     home: int
     street: str
-    parts: list[PartView]
+    parts: list[LabelPartView]
     labelled: int  # how many homes have a label
     next: int | None  # another home to label
 
@@ -97,11 +98,11 @@ def label_routes(homes: HomeStore, desk: MeasureDesk, files: PhotoFiles) -> APIR
     return routes
 
 
-def _part(home: Home, material: Material, desk: MeasureDesk, files: PhotoFiles) -> PartView:
+def _part(home: Home, material: Material, desk: MeasureDesk, files: PhotoFiles) -> LabelPartView:
     label = desk.labels.of(material)
     facts = desk.facts(home.home_type, material.medium)
     is_text = material.medium is Medium.TEXT
-    return PartView(
+    return LabelPartView(
         medium=material.medium,
         version=_version(material),
         text=material.content if is_text else None,

@@ -1,18 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { send } from "./api";
+import type { BackupView } from "./server";
 
-export interface Backup {
-  last_made: string | null;
-  /** Why the last try failed. */
-  problem: string | null;
-  /** Whether changes of more than a week have no backup. */
-  is_late: boolean;
-  has_second: boolean;
-  second_made: string | null;
-  second_problem: string | null;
-  second_is_late: boolean;
-}
+export type Backup = BackupView;
 
 const QUARTER = 900_000;
 

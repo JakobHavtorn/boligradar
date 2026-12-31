@@ -10,6 +10,7 @@ const place = (name: string): StopPlace => ({
   point: [10, 56],
   kind: null,
   on_the_way: false,
+  in_district: false,
 });
 const trip = (name: string, ...stops: string[]): Trip => ({
   name,

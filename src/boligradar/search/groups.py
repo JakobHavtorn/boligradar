@@ -56,7 +56,8 @@ class Median(NamedTuple):
 class HomeGroup(NamedTuple):
     key: str  # names the group in the address of the page
     membership: Membership
-    value: Value | None  # The region, the option, or yes or no. None for a range, and when it is not known.
+    # The region, the option, or yes or no. None for a range, and when it is not known.
+    value: str | bool | None
     low: Decimal | None  # For a range: the first number in it. None when it has no lower end.
     high: Decimal | None  # For a range: the first number above it.
     considered: int  # homes before the limits
@@ -75,7 +76,7 @@ type _Holds = Callable[[Subject, Answer], bool]
 class _Group(NamedTuple):
     """A group before we know its homes."""
 
-    value: Value | None
+    value: str | bool | None
     low: Decimal | None
     high: Decimal | None
     holds: _Holds
@@ -154,7 +155,7 @@ def _by_value(field: Field, borders: Sequence[Decimal]) -> list[_Group]:
     if field.kind is Kind.NUMBER:
         ends = zip([None, *borders], [*borders, None], strict=True)
         return [_Group(None, low, high, between(low, high)) for low, high in ends]
-    options: Sequence[Value] = (True, False) if field.kind is Kind.YES_NO else field.options
+    options: Sequence[str | bool] = (True, False) if field.kind is Kind.YES_NO else field.options
     return [_Group(option, None, None, equal_to(option)) for option in options]
 
 
