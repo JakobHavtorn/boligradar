@@ -9,6 +9,8 @@ import { openChat } from "./chats";
 import { HomeConversation } from "./HomeConversation";
 import { fakeApi, search } from "./test/fakeApi";
 
+type Asking = ReturnType<typeof fakeApi>["asking"];
+
 afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
@@ -55,10 +57,11 @@ const exchange = (changes: Partial<Exchange>): Exchange => ({
   ...changes,
 });
 
-function show(answers: Exchange[], isOn = true) {
+function show(answers: Exchange[], isOn = true, beforeRender = (_: Asking) => {}) {
   const { model, asking, corrections, notes } = fakeApi([search()]);
   model.is_on = isOn;
   asking.exchanges = answers;
+  beforeRender(asking);
   const [onOpen, onModel] = [vi.fn(), vi.fn()];
   openChat({ search: 1, home: 1 });
   render(
@@ -263,4 +266,32 @@ it("shows a comparison, asks a follow-up with one press, and copies the answer",
 
   await user.click(screen.getByRole("button", { name: "And with 30 years?" }));
   expect(asking.asked).toEqual([{ text: "And with 30 years?", is_private_open: true }]);
+});
+
+it("shows a question that goes out while the conversation is still on its way", async () => {
+  let isFirst = true;
+  let deliver = () => {};
+  const late = new Promise<void>((resolve) => {
+    deliver = resolve;
+  });
+  const { user } = show([], true, (asking) => {
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, options: RequestInit = {}) =>
+      answerLate(path, options, inner, asking),
+    );
+  });
+  async function answerLate(path: string, options: RequestInit, inner: typeof fetch, asking: Asking) {
+    const response = await inner(path, options);
+    if (path.endsWith("/questions") && (options.method ?? "GET") === "GET" && isFirst) {
+      isFirst = false;
+      await late; // It was answered before the question, and arrives after it.
+    }
+    if (options.method === "POST") {
+      asking.exchanges = [exchange({ question: "Why?", state: "answering", parts: [] })];
+      setTimeout(deliver, 10);
+    }
+    return response;
+  }
+  await user.type(await screen.findByRole("textbox", { name: "Your question" }), "Why?{Enter}");
+  expect(await screen.findByRole("heading", { name: "Why?" })).toBeTruthy();
 });

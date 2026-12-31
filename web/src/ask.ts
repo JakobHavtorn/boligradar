@@ -38,7 +38,12 @@ export function useConversation(subject: Subject) {
   const path = pathOf(subject);
   const query = conversationQuery(subject);
   const { data: exchanges = [], error } = useQuery(query);
-  const onSettled = () => client.invalidateQueries({ queryKey: query.queryKey });
+  // A first load can still be on its way, from before the change. A refetch would wait for it, and not
+  // replace it, so we cancel it first.
+  const onSettled = async () => {
+    await client.cancelQueries({ queryKey: query.queryKey });
+    await client.invalidateQueries({ queryKey: query.queryKey });
+  };
   const ask = useMutation({ mutationFn: (asked: Asked) => send(path, "POST", asked), onSettled });
   const stop = useMutation({ mutationFn: () => send(`${path}/current`, "DELETE"), onSettled });
   const forget = useMutation({ mutationFn: () => send(path, "DELETE"), onSettled });
