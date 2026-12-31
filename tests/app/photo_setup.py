@@ -72,8 +72,8 @@ def filled(answer):
     return run
 
 
-def seen(value, number):
-    return {"value": value, "photo": number, "confidence": "medium"}
+def seen(value, number, quote=None):
+    return {"value": value, "photo": number, "confidence": "medium", "quote": quote}
 
 
 def read_in_text(value, quote):

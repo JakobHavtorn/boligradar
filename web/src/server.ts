@@ -659,6 +659,9 @@ export interface components {
             stated: {
                 [key: string]: components["schemas"]["StatedView"][];
             };
+            not_fitting: {
+                [key: string]: string;
+            };
             neighbours: {
                 [key: string]: components["schemas"]["NeighbourView"][];
             };
@@ -1634,6 +1637,7 @@ export interface components {
             photo: string | null;
             caption: string | null;
             counts: boolean;
+            quote: string | null;
         };
         Shape: components["schemas"]["Point"][];
         /**

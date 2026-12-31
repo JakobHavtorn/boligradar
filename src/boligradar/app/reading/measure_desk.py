@@ -9,7 +9,13 @@ from typing import NamedTuple
 
 from boligradar.app.reading.model_desk import ModelDesk, Purpose
 from boligradar.app.reading.photo_desk import PhotoDesk
-from boligradar.app.reading.reading_desk import PHOTO_VERSIONS, TEXT_VERSIONS, known_fields, texts_of
+from boligradar.app.reading.reading_desk import (
+    PHOTO_VERSIONS,
+    TEXT_VERSIONS,
+    known_fields,
+    known_for_photos,
+    texts_of,
+)
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.label_store import Label, LabelStore, Material, Medium, Trial
 from boligradar.app.storage.own_question_store import OwnQuestionStore
@@ -169,7 +175,7 @@ class MeasureDesk:
         if len(stored) < len(material.photos):
             raise PhotosUnavailable("Some of the labelled photos are gone.")
         shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]
-        seen = look_at_photos(shown, known_fields(home), facts, ask)
+        seen = look_at_photos(shown, known_for_photos(home, self._questions.facts()), facts, ask)
         return _Found({key: one.value for key, one in seen.items()})
 
     def measure(self, model: str) -> dict[Medium, Measured]:

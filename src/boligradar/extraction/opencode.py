@@ -123,6 +123,9 @@ class OpenCode:
         return labels[0] if labels else None
 
     def run(self, question: Question, model: str, timeout: float = 120, report: Report = ignore) -> Reply:
+        """`question.effort` does not count here: opencode sets the reasoning by a variant of the model, as in
+        `provider/model#high`, and each model has variants of its own. The user chooses one with the model.
+        """
         if model.partition("/")[0] != self._provider:
             raise HarnessError(
                 Fault.FAILED, f"The model {model} is not of the provider {self._provider}, which you allowed."

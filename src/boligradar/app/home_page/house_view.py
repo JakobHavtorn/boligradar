@@ -20,6 +20,7 @@ from boligradar.app.storage.history import Change, PricePoint, Snapshot, price_h
 from boligradar.app.storage.note_store import Notes
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
 from boligradar.costs.maintenance import Line
+from boligradar.facts import RENEWED_IN, does_not_fit
 from boligradar.model import (
     Home,
     HomeType,
@@ -536,6 +537,9 @@ class HouseView(HomeView):
     # The value that counts, then values that differ: of other listings for price and living area, and of the
     # registers for every field. Calculated fields are not in it.
     stated: dict[str, list[StatedView]]
+    # The states of rooms that do not fit the year in which a text says the room was renewed: the key of each
+    # state, with the key of its year.
+    not_fitting: dict[str, str]
     neighbours: dict[str, list[NeighbourView]]  # the homes behind each of `comparisons`
     prices: list[PriceView]
     sales: list[Sale]  # the earlier ones, with the newest first
@@ -584,6 +588,7 @@ class HouseView(HomeView):
             documents=documents,
             is_calculating=is_calculating,
             stated=stated_values(subject, snapshots),
+            not_fitting=_not_fitting(home, subject.today.year),
             neighbours=_neighbours(subject),
             prices=[PriceView.of(point) for point in price_history(timeline(home, snapshots))],
             sales=sales,
@@ -591,3 +596,12 @@ class HouseView(HomeView):
             notes=notes,
             news=[ChangeView.of(change) for change in news],
         )
+
+
+def _not_fitting(home: Home, this_year: int) -> dict[str, str]:
+    facts = home.facts
+    return {
+        state: year
+        for state, year in RENEWED_IN.items()
+        if state in facts and year in facts and does_not_fit(facts[state].value, facts[year].value, this_year)
+    }

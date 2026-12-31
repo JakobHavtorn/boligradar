@@ -25,6 +25,7 @@ class SeenView(BaseModel):
     photo: str | None  # the path of the file. None when we no longer have it.
     caption: str | None  # what the agent calls the photo
     counts: bool  # whether nothing better states the fact
+    quote: str | None  # the passage of the text that the fact also rests on
 
 
 class PhotosView(BaseModel):
@@ -60,6 +61,7 @@ class PhotosView(BaseModel):
                     photo=desk.files.path_of(one.photo),
                     caption=captions.get(one.photo),
                     counts=counted is not None and counted.photo == one.photo,
+                    quote=one.quote,
                 )
             )
         return cls(

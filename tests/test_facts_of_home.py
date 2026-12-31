@@ -7,6 +7,7 @@ import pytest
 from tests.homes import garage, subject
 
 from boligradar.app.home_page.house_view import ParkingView, stated_values
+from boligradar.facts import does_not_fit
 from boligradar.model import (
     Correction,
     CoveredParking,
@@ -153,3 +154,18 @@ def test_the_page_names_who_states_a_pond():
         ("source 1", False, "text"),
     ]
     assert says(with_water(on_map=False, user=True)) == [(None, True, "text"), not_on_map]
+
+
+@pytest.mark.parametrize(
+    ("state", "renewed", "does_it_fit"),
+    [
+        ("New", 2024, True),
+        ("New", 2020, False),  # It is six years old.
+        ("Good", 2015, True),
+        ("Dated", 2015, False),  # Ten years old is rarely of an earlier time.
+        ("Dated", 2010, True),
+        ("Worn", 2024, True),  # A photo can show damage at any age.
+    ],
+)
+def test_a_state_fits_the_year_of_renewal_or_not(state, renewed, does_it_fit):
+    assert does_not_fit(state, renewed, 2026) is not does_it_fit

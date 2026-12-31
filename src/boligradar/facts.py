@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from boligradar.model import HomeType
+from boligradar.model import FactValue, HomeType
 
 # Change the first with each change to what we look for in a text or to the form of the answer, and the second
 # with each change about photos, so that results stay comparable. The model then reads every home again.
@@ -80,14 +80,28 @@ _DIRECTIONS = (
     Option("West", words=r"(?<!nord)(?<!nord-)(?<!syd)(?<!syd-)vest|(?<!north)(?<!south)(?<!-)\bwest"),
     Option("North-west", words=r"nord-?vest|north-?west"),
 )
+NEW_FOR = 5  # years. A room that is older is not "New".
+# years. A room that was renewed more recently is rarely "Dated".
+DATED_AFTER = 15
+# Each state that a photo judges, and the year in which a text says that the room was renewed.
+RENEWED_IN = {"kitchen_state": "kitchen_year", "bathroom_state": "bathroom_year"}
 _STATES = (
-    Option("New", "looks as if it is at most five years old"),
+    Option("New", f"looks as if it is at most {NEW_FOR} years old"),
     Option("Good", "older, but modern and well kept"),
     Option("Dated", "in the style of an earlier time, and whole"),
     Option("Worn", "damaged, stained or worn out"),
 )
 _GARDEN = r"have|grund|\bdam|\bsø|bæk|luftfoto|drone|terrasse"
 _OUTSIDE = r"facade|ejendom|luftfoto|drone|udvendig|udefra|indkørsel|forside"
+
+
+def does_not_fit(state: FactValue, renewed: FactValue, this_year: int) -> bool:
+    """Whether the state that a photo shows disagrees with the year in which a text says that the room was
+    renewed."""
+    if not isinstance(renewed, int) or isinstance(renewed, bool):
+        return False
+    age = this_year - renewed
+    return (state == "New" and age > NEW_FOR) or (state == "Dated" and age < DATED_AFTER)
 
 
 def _year(key: str, label: str, part: str, words: str) -> FactType:

@@ -1,5 +1,6 @@
 import sqlite3
 import threading
+from datetime import date
 
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
@@ -273,3 +274,19 @@ def test_one_fault_of_the_database_does_not_end_all_readings(reader, monkeypatch
 
 def fail(error):
     raise error
+
+
+def test_a_state_that_does_not_fit_the_year_of_renewal_shows_beside_it(client, save):
+    save(1)
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    page, this_year = f"/api/searches/{search_id}/homes/1", date.today().year
+
+    def say(fact, value):
+        assert client.put(f"/api/homes/1/facts/{fact}", json={"value": value}).status_code == 204
+        return client.get(page).json()["not_fitting"]
+
+    assert say("bathroom_state", "Dated") == {}  # The text gives no year.
+    assert say("bathroom_year", this_year - 10) == {"bathroom_state": "bathroom_year"}
+    assert say("bathroom_state", "Good") == {}
+    assert say("kitchen_year", this_year - 8) == {}
+    assert say("kitchen_state", "New") == {"kitchen_state": "kitchen_year"}

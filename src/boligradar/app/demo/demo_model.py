@@ -99,7 +99,7 @@ def look_at_invented_photos(question: Question, _: Report) -> Json:
         ("on_one_floor", True, "Stueplan"),
     ):
         if key in answer and (line := re.search(rf"^(\d+): .*'{caption}'", question.prompt, re.MULTILINE)):
-            answer[key] = {"value": value, "photo": int(line[1]), "confidence": "medium"}
+            answer[key] = {"value": value, "photo": int(line[1]), "confidence": "medium", "quote": None}
     return answer
 
 
