@@ -17,6 +17,8 @@ Guide for coding agents that work on Boligradar. Read [SPEC.md](SPEC.md) first: 
 
 Tickets live in `tickets/<milestone>/<NN>-<slug>.md`, next to the milestone's `PRD.md`.
 
+A ticket that belongs to no milestone lives in `tickets/standalone/<NN>-<slug>.md`. Its milestone in the branch name is `standalone`, as in `ticket/standalone-01`. Do not put a ticket in a milestone that does not fit it. When several standalone tickets share a goal, give them a milestone of their own.
+
 A ticket is free when its status is `ready-for-agent`, every ticket in "Blocked by" is `done` on `main`, and no branch on the remote has its name. A ticket with the status `needs-detail` is not ready: its open questions come first.
 
 1. **Find:** run `git fetch --prune`, read the tickets on `origin/main`, and list the claims with `git branch -r --list 'origin/ticket/*'`.
