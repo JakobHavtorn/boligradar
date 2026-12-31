@@ -673,6 +673,7 @@ class Seen(Frozen):
     value: FactValue
     photo: str  # the address of the photo that shows it
     confidence: Confidence
+    quote: str | None = None  # the passage of the text that the fact also rests on
 
 
 class PhotoFacts(Frozen):

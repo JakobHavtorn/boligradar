@@ -10,6 +10,7 @@ from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup, read_in_text, se
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.photo_files import PhotoFiles
 from boligradar.app.storage.search_store import SearchStore
+from boligradar.extraction.harness import Effort
 from boligradar.facts import own_fact
 from boligradar.model import Correction, Home, PhotoFacts
 from boligradar.search.search import Search
@@ -49,6 +50,19 @@ def test_the_photos_come_after_the_text_and_only_for_what_is_missing(setup):
     ]
     assert "State of the bathroom" in view.not_seen
     assert (view.has_new, view.shown, view.offered) == (False, 3, 3)
+
+
+def test_the_photos_are_judged_with_the_text_and_its_facts(setup):
+    text = "Villa fra 1961. Badeværelset er renoveret i 2015."
+    setup.collect(KITCHEN, GARAGE, PLAN, text=text)
+    renewed = {"bathroom_year": read_in_text(2015, "Badeværelset er renoveret i 2015")}
+    setup.read(renewed, {"bathroom_state": seen("Good", 1, "renoveret i 2015")})
+    question = setup.harness.questions[1]
+    assert "Bathroom renewed: 2015. The text says 'Badeværelset er renoveret i 2015'" in question.prompt
+    assert text in question.prompt
+    assert question.effort is Effort.HIGH
+    [look] = [one.photo_reading for one in setup.home.listings if one.photo_reading]
+    assert look.found.facts["bathroom_state"].quote == "renoveret i 2015"
 
 
 def test_a_press_reads_only_what_is_new_and_without_that_all_again(setup):

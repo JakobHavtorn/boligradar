@@ -1,6 +1,6 @@
 import type { Building, Field, Group, House, Surroundings } from "./api";
 import { FieldValue } from "./FieldValue";
-import { formatDate, formatNumber } from "./format";
+import { formatDate, formatNumber, formatValue } from "./format";
 import { Help } from "./Help";
 import { KEY_FACTS } from "./KeyFacts";
 import { Origin } from "./Origin";
@@ -50,6 +50,7 @@ export function HomeFacts({ house, fields }: Props) {
                       <FieldValue field={field} home={house} isInWords />
                       <OtherValues field={field} house={house} />
                       <RegisterDiffers field={field} house={house} />
+                      <NotFitting field={field} house={house} fields={fields} />
                     </td>
                   </tr>
                 ))}
@@ -157,4 +158,16 @@ function describe({ kind, footprint, area, build_year }: Building): string {
   return [KINDS[kind] ?? "Another building", known && inArea(known), build_year && `from ${build_year}`]
     .filter(Boolean)
     .join(", ");
+}
+
+/** A state that a photo shows, beside the year of renewal that a text gives and that does not fit it. */
+function NotFitting({ field, house, fields }: { field: Field; house: House; fields: Map<string, Field> }) {
+  const year = fields.get(house.not_fitting[field.key] ?? "");
+  const renewed = year && house.values[year.key];
+  if (!year || renewed === null || renewed === undefined) return null;
+  return (
+    <small className="other-value">
+      {`${year.label}: ${formatValue(year, renewed)}. That does not fit the photos`}
+    </small>
+  );
 }

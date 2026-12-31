@@ -1,6 +1,10 @@
 """Looks at photos with a model. Each fact names the photo that shows it.
 
-The answer has room for numbers and fixed words only, so the model cannot describe a person.
+The model also gets all that we know of the home: the fields, the facts of its texts and reports, and the text
+itself. A photo shows how a room looks, and the text often says how old it is.
+
+The answer has room for numbers, fixed words and quotes of the text only, so the model cannot describe a
+person. It may reason before it answers, but the harness keeps that.
 """
 
 from __future__ import annotations
@@ -11,14 +15,18 @@ from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
-from boligradar.extraction.harness import Fault, HarnessError, Picture, Question, Reply
-from boligradar.facts import FactKind, FactType, Sight
+from boligradar.extraction.harness import Effort, Fault, HarnessError, Picture, Question, Reply
+from boligradar.extraction.quotes import find_quote
+from boligradar.facts import DATED_AFTER, NEW_FOR, FactKind, FactType, Sight
 from boligradar.model import Confidence, FactValue, Photo
 
 # Change it with each change to a prompt or to the choice of the photos, so that results stay comparable.
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "3"
 _MOST_PLANS = 3
 _MOST_ROOMS = 30
+# Of 780 listing texts on 31 December 2026, half had fewer than 2,385 characters, 99% fewer than 6,743, and
+# the longest had 7,440. So the cut keeps whole texts, and only stops an odd one that is much longer.
+MOST_TEXT = 8_000
 
 # What each model must know that looks at the photos of an agent.
 NOT_REAL = """\
@@ -34,7 +42,15 @@ _SYSTEM = f"""\
 You look at photos of a home for sale in Denmark, and find facts in them for a buyer.
 
 Rules:
-- Use only what the photos show. Do not use what you know about the place, the period or homes in general.
+- You also get what we know of the home: its fields, the facts of its texts and reports with their quotes, and
+  the text of the listing. Weigh all of it before you answer. Do not use what you know about the place, the
+  period or homes in general.
+- A photo shows how a room looks. A year in the text shows how old the room is. A room that was renewed
+  at most {NEW_FOR} years ago is "New", unless a photo shows damage. An older room is "Good", "Dated" or
+  "Worn" by what the photos show. The build year says nothing about a room that was renewed since.
+- A room that was renewed less than {DATED_AFTER} years ago is rarely "Dated". Say so only when a photo
+  clearly shows the style of an earlier time.
+- When the text helps to decide, give the passage in `quote`, copied exactly from the text. Else null.
 - Give null for each fact that no photo shows clearly. A missing fact is good, and a guess is bad.
 - What the photos do not show can still be there. So their silence is never a "no".
 - Give the number of the photo that shows the fact best. Mark your confidence.
@@ -52,6 +68,15 @@ class SeenFact(NamedTuple):
     value: FactValue
     photo: Photo
     confidence: Confidence
+    quote: str | None = None  # the passage of the text that the fact also rests on, as the text has it
+
+
+class Known(NamedTuple):
+    """What we know of a home before the model looks at its photos."""
+
+    fields: str  # what the fields of the listing say
+    facts: str = ""  # what the texts and the reports state, each with its quote
+    text: str = ""  # the text of the listing. A quote must be in it.
 
 
 class _Strict(BaseModel):
@@ -85,14 +110,14 @@ def choose(photos: Sequence[Photo], facts: Mapping[str, Sight], limit: int) -> l
 
 def look_at_photos(
     shown: Sequence[ShownPhoto],
-    known: str,
+    known: Known,
     facts: Mapping[str, FactType],
     ask: Callable[[Question], Reply],
 ) -> dict[str, SeenFact]:
     """What the photos show of these facts, each of which has a `Sight`.
 
-    `known` is what the fields of the home say. Raises what `ask` raises, and HarnessError when the answer
-    does not have the right form.
+    A fact whose quote is not in the text is left out. Raises what `ask` raises, and HarnessError when the
+    answer does not have the right form.
     """
     form = _form(facts, len(shown))
     lines = []
@@ -101,11 +126,15 @@ def look_at_photos(
         # The caption comes from the page of an agent, so it is short and stands in quotes.
         said = f". The agent calls it {photo.caption[:60]!r}" if photo.caption else ""
         lines.append(f"{number}: {kind}{said}")
+    text = known.text[:MOST_TEXT]
     prompt = (
-        f"What the fields of the listing say:\n{known or 'nothing'}\n\n"
+        f"What the fields of the listing say:\n{known.fields or 'nothing'}\n\n"
+        f"What the texts and reports state:\n{known.facts or 'nothing'}\n\n"
+        f"The text of the listing:\n<text>\n{text or 'There is no text.'}\n</text>\n\n"
         f"You get {len(shown)} pictures, in this order:\n" + "\n".join(lines)
     )
-    reply = ask(Question(_SYSTEM, prompt, form.model_json_schema(), tuple(one.picture for one in shown)))
+    pictures = tuple(one.picture for one in shown)
+    reply = ask(Question(_SYSTEM, prompt, form.model_json_schema(), pictures, effort=Effort.HIGH))
     try:
         answer: Any = form.model_validate(reply.answer)
     except ValidationError as error:
@@ -123,7 +152,10 @@ def look_at_photos(
         is_plan_missing = fact.in_photos and fact.in_photos.needs_floor_plan and claim
         if claim is None or (is_plan_missing and claim.photo not in plans):
             continue
-        found[key] = SeenFact(claim.value, shown[claim.photo - 1].photo, claim.confidence)
+        quote = claim.quote and find_quote(claim.quote, text)
+        if claim.quote and not quote:
+            continue
+        found[key] = SeenFact(claim.value, shown[claim.photo - 1].photo, claim.confidence, quote or None)
     return found
 
 
@@ -138,6 +170,10 @@ def _form(facts: Mapping[str, FactType], count: int) -> type[BaseModel]:
             value=(_value_type(fact, fact.in_photos), ...),
             photo=(int, number),
             confidence=(Confidence, ...),
+            quote=(
+                str | None,
+                Field(description="a passage of the text that helps to decide, copied exactly"),
+            ),
         )
         fields[key] = (claim | None, Field(description=_ask(fact, fact.in_photos)))
     plans = Field(description="the numbers of the pictures that are floor plans, and are not named so above")

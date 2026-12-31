@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from boligradar.extraction.harness import HarnessError, Picture, Reply
-from boligradar.extraction.photos import ShownPhoto, choose, look_at_photos
+from boligradar.extraction.harness import Effort, HarnessError, Picture, Reply
+from boligradar.extraction.photos import Known, ShownPhoto, choose, look_at_photos
 from boligradar.facts import FACTS as ALL
 from boligradar.facts import own_fact, photo_facts
 from boligradar.model import HomeType, Photo
@@ -19,7 +19,10 @@ def photo(name, caption=None, is_plan=False):
 KITCHEN, PLAN = photo("kitchen", "Køkken"), photo("plan", "Stueplan", True)
 
 
-def look(answer, facts=FACTS, shown=(KITCHEN, PLAN)):
+HOUSE = Known("type: house")
+
+
+def look(answer, facts=FACTS, shown=(KITCHEN, PLAN), known=HOUSE):
     asked = []
 
     def ask(question):
@@ -28,12 +31,56 @@ def look(answer, facts=FACTS, shown=(KITCHEN, PLAN)):
         return Reply(empty | answer, "small", 1.0, None)
 
     pictures = [ShownPhoto(one, Picture(b"", "image/jpeg")) for one in shown]
-    found = look_at_photos(pictures, "type: house", facts, ask)
+    found = look_at_photos(pictures, known, facts, ask)
     return {key: (one.value, one.photo) for key, one in found.items()}, asked[0]
 
 
-def claim(value, number):
-    return {"value": value, "photo": number, "confidence": "medium"}
+def claim(value, number, quote=None):
+    return {"value": value, "photo": number, "confidence": "medium", "quote": quote}
+
+
+RENEWED = Known(
+    "type: house\nbuild year: 1961",
+    "Bathroom renewed: 2015. The text says 'badeværelset er renoveret i 2015'",
+    "Villa fra 1961. Køkkenet er fra 2014, og badeværelset er renoveret i 2015.",
+)
+BATH = photo("bath", "Bad")
+
+
+def test_the_model_judges_a_room_with_all_that_we_know_and_reasons_first():
+    answer = {"bathroom_state": claim("Good", 1, "badeværelset er  renoveret i 2015")}
+    found, question = look(answer, shown=(BATH,), known=RENEWED)
+    assert found == {"bathroom_state": ("Good", BATH)}
+    assert "build year: 1961" in question.prompt
+    assert "Bathroom renewed: 2015" in question.prompt
+    assert "badeværelset er renoveret i 2015." in question.prompt
+    assert "says nothing about a room that was renewed since" in question.system
+    assert question.effort is Effort.HIGH
+
+
+def test_a_quote_that_is_not_in_the_text_takes_the_fact_away():
+    answer = {"bathroom_state": claim("New", 1, "badeværelset er nyt"), "kitchen_state": claim("Good", 1)}
+    found, _ = look(answer, shown=(BATH,), known=RENEWED)
+    assert found == {"kitchen_state": ("Good", BATH)}
+    assert look({"kitchen_state": claim("Good", 1, "fra 2014")}, shown=(BATH,))[0] == {}  # There is no text.
+
+
+def test_a_kept_quote_is_the_passage_as_the_text_has_it():
+    pictures = [ShownPhoto(BATH, Picture(b"", "image/jpeg"))]
+
+    def ask(question):
+        empty: dict[str, object] = dict.fromkeys(FACTS) | {"more_floor_plans": [], "not_real": []}
+        quoted = claim("Good", 1, "BADEVÆRELSET er renoveret i 2015")
+        return Reply(empty | {"bathroom_state": quoted}, "small", 1.0, None)
+
+    [seen] = look_at_photos(pictures, RENEWED, FACTS, ask).values()
+    assert seen.quote == "badeværelset er renoveret i 2015"
+
+
+def test_a_long_text_is_cut():
+    long = Known("type: house", "", "a" * 9_000 + "THE END")
+    question = look({}, known=long)[1]
+    assert "THE END" not in question.prompt
 
 
 def test_a_fact_names_its_photo():
@@ -93,17 +140,21 @@ def test_a_question_of_the_household_gets_only_a_yes():
 
 
 def test_the_answer_has_no_room_for_a_description():
-    def texts(schema):
+    """Free text goes in a quote only, and a quote is kept only when the text of the listing has it."""
+
+    def texts(schema, name=""):
         if isinstance(schema, dict):
             if schema.get("type") == "string" and "enum" not in schema and "const" not in schema:
-                yield schema
-            for value in schema.values():
-                yield from texts(value)
+                yield name
+            for key, value in schema.items():
+                yield from texts(value, key if key not in ("anyOf", "properties", "items") else name)
         elif isinstance(schema, list):
             for value in schema:
-                yield from texts(value)
+                yield from texts(value, name)
 
-    assert list(texts(look({})[1].schema)) == []
+    assert set(texts(look({})[1].schema)) == {"quote"}
+    described = {"bathroom_state": claim("Good", 1, "A tall man stands in the bathroom")}
+    assert look(described, shown=(BATH,), known=RENEWED)[0] == {}
 
 
 def names(chosen):

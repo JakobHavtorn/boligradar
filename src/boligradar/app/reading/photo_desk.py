@@ -10,7 +10,7 @@ from boligradar.app.storage.home_store import now
 from boligradar.app.storage.photo_files import MEDIA_TYPE, PhotoFiles
 from boligradar.app.storage.photo_store import PhotoStore
 from boligradar.extraction.harness import Picture, Question, Reply
-from boligradar.extraction.photos import ShownPhoto, choose, look_at_photos
+from boligradar.extraction.photos import Known, ShownPhoto, choose, look_at_photos
 from boligradar.facts import FactType, photo_facts
 from boligradar.model import Home, Listing, Photo, PhotoFacts, Seen
 
@@ -83,7 +83,7 @@ class PhotoDesk:
         )
 
     def look(
-        self, unseen: Unseen, known: str, ask: Callable[[Question], Reply], check: Callable[[], None]
+        self, unseen: Unseen, known: Known, ask: Callable[[Question], Reply], check: Callable[[], None]
     ) -> None:
         """Get the best photos, ask the model, and store what it saw. `check` can stop it with an error.
 
@@ -105,7 +105,7 @@ class PhotoDesk:
         seen = look_at_photos(shown, known, facts, ask_and_note)
         found = PhotoFacts(
             facts={
-                key: Seen(value=one.value, photo=one.photo.url, confidence=one.confidence)
+                key: Seen(value=one.value, photo=one.photo.url, confidence=one.confidence, quote=one.quote)
                 for key, one in seen.items()
             },
             asked=tuple(facts),

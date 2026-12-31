@@ -8,6 +8,7 @@ from boligradar.extraction.claude_code import ClaudeCode
 from boligradar.extraction.harness import (
     Account,
     Draft,
+    Effort,
     Event,
     Fault,
     HarnessError,
@@ -44,6 +45,7 @@ def test_it_runs_without_tools_instructions_and_a_stored_session(claude, monkeyp
     assert option(arguments, "--system-prompt") == "Read the listing."
     assert json.loads(option(arguments, "--json-schema")) == SCHEMA
     assert "--mcp-config" not in arguments
+    assert "--effort" not in arguments  # The model decides, unless the question says otherwise.
     # The text goes through standard input, because other programs can see a command line.
     assert not any("Prøvevej" in argument for argument in arguments)
     assert "Prøvevej 1 har 3 værelser." in claude.seen["input"]
@@ -51,6 +53,13 @@ def test_it_runs_without_tools_instructions_and_a_stored_session(claude, monkeyp
     assert "ANTHROPIC_API_KEY" not in claude.seen["env"]
     assert claude.seen["env"]["CLAUDE_CONFIG_DIR"] == str(tmp_path / "mine")
     assert claude.seen["folder"] == []
+
+
+def test_a_question_can_ask_the_model_to_reason_longer(claude, tmp_path):
+    claude.says(result({"rooms": 3}))
+    question = Question("Read the listing.", "Prøvevej 1 har 3 værelser.", SCHEMA, effort=Effort.HIGH)
+    ClaudeCode(tmp_path / "mine", claude.program).run(question, "small")
+    assert option(claude.seen["arguments"], "--effort") == "high"
 
 
 def test_it_gets_pictures_and_only_our_own_tools(claude):
