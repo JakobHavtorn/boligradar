@@ -6,9 +6,9 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import TODAY, subject
 
-from boligradar.app.assess import assess
-from boligradar.app.settings import Settings
-from boligradar.app.travel_desk import Journeys
+from boligradar.app.judging.assess import assess
+from boligradar.app.judging.travel_desk import Journeys
+from boligradar.app.storage.settings import Settings
 from boligradar.model import Budget, Heating, HomeType, PlaceKind, Valuation
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 from boligradar.search.market import Market

@@ -100,5 +100,24 @@ layers = [
 ]
 exhaustive = true
 
+[[tool.importlinter.contracts]]
+name = "Each part of app uses only the parts below it"
+type = "layers"
+containers = ["boligradar.app"]
+layers = [
+    "cli",
+    "api_schema | autostart | backup_command | measure_command | orders_command",
+    "web | demo",
+    "backup_keeper | keys | running",
+    "assistant",
+    "home_page",
+    "reading",
+    "collecting | judging",
+    "storage",
+    "download",
+    "work",
+]
+exhaustive = true
+
 [tool.uv.sources]
 dk-mortgage-calculator = { git = "https://github.com/JakobHavtorn/dk-mortgage-calculator", tag = "v0.2.0" }

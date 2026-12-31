@@ -2,8 +2,8 @@ import httpx2
 import pytest
 from tests.registers.map_answers import SITE
 
-from boligradar.app.look_up import site_checks
-from boligradar.app.settings import Settings
+from boligradar.app.collecting.look_up import site_checks
+from boligradar.app.storage.settings import Settings
 from boligradar.model import HomeType, Surroundings
 from boligradar.registers.base import Unavailable
 from boligradar.registers.datafordeler import Datafordeler

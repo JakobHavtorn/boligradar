@@ -3,14 +3,14 @@ from datetime import UTC, datetime
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
-from boligradar.app.demo import InventedRoads
-from boligradar.app.demo_model import prepare_invented_viewing
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.settings import Settings
-from boligradar.app.viewing_desk import AlreadyPreparing, ViewingDesk
-from boligradar.app.viewing_page import write_page
-from boligradar.app.viewing_points import register_facts
+from boligradar.app.assistant.viewing_desk import AlreadyPreparing, ViewingDesk
+from boligradar.app.assistant.viewing_page import write_page
+from boligradar.app.assistant.viewing_points import register_facts
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.demo.demo_model import prepare_invented_viewing
+from boligradar.app.home_page.home_desk import HomeDesk
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.storage.settings import Settings
 from boligradar.model import (
     Building,
     BuildingKind,

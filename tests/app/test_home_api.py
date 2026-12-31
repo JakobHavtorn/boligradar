@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
 
-from boligradar.app.home_store import HomeStore, now
+from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.model import HomeType, ListingDetails, ListingFields, Problem
 
 

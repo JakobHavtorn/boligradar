@@ -5,8 +5,8 @@ import pytest
 from tests.app.fake_source import AREA, listing
 from tests.homes import carport, garage
 
-from boligradar.app.database import Database, DatabaseTooNew, migrations
-from boligradar.app.home_store import HomeStore, now
+from boligradar.app.storage.database import Database, DatabaseTooNew, migrations
+from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.model import ListingFields
 
 

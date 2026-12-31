@@ -5,7 +5,7 @@ from operator import attrgetter
 import pytest
 from tests.homes import stated
 
-from boligradar.app.history import (
+from boligradar.app.storage.history import (
     Change,
     ChangeKind,
     Moment,

@@ -1,1 +1,1 @@
-"""API, jobs and storage. The only module that reads and writes the database."""
+"""API, jobs and storage. SPEC.md lists its packages. The only module that reads and writes the database."""

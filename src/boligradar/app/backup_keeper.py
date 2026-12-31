@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from boligradar.app.backup import (
+from boligradar.app.storage.backup import (
     BACKUP_FOLDER,
     SECOND_FOLDER,
     BackupError,
@@ -21,7 +21,7 @@ from boligradar.app.backup import (
     has_data,
     last_change,
 )
-from boligradar.app.home_store import now
+from boligradar.app.storage.home_store import now
 from boligradar.app.work import Worker, in_words
 
 _LOOK_EVERY = 900.0  # seconds

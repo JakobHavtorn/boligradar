@@ -11,7 +11,7 @@ def test_an_answer_that_is_being_written_shows_its_home(client, save, monkeypatc
     client.put("/api/model/consent", json=client.get("/api/model").json()["account"])
     may_end = threading.Event()
     monkeypatch.setattr(
-        "boligradar.app.question_desk.QuestionDesk._answer", lambda *_: may_end.wait(10) and None
+        "boligradar.app.assistant.question_desk.QuestionDesk._answer", lambda *_: may_end.wait(10) and None
     )
     body = {"text": "Why?", "is_private_open": True}
     assert client.post("/api/searches/1/homes/1/questions", json=body).status_code == 202

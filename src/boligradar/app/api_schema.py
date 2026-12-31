@@ -7,16 +7,16 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from boligradar.app.api import Services, create_api
 from boligradar.app.backup_keeper import BackupKeeper
-from boligradar.app.collector import Collector
-from boligradar.app.database import Database
-from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedSignIns
+from boligradar.app.collecting.collector import Collector
+from boligradar.app.collecting.source_list import Sources
+from boligradar.app.demo.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
+from boligradar.app.demo.demo_model import InventedSignIns
 from boligradar.app.keys import DATAFORDELER
-from boligradar.app.map_store import MapStore
-from boligradar.app.settings import DATABASE_FILE, MAP_FILE, Settings
-from boligradar.app.source_list import Sources
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.map_store import MapStore
+from boligradar.app.storage.settings import DATABASE_FILE, MAP_FILE, Settings
+from boligradar.app.web.api import Services, create_api
 
 type Json = dict[str, Any]
 

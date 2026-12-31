@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 
-from boligradar.app.settings import ModelSettings
-from boligradar.app.sign_ins import SignIn
+from boligradar.app.reading.sign_ins import SignIn
+from boligradar.app.storage.settings import ModelSettings
 from boligradar.extraction.harness import Account, HarnessError, Reply, ignore
 
 

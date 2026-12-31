@@ -1,9 +1,9 @@
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
-from boligradar.app.database import Database
-from boligradar.app.model_desk import ModelDesk
 from boligradar.app.orders_command import show_orders
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.storage.database import Database
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.extraction.orders import ORDERS
 

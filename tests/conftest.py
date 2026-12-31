@@ -3,7 +3,7 @@ import socket
 
 import pytest
 
-from boligradar.app.database import Database
+from boligradar.app.storage.database import Database
 
 
 @pytest.fixture

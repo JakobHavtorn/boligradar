@@ -3,8 +3,8 @@ import json
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.suggestions import suggest
+from boligradar.app.assistant.suggestions import suggest
+from boligradar.app.reading.model_desk import ModelDesk
 from boligradar.extraction.harness import HarnessError
 from boligradar.model import Language
 from boligradar.search.fields import FIELDS

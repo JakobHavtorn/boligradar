@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from tests.app.fake_source import FakeAgent, FakeFinder, FakeSource, listing
 
-from boligradar.app.home_store import HomeStore
+from boligradar.app.storage.home_store import HomeStore
 from boligradar.model import ListingDetails, ListingFields, Problem, Status, UnreadableEntry
 from boligradar.sources.base import (
     PageChanged,

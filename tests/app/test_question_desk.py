@@ -7,19 +7,19 @@ import pytest
 from mcp import Client, StdioServerParameters
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
+from boligradar.app.assistant.home_tools import HomeTools
+from boligradar.app.assistant.question_desk import Busy, QuestionDesk
+from boligradar.app.assistant.question_topics import Topics
+from boligradar.app.assistant.tool_server import command_for
 from boligradar.app.cli import main
-from boligradar.app.database import Database
-from boligradar.app.demo import InventedRoads
-from boligradar.app.exchange_store import About, AnswerState, ExchangeStore, LookUp
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_store import now
-from boligradar.app.home_tools import HomeTools
-from boligradar.app.model_desk import ModelDesk, ModelOff
-from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.question_desk import Busy, QuestionDesk
-from boligradar.app.question_topics import Topics
-from boligradar.app.settings import Settings
-from boligradar.app.tool_server import command_for
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.home_page.home_desk import HomeDesk
+from boligradar.app.reading.model_desk import ModelDesk, ModelOff
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.exchange_store import About, AnswerState, ExchangeStore, LookUp
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.settings import Settings
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
 from boligradar.model import HomeType, Language

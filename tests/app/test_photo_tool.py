@@ -7,14 +7,14 @@ import pytest
 from mcp import Client, StdioServerParameters
 from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup
 
-from boligradar.app.database import Database
-from boligradar.app.demo import InventedRoads
-from boligradar.app.exchange_store import About, LookUp
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_tools import Refused, Shown
-from boligradar.app.question_topics import Topics, tools_about
-from boligradar.app.settings import DATABASE_FILE, ModelSettings, Settings
-from boligradar.app.tool_server import command_for
+from boligradar.app.assistant.home_tools import Refused, Shown
+from boligradar.app.assistant.question_topics import Topics, tools_about
+from boligradar.app.assistant.tool_server import command_for
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.home_page.home_desk import HomeDesk
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.exchange_store import About, LookUp
+from boligradar.app.storage.settings import DATABASE_FILE, ModelSettings, Settings
 from boligradar.search.search import Search
 from boligradar.sources.base import PageMissing, SourceBlocked
 

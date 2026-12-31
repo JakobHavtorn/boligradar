@@ -5,26 +5,32 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.app.fake_harness import FakeSignIns
 
-from boligradar.app.api import Services, create_api
-from boligradar.app.assess import Assessor
-from boligradar.app.assessment_store import AssessmentStore
-from boligradar.app.choice_store import ChoiceStore
-from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedKey, InventedPlans, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedModel, InventedSignIns
-from boligradar.app.demo_pdf import pdf
-from boligradar.app.document_desk import DocumentDesk
-from boligradar.app.document_files import DocumentFiles
-from boligradar.app.document_store import DocumentStore
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.map_store import MapStore
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.plan_fetcher import PlanFetcher
-from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import Settings
-from boligradar.app.source_list import Sources
-from boligradar.app.travel_desk import TravelDesk
+from boligradar.app.collecting.collector import Collector
+from boligradar.app.collecting.source_list import Sources
+from boligradar.app.demo.demo import (
+    InventedKey,
+    InventedPlans,
+    InventedPostcodes,
+    InventedRegister,
+    InventedRoads,
+)
+from boligradar.app.demo.demo_model import InventedModel, InventedSignIns
+from boligradar.app.demo.demo_pdf import pdf
+from boligradar.app.judging.assess import Assessor
+from boligradar.app.judging.travel_desk import TravelDesk
+from boligradar.app.reading.document_desk import DocumentDesk
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.reading.plan_fetcher import PlanFetcher
+from boligradar.app.storage.assessment_store import AssessmentStore
+from boligradar.app.storage.choice_store import ChoiceStore
+from boligradar.app.storage.document_files import DocumentFiles
+from boligradar.app.storage.document_store import DocumentStore
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.map_store import MapStore
+from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.settings import Settings
+from boligradar.app.web.api import Services, create_api
 from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.model import Checked, DocumentKind, LocalPlan, Plans, Surroundings
 from boligradar.search.search import Limit, Op, Search

@@ -5,20 +5,20 @@ import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
-from boligradar.app.assess import Assessor
-from boligradar.app.assessment_store import AssessmentStore
-from boligradar.app.auto_reader import AutoReader
-from boligradar.app.choice_store import ChoiceStore
-from boligradar.app.demo import InventedRoads
-from boligradar.app.demo_model import read_invented_text
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.reading_desk import ReadingDesk
-from boligradar.app.reading_store import ReadingStore
-from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import Settings
-from boligradar.app.travel_desk import TravelDesk
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.demo.demo_model import read_invented_text
+from boligradar.app.judging.assess import Assessor
+from boligradar.app.judging.travel_desk import TravelDesk
+from boligradar.app.reading.auto_reader import AutoReader
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.reading.reading_desk import ReadingDesk
+from boligradar.app.storage.assessment_store import AssessmentStore
+from boligradar.app.storage.choice_store import ChoiceStore
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.reading_store import ReadingStore
+from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.settings import Settings
 from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.facts import own_fact

@@ -1,6 +1,6 @@
-from boligradar.app.combine import keep_apart
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.sale_store import SaleStore
+from boligradar.app.collecting.combine import keep_apart
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.sale_store import SaleStore
 
 OLD = {"date": "1998-11-30", "price": 900_000, "is_normal": False, "note": "In the family"}
 NEW = {"date": "2015-03-02", "price": 2_000_000, "is_normal": True, "note": ""}

@@ -1,8 +1,8 @@
 import pytest
 
-from boligradar.app import sign_ins
-from boligradar.app.settings import ModelSettings
-from boligradar.app.sign_ins import LocalSignIns
+from boligradar.app.reading import sign_ins
+from boligradar.app.reading.sign_ins import LocalSignIns
+from boligradar.app.storage.settings import ModelSettings
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.extraction.opencode import OpenCode
 
