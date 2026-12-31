@@ -6,9 +6,16 @@ import pytest
 import shapely
 from tests.homes import subject
 
-from boligradar.app.demo import InventedRoads, InventedRouter
-from boligradar.app.home_store import HomeStore
-from boligradar.app.travel_desk import FAILED, NO_NETWORK, NO_POSITION, WAITS, TravelDesk, with_district
+from boligradar.app.demo.demo import InventedRoads, InventedRouter
+from boligradar.app.judging.travel_desk import (
+    FAILED,
+    NO_NETWORK,
+    NO_POSITION,
+    WAITS,
+    TravelDesk,
+    with_district,
+)
+from boligradar.app.storage.home_store import HomeStore
 from boligradar.model import (
     HOME,
     ListingFields,

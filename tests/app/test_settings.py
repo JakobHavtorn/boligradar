@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from boligradar.app.settings import (
+from boligradar.app.collecting.source_list import enabled_sources
+from boligradar.app.reading.sign_ins import LocalSignIns
+from boligradar.app.storage.settings import (
     DATA_FOLDER_VARIABLE,
     REGISTER_KEY_FILE,
     SETTINGS_FILE,
@@ -13,8 +15,6 @@ from boligradar.app.settings import (
     load_settings,
     read_register_key,
 )
-from boligradar.app.sign_ins import LocalSignIns
-from boligradar.app.source_list import enabled_sources
 from boligradar.costs.financing import LoanTerms, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.extraction.opencode import OpenCode

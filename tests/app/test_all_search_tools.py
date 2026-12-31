@@ -1,17 +1,17 @@
 import pytest
 from tests.app.fake_harness import FakeSignIns
 
-from boligradar.app.all_search_tools import AllSearchTools
-from boligradar.app.database import Database
-from boligradar.app.demo import InventedRoads
-from boligradar.app.demo_model import InventedModel
-from boligradar.app.exchange_store import ALL_SEARCHES, About, AnswerState, ExchangeStore, LookUp
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_tools import Refused
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.question_desk import QuestionDesk
-from boligradar.app.question_topics import Topics
-from boligradar.app.settings import Settings
+from boligradar.app.assistant.all_search_tools import AllSearchTools
+from boligradar.app.assistant.home_tools import Refused
+from boligradar.app.assistant.question_desk import QuestionDesk
+from boligradar.app.assistant.question_topics import Topics
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.demo.demo_model import InventedModel
+from boligradar.app.home_page.home_desk import HomeDesk
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.exchange_store import ALL_SEARCHES, About, AnswerState, ExchangeStore, LookUp
+from boligradar.app.storage.settings import Settings
 from boligradar.extraction.answering import Doubt
 
 CHEAP = {

@@ -6,11 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from tests.app.fake_source import AREA, listing
 
-from boligradar.app import report_inbox
-from boligradar.app.demo_pdf import pdf
-from boligradar.app.document_files import first_page_text
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.house_view import ListingView
+from boligradar.app.demo.demo_pdf import pdf
+from boligradar.app.home_page.house_view import ListingView
+from boligradar.app.reading import report_inbox
+from boligradar.app.storage.document_files import first_page_text
+from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.model import HomeType, ListingDetails, ListingFields
 
 PAGE = """Tilstandsrapport

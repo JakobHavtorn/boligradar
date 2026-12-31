@@ -3,11 +3,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup, filled, read_in_text, seen
 
-from boligradar.app.home_store import now
-from boligradar.app.label_api import label_routes
-from boligradar.app.label_store import LabelStore, Medium
 from boligradar.app.measure_command import measure_models
-from boligradar.app.measure_desk import MeasureDesk
+from boligradar.app.reading.measure_desk import MeasureDesk
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.label_store import LabelStore, Medium
+from boligradar.app.web.label_api import label_routes
 from boligradar.extraction.accuracy import Accuracy
 from boligradar.extraction.harness import Fault, HarnessError
 

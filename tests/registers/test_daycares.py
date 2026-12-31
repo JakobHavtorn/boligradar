@@ -2,7 +2,7 @@ import httpx2
 import pytest
 from tests.registers.fake_datafordeler import FakeDatafordeler, live_service, needs_live_key
 
-from boligradar.app.road_store import daycares_of
+from boligradar.app.storage.road_store import daycares_of
 from boligradar.registers.base import Found, Unavailable
 from boligradar.registers.daycares import daycare_buildings
 from boligradar.travel.network import NetworkError

@@ -8,9 +8,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from tests.app.fake_source import AREA, listing
 
-from boligradar.app import backup, cli
-from boligradar.app.assessment_store import AssessmentStore, NewAssessment
-from boligradar.app.backup import (
+from boligradar.app import cli
+from boligradar.app.backup_keeper import BackupKeeper
+from boligradar.app.storage import backup
+from boligradar.app.storage.assessment_store import AssessmentStore, NewAssessment
+from boligradar.app.storage.backup import (
     RUNNING_LOCK,
     BackupError,
     BackupFolder,
@@ -20,12 +22,11 @@ from boligradar.app.backup import (
     held,
     put_back,
 )
-from boligradar.app.backup_keeper import BackupKeeper
-from boligradar.app.database import Database, migrations
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.note_store import Notes, NoteStore
-from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import DATABASE_FILE, MAP_FILE, REGISTER_KEY_FILE, SETTINGS_FILE
+from boligradar.app.storage.database import Database, migrations
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.note_store import Notes, NoteStore
+from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.settings import DATABASE_FILE, MAP_FILE, REGISTER_KEY_FILE, SETTINGS_FILE
 from boligradar.search.search import Search
 
 NOW = datetime(2026, 6, 1, 12, tzinfo=UTC)

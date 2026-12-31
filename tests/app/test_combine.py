@@ -5,18 +5,18 @@ from decimal import Decimal
 import pytest
 from tests.app.fake_source import AREA, FakeAgent, FakeSource, listing
 
-from boligradar.app.assessment_store import AssessmentStore, NewAssessment
-from boligradar.app.collector import Collector, Visit, collect_round
-from boligradar.app.combine import allow_together, combine_homes, keep_apart
-from boligradar.app.coverage import coverage
-from boligradar.app.database import Database, migrations
-from boligradar.app.event_store import EventStore
-from boligradar.app.home_store import HomeStore
-from boligradar.app.look_up import Registers
-from boligradar.app.note_store import Notes, NoteStore
-from boligradar.app.run_store import RunStore
-from boligradar.app.search_store import SearchStore
-from boligradar.app.source_list import Sources
+from boligradar.app.collecting.collector import Collector, Visit, collect_round
+from boligradar.app.collecting.combine import allow_together, combine_homes, keep_apart
+from boligradar.app.collecting.coverage import coverage
+from boligradar.app.collecting.look_up import Registers
+from boligradar.app.collecting.source_list import Sources
+from boligradar.app.storage.assessment_store import AssessmentStore, NewAssessment
+from boligradar.app.storage.database import Database, migrations
+from boligradar.app.storage.event_store import EventStore
+from boligradar.app.storage.home_store import HomeStore
+from boligradar.app.storage.note_store import Notes, NoteStore
+from boligradar.app.storage.run_store import RunStore
+from boligradar.app.storage.search_store import SearchStore
 from boligradar.model import (
     DEFAULT_HOME_TYPES,
     Address,

@@ -6,16 +6,16 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.app.fake_source import AREA, listing
 
-from boligradar.app.api import Services, create_api
-from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedBorders, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedSignIns
-from boligradar.app.home_store import HomeStore, now
+from boligradar.app.collecting.collector import Collector
+from boligradar.app.collecting.look_up import Registers
+from boligradar.app.collecting.source_list import Sources
+from boligradar.app.demo.demo import InventedBorders, InventedPostcodes, InventedRegister, InventedRoads
+from boligradar.app.demo.demo_model import InventedSignIns
 from boligradar.app.keys import DATAFORDELER, KEYS, KeyDesk
-from boligradar.app.look_up import Registers
-from boligradar.app.map_store import MapStore
-from boligradar.app.settings import REGISTER_KEY_FILE, Settings
-from boligradar.app.source_list import Sources
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.map_store import MapStore
+from boligradar.app.storage.settings import REGISTER_KEY_FILE, Settings
+from boligradar.app.web.api import Services, create_api
 from boligradar.registers.datafordeler import KeyState
 
 OLD, NEW = "old-secret-key-1111", "new-secret-key-2222"

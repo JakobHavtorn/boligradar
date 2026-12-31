@@ -5,13 +5,13 @@ import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
-from boligradar.app.home_store import HomeStore
-from boligradar.app.model_desk import ModelDesk, ModelOff
-from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.photo_view import PhotosView
-from boligradar.app.reading_desk import ReadingDesk, ReadingState
-from boligradar.app.reading_store import ReadingStore
-from boligradar.app.reading_view import ReadingView
+from boligradar.app.home_page.photo_view import PhotosView
+from boligradar.app.home_page.reading_view import ReadingView
+from boligradar.app.reading.model_desk import ModelDesk, ModelOff
+from boligradar.app.reading.reading_desk import ReadingDesk, ReadingState
+from boligradar.app.storage.home_store import HomeStore
+from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.extraction.harness import Fault, HarnessError
 
 TEXT = "Taget er fra 2015. Haven er stor."

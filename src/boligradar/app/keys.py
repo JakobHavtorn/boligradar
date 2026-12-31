@@ -13,9 +13,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
-from boligradar.app.database import Database
-from boligradar.app.home_store import now
-from boligradar.app.settings import REGISTER_KEY_FILE
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.settings import REGISTER_KEY_FILE
 from boligradar.registers.datafordeler import KeyState
 
 DATAFORDELER = "datafordeler"

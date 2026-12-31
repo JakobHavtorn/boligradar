@@ -794,6 +794,20 @@ flowchart TD
 - The modules never import `app` or each other. CI checks this. Shared types, such as `Home` and `Listing`, live in one small `model` module.
 - `sources`, `registers` and `extraction` do not know about searches.
 - Only `app` reads and writes the database.
+- `app` has packages, and each one uses only those below it. CI checks this too:
+
+  | Package | What it does |
+  |---|---|
+  | `web` | the routes of the API, by subject |
+  | `demo` | invented homes, places and answers, beside `web` |
+  | `assistant` | answers questions and prepares a viewing, with tools that read our data |
+  | `home_page` | puts together what the page shows of homes |
+  | `reading` | lets a model read texts, photos and documents |
+  | `collecting` | gets homes from the sources, and looks up their places |
+  | `judging` | works out which homes fit a search, beside `collecting` |
+  | `storage` | the database, the files and the settings |
+
+  The commands stand above them, in `app` itself.
 - Only `app/work.py` starts threads in `app`. A job gives it a step, and it takes care of faults, so that no page waits forever.
 - The page takes its types from the API. `npm run types` writes `web/src/server.ts` from the models of the server, and CI checks that the file is up to date.
 - The API rejects a request with a foreign `Host` or `Origin` header. Without this, a website in the user's browser could read the budget from localhost.

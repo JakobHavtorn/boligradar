@@ -11,15 +11,16 @@ from pathlib import Path
 
 import uvicorn
 
-from boligradar.app.api import PAGE_FOLDER, Services, create_api
+from boligradar.app.assistant.question_topics import tools_about
+from boligradar.app.assistant.tool_server import serve_tools
 from boligradar.app.autostart import Autostart, AutostartError, StartGuard, start_for
-from boligradar.app.backup import RUNNING_LOCK, BackupError, held
 from boligradar.app.backup_command import list_backups, make_backup, restore
 from boligradar.app.backup_keeper import BackupKeeper
-from boligradar.app.collector import Activity, Collector, Visit, collect_round
-from boligradar.app.combine import combine_homes
-from boligradar.app.database import AlreadyCollecting, Database, DatabaseTooNew
-from boligradar.app.demo import (
+from boligradar.app.collecting.collector import Activity, Collector, Visit, collect_round
+from boligradar.app.collecting.combine import combine_homes
+from boligradar.app.collecting.look_up import Registers, look_up_all, site_checks
+from boligradar.app.collecting.source_list import Sources, enabled_sources
+from boligradar.app.demo.demo import (
     DEMO_AREAS,
     InventedAgent,
     InventedBorders,
@@ -32,23 +33,24 @@ from boligradar.app.demo import (
     InventedSource,
     invented_site_checks,
 )
-from boligradar.app.demo_map import invented_map_provider
-from boligradar.app.demo_model import InventedSignIns
-from boligradar.app.exchange_store import About
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_store import now
+from boligradar.app.demo.demo_map import invented_map_provider
+from boligradar.app.demo.demo_model import InventedSignIns
+from boligradar.app.home_page.home_desk import HomeDesk
 from boligradar.app.keys import DATAFORDELER, DEMO_KEYS
-from boligradar.app.label_store import LabelStore
-from boligradar.app.look_up import Registers, look_up_all, site_checks
-from boligradar.app.map_store import MapStore
 from boligradar.app.measure_command import measure_models
-from boligradar.app.measure_desk import MeasureDesk
-from boligradar.app.model_desk import ModelDesk
 from boligradar.app.orders_command import show_orders
-from boligradar.app.question_topics import tools_about
-from boligradar.app.road_store import RoadStore, daycares_of
+from boligradar.app.reading.measure_desk import MeasureDesk
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.reading.sign_ins import LocalSignIns
 from boligradar.app.running import LOG_FILE, STARTS_FILE, Owner, log_to, owner_of
-from boligradar.app.settings import (
+from boligradar.app.storage.backup import RUNNING_LOCK, BackupError, held
+from boligradar.app.storage.database import AlreadyCollecting, Database, DatabaseTooNew
+from boligradar.app.storage.exchange_store import About
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.label_store import LabelStore
+from boligradar.app.storage.map_store import MapStore
+from boligradar.app.storage.road_store import RoadStore, daycares_of
+from boligradar.app.storage.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
     MAP_FILE,
@@ -58,10 +60,8 @@ from boligradar.app.settings import (
     load_settings,
     read_register_key,
 )
-from boligradar.app.sign_ins import LocalSignIns
-from boligradar.app.site_store import look_up_sites
-from boligradar.app.source_list import Sources, enabled_sources
-from boligradar.app.tool_server import serve_tools
+from boligradar.app.storage.site_store import look_up_sites
+from boligradar.app.web.api import PAGE_FOLDER, Services, create_api
 from boligradar.basemap.download import DownloadError, download_map
 from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister

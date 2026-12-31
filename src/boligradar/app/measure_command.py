@@ -5,10 +5,10 @@ from __future__ import annotations
 import sys
 from collections.abc import Mapping, Sequence
 
-from boligradar.app.label_store import Medium
-from boligradar.app.measure_desk import Measured, MeasureDesk
-from boligradar.app.model_desk import ModelOff
-from boligradar.app.photo_files import PhotosUnavailable
+from boligradar.app.reading.measure_desk import Measured, MeasureDesk
+from boligradar.app.reading.model_desk import ModelOff
+from boligradar.app.storage.label_store import Medium
+from boligradar.app.storage.photo_files import PhotosUnavailable
 from boligradar.extraction.harness import HarnessError
 from boligradar.facts import FactType
 

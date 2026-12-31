@@ -9,8 +9,8 @@ from tests.travel.invented_roads import EAST, WEST, write_roads
 from tests.travel.invented_timetables import write_timetables
 
 from boligradar.app import cli
-from boligradar.app.road_api import road_routes
-from boligradar.app.road_store import RoadStore
+from boligradar.app.storage.road_store import RoadStore
+from boligradar.app.web.road_api import road_routes
 from boligradar.model import PlaceKind
 from boligradar.travel.network import NetworkError
 from boligradar.travel.places import Place

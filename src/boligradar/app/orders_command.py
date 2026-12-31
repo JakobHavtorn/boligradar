@@ -5,7 +5,8 @@ from __future__ import annotations
 import sys
 from decimal import Decimal
 
-from boligradar.app.model_desk import ModelDesk, ModelOff, Purpose, Versions
+from boligradar.app.reading.model_desk import ModelDesk, ModelOff, Purpose
+from boligradar.app.storage.reading_store import Versions
 from boligradar.extraction.harness import HarnessError, Question, Reply
 from boligradar.extraction.orders import ORDERS, try_orders
 

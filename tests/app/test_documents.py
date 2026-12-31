@@ -6,13 +6,13 @@ from PIL import Image
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
-from boligradar.app.demo_pdf import pdf
-from boligradar.app.document_desk import DocumentDesk, _asked
-from boligradar.app.document_files import DocumentFiles, NotReadable
-from boligradar.app.document_store import DocumentStore
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.home_tools import document_texts
-from boligradar.app.model_desk import ModelDesk
+from boligradar.app.assistant.home_tools import document_texts
+from boligradar.app.demo.demo_pdf import pdf
+from boligradar.app.reading.document_desk import DocumentDesk, _asked
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.storage.document_files import DocumentFiles, NotReadable
+from boligradar.app.storage.document_store import DocumentStore
+from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings
 from boligradar.search.red_flags import red_flags

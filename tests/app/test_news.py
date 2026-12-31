@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
-from boligradar.app.demo import InventedRouter
+from boligradar.app.demo.demo import InventedRouter
 from boligradar.model import Area, ListingDetails, ListingFields
 from boligradar.sources.base import WrongPage
 

@@ -5,10 +5,10 @@ from typing import Literal
 import pytest
 from tests.app.fake_source import AREA
 
-from boligradar.app.address_store import look_up_addresses
-from boligradar.app.home_store import HomeStore
-from boligradar.app.search_store import SearchStore
-from boligradar.app.site_store import Checking, SiteCheck, look_up_sites
+from boligradar.app.storage.address_store import look_up_addresses
+from boligradar.app.storage.home_store import HomeStore
+from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.site_store import Checking, SiteCheck, look_up_sites
 from boligradar.model import (
     Address,
     Heritage,

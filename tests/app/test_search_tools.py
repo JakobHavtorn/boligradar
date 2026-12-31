@@ -3,19 +3,19 @@ import json
 import pytest
 from tests.app.fake_harness import FakeSignIns
 
-from boligradar.app.database import Database
-from boligradar.app.demo import InventedRoads
-from boligradar.app.demo_model import InventedModel
-from boligradar.app.exchange_store import About, AnswerState, ExchangeStore, LookUp
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.home_store import now
-from boligradar.app.home_tools import Refused
-from boligradar.app.model_desk import ModelDesk
-from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.question_desk import QuestionDesk
-from boligradar.app.question_topics import Topics
-from boligradar.app.search_tools import HomeLimit, SearchTools
-from boligradar.app.settings import Settings
+from boligradar.app.assistant.home_tools import Refused
+from boligradar.app.assistant.question_desk import QuestionDesk
+from boligradar.app.assistant.question_topics import Topics
+from boligradar.app.assistant.search_tools import HomeLimit, SearchTools
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.demo.demo_model import InventedModel
+from boligradar.app.home_page.home_desk import HomeDesk
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.exchange_store import About, AnswerState, ExchangeStore, LookUp
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.settings import Settings
 from boligradar.extraction.answering import Evidence, read_answer
 from boligradar.facts import own_fact
 

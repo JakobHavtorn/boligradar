@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from tests.homes import garage, subject
 
-from boligradar.app.house_view import ParkingView, stated_values
+from boligradar.app.home_page.house_view import ParkingView, stated_values
 from boligradar.model import (
     Correction,
     CoveredParking,

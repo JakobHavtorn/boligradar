@@ -6,10 +6,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
-from boligradar.app.home_store import now
-from boligradar.app.model_api import model_routes
-from boligradar.app.model_desk import Choice, ModelDesk, ModelOff, NoSuchChoice, Purpose, Versions
-from boligradar.app.settings import ModelSettings
+from boligradar.app.reading.model_desk import Choice, ModelDesk, ModelOff, NoSuchChoice, Purpose
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.reading_store import Versions
+from boligradar.app.storage.settings import ModelSettings
+from boligradar.app.web.model_api import model_routes
 from boligradar.extraction.harness import Account, Draft, Event, Fault, HarnessError, Question
 
 QUESTION = Question("system", "prompt", {})

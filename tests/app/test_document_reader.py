@@ -3,13 +3,13 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
-from boligradar.app.demo_pdf import pdf
-from boligradar.app.document_desk import DocumentDesk
-from boligradar.app.document_files import DocumentFiles
-from boligradar.app.document_reader import DocumentReader
-from boligradar.app.document_store import DocumentStore
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.model_desk import ModelDesk
+from boligradar.app.demo.demo_pdf import pdf
+from boligradar.app.reading.document_desk import DocumentDesk
+from boligradar.app.reading.document_reader import DocumentReader
+from boligradar.app.reading.model_desk import ModelDesk
+from boligradar.app.storage.document_files import DocumentFiles
+from boligradar.app.storage.document_store import DocumentStore
+from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.work import Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings

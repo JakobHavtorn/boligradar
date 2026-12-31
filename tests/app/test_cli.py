@@ -10,11 +10,11 @@ from tests.app.fake_source import FakeSource, listing
 
 from boligradar.app import cli
 from boligradar.app.autostart import Start
-from boligradar.app.database import Database
-from boligradar.app.home_store import HomeStore, now
+from boligradar.app.collecting.source_list import Sources
 from boligradar.app.running import STARTS_FILE, Owner
-from boligradar.app.settings import DATABASE_FILE, MAP_FILE
-from boligradar.app.source_list import Sources
+from boligradar.app.storage.database import Database
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.settings import DATABASE_FILE, MAP_FILE
 from boligradar.basemap.download import DownloadError
 from boligradar.model import HomeType
 from boligradar.sources.base import SourceBlocked

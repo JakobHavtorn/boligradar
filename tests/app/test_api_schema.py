@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from boligradar.app.api_schema import schema
-from boligradar.app.surroundings_view import PartView
+from boligradar.app.home_page.surroundings_view import PartView
 from boligradar.model import Nature, NatureArea, NatureType, OpenWater, OpenWaters, OpenWaterType
 
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from boligradar.app.backup import (
+from boligradar.app.backup_keeper import BackupKeeper
+from boligradar.app.storage.backup import (
     BACKUP_FOLDER,
     SECOND_FOLDER,
     Backup,
@@ -14,9 +15,8 @@ from boligradar.app.backup import (
     back_up,
     put_back,
 )
-from boligradar.app.backup_keeper import BackupKeeper
-from boligradar.app.database import migrations
-from boligradar.app.home_store import now
+from boligradar.app.storage.database import migrations
+from boligradar.app.storage.home_store import now
 
 _WHY = {
     Reason.DAILY: "daily",

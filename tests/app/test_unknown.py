@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from tests.homes import subject
 
-from boligradar.app.unknown import reasons_of
+from boligradar.app.judging.unknown import reasons_of
 from boligradar.model import HomeType
 from boligradar.search.fields import FIELDS, is_known
 

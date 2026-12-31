@@ -3,11 +3,11 @@ from datetime import UTC, datetime
 import pytest
 from tests.app.test_reading_desk import Reader
 
-from boligradar.app.demo import InventedRoads
-from boligradar.app.home_desk import HomeDesk
-from boligradar.app.own_question_store import OwnQuestionStore
-from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import Settings
+from boligradar.app.demo.demo import InventedRoads
+from boligradar.app.home_page.home_desk import HomeDesk
+from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.settings import Settings
 from boligradar.facts import own_fact
 from boligradar.search.fields import FIELDS
 from boligradar.search.search import Limit, Op, Search, Sort, Wish, uses_field

@@ -5,16 +5,16 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.app.fake_source import AREA, listing
 
-from boligradar.app.api import Services, create_api
-from boligradar.app.collect import collect
-from boligradar.app.collector import Collector
-from boligradar.app.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
-from boligradar.app.demo_model import InventedSignIns
-from boligradar.app.home_store import HomeStore, now
-from boligradar.app.map_store import MapStore
-from boligradar.app.read_pages import PageReading
-from boligradar.app.settings import Settings
-from boligradar.app.source_list import Sources
+from boligradar.app.collecting.collect import collect
+from boligradar.app.collecting.collector import Collector
+from boligradar.app.collecting.read_pages import PageReading
+from boligradar.app.collecting.source_list import Sources
+from boligradar.app.demo.demo import InventedKey, InventedPostcodes, InventedRegister, InventedRoads
+from boligradar.app.demo.demo_model import InventedSignIns
+from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.storage.map_store import MapStore
+from boligradar.app.storage.settings import Settings
+from boligradar.app.web.api import Services, create_api
 from boligradar.model import DEFAULT_HOME_TYPES
 
 

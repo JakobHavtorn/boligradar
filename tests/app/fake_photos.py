@@ -4,10 +4,10 @@ import io
 
 from PIL import Image
 
-from boligradar.app.home_store import now
-from boligradar.app.photo_desk import PhotoDesk
-from boligradar.app.photo_files import PHOTOS_FOLDER, PhotoFiles
-from boligradar.app.photo_store import PhotoStore
+from boligradar.app.reading.photo_desk import PhotoDesk
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.photo_files import PHOTOS_FOLDER, PhotoFiles
+from boligradar.app.storage.photo_store import PhotoStore
 
 
 def image(size=(3000, 2000), form="JPEG", mode="RGB", **settings):

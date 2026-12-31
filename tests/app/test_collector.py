@@ -5,25 +5,25 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.app.fake_source import FakeAgent, FakeSource, listing
 
-from boligradar.app.api import Services, create_api
-from boligradar.app.collector import Collector
-from boligradar.app.demo import (
+from boligradar.app.collecting.collector import Collector
+from boligradar.app.collecting.keep_fresh import CHECK_EVERY, KeepFresh
+from boligradar.app.collecting.look_up import Registers
+from boligradar.app.collecting.source_list import Sources
+from boligradar.app.demo.demo import (
     InventedBorders,
     InventedKey,
     InventedPostcodes,
     InventedRegister,
     InventedRoads,
 )
-from boligradar.app.demo_model import InventedSignIns
-from boligradar.app.home_store import HomeStore
-from boligradar.app.keep_fresh import CHECK_EVERY, KeepFresh
-from boligradar.app.look_up import Registers
-from boligradar.app.map_store import MapStore
-from boligradar.app.run_store import RunStore
-from boligradar.app.search_store import SearchStore
-from boligradar.app.settings import Settings
-from boligradar.app.site_store import Checking, SiteCheck
-from boligradar.app.source_list import Sources
+from boligradar.app.demo.demo_model import InventedSignIns
+from boligradar.app.storage.home_store import HomeStore
+from boligradar.app.storage.map_store import MapStore
+from boligradar.app.storage.run_store import RunStore
+from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.settings import Settings
+from boligradar.app.storage.site_store import Checking, SiteCheck
+from boligradar.app.web.api import Services, create_api
 from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status
 from boligradar.registers.base import NotFound, Unavailable
 from boligradar.search.search import Region, Search

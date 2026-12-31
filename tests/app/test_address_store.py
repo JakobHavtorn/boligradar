@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from boligradar.app.address_store import look_up_addresses
-from boligradar.app.home_store import HomeStore
+from boligradar.app.storage.address_store import look_up_addresses
+from boligradar.app.storage.home_store import HomeStore
 from boligradar.model import Address, ListingFields, RegisteredAddress
 from boligradar.registers.base import Found, NotFound, Unavailable
 

@@ -7,9 +7,9 @@ from tests.app.fake_photos import PhotoSite, image, photo_desk
 from tests.app.fake_source import FakeSource
 from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup, read_in_text, seen
 
-from boligradar.app.home_store import now
-from boligradar.app.photo_files import PhotoFiles
-from boligradar.app.search_store import SearchStore
+from boligradar.app.storage.home_store import now
+from boligradar.app.storage.photo_files import PhotoFiles
+from boligradar.app.storage.search_store import SearchStore
 from boligradar.facts import own_fact
 from boligradar.model import Correction, Home, PhotoFacts
 from boligradar.search.search import Search
