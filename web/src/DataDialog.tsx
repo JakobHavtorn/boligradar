@@ -27,7 +27,7 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
         <TimetableBar />
       </section>
       <form method="dialog">
-        <button>Close</button>
+        <button className="primary">Close</button>
       </form>
     </Dialog>
   );

@@ -81,4 +81,8 @@ export const compareText = (one: string, other: string) =>
   one.localeCompare(other, LOCALES[currentLanguage()], { sensitivity: "base" });
 
 /** The size of a file. */
-export const formatSize = (bytes: number) => `${formatNumber(Math.round(bytes / 1e6))} MB`;
+/** A size on the disk: in MB below 1 GB, and in GB with one decimal above. */
+export const formatSize = (bytes: number) =>
+  bytes < 1e9
+    ? `${formatNumber(Math.round(bytes / 1e6))} MB`
+    : `${formatNumber(Math.round(bytes / 1e8) / 10)} GB`;
