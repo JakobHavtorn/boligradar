@@ -1,6 +1,8 @@
 import { Dialog } from "./Dialog";
 import type { Area } from "./collection";
 import { formatMoment, formatNumber, sourceName } from "./format";
+import { useDayOfReading, useModel } from "./model";
+import { ReadMore } from "./ReadMore";
 import { stopPath, useStop, useWork, type Job, type WorkItem } from "./work";
 
 const TITLES: Record<Job["kind"], string> = {
@@ -89,6 +91,7 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
             );
           })}
           <Waits job={job} />
+          {job.kind === "homes" && <MoreToday />}
         </section>
       ))}
       <form method="dialog">
@@ -96,6 +99,13 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
       </form>
     </Dialog>
   );
+}
+
+/** Lets the model read more homes today, when the limit of today stops it. */
+function MoreToday() {
+  const { data: model } = useModel();
+  const { data: day } = useDayOfReading(model?.is_on === true);
+  return day ? <ReadMore day={day} /> : null;
 }
 
 function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
