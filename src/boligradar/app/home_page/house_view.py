@@ -13,18 +13,28 @@ from boligradar.app.home_page.document_view import DocumentView
 from boligradar.app.home_page.reading_view import FactView, ReadingView, parking_facts
 from boligradar.app.home_page.surroundings_view import SurroundingsView
 from boligradar.app.home_page.travel_view import TravelView
-from boligradar.app.home_page.views import ChangeView, FailureView, HomeView, KnownValue, ScoreView, plain
+from boligradar.app.home_page.views import (
+    ChangeView,
+    FailureView,
+    HomeView,
+    KnownValue,
+    RateView,
+    ScoreView,
+    plain,
+)
 from boligradar.app.judging.assess import Costs
 from boligradar.app.storage.assessment_store import Assessment
 from boligradar.app.storage.history import Change, PricePoint, Snapshot, price_history, stated_since, timeline
 from boligradar.app.storage.note_store import Notes
 from boligradar.costs.earlier_sales import SinceLastSale, since_last_sale
+from boligradar.costs.financing import LoanTerms
 from boligradar.costs.maintenance import Line
 from boligradar.facts import RENEWED_IN, does_not_fit
 from boligradar.model import (
     Home,
     HomeType,
     Listing,
+    LoanType,
     ParkingKind,
     Photo,
     PlaceKind,
@@ -117,6 +127,24 @@ class RemarkView(BaseModel):
     is_known: bool  # whether we know the amount that it is about
 
 
+class LoanTermsView(BaseModel):
+    """The loan of a search, as it counts for this home."""
+
+    type: LoanType
+    term_years: int
+    interest_only_years: int  # 0 means none
+    rates: RateView
+
+    @classmethod
+    def of(cls, terms: LoanTerms) -> LoanTermsView:
+        return cls(
+            type=terms.type,
+            term_years=terms.term_years,
+            interest_only_years=terms.interest_only_years,
+            rates=RateView.of(terms.rates),
+        )
+
+
 class CostsView(BaseModel):
     """What a home costs with the budget of one search. Amounts are in kr."""
 
@@ -135,6 +163,12 @@ class CostsView(BaseModel):
     mortgage: float | None
     mortgage_share: float | None  # the most that a mortgage may cover, as a part of the price
     bank_loan: float | None
+    terms: LoanTermsView
+    # The payment of the loans per month after tax, in the first year. During interest-only years it counts.
+    payment: float | None
+    # The same once the interest-only years end. None without them.
+    payment_after: float | None
+    payment_changes_in: int | None  # the year in which the interest-only years end
 
     @classmethod
     def of(cls, costs: Costs) -> CostsView:
@@ -169,6 +203,12 @@ class CostsView(BaseModel):
             ],
             mortgage=float(financing.mortgage) if financing else None,
             mortgage_share=float(financing.mortgage_share) if financing else None,
+            terms=LoanTermsView.of(costs.terms),
+            payment=float(financing.payment) if financing else None,
+            payment_after=float(after)
+            if financing and (after := financing.payment_after) is not None
+            else None,
+            payment_changes_in=costs.payment_changes_in,
             bank_loan=float(financing.bank_loan) if financing else None,
         )
 

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 import type { Amount, EstimateLine, Field, House } from "./api";
 import { FieldValue } from "./FieldValue";
-import { formatNumber } from "./format";
+import { formatDate, formatNumber } from "./format";
+import { texts } from "./texts";
 import { Help } from "./Help";
 import { KEY_FACTS } from "./KeyFacts";
 import { MoreLine } from "./MoreLine";
@@ -105,19 +106,44 @@ function behind(
   }
 }
 
-const Loan = ({ costs }: { costs: House["costs"] }) => (
-  <>
-    <Lines
-      lines={[
-        ["The loan", costs.loan],
-        [mortgageLabel(costs.mortgage_share), costs.mortgage],
-        ["Bank loan", costs.bank_loan],
-      ]}
-    />
-    <p>It pays the price and these purchase costs, after your cash. The rates come from the settings.</p>
-    <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
-  </>
-);
+function Loan({ costs }: { costs: House["costs"] }) {
+  const words = texts().loan;
+  const { terms, payment, payment_after: after, payment_changes_in: changesIn } = costs;
+  const payments: [string, number | null][] =
+    after !== null && changesIn !== null
+      ? [
+          [words.paymentDuring(terms.interest_only_years), payment],
+          [words.paymentAfter(changesIn), after],
+        ]
+      : [[words.payment, payment]];
+  return (
+    <>
+      <Lines
+        lines={[
+          ["The loan", costs.loan],
+          [mortgageLabel(costs.mortgage_share), costs.mortgage],
+          ["Bank loan", costs.bank_loan],
+          ...payments,
+        ]}
+      />
+      <p>
+        {`${texts().loanTypes[terms.type]}, ${formatNumber(terms.rates.interest_rate)}%, ${terms.term_years} years. `}
+        {rateOrigin(terms.rates)}
+        {after !== null && ` ${words.counts}`}
+      </p>
+      <p>It pays the price and these purchase costs, after your cash.</p>
+      <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
+    </>
+  );
+}
+
+/** Who gave the interest rate, and when. */
+function rateOrigin({ source, entered }: House["costs"]["terms"]["rates"]) {
+  const words = texts().loan;
+  const who =
+    source === "search" ? words.fromSearch : source === "settings" ? words.fromSettings : words.from(source);
+  return entered ? `${who}, ${formatDate(entered)}.` : `${who}.`;
+}
 
 /** How we got to an estimate. */
 const Estimate = ({ lines }: { lines: EstimateLine[] }) => (

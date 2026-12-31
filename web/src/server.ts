@@ -324,6 +324,10 @@ export interface components {
             mortgage: number | null;
             mortgage_share: number | null;
             bank_loan: number | null;
+            terms: components["schemas"]["LoanTermsView"];
+            payment: number | null;
+            payment_after: number | null;
+            payment_changes_in: number | null;
         };
         /**
          * DayOfReadingView
@@ -849,23 +853,39 @@ export interface components {
             term_years: number | null;
             interest_rate: number | null;
             interest_rate_entered: string | null;
+            interest_only_years: number | null;
             tax_rate: number | null;
+        };
+        /**
+         * LoanTermsView
+         * @description The loan of a search, as it counts for this home.
+         */
+        LoanTermsView: {
+            type: components["schemas"]["LoanType"];
+            term_years: number;
+            interest_only_years: number;
+            rates: components["schemas"]["RateView"];
         };
         /**
          * LoanType
          * @description The Danish mortgage types that a search can choose.
+         *
+         *     CITA is not one of them: its reference rate became DESTR on 1 January 2026. CIBOR loans are still issued.
          * @enum {string}
          */
-        LoanType: "fixed" | "f5" | "f3" | "f1";
+        LoanType: "fixed" | "f5" | "f3" | "f1" | "destr" | "cibor";
         /**
          * LoanView
-         * @description The loan that a search uses when it changes nothing.
+         * @description The loan that a search uses when it changes nothing, and the rates of each type.
          */
         LoanView: {
             type: components["schemas"]["LoanType"];
             term_years: number;
-            interest_rate: number;
-            interest_rate_entered: string | null;
+            interest_only_years: number;
+            most_interest_only_years: number;
+            rates: {
+                [key: string]: components["schemas"]["RateView"];
+            };
             tax_rate: number;
             /** @enum {string} */
             tax_deduction: "one_person" | "couple";
@@ -1391,6 +1411,17 @@ export interface components {
             kind: components["schemas"]["FactKind"];
             options: components["schemas"]["ChoiceView"][];
             can_be_no: boolean;
+        };
+        /**
+         * RateView
+         * @description The rates of one loan type, in percent per year, and where they come from.
+         */
+        RateView: {
+            interest_rate: number;
+            contribution_rate: number;
+            interest_only_contribution_rate: number;
+            entered: string | null;
+            source: string;
         };
         Rating: number;
         /** ReadBody */
@@ -2098,6 +2129,7 @@ export type Limit = components['schemas']['Limit'];
 export type LimitView = components['schemas']['LimitView'];
 export type ListingView = components['schemas']['ListingView'];
 export type LoanChoice = components['schemas']['LoanChoice'];
+export type LoanTermsView = components['schemas']['LoanTermsView'];
 export type LoanType = components['schemas']['LoanType'];
 export type LoanView = components['schemas']['LoanView'];
 export type LocalPlan = components['schemas']['LocalPlan'];
@@ -2167,6 +2199,7 @@ export type ProvenFact = components['schemas']['ProvenFact'];
 export type Question = components['schemas']['Question'];
 export type QuestionBody = components['schemas']['QuestionBody'];
 export type QuestionView = components['schemas']['QuestionView'];
+export type RateView = components['schemas']['RateView'];
 export type Rating = components['schemas']['Rating'];
 export type ReadBody = components['schemas']['ReadBody'];
 export type ReadTextView = components['schemas']['ReadTextView'];

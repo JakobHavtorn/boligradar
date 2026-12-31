@@ -13,9 +13,9 @@ from boligradar.app.judging.travel_desk import Progress
 from boligradar.app.judging.unknown import reasons_of
 from boligradar.app.storage.history import Change, ChangeKind
 from boligradar.app.storage.label_store import Medium
-from boligradar.costs.financing import LoanTerms
+from boligradar.costs.financing import LoanRates, LoanSettings
 from boligradar.extraction.accuracy import Accuracy
-from boligradar.model import HomeType, LoanType, Point, Status, plain_number
+from boligradar.model import MOST_INTEREST_ONLY_YEARS, HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
 from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject, Value
@@ -93,26 +93,48 @@ class FieldView(BaseModel):
         )
 
 
+class RateView(BaseModel):
+    """The rates of one loan type, in percent per year, and where they come from."""
+
+    interest_rate: float
+    contribution_rate: float
+    interest_only_contribution_rate: float
+    entered: date | None
+    source: str  # "settings", "search", or the name that the settings give
+
+    @classmethod
+    def of(cls, rates: LoanRates) -> RateView:
+        return cls(
+            interest_rate=float(rates.interest_rate),
+            contribution_rate=float(rates.contribution_rate),
+            interest_only_contribution_rate=float(rates.interest_only_contribution_rate),
+            entered=rates.entered,
+            source=rates.source,
+        )
+
+
 class LoanView(BaseModel):
-    """The loan that a search uses when it changes nothing."""
+    """The loan that a search uses when it changes nothing, and the rates of each type."""
 
     type: LoanType
     term_years: int
-    interest_rate: float
-    interest_rate_entered: date | None
+    interest_only_years: int
+    most_interest_only_years: int  # by the rules of Finans Danmark
+    rates: dict[LoanType, RateView]
     tax_rate: float
     # Whose yearly limit counts. Above it, the tax value is 8 points lower.
     tax_deduction: Literal["one_person", "couple"]
 
     @classmethod
-    def of(cls, terms: LoanTerms) -> LoanView:
+    def of(cls, loan: LoanSettings) -> LoanView:
         return cls(
-            type=terms.type,
-            term_years=terms.term_years,
-            interest_rate=float(terms.interest_rate),
-            interest_rate_entered=terms.interest_rate_entered,
-            tax_rate=float(terms.tax_rate),
-            tax_deduction=terms.tax_deduction,
+            type=loan.type,
+            term_years=loan.term_years,
+            interest_only_years=loan.interest_only_years,
+            most_interest_only_years=MOST_INTEREST_ONLY_YEARS,
+            rates={loan_type: RateView.of(rates) for loan_type, rates in loan.rates.items()},
+            tax_rate=float(loan.tax_rate),
+            tax_deduction=loan.tax_deduction,
         )
 
 
@@ -128,7 +150,7 @@ class CatalogueView(BaseModel):
     def current(
         cls,
         fields: Mapping[str, Field],
-        loan: LoanTerms,
+        loan: LoanSettings,
         people: Collection[str],
         measured: Measurements,
     ) -> CatalogueView:

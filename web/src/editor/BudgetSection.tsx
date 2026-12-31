@@ -1,5 +1,5 @@
 import type { Budget, Evaluation, Field, IfUnknown, LoanChoice, LoanDefaults, LoanType } from "../api";
-import { formatDate } from "../format";
+import { formatDate, formatNumber } from "../format";
 import { Chart, chartRange } from "./Chart";
 import { IfUnknownChoice } from "./IfUnknownChoice";
 import { NumberField } from "./NumberField";
@@ -20,8 +20,14 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
     onChange({ ...budget, loan: { ...budget.loan, ...changed } });
   };
   const loan = budget.loan;
+  const words = texts().loan;
+  const type = loan.type ?? defaults.type;
+  const rates = defaults.rates[type];
   const isOwnRate = loan.interest_rate !== null;
-  const entered = isOwnRate ? loan.interest_rate_entered : defaults.interest_rate_entered;
+  const entered = isOwnRate ? loan.interest_rate_entered : rates?.entered;
+  const termYears = loan.term_years ?? defaults.term_years;
+  const interestOnlyYears = loan.interest_only_years ?? defaults.interest_only_years;
+  const most = defaults.most_interest_only_years;
   return (
     <Section title="Budget" text="The loan is the price plus purchase costs, minus your cash.">
       <div className="boxes">
@@ -76,7 +82,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
         />
         <PlainBox
           label="Interest rate"
-          value={loan.interest_rate ?? defaults.interest_rate}
+          value={loan.interest_rate ?? rates?.interest_rate ?? null}
           unit="%"
           step={0.1}
           high={10}
@@ -85,8 +91,10 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           }}
         >
           <small>
-            {isOwnRate ? "Entered here" : "From the settings"}
+            {isOwnRate ? words.enteredHere : sourceName(rates?.source)}
             {entered && `, ${formatDate(entered)}`}
+            {rates &&
+              `, ${words.bidrag(formatNumber(interestOnlyYears ? rates.interest_only_contribution_rate : rates.contribution_rate))}`}
           </small>
           {isOwnRate && (
             <button
@@ -95,13 +103,13 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
                 setLoan({ interest_rate: null, interest_rate_entered: null });
               }}
             >
-              Use the settings
+              {words.useSettings}
             </button>
           )}
         </PlainBox>
         <PlainBox
           label="Loan term"
-          value={loan.term_years ?? defaults.term_years}
+          value={termYears}
           unit="years"
           step={1}
           low={1}
@@ -125,6 +133,22 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
               ))}
             </select>
           </label>
+        </PlainBox>
+        <PlainBox
+          label={words.interestOnly}
+          value={interestOnlyYears}
+          unit="years"
+          step={1}
+          high={most}
+          emptyText={words.none}
+          onChange={(years) => {
+            setLoan({
+              interest_only_years: years === null ? 0 : Math.min(most, Math.max(0, Math.round(years))),
+            });
+          }}
+        >
+          <small>{interestOnlyYears >= termYears ? words.fewerThanTerm : words.most(most)}</small>
+          {interestOnlyYears > 0 && <small>{words.counts}</small>}
         </PlainBox>
         <PlainBox
           label="Tax value of interest"
@@ -235,3 +259,7 @@ function BudgetLimit(props: BudgetLimitProps) {
 }
 
 const today = () => new Date().toLocaleDateString("sv-SE");
+
+/** Who gives a rate: the settings, or the lender that the settings name. */
+const sourceName = (source: string | undefined) =>
+  !source || source === "settings" ? texts().loan.fromSettings : texts().loan.from(source);

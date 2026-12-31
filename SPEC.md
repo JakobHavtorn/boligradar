@@ -205,8 +205,14 @@ budget:
   max_loan: null
   max_monthly_cost: 22000    # the comparable total, see "Monthly cost"
   if_unknown: flag           # when the loan or the monthly cost is unknown
-  loan: {}                   # loan type, term, interest rate, tax rate; defaults come from settings
+  loan: {}                   # type, term, interest-only years, interest rate, tax rate; defaults come from settings
 ```
+
+- **One loan for each search.** To compare loans, copy the search.
+- **Loan types:** fixed rate, F5, F3, F1, DESTR and CIBOR. CITA is not one of them: its reference rate became DESTR on 1 January 2026. CIBOR loans are still issued: Nykredit listed new Cibor6 series in December 2026.
+- **Interest-only years (afdragsfrihed):** 0 to 10 at the start of the mortgage. Finans Danmark allows at most 10 years for a home all year and for a holiday home, and sets no share of the price for them ([Finans Danmark](https://finansdanmark.dk/gode-raad/forstaa-dit-realkreditlaan/laanegraenser-loebetider-og-afdragsfrihed), read on 31 December 2026). Longer periods exist only within 75% of the value, and the calculator does not have them. The bank loan always repays. The years must be fewer than the term, and the editor says so.
+- **The payment of the interest-only years counts** for the limits and the score, because the household pays it first. The page of a home shows both payments and the year that the payment changes.
+- **Not checked:** since 2018, a household with debt above four times its income and a loan above 60% of the value can get an interest-only period only with a rate that is fixed for at least five years. Boligradar does not know the income, so it cannot check this.
 
 ```text
 loan = price + purchase costs - cash
@@ -265,6 +271,9 @@ base rate per m² for the home type
 - The payment before tax grows in step with the loan, so one call serves all homes. The tax value does not: above a yearly limit it is 8 points lower. Boligradar applies that limit for each home, with the calculator's constants, and a test compares the result with the calculator.
 - The limit is 100,000 kr. for a couple and 50,000 kr. for one person. The settings choose, and "couple" is the default.
 - Loan logic and live rates belong in the calculator. Its live rates are planned but not built, so until then the user enters the rates in the settings.
+- **Rates:** each loan type has an interest rate, a bidrag, and a higher bidrag without repayment, in `[loan.rates.<type>]` in the settings. Each rate names its source and the date it was entered. A search can change the interest rate of its own type. All rates come through `RateSource` in `costs/financing.py`, so that live rates of the calculator can plug in there. A settings file from before has one rate, and that rate counts for the type that the file names.
+- **A short rate** (DESTR, CIBOR) is a reference rate plus the margin of the lender. The settings hold the sum, so the calculator gets it as the reference rate with a margin of 0.
+- **After the interest-only years** the calculator gives the payment at the same bidrag. Boligradar lowers it to the bidrag with repayment. The debt is the same then, so the difference is exact.
 - Ownership costs and purchase costs belong in Boligradar.
 - A mortgage covers at most 80% of the price of a home, 75% of a holiday home for own use, and 40% of a plot without a building ([Finans Danmark](https://finansdanmark.dk/gode-raad/forstaa-dit-realkreditlaan/laanegraenser-loebetider-og-afdragsfrihed), read on 28 December 2026). The calculator knows the first two. Boligradar holds the third until the calculator has it.
 - A share in a cooperative association (andelsbolig) cannot carry a mortgage of the buyer. The buyer takes a bank loan for all of it. "Holiday homes, cooperative homes and plots" has the rest.

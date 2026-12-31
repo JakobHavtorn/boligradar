@@ -15,7 +15,7 @@ from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.costs.association import association_remarks
-from boligradar.costs.financing import Financing, finance
+from boligradar.costs.financing import Financing, LoanTerms, finance
 from boligradar.costs.heating import NO_HEATING_ESTIMATE, HeatingCost, estimate_heating
 from boligradar.costs.home_type import home_type_remarks
 from boligradar.costs.maintenance import Maintenance, estimate_maintenance
@@ -38,6 +38,9 @@ class Costs(NamedTuple):
     monthly: MonthlyCost
     owner_cost: OwnerCost  # our estimate, also when the listing states the owner cost
     remarks: list[Remark]
+    terms: LoanTerms  # the loan of the search
+    # The year in which the interest-only years end, if we buy today. None without them.
+    payment_changes_in: int | None
 
 
 def costs_of(
@@ -45,7 +48,7 @@ def costs_of(
 ) -> Costs:
     """`price` counts instead of the asking price."""
     price = home.fields.price if price is None else price
-    terms = settings.loan.changed_by(budget.loan)
+    terms = settings.loan.terms(budget.loan)
     financing = None
     if price is not None:
         financing = finance(home.home_type, price, budget.cash or Decimal(0), terms, settings.purchase)
@@ -67,7 +70,8 @@ def costs_of(
         *owner_cost_remarks(home, owner_cost),
         *association_remarks(home),
     ]
-    return Costs(financing, maintenance, heating, monthly, owner_cost, remarks)
+    changes_in = today.year + terms.interest_only_years if terms.interest_only_years else None
+    return Costs(financing, maintenance, heating, monthly, owner_cost, remarks, terms, changes_in)
 
 
 def assess(

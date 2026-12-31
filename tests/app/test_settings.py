@@ -15,9 +15,10 @@ from boligradar.app.storage.settings import (
     load_settings,
     read_register_key,
 )
-from boligradar.costs.financing import LoanTerms, PurchaseRates
+from boligradar.costs.financing import EXAMPLE_RATES, LoanSettings, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.extraction.opencode import OpenCode
+from boligradar.model import LoanType
 from boligradar.sources.all_sources import INDEXES, READERS
 
 
@@ -31,7 +32,8 @@ def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
 def test_the_file_and_the_program_have_the_same_defaults(tmp_path):
     assert load_settings(tmp_path).maintenance == MaintenanceRates()
     assert load_settings(tmp_path).purchase == PurchaseRates()
-    assert load_settings(tmp_path).loan == LoanTerms(interest_rate_entered=date.today())
+    rates = {key: one.model_copy(update={"entered": date.today()}) for key, one in EXAMPLE_RATES.items()}
+    assert load_settings(tmp_path).loan == LoanSettings(rates=rates)
 
 
 def test_an_edited_rate_counts(tmp_path):
@@ -42,6 +44,33 @@ def test_an_edited_rate_counts(tmp_path):
 def test_an_older_file_without_the_tax_limit_uses_the_limit_of_a_couple(tmp_path):
     (tmp_path / SETTINGS_FILE).write_text("[loan]\ntax_rate = 33.6")
     assert load_settings(tmp_path).loan.tax_deduction == "couple"
+
+
+def test_an_older_file_with_one_rate_gives_it_to_its_own_type(tmp_path):
+    old = '[loan]\ntype = "f5"\ninterest_rate = 3.5\ninterest_rate_entered = 2026-03-01\n'
+    old += "contribution_rate = 0.7"
+    (tmp_path / SETTINGS_FILE).write_text(old)
+    loan = load_settings(tmp_path).loan
+    assert loan.rates_of(LoanType.F5) == EXAMPLE_RATES[LoanType.F5].model_copy(
+        update={
+            "interest_rate": Decimal("3.5"),
+            "contribution_rate": Decimal("0.7"),
+            "entered": date(2026, 3, 1),
+        }
+    )
+    assert loan.rates_of(LoanType.FIXED) == EXAMPLE_RATES[LoanType.FIXED]
+    assert loan.interest_only_years == 0
+
+
+def test_each_type_has_its_own_rates_and_their_source(tmp_path):
+    rates = '[loan.rates.destr]\ninterest_rate = 2.1\nentered = 2026-12-30\nsource = "A lender"'
+    (tmp_path / SETTINGS_FILE).write_text(rates)
+    destr = load_settings(tmp_path).loan.rates_of(LoanType.DESTR)
+    assert (destr.interest_rate, destr.contribution_rate, destr.source) == (
+        Decimal("2.1"),
+        Decimal(1),
+        "A lender",
+    )
 
 
 def test_the_data_folder_can_move(monkeypatch, tmp_path):

@@ -636,6 +636,46 @@ describe("a home", () => {
     expect(screen.getByRole("heading", { name: "Property and land" })).toBeTruthy();
   });
 
+  it("shows the payment during and after the interest-only years, and where the rate comes from", async () => {
+    const part = {
+      needs: "price",
+      why_unknown: "",
+      is_estimate: false,
+      label: "Loan after tax",
+      amount: 9_000,
+    };
+    const plain = house(row(1)).costs;
+    const costs = {
+      ...plain,
+      monthly: [part],
+      monthly_known: 9_000,
+      loan: 2_400_000,
+      mortgage: 2_400_000,
+      mortgage_share: 0.8,
+      bank_loan: 0,
+      terms: {
+        ...plain.terms,
+        type: "f5" as const,
+        interest_only_years: 10,
+        rates: { ...plain.terms.rates, interest_rate: 3, source: "search", entered: "2026-12-01" },
+      },
+      payment: 9_000,
+      payment_after: 12_500,
+      payment_changes_in: 2036,
+    };
+    fakeApi([search()], [row(1)], { costs });
+    show("/searches/1/homes/1");
+    expect(
+      await screen.findByRole("row", { name: /^Payment per month, the first 10 years/, hidden: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("row", { name: /^Payment per month, from 2036 12\.500 kr\./, hidden: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/^F5, 3%, 30 years\. Entered in the search, 1 Dec 2026\. The payment of the/),
+    ).toBeTruthy();
+  });
+
   it("shows no land and no valuation for a cooperative home, because the association has them", async () => {
     const surroundings = { ...house(row(1)).surroundings, can_check: true, has_own_property: false };
     fakeApi([search()], [row(1, { home_type: "cooperative_home" })], { surroundings });
@@ -1365,7 +1405,7 @@ describe("the editor", () => {
     const { stored } = fakeApi([search()]);
     const user = show("/searches/1/edit");
     await user.type(await screen.findByRole("textbox", { name: "We put in" }), "600.000{Enter}");
-    expect(box("Interest rate").getByText("From the settings, 1 Jun 2026")).toBeTruthy();
+    expect(box("Interest rate").getByText("From the settings, 1 Jun 2026, bidrag 0,6%")).toBeTruthy();
     expect(box("Tax value of interest").getByText(/above 100.000 kr. \(couple\) a year/)).toBeTruthy();
     const rate = screen.getByRole("textbox", { name: "Interest rate" });
     await user.clear(rate);
@@ -1380,6 +1420,24 @@ describe("the editor", () => {
     await waitFor(() => {
       expect(stored[0]?.search.budget.loan.interest_rate).toBeNull();
     });
+  });
+
+  it("chooses a loan type with its own rate, and years without repayment within the rules", async () => {
+    const { stored } = fakeApi([search()]);
+    const user = show("/searches/1/edit");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Type" }), "DESTR, short rate");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Interest rate" }).value).toBe("3");
+    expect(
+      box("Interest-only years").getByText(/^At most 10 years, by the rules of Finans Danmark/),
+    ).toBeTruthy();
+    const years = screen.getByRole("textbox", { name: "Interest-only years" });
+    await user.clear(years);
+    await user.type(years, "15{Enter}");
+    await waitFor(() => {
+      expect(stored[0]?.search.budget.loan).toMatchObject({ type: "destr", interest_only_years: 10 });
+    });
+    expect(box("Interest-only years").getByText(/counts for the limits and the score/)).toBeTruthy();
+    expect(box("Interest rate").getByText(/bidrag 0,9%/)).toBeTruthy();
   });
 
   it("reaches the fields of a limit by Tab, and no handles", async () => {
