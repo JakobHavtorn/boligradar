@@ -74,7 +74,7 @@ def _fetch(
                         if reply.status_code < 500:
                             break
                         continue
-                    address = str(reply.url)  # the file of one day, so that a second try goes on with it
+                    address = str(reply.url)  # the file of one day, so that a second try continues with it
                     if have and reply.status_code == 200:  # The server starts again.
                         have = opened.seek(0)
                         opened.truncate()

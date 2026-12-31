@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { send } from "./api";
 import type { ItemView, JobView } from "./server";
 
-/** One thing that goes on now. */
+/** One thing that runs now. */
 export type WorkItem = ItemView;
 
 export type Job = JobView;

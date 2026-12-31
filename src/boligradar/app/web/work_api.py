@@ -24,7 +24,7 @@ from boligradar.model import Area
 
 
 class ItemView(BaseModel):
-    """One thing that goes on now. What it is about depends on the job."""
+    """One thing that runs now. What it is about depends on the job."""
 
     home: int | None = None
     street: str | None = None
@@ -40,7 +40,7 @@ class JobView(BaseModel):
     kind: Literal["collecting", "registers", "plans", "homes", "documents", "questions", "map", "roads"]
     items: list[ItemView] = []  # Empty while it only waits.
     waiting: int = 0
-    reason: str | None = None  # why it does not go on, or what went wrong last
+    reason: str | None = None  # why it does not continue, or what went wrong last
     until: datetime | None = None
 
 

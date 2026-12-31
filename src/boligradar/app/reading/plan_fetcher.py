@@ -39,7 +39,7 @@ class PlanProgress(NamedTuple):
     waiting: int = 0  # plans that we have not asked for
     is_fetching: bool = False
     is_stopped: bool = False  # by the user
-    problem: str | None = None  # why it does not go on
+    problem: str | None = None  # why it does not continue
     fetched: int = 0
     without_text: int = 0  # of the fetched ones, those that are only pictures
     failed: tuple[Failed, ...] = ()

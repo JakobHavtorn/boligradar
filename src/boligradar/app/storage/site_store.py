@@ -55,7 +55,7 @@ def look_up_sites(
 ) -> str | None:
     """Ask about the homes for sale that a search wants, and whose answer is missing or old.
 
-    It stops early when `must_stop` says so. The next call goes on. Returns why some homes have to wait.
+    It stops early when `must_stop` says so. The next call continues. Returns why some homes have to wait.
     """
     homes = [
         home

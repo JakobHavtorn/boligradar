@@ -119,7 +119,7 @@ function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
       )}
       {reason && (
         <p className="reason">
-          {reason.replace(/\.$/, "")}.{until && ` It goes on after ${formatMoment(until)}.`}
+          {reason.replace(/\.$/, "")}.{until && ` It continues after ${formatMoment(until)}.`}
         </p>
       )}
     </>

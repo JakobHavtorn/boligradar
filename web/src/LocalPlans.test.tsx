@@ -27,7 +27,7 @@ it("shows how many plans are left, and stops them", async () => {
   localPlans.is_fetching = false;
   await user.click(screen.getByRole("button", { name: "Stop the plans" }));
   expect(await screen.findByText(/You stopped the local plans/)).toBeDefined();
-  await user.click(screen.getByRole("button", { name: "Go on" }));
+  await user.click(screen.getByRole("button", { name: "Continue" }));
   expect(localPlans.is_stopped).toBe(false);
 });
 

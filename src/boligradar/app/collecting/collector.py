@@ -125,7 +125,7 @@ class Collector:
         self.checking: Checking | None = None
         """How far the questions about the places of the homes are, while they run."""
         self.problem: str | None = None
-        """Why the last round could not start or go on, apart from the errors of a source."""
+        """Why the last round could not start or continue, apart from the errors of a source."""
         self.register_problem: str | None = None
         """Why some addresses, borders or places have not been looked up."""
 

@@ -12,22 +12,22 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import NamedTuple
 
-AFTER_COLLECTING = "It goes on after the collection"
+AFTER_COLLECTING = "It continues after the collection"
 
 
 class Queue(NamedTuple):
     """What a worker says about the things that it still has to do."""
 
     waiting: int = 0  # without what the worker does now
-    reason: str | None = None  # why it does not go on
+    reason: str | None = None  # why it does not continue
     until: datetime | None = None
 
 
 class Worker:
     """Repeats a step in a thread of its own, until the step has nothing more to do.
 
-    `step` does one thing, and returns whether to go on. A wake during a step gives one more step, so nothing
-    that arrives late is forgotten. After a fault, the worker rests until the next wake.
+    `step` does one thing, and returns whether to continue. A wake during a step gives one more step, so
+    nothing that arrives late is forgotten. After a fault, the worker rests until the next wake.
     """
 
     def __init__(
@@ -73,7 +73,7 @@ class Worker:
                 self._thread.start()
 
     def close(self) -> None:
-        """Begin no other step. The present one goes on."""
+        """Begin no other step. The present one continues."""
         with self._lock:
             self._is_closed = True
             self._bell.set()
@@ -147,7 +147,7 @@ class Task[Key]:
 
 
 class Tasks[Key]:
-    """Pieces of work that go on at the same time, at most one for each key."""
+    """Pieces of work that run at the same time, at most one for each key."""
 
     def __init__(self, name: str) -> None:
         self._name = name

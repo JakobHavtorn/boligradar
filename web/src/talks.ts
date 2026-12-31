@@ -16,7 +16,7 @@ export interface Topic {
   detail: string;
 }
 
-/** A conversation in the sidebar, with what goes on in it. */
+/** A conversation in the sidebar, with what happens in it. */
 export interface Talk extends Topic {
   key: string;
   /** As it was when the conversation got its place. */
@@ -57,7 +57,7 @@ export function useTopic(subject: Subject, searches: StoredSearch[]): Topic {
   return topicOf(subject, house, searches);
 }
 
-/** All conversations in the sidebar. Each one goes on, also when no box shows it. */
+/** All conversations in the sidebar. Each one continues, also when no box shows it. */
 export function useTalks({ all, open }: Chats, searches: StoredSearch[]): Talk[] {
   // A conversation about all searches stays when a search is deleted.
   const chats = all.filter(({ search }) => search === null || searches.some(({ id }) => id === search));

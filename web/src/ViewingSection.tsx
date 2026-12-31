@@ -50,7 +50,7 @@ export function ViewingSection({ search, house, notes }: Props) {
       <p>
         <small>
           One page with what speaks for and against this home, where the sources disagree, and what to ask.
-          The questions also go on your list.{" "}
+          The questions also join your list.{" "}
           {isPrivateOpen
             ? "The model gets your limits and wishes for it."
             : "The model does not get your limits and wishes, so the page only has warnings and disagreements."}

@@ -188,7 +188,7 @@ def test_the_user_can_stop_it(reader):
         started.set()
         stopped.wait(5)
         report(None)
-        raise AssertionError("it went on")
+        raise AssertionError("it continued")
 
     reader.answers(slowly)
     home = reader.home.id
