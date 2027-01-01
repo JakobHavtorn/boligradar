@@ -103,7 +103,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
                 setLoan({ interest_rate: null, interest_rate_entered: null });
               }}
             >
-              {words.useSettings}
+              {rates?.source === "example" ? words.useExample : words.useSettings}
             </button>
           )}
         </PlainBox>
@@ -123,7 +123,12 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
             <select
               value={loan.type ?? defaults.type}
               onChange={(event) => {
-                setLoan({ type: event.target.value as LoanType });
+                // An entered rate belongs to the type that it was entered for.
+                setLoan({
+                  type: event.target.value as LoanType,
+                  interest_rate: null,
+                  interest_rate_entered: null,
+                });
               }}
             >
               {Object.entries(texts().loanTypes).map(([key, name]) => (
@@ -260,6 +265,10 @@ function BudgetLimit(props: BudgetLimitProps) {
 
 const today = () => new Date().toLocaleDateString("sv-SE");
 
-/** Who gives a rate: the settings, or the lender that the settings name. */
+/** Who gives a rate: the settings, the lender that the settings name, or nobody, for an example. */
 const sourceName = (source: string | undefined) =>
-  !source || source === "settings" ? texts().loan.fromSettings : texts().loan.from(source);
+  source === "example"
+    ? texts().loan.example
+    : !source || source === "settings"
+      ? texts().loan.fromSettings
+      : texts().loan.from(source);

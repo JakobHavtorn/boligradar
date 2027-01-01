@@ -15,7 +15,7 @@ from boligradar.app.storage.settings import (
     load_settings,
     read_register_key,
 )
-from boligradar.costs.financing import EXAMPLE_RATES, LoanSettings, PurchaseRates
+from boligradar.costs.financing import EXAMPLE, EXAMPLE_RATES, SETTINGS, LoanSettings, PurchaseRates
 from boligradar.costs.maintenance import MaintenanceRates
 from boligradar.extraction.opencode import OpenCode
 from boligradar.model import LoanType
@@ -32,8 +32,9 @@ def test_first_start_writes_settings_that_the_user_can_edit(tmp_path):
 def test_the_file_and_the_program_have_the_same_defaults(tmp_path):
     assert load_settings(tmp_path).maintenance == MaintenanceRates()
     assert load_settings(tmp_path).purchase == PurchaseRates()
-    rates = {key: one.model_copy(update={"entered": date.today()}) for key, one in EXAMPLE_RATES.items()}
-    assert load_settings(tmp_path).loan == LoanSettings(rates=rates)
+    loan = load_settings(tmp_path).loan
+    assert loan == LoanSettings()
+    assert {one.source for one in loan.rates.values()} == {EXAMPLE}  # Nobody has entered a rate yet.
 
 
 def test_an_edited_rate_counts(tmp_path):
@@ -56,10 +57,24 @@ def test_an_older_file_with_one_rate_gives_it_to_its_own_type(tmp_path):
             "interest_rate": Decimal("3.5"),
             "contribution_rate": Decimal("0.7"),
             "entered": date(2026, 3, 1),
+            "source": SETTINGS,
         }
     )
     assert loan.rates_of(LoanType.FIXED) == EXAMPLE_RATES[LoanType.FIXED]
     assert loan.interest_only_years == 0
+
+
+def test_a_type_that_the_file_gives_comes_from_the_settings(tmp_path):
+    (tmp_path / SETTINGS_FILE).write_text("[loan.rates.f3]\ninterest_rate = 2.9")
+    loan = load_settings(tmp_path).loan
+    f3 = loan.rates_of(LoanType.F3)
+    assert (f3.interest_rate, f3.contribution_rate, f3.entered, f3.source) == (
+        Decimal("2.9"),
+        EXAMPLE_RATES[LoanType.F3].contribution_rate,
+        None,
+        SETTINGS,
+    )
+    assert loan.rates_of(LoanType.F5).source == EXAMPLE
 
 
 def test_each_type_has_its_own_rates_and_their_source(tmp_path):

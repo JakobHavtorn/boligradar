@@ -1426,7 +1426,17 @@ describe("the editor", () => {
     const { stored } = fakeApi([search()]);
     const user = show("/searches/1/edit");
     await user.selectOptions(await screen.findByRole("combobox", { name: "Type" }), "DESTR, short rate");
-    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Interest rate" }).value).toBe("3");
+    const rate = screen.getByRole<HTMLInputElement>("textbox", { name: "Interest rate" });
+    expect(rate.value).toBe("3");
+    expect(
+      box("Interest rate").getByText(/^An example, not a market rate. Enter the rate of today, bidrag/),
+    ).toBeTruthy();
+    await user.clear(rate);
+    await user.type(rate, "2,4{Enter}");
+    await waitFor(() => {
+      expect(stored[0]?.search.budget.loan).toMatchObject({ type: "destr", interest_rate: 2.4 });
+    });
+    expect(box("Interest rate").getByRole("button", { name: "Use the example" })).toBeTruthy();
     expect(
       box("Interest-only years").getByText(/^At most 10 years, by the rules of Finans Danmark/),
     ).toBeTruthy();
@@ -1438,6 +1448,12 @@ describe("the editor", () => {
     });
     expect(box("Interest-only years").getByText(/counts for the limits and the score/)).toBeTruthy();
     expect(box("Interest rate").getByText(/bidrag 0,9%/)).toBeTruthy();
+    // A rate belongs to its type: another type starts from its own rate.
+    await user.selectOptions(screen.getByRole("combobox", { name: "Type" }), "Fixed rate");
+    await waitFor(() => {
+      expect(stored.at(-1)?.search.budget.loan).toMatchObject({ type: "fixed", interest_rate: null });
+    });
+    expect(rate.value).toBe("4");
   });
 
   it("reaches the fields of a limit by Tab, and no handles", async () => {

@@ -105,8 +105,9 @@ export const CATALOGUE: Catalogue = {
           interest_rate: type === "fixed" ? 4 : 3,
           contribution_rate: 0.6,
           interest_only_contribution_rate: 0.9,
-          entered: "2026-06-01",
-          source: "settings",
+          // The user entered the fixed rate. The others are the examples of a new settings file.
+          entered: type === "fixed" ? "2026-06-01" : null,
+          source: type === "fixed" ? "settings" : "example",
         },
       ]),
     ) as Catalogue["loan"]["rates"],
