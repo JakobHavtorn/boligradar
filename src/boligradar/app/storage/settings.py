@@ -154,7 +154,9 @@ bank_term_years = {loan.bank_term_years}
 
 # The rates of each loan type: the interest rate, the bidrag, and the bidrag without repayment. A short
 # rate (destr, cibor) is the reference rate plus the margin of the lender.
-# These are examples, not market rates. Enter the rates of today, the date, and who gave them.
+# The numbers below are examples, not market rates, and the page says so. To enter the rates of a type,
+# remove the # before its lines, and enter the rates of today, the date, and who gave them. A search can
+# also enter its own interest rate on the page.
 {loan_rates}
 
 # What it costs to buy a home, in kr. and percent.
@@ -331,13 +333,15 @@ def _switch(source: type[Source], task: str) -> str:
 
 
 def _loan_rates(loan: LoanSettings) -> str:
+    """A table for each type, left out with `#`, so that its rates stay examples until the user enters
+    them."""
     tables = [
-        f"[loan.rates.{loan_type}]\n"
-        f"interest_rate = {rates.interest_rate}\n"
-        f"contribution_rate = {rates.contribution_rate}\n"
-        f"interest_only_contribution_rate = {rates.interest_only_contribution_rate}\n"
-        f"entered = {date.today()}\n"
-        f'source = "{rates.source}"'
+        f"# [loan.rates.{loan_type}]\n"
+        f"# interest_rate = {rates.interest_rate}\n"
+        f"# contribution_rate = {rates.contribution_rate}\n"
+        f"# interest_only_contribution_rate = {rates.interest_only_contribution_rate}\n"
+        f"# entered = {date.today()}\n"
+        f'# source = "the name of the lender"'
         for loan_type, rates in loan.rates.items()
     ]
     return "\n\n".join(tables)

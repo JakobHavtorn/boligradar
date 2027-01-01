@@ -141,7 +141,11 @@ function Loan({ costs }: { costs: House["costs"] }) {
 function rateOrigin({ source, entered }: House["costs"]["terms"]["rates"]) {
   const words = texts().loan;
   const who =
-    source === "search" ? words.fromSearch : source === "settings" ? words.fromSettings : words.from(source);
+    {
+      search: words.fromSearch,
+      settings: words.fromSettings,
+      example: words.example,
+    }[source] ?? words.from(source);
   return entered ? `${who}, ${formatDate(entered)}.` : `${who}.`;
 }
 

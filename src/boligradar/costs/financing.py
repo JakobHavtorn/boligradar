@@ -67,6 +67,7 @@ class PurchaseRates(Frozen):
 
 SETTINGS = "settings"  # the source of a rate from the settings file, unless it names another
 SEARCH = "search"  # the source of a rate that a search entered
+EXAMPLE = "example"  # a rate that nobody entered: an example, not a market rate
 
 
 class LoanRates(Frozen):
@@ -77,7 +78,7 @@ class LoanRates(Frozen):
     # Bidrag while the loan has no repayment. It is higher, because the debt stays high.
     interest_only_contribution_rate: Decimal
     entered: date | None = None  # when somebody read the rate
-    source: str = SETTINGS  # who gives the rate: the settings, a search, or the name of a lender
+    source: str = SETTINGS  # who gives the rate: the settings, a search, an example, or the name of a lender
 
     def contribution(self, *, is_interest_only: bool) -> Decimal:
         return self.interest_only_contribution_rate if is_interest_only else self.contribution_rate
@@ -94,10 +95,11 @@ def _rates(interest: str, contribution: str, interest_only: str) -> LoanRates:
         interest_rate=Decimal(interest),
         contribution_rate=Decimal(contribution),
         interest_only_contribution_rate=Decimal(interest_only),
+        source=EXAMPLE,
     )
 
 
-# Examples, not market rates. The settings file has them, and the user enters the rates of today.
+# Examples, not market rates, for each type that the settings file leaves out. The page says so.
 # A loan with a rate that changes often has a lower interest rate and a higher bidrag.
 EXAMPLE_RATES: Mapping[LoanType, LoanRates] = {
     LoanType.FIXED: _rates("4", "0.6", "0.9"),
@@ -138,7 +140,8 @@ class LoanSettings(Frozen):
     @model_validator(mode="before")
     @classmethod
     def _read(cls, data: Any) -> Any:
-        """Fills each type that the file leaves out with the examples.
+        """Fills each type that the file leaves out with the examples. A type that the file gives comes from
+        the settings, unless the file names another source.
 
         A settings file from before the loan types had one rate, at the top of `[loan]`. It counts for the
         type that the file names.
@@ -159,8 +162,9 @@ class LoanSettings(Frozen):
         if old:
             own = LoanType(data.get("type", LoanType.FIXED))
             given[own] = old | given.get(own, {})
+        entered = {"source": SETTINGS, "entered": None}
         data["rates"] = {
-            loan_type: example.model_dump() | given.get(loan_type, {})
+            loan_type: example.model_dump() | (entered | given[loan_type] if loan_type in given else {})
             for loan_type, example in EXAMPLE_RATES.items()
         }
         return data
