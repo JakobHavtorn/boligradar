@@ -82,7 +82,7 @@ class DocumentReader:
             pass
 
     def _read_next(self) -> bool:
-        """Whether to go on."""
+        """Whether to continue."""
         fetched, added = [], []
         for home in self._homes.all():
             for one in home.documents:

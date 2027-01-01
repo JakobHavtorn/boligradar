@@ -50,7 +50,7 @@ def lines_of(
 ) -> Generator[str | None, None, int | None]:
     """Each line that the program writes, and None while it is silent. The program ends with the iterator.
 
-    The iterator returns the exit code, or None for a program that goes on after its last line.
+    The iterator returns the exit code, or None for a program that continues after its last line.
 
     Raises HarnessError when the program is missing or takes too long.
     """

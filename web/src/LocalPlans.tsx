@@ -67,7 +67,7 @@ export function PlanProgress() {
           change(isFetching ? "DELETE" : "POST");
         }}
       >
-        {isFetching ? "Stop the plans" : isStopped ? "Go on" : "Try the plans again"}
+        {isFetching ? "Stop the plans" : isStopped ? "Continue" : "Try the plans again"}
       </button>
     </div>
   );

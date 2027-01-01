@@ -78,7 +78,7 @@ export const useDayOfReading = (isModelOn: boolean) =>
     refetchInterval: READS_EVERY,
   });
 
-/** Raises the limit of today by as many homes as a day has. The list of activity then says what goes on. */
+/** Raises the limit of today by as many homes as a day has. The list of activity then says what runs. */
 export function useMoreReadings() {
   const client = useQueryClient();
   return useMutation({

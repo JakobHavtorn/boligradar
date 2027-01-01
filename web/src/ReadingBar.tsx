@@ -46,13 +46,13 @@ export function ReadingBar({ id, search, onChange }: Props) {
             ? "No home waits"
             : "All are read"}
         {`, ${read} read today, at most ${limit} today`}
-        {isOn && isFull && waiting > 0 && ". It goes on tomorrow"}
+        {isOn && isFull && waiting > 0 && ". It continues tomorrow"}
         {isOn && !isFull && !problem && isReading && ". It reads now"}
       </small>
       {isOn && <ReadMore day={state} />}
       {isOn && problem && (
         <small role="alert">
-          {problem} {until && `It goes on ${formatMoment(until)}.`} {!skipped && again}
+          {problem} {until && `It continues ${formatMoment(until)}.`} {!skipped && again}
         </small>
       )}
       {isOn && skipped > 0 && (

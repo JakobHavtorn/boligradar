@@ -143,7 +143,7 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   await expect(box).toBeChecked();
   // The demo has more homes than the daily limit.
   const state = page.getByRole("status").filter({ hasText: "read today" });
-  await expect(state).toContainText("50 read today, at most 50 today. It goes on tomorrow", {
+  await expect(state).toContainText("50 read today, at most 50 today. It continues tomorrow", {
     timeout: 60_000,
   });
   await expect(page.getByRole("button", { name: "Read 50 more today" })).toBeVisible();

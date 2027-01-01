@@ -45,7 +45,7 @@ _RULES = """\
 - Write numbers in digits, never in words. Write a point between thousands, such as 4.240.000 kr. Never in a
   year.
 - The page joins your parts to one text. `form` says what each part is:
-  `paragraph` starts a paragraph. `sentence` goes on in the paragraph or the item before it. `item` is an
+  `paragraph` starts a paragraph. `sentence` continues the paragraph or the item before it. `item` is an
   entry of a list. `heading` is a few words over what follows, without a full stop and without a statement.
 - Put the answer to the question in the first paragraph, in one or two sentences. Then add only what the
   household needs to judge it. Use items for three things or more of the same kind, never a row of short
@@ -145,7 +145,7 @@ class Form(StrEnum):
     """What a part is in the text of an answer."""
 
     PARAGRAPH = "paragraph"
-    SENTENCE = "sentence"  # goes on in the paragraph or the item before it
+    SENTENCE = "sentence"  # continues the paragraph or the item before it
     ITEM = "item"  # of a list
     HEADING = "heading"
 

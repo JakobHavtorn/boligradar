@@ -11,7 +11,7 @@ export type Block =
 /** Joins the parts of an answer to paragraphs, headings and lists. It works for the start of an answer too. */
 export function blocksOf(parts: AnswerPart[]): Block[] {
   const blocks: Block[] = [];
-  let open: Statement | undefined; // What the next sentence goes on in.
+  let open: Statement | undefined; // What the next sentence continues.
   for (const part of parts) {
     if (part.form === "sentence" && open) {
       open.push(part);

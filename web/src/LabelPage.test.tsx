@@ -69,7 +69,7 @@ it("stores what the person says, and shows the model only then", async () => {
   screen.getByText(/roof replaced\./);
 });
 
-it("goes on to the next home", async () => {
+it("continues to the next home", async () => {
   const { user, onNext } = show();
   await user.click(await screen.findByRole("button", { name: "Next home to label" }));
   expect(onNext).toHaveBeenCalledWith(9);

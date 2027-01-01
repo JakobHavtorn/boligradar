@@ -40,7 +40,7 @@ it("shows what runs and what waits, and stops one thing", async () => {
       items: [item({ source: "danbolig", area: { kind: "municipality", code: "751" }, done: 3, total: 10 })],
       waiting: 4,
     }),
-    job("homes", { waiting: 1, reason: "It goes on after the collection" }),
+    job("homes", { waiting: 1, reason: "It continues after the collection" }),
     job("documents", {
       items: [item({ home: 1, street: "Prøvevej 1", document: 7, name: "Lokalplan 1", done: 12, total: 40 })],
     }),
@@ -53,7 +53,7 @@ it("shows what runs and what waits, and stops one thing", async () => {
   expect(part(/Collecting/).getByText("4 regions wait.")).toBeDefined();
   expect(part(/Collecting/).queryByRole("button", { name: "Stop" })).toBeNull();
   expect(part(/Reading listings/).getByText("1 home waits.")).toBeDefined();
-  expect(part(/Reading listings/).getByText("It goes on after the collection.")).toBeDefined();
+  expect(part(/Reading listings/).getByText("It continues after the collection.")).toBeDefined();
   await userEvent.click(part(/Reading documents/).getByRole("button", { name: "Stop" }));
   expect(stopped).toContain("/api/documents/7/reading");
   await userEvent.click(part(/Reading documents/).getByRole("button", { name: "Prøvevej 1" }));

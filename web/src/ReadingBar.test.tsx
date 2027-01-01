@@ -31,7 +31,7 @@ it("switches on for one search, and says how many homes wait", async () => {
 it("says why it stops", async () => {
   show({ waiting: 1, read_today: 50, problem: "The limit of the subscription is reached." });
   expect((await screen.findByRole("status")).textContent).toContain("1 home waits");
-  expect(screen.getByRole("status").textContent).toContain("It goes on tomorrow");
+  expect(screen.getByRole("status").textContent).toContain("It continues tomorrow");
   expect(screen.getByRole("alert").textContent).toContain("The limit of the subscription");
 });
 

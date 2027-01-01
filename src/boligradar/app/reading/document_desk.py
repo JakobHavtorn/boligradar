@@ -153,7 +153,7 @@ class DocumentDesk:
         self._store.add_reading(document_id, reading)
 
     def _claim(self, document_id: int) -> Task[int] | None:
-        """None when a reading of it goes on."""
+        """None while a reading of it runs."""
         task = self._readings.claim(document_id)
         if task:
             self._set(document_id, DocumentProgress(is_reading=True))

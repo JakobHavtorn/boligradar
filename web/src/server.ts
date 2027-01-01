@@ -715,7 +715,7 @@ export interface components {
         };
         /**
          * ItemView
-         * @description One thing that goes on now. What it is about depends on the job.
+         * @description One thing that runs now. What it is about depends on the job.
          */
         ItemView: {
             home: number | null;

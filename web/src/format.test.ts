@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { formatValue, parseNumber } from "./format";
+import { formatSize, formatValue, parseNumber } from "./format";
 
 it.each([
   ["3000000", 3_000_000],
@@ -25,4 +25,9 @@ it("shows a year without separators or a unit", () => {
   expect(formatValue({ unit: "year" }, 1972)).toBe("1972");
   expect(formatValue({ unit: "m²" }, 1972)).toBe("1.972 m²");
   expect(formatValue({ unit: "" }, true)).toBe("Yes");
+});
+
+it("shows a large file in GB, and a small one in MB", () => {
+  expect(formatSize(624_988_495)).toBe("625 MB");
+  expect(formatSize(1_255_235_980)).toBe("1,3 GB");
 });

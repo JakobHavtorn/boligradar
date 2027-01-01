@@ -35,7 +35,7 @@ def local_plan_routes(fetcher: PlanFetcher) -> APIRouter:
 
     @routes.post("", status_code=202)
     def resume() -> LocalPlansView:
-        """Go on, and try again what failed."""
+        """Continue, and try again what failed."""
         fetcher.resume()
         return get_state()
 

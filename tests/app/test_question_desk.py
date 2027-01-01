@@ -258,7 +258,7 @@ def test_the_user_can_stop_an_answer_and_ask_one_question_at_a_time(asking):
         started.set()
         stopped.wait(5)
         report(None)
-        raise AssertionError("it went on")
+        raise AssertionError("it continued")
 
     harness.answers = [slowly, HarnessError(Fault.LIMIT_REACHED, "The limit is reached."), ANSWER]
     desk.ask(HOME, "Why?", is_private_open=True)
