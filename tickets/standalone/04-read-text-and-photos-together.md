@@ -1,0 +1,97 @@
+# 04: Read the text and the photos together, with evidence from every source
+
+**What to build:** One model task reads the listing texts and the photos of a home together. Each fact rests on a list of evidence: quotes from a text, numbers of photos, and findings of the reports. This task replaces the text reading (`extraction/reading.py`) and the photo reading (`extraction/photos.py`). The reading of documents stays a task of its own. The model gets up to 40 photos.
+
+**Blocked by:** None
+
+**Status:** ready-for-agent
+
+## Why
+
+Today the model reads a home in three tasks: the text, the photos, and the documents. Since m5-29, the photo task gets the text facts and the report findings as context, and its rules tell it to weigh them. That causes three problems:
+
+- **The order:** the photo task needs the text facts first, so it depends on the text task.
+- **Stale context:** `PhotoDesk.unseen` looks again only for a new prompt version, changed photo addresses, or new facts to ask. A report saved after the first look, or a changed text fact, never reaches the photos.
+- **Unfair labels:** the person labels "what the photos show, also when you know better", but the model sees the text and the findings too. A right answer such as "New, the text says *nyt bad 2023*" counts as wrong against a label of "Good".
+
+One task that sees the text and the photos at once has no order, one label per fact, and evidence that shows what each fact rests on.
+
+## Why the documents stay apart
+
+- A report can have up to 200 pages, read 12 pages or 30,000 characters at a time. It does not fit in one question with the text and 40 photos.
+- Reports arrive later: the user saves them by hand. A new report must not make the model read a long document again.
+- A document gives findings: page, topic, grade and quote. These are remarks, not answers to fact questions.
+- Pictures of document pages need the user's consent, and a document can name people.
+
+So the reading of documents (`extraction/documents.py`) stays as it is. Its checked findings become evidence that the new task can cite.
+
+## Design
+
+### Inputs
+
+- The texts of all listings of the home, each with an id, such as `text:danbolig`. A quote names its text.
+- Up to 40 photos, chosen by `choose()`, each with its number. Keep the size that `photo_files.py` uses: 1024 px on the long side, floor plans 1536 px, JPEG quality 82. At about 925 tokens a photo, 40 photos are about 37,000 tokens. Claude sends all of it to the model unscaled, below its own limit of 1,568 px.
+- The findings of the home's documents, each with a short id, such as `finding:7`, and with its document, page, topic, grade and quote.
+- The fields that help to understand the home: `known_fields()` as today, and the corrections of the household.
+- The fact questions for this home type, and the household's own questions.
+
+### Output
+
+For each fact: a value, a confidence, and a list of evidence. One piece of evidence is one of:
+
+- `{"text": "<id>", "quote": "<exact passage>"}`
+- `{"photo": <number>}`
+- `{"finding": "<id>"}`
+
+And also:
+
+- **Conflicts:** a fact whose sources disagree, such as "the text says renewed in 2015, photo 5 looks dated", with the evidence on each side. This replaces `does_not_fit` of m5-29. The model states the conflict. Code does not guess it.
+- The photos that are not real, as today (`not_real`).
+- Garages and carports, as the text task gives them today.
+- Up to 6 questions for the agent, in Danish.
+
+### What code checks
+
+- Each quote is in its text (`find_quote`). A number or a year is in its quote (`holds_number`), as today.
+- Each photo number was among the photos sent, and is not one of `not_real`.
+- Each finding id exists, and belongs to a document of this home.
+- Each value fits its fact (`fits`).
+- A fact needs at least one piece of evidence that passes. Drop the evidence that fails. A fact without evidence left is "unverified".
+- Ask again about rejected facts, as `read_text` does today: at most two more tries.
+
+### When it runs again
+
+A reading stores a fingerprint of all its inputs: the prompt version, the texts, the photo addresses, the finding ids and the fact questions. A changed fingerprint makes the reading old. A new report gives new findings, so the home is read again, within the daily limit of homes. The reading of the report itself does not run again.
+
+### Storage and the page
+
+- A new migration adds the table of the new readings. The old tables `readings` and `photo_readings` stay until the new reading covers all homes. A later migration removes them.
+- `facts` of a home come from the new reading. A fact shows its evidence on the page: the quote in the text, the photo as a small picture that opens, and the finding with its page.
+- The conflict list takes the place of "does not fit" in `HomeFacts.tsx`.
+- A prompt version change reads all homes again. Say so in the PR: with about 800 homes and 50 a day, that takes about two weeks.
+
+### Measuring and labels
+
+- The label page shows one part per home: the texts, the photos and the findings together, and one answer per fact. The instruction follows the rules of the model: weigh all of it.
+- `boligradar measure` compares one label per fact with the new reading. It counts by the kind of evidence too: facts from text only, from photos only, from both, and with a finding.
+- Labels of the old text and photo parts no longer count. The page says so, and offers the home for a new label.
+
+### Settings
+
+- `photos_per_home`: the default and the highest value become 40 (`settings.py`, `le=30` today).
+
+## Acceptance criteria
+
+- [ ] One task reads the texts and up to 40 photos of a home, with the findings of its documents as evidence. It replaces `read_text` and `look_at_photos`
+- [ ] Each fact has a list of evidence: text quotes, photo numbers and finding ids, in any mix
+- [ ] Code checks each piece of evidence, drops what fails, and keeps a fact only with evidence that passes. Rejected facts get at most two more tries
+- [ ] The answer lists conflicts between sources, and the page shows them in place of "does not fit"
+- [ ] A reading goes old when its fingerprint changes. A new report makes the home be read again, without reading the report again
+- [ ] The reading of documents does not change
+- [ ] `photos_per_home` defaults to 40 and allows at most 40
+- [ ] The page shows the evidence of each fact
+- [ ] The label page has one part per home with all sources, and its instruction matches the rules of the model
+- [ ] `measure` compares one label per fact, and counts by the kind of evidence
+- [ ] The orders test (`extraction/orders.py`) runs on the new task, with orders in the text and in a photo caption
+- [ ] The spec describes the new task, and the glossary its terms. The model still never supplies price, area, build year, distance, travel time or cost
+- [ ] Tests use invented homes, texts, photos and reports
