@@ -6,6 +6,8 @@ import pytest
 from tests.homes import carport, garage
 from tests.sources.danbolig_pages import (
     FACTS,
+    GALLERY,
+    GALLERY_PHOTOS,
     PROMOTION,
     URL,
     entry,
@@ -238,7 +240,7 @@ def test_each_fact_of_a_part_is_a_listing_field():
     details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
     # The page never states the fee to an association, who owns the plot or what it is for.
     never = {"association_fee", "is_plot_shared", "is_for_all_year"}
-    assert details.unreadable == {*ListingFields.model_fields, "text"} - never
+    assert details.unreadable == {*ListingFields.model_fields, "text", "photos"} - never
 
 
 @pytest.mark.parametrize(
@@ -341,3 +343,11 @@ def test_another_agents_link_is_never_opened():
     with pytest.raises(ValueError, match="own homes"):
         Danbolig(client).read(home)
     assert client.asked == []
+
+
+def test_a_page_without_a_photo_has_changed_where_it_keeps_them():
+    """A listing always has photos. Floor plans alone mean that the gallery moved, as in December 2026."""
+    details = read(listing_page(photos=GALLERY_PHOTOS))
+    assert [one.is_floor_plan for one in details.photos] == [True]
+    assert [(one.part, one.facts) for one in details.problems] == [("the photos", ("photos",))]
+    assert read(listing_page(photos=GALLERY_PHOTOS, gallery=GALLERY)).problems == ()

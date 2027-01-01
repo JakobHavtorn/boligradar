@@ -32,6 +32,15 @@ EXAMPLES = [
         ],
     ),
     (
+        lambda: test_danbolig.read(
+            danbolig_pages.listing_page(photos=danbolig_pages.GALLERY_PHOTOS, gallery=danbolig_pages.GALLERY)
+        ),
+        [
+            *((f"{one.partition('?')[0]}?w=1200", None, False) for one in danbolig_pages.GALLERY),
+            ("https://danbolig.mindworking.eu/api/plan/true?w=1200", "Stueplan", True),
+        ],
+    ),
+    (
         lambda: test_home.read(home_pages.listing_page()),
         [
             (f"{home_pages.MEDIA}/one?w=1200", "Køkken", False),
