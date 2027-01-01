@@ -92,6 +92,14 @@ PHOTOS = "".join(
 )
 
 
+# Since December 2026: the attribute `:images` is empty, and the linked data has the photos, without captions.
+GALLERY_PHOTOS = PHOTOS.replace(json.dumps([_picture("one", "Terrasse"), _picture("two", "")]), "[]")
+GALLERY = [
+    f"https://danbolig.mindworking.eu/api/mediaData/mediaDataMediaPurposeId/{name}/inline/true?deviceid=x"
+    for name in ("one", "two")
+]
+
+
 def listing_page(
     facts=FACTS,
     economy=ECONOMY,
@@ -99,12 +107,18 @@ def listing_page(
     url=URL,
     facilities=(),
     photos=PHOTOS,
+    gallery=(),
 ):
     blocks = [
         {"@type": ["product"], "description": text},
         {"@type": ["RealEstateListing"], "url": url, "datePosted": "2026-12-08T13:49:50"},
         {"@type": ["Residence"], "geo": {"latitude": "56.15", "longitude": "10.2"}},
     ]
+    if gallery:
+        media = [
+            {"@type": "MediaObject", "contentUrl": one, "thumbnailUrl": f"{one}&width=700"} for one in gallery
+        ]
+        blocks.append({"@type": ["ImageGallery"], "url": url, "associatedMedia": media})
     scripts = "".join(f'<script type="application/ld+json">{json.dumps(block)}</script>' for block in blocks)
     tables = _table("Boligfakta", facts) + (_table("Økonomi", economy) if economy else "")
     tables += _facilities(facilities) if facilities else ""

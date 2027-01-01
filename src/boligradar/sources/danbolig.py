@@ -91,7 +91,7 @@ class Danbolig:
         "robots.txt allows the search and the listing pages.",
     )
 
-    reader_version = 3
+    reader_version = 4  # 4: the photos of the gallery in the linked data
 
     def __init__(self, client: Client | None = None) -> None:
         self._client: Client = client or PoliteClient(SITE)
@@ -216,9 +216,13 @@ def parse_listing(text: str, url: str) -> ListingDetails:
             problems.append(Problem(part=part.name, facts=part.facts))
     pictures: tuple[Photo, ...] = ()
     try:
-        pictures = _photos(tree)
+        pictures = _photos(page)
     except UNEXPECTED_FORM:
         problems.append(Problem(part="the photos", facts=("photos",)))
+    else:
+        # A listing always has photos. Without one, the page keeps them in a place that we do not know.
+        if not any(not one.is_floor_plan for one in pictures):
+            problems.append(Problem(part="the photos", facts=("photos",)))
     if "product" not in page.linked:
         problems.append(Problem(part='"product"', facts=("text",)))
     description = page.linked.get("product", {}).get("description")
@@ -231,19 +235,33 @@ def parse_listing(text: str, url: str) -> ListingDetails:
     )
 
 
-def _photos(tree: LexborHTMLParser) -> tuple[Photo, ...]:
-    """The photos beside the text and the plans. The attributes of these elements hold JSON."""
-    found = []
-    for selector, name, is_plan in (
-        ("o-property-details", ":images", False),
-        ("o-property-floorplan", ":floorplan2d", True),
-    ):
-        for element in tree.css(selector):
-            for one in json.loads(element.attributes.get(name) or "[]"):
-                is_sized = one["url"].startswith("https://cdn.danbolig.dk/")
-                url = f"{one['url']}&width=1200" if is_sized else smaller(one["url"])
-                found.append(Photo(url=url, caption=one["description"] or None, is_floor_plan=is_plan))
-    return photos(found)
+def _photos(page: _ListingPage) -> tuple[Photo, ...]:
+    """The photos of the home, and then its floor plans.
+
+    The attributes of some elements hold JSON. Since December 2026, the photos are in the gallery of the
+    linked data instead, without captions, and the attribute `:images` is empty.
+    """
+    beside_text = _described(page.tree, "o-property-details", ":images", is_plan=False)
+    in_gallery = [
+        Photo(url=_sized(one["contentUrl"]), caption=None, is_floor_plan=False)
+        for one in page.linked.get("ImageGallery", {}).get("associatedMedia", [])
+    ]
+    plans = _described(page.tree, "o-property-floorplan", ":floorplan2d", is_plan=True)
+    return photos([*(beside_text or in_gallery), *plans])
+
+
+def _described(tree: LexborHTMLParser, selector: str, name: str, *, is_plan: bool) -> list[Photo]:
+    """The pictures in the JSON of an attribute, each with its caption."""
+    return [
+        Photo(url=_sized(one["url"]), caption=one["description"] or None, is_floor_plan=is_plan)
+        for element in tree.css(selector)
+        for one in json.loads(element.attributes.get(name) or "[]")
+    ]
+
+
+def _sized(url: str) -> str:
+    """The address of a copy that is large enough for us."""
+    return f"{url}&width=1200" if url.startswith("https://cdn.danbolig.dk/") else smaller(url)
 
 
 class _ListingPage(NamedTuple):
