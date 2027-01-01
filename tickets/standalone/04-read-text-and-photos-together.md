@@ -71,6 +71,28 @@ And also:
 
 A reading stores a fingerprint of all its inputs: the prompt version, the texts, the photo addresses, the finding ids and the fact questions. A changed fingerprint makes the reading old. A new report gives new findings, so the home is read again, within the daily limit of homes. The reading of the report itself does not run again.
 
+### Reports add detail and certainty
+
+The new task judges each fact from the text and the photos, as today, also when the home has no report. A report never is a condition for a fact. When a report is there, its findings add evidence, and a fact can change or become more certain.
+
+- **Which facts a report can inform:** each fact says whether a text can state it (`in_text`) and a photo can show it (`in_photos`). Add a third: `in_reports`, the kinds of report and their topics that bear on the fact. For example Overall condition, the state of the roof, the kitchen, the bathroom, the windows and the outer walls, damp, and the installations. The model gets the findings of a report as evidence only for these facts.
+- **New definitions:** Overall condition becomes "the condition of the whole home, as the text, the photos and the reports show it". The same for each fact with `in_reports`.
+- **Weighing:** a condition report is an inspection by a professional, and the text of an agent sells the home. So a graded remark outweighs praise in a text. "Newly renovated" in the text against a critical remark on the roof gives a conflict, and no "Renovated".
+- **The date of a report:** a report shows the home on its date. The findings go in with that date. A roof that a text or a photo shows renewed after the date of the report counts.
+- **Certainty on the page:** a fact with a finding among its evidence says so, such as "Also in the condition report, page 12". `measure` counts such facts apart, so we see whether reports make the facts more right.
+
+### The state of the electrical installations
+
+A new fact, `electrical_state`, "State of the electrical installations", that only a read electrical report gives. No text and no photo can state it: `in_text` and `in_photos` are off.
+
+- **Code sets it, not the model,** from the graded findings of the current electrical report. The document reading has already checked each grade against its page, and the grades of `_ELECTRICAL` in `documents.py` have a fixed order:
+  - "Risk of fire or shock": a finding with a grade that `is_most_serious`, such as red (fire), yellow (shock) or K3.
+  - "Remarks": else a finding with the grade Examine, Unlawful, K2 or K1.
+  - "No remarks": else, but only when the model read every page of the report. A page that was not read keeps the fact unknown: unknown is not "no".
+- **Without a read electrical report, the fact is unknown,** and the page says "Add the electrical report". A search can have a limit or a wish on it, like on any fact, and the rules for unknown values apply.
+- **The evidence is the findings.** The page of the home shows the fact with the findings and their pages.
+- The condition report has no such fact. Its findings feed the facts of the home as above.
+
 ### Storage and the page
 
 - A new migration adds the table of the new readings. The old tables `readings` and `photo_readings` stay until the new reading covers all homes. A later migration removes them.
@@ -110,6 +132,10 @@ The reports are the input of the new task, so the way to add them gets easier to
 - [ ] The label page has one part per home with all sources, and its instruction matches the rules of the model
 - [ ] `measure` compares one label per fact, and counts by the kind of evidence
 - [ ] The orders test (`extraction/orders.py`) runs on the new task, with orders in the text and in a photo caption
+- [ ] Each fact is judged without a report too. A fact with `in_reports` also gets the findings of those reports as evidence, and a graded remark outweighs praise in a text
+- [ ] Overall condition and the other facts with `in_reports` have new definitions that name the reports
+- [ ] The page says when a report supports a fact, with its page. `measure` counts such facts apart
+- [ ] `electrical_state` comes from the graded findings of a read electrical report, set by code. It stays unknown without that report, and when a page of it was not read
 - [ ] The new task never cites a finding of a local plan. Until it lands, `known_for_photos` leaves plans out, and names each finding by its kind
 - [ ] The "Reports" page has `~/Downloads/boligradar-reports` in the box by default. "Watch" works without a change, and makes that folder when it is not there
 - [ ] "Select" opens the folder window of the system on macOS and on Linux, and puts the chosen path in the box. Cancel changes nothing. Without a picker program, the button is not there
