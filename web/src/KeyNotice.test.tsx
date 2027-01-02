@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -72,8 +74,21 @@ it("adds a key by keyboard and never shows more than its end", async () => {
   expect(row.getByText("Create a user.")).toBeDefined();
   await user.type(row.getByLabelText("Key"), "secret-key-9876{Enter}");
   expect(await row.findByText("ends with 9876")).toBeDefined();
-  expect(row.getByText("Works")).toBeDefined();
+  expect(row.getByText("Works").className).toBe("key-state works");
   expect(document.body.innerHTML).not.toContain("secret-key");
+});
+
+it("shows the state of a key in its colour: green when it works, orange when it is refused", async () => {
+  const { keyService } = fakeApi([search()]);
+  const { user } = show();
+  const row = await open(user);
+  const heading = () => row.getByRole("heading");
+  expect(within(heading()).getByText("Works").className).toBe("key-state works");
+  keyService.says = "refused";
+  await user.click(row.getByRole("button", { name: "Test" }));
+  expect((await within(heading()).findByText("Not accepted")).className).toBe("key-state refused");
+  const css = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+  expect(css).toMatch(/\.key-state\.works\s*\{[^}]*color:\s*var\(--leaf\)/);
 });
 
 it("keeps the old key while a new one does not work", async () => {

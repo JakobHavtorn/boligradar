@@ -14,6 +14,7 @@
   --signal: var(--deep);
   --on-signal: light-dark(#fff, #10282d);
   --brick: light-dark(#9a4a14, #e39a62);
+  --leaf: light-dark(#2e7a3c, #7fcf8e);
   --hatch: repeating-linear-gradient(135deg, var(--mute) 0 1.5px, transparent 1.5px 5px);
   /* What a part that covers another one is painted with. */
   --paper: var(--ground);
@@ -42,7 +43,7 @@
 
 .own-tag.green,
 .own-tag-dot.green {
-  --tag: light-dark(#2e7a3c, #7fcf8e);
+  --tag: var(--leaf);
 }
 
 .own-tag.purple,
@@ -2599,6 +2600,10 @@ dialog.keys dl > div {
 
 .key-state.refused {
   color: var(--brick);
+}
+
+.key-state.works {
+  color: var(--leaf);
 }
 
 .new-key {
