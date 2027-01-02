@@ -73,6 +73,26 @@ def test_an_assessment_can_change_and_go_but_never_its_person(client, save):
     assert client.put(own, json={"rating": 1}).status_code == 404
 
 
+def test_the_page_names_why_a_home_is_perhaps_no_longer_for_sale(client, run):
+    index = FakeSource(listing(1, seller="chain"))
+    agent = FakeAgent(home_1=None)  # the site of the seller has no page for the home
+    run(index, agent)
+    run(index, agent)
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    assert (home["status"], home["perhaps_gone"]) == ("for_sale", True)
+    assert home["missing_page"]["seller"] == "chain"
+    assert home["missing_page"]["since"].startswith("2026-01-01")
+    assert home["missing_page"]["indexes"] == ["fake"]
+
+
+def test_the_page_of_a_home_that_nobody_misses_has_no_mark(client, save):
+    save(1)
+    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
+    home = client.get(f"/api/searches/{search_id}/homes/1").json()
+    assert (home["perhaps_gone"], home["missing_page"]) == (False, None)
+
+
 def test_values_say_when_we_first_read_them(client, database):
     homes = HomeStore(database)
     first, second = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)

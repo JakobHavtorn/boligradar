@@ -8,6 +8,7 @@ const place = (id: number, point: [number, number], changes: Partial<Placed> = {
   postcode: "8000",
   city: "Aarhus C",
   score: null,
+  perhaps_gone: false,
   point,
   ...changes,
 });
@@ -57,4 +58,12 @@ it("starts with the regions, then the homes, then the country", () => {
 it("puts a star on a favourite, with or without a score", () => {
   expect(pinOf({ score: { points: 41.6, best: 80 }, isFavourite: true })).toBe("pin 42 dashed star");
   expect(pinOf({ score: null, isFavourite: true })).toBe("pin dot star");
+});
+
+it("marks a home that is perhaps no longer for sale with a pale pin", () => {
+  expect(pinOf({ score: { points: 41.6, best: 80 }, perhaps_gone: true })).toBe("pin 42 dashed perhaps");
+  expect(pinOf({ score: null, perhaps_gone: true })).toBe("pin dot perhaps");
+  expect(pinOf({ score: { points: 41.6, best: 80 }, isFavourite: true, perhaps_gone: true })).toBe(
+    "pin 42 dashed star perhaps",
+  );
 });

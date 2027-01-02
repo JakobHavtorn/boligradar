@@ -162,6 +162,7 @@ export const search = (changes: Partial<Search> = {}): Search => ({
   travel: { places: [], trips: [], bike_max_km: 6, bike_speed: 18, car_overhead_min: 5 },
   reads_texts: false,
   sort: { field: "price", descending: false },
+  perhaps_gone: "mark",
   ...changes,
 });
 
@@ -172,6 +173,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   city: "Aarhus C",
   home_type: "house",
   status: "for_sale",
+  perhaps_gone: false,
   is_read: true,
   read_by_model: false,
   values: {
@@ -216,6 +218,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
   ...home,
   documents: [],
   not_fitting: {},
+  missing_page: null,
   reading: {
     state: "idle",
     problem: null,
@@ -831,12 +834,13 @@ function evaluationOf(body: Search, rows: Row[], marked = false): Evaluation {
     considered: rows.length,
     order: here.map((one) => one.id),
     rows: here,
-    places: here.map(({ id, street, postcode, city, score }) => ({
+    places: here.map(({ id, street, postcode, city, score, perhaps_gone }) => ({
       id,
       street,
       postcode,
       city,
       score,
+      perhaps_gone,
       // The third home is one that nobody can place.
       point: id === 3 ? null : [10 + id / 100, 56],
     })),

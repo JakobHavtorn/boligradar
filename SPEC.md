@@ -606,6 +606,7 @@ The same home appears in many sources, so a home has many listings.
 6. The index's entry can change while we cannot read the seller's page. Until we read it again, the index's values come first, so that a new price counts at once.
 7. When sources disagree on price or area, show both. A price that differs between sources is not a changed price. A price has changed when a source changes its own.
 8. A home is "sold" when an index or the seller's page says so. The home can come back when its entry in the index changes, because we then read the page again.
+9. A home that an index still lists, but whose seller's site has had no page for in two complete runs in a row, carries the mark "Perhaps no longer for sale". The miss and its day stand on the listing of the index; a page that the site gives again ends them. The mark is no status: the home stays for sale, and its price history shows nothing. A seller that still lists the home itself, or whose page we have read, says that it is for sale, so such a home gets no mark. Each search chooses what to do with marked homes: show them with the mark, which is the default, show them, or hide them.
 
 ### Coverage
 

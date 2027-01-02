@@ -1,4 +1,15 @@
-import type { Group, HomeType, IfUnknown, LoanType, Op, PlaceKind, Show, TravelMode, WayMode } from "../api";
+import type {
+  Group,
+  HomeType,
+  IfUnknown,
+  LoanType,
+  Op,
+  PerhapsGone,
+  PlaceKind,
+  Show,
+  TravelMode,
+  WayMode,
+} from "../api";
 import type { TextKey } from "../server";
 import type { Doubt } from "../ask";
 import type { OverlayId } from "../overlays";
@@ -547,6 +558,13 @@ export const en = {
     sold: "Sold",
     gone: "No longer for sale",
   } as Partial<Record<string, string>>,
+  /** The mark of a home that the site of its seller no longer shows, while an index still lists it. */
+  perhapsGone: "Perhaps no longer for sale",
+  perhapsGoneChoices: {
+    mark: "show with a mark",
+    show: "show",
+    hide: "hide",
+  } satisfies Record<PerhapsGone, string>,
   loanTypes: {
     fixed: "Fixed rate",
     f5: "F5",
@@ -746,6 +764,9 @@ export const en = {
       tryLink: (source: string) => `try ${source}'s link`,
       whichCanFail: "which can fail",
     },
+    /** The line under the seller: why the home is perhaps no longer for sale. */
+    perhapsGoneSince: (seller: string, since: string, indexes: string) =>
+      `${seller}'s site has no page for this home since ${since}. It is still listed by ${indexes}.`,
     partsOfPage: "Parts of the page",
     parts: {
       names: {
@@ -1749,6 +1770,8 @@ export const en = {
       rule: (label: string) => `${label}: rule`,
       remove: (label: string) => `Remove the limit on ${label}`,
       noLimit: "No limit",
+      /** What to do with homes that the site of their seller no longer shows, while an index lists them. */
+      perhapsGone: "Homes that are perhaps no longer for sale",
     },
     notKnown: (count: number) => `${count} not known:`,
     doesNotApplyTo: (count: number) => `does not apply to ${count}`,
@@ -1934,6 +1957,8 @@ export const en = {
     scoreNote: "The number in a circle is the score. A dashed edge means that much is unknown. ",
     squaresNote: "A square counts homes that stand close together.",
     scoreKey: { known: "Known", unknown: "Unknown, could add points", estimate: "Estimate" },
+    /** Only when the map holds such a home. */
+    perhapsNote: " A pale pin is perhaps no longer for sale.",
     notOnMap: (count: number) => `${count} ${count === 1 ? "home is" : "homes are"} not on the map`,
     where: (count: number): string =>
       count === 1 ? "We do not know where it is." : "We do not know where they are.",

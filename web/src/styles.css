@@ -1028,6 +1028,13 @@ tbody tr:focus-visible {
   background: var(--mute);
 }
 
+/* A home that the site of its seller no longer shows, while an index still lists it. */
+.tag.perhaps {
+  background: none;
+  color: var(--mute);
+  border: 1px dashed currentcolor;
+}
+
 .red-flag {
   padding: 0 6px;
   border: 1px solid currentcolor;

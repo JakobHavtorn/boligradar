@@ -35,6 +35,7 @@ from boligradar.model import (
     HomeType,
     Listing,
     LoanType,
+    MissingPage,
     ParkingKind,
     Photo,
     PlaceKind,
@@ -291,6 +292,22 @@ class RelatedView(BaseModel):
             price=None if price is None else float(price),
             sources=sorted({listing.source for listing in home.listings}),
             is_kept_apart=is_kept_apart,
+        )
+
+
+class MissingPageView(BaseModel):
+    """Why the home is perhaps no longer for sale: the site of its seller has no page for it."""
+
+    seller: str  # the source of the site that has no page
+    since: datetime  # the first of the runs in a row without a page
+    indexes: list[str]  # the indexes that still list the home
+
+    @classmethod
+    def of(cls, found: MissingPage | None) -> MissingPageView | None:
+        return (
+            None
+            if found is None
+            else cls(seller=found.seller, since=found.since, indexes=list(found.indexes))
         )
 
 
@@ -596,6 +613,7 @@ class HouseView(HomeView):
     reading: ReadingView  # what a model read in the listing texts
     documents: list[DocumentView]
     is_calculating: bool  # Some distances follow. So ask again.
+    missing_page: MissingPageView | None  # why the home is perhaps no longer for sale
     # The value that counts, then values that differ: of other listings for price and living area, and of the
     # registers for every field. Calculated fields are not in it.
     stated: dict[str, list[StatedView]]
@@ -649,6 +667,7 @@ class HouseView(HomeView):
             reading=reading,
             documents=documents,
             is_calculating=is_calculating,
+            missing_page=MissingPageView.of(home.perhaps_gone),
             stated=stated_values(subject, snapshots),
             not_fitting=_not_fitting(home, subject.today.year),
             neighbours=_neighbours(subject),

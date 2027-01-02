@@ -20,6 +20,7 @@ from boligradar.model import (
     HomeType,
     IfUnknown,
     Number,
+    PerhapsGone,
     Travel,
     in_english,
 )
@@ -164,6 +165,8 @@ class Search(Frozen):
     travel: Travel = Travel()
     sort: Sort = Sort()
     reads_texts: bool = True  # whether a model that is on reads its homes without a press
+    # What to do with a home that the site of its seller no longer shows, while an index lists it.
+    perhaps_gone: PerhapsGone = PerhapsGone.MARK
 
     @model_validator(mode="after")
     def regions_have_their_own_names(self) -> Search:

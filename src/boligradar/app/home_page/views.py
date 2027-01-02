@@ -207,6 +207,8 @@ class HomeView(BaseModel):
     city: str
     home_type: HomeType
     status: Status
+    # The site of the seller has had no page for it in two runs in a row, while an index still lists it.
+    perhaps_gone: bool
     # Whether we have read the listing's own page. Until then, an unknown value can still be on it.
     is_read: bool
     read_by_model: bool  # whether a model has read a text or looked at the photos of one of its listings
@@ -229,6 +231,7 @@ class HomeView(BaseModel):
             **home.address.model_dump(),
             home_type=home.home_type,
             status=home.status,
+            perhaps_gone=home.perhaps_gone is not None,
             is_read=home.is_read,
             read_by_model=any(one.reading or one.photo_reading for one in home.listings),
             values=values,
@@ -331,6 +334,7 @@ class PlaceView(BaseModel):
     city: str
     point: Point | None  # None when we do not know where the home is
     score: ScoreView | None
+    perhaps_gone: bool  # the map draws these homes pale
 
     @classmethod
     def of(cls, match: Match) -> PlaceView:
@@ -341,6 +345,7 @@ class PlaceView(BaseModel):
             **home.address.model_dump(),
             point=position and (position.longitude, position.latitude),
             score=ScoreView.of(match.score),
+            perhaps_gone=home.perhaps_gone is not None,
         )
 
 

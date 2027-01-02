@@ -937,6 +937,14 @@ class IfUnknown(StrEnum):
     EXCLUDE = "exclude"
 
 
+class PerhapsGone(StrEnum):
+    """What a search does with a home that the site of its seller no longer shows, while an index lists it."""
+
+    MARK = "mark"  # show the home, with a mark
+    SHOW = "show"
+    HIDE = "hide"
+
+
 class HomeType(StrEnum):
     HOUSE = "house"
     TERRACED_HOUSE = "terraced_house"
@@ -1963,6 +1971,9 @@ class Listing(Frozen):
     updated: datetime  # when a stored value last changed
     case_number: str | None = None  # of the selling agent, as the index shows it
     shop: Shop | None = None  # the shop of the agent that handles the sale, when we know one
+    misses: int = 0  # runs in a row in which the site of the seller had no page for this listing
+    first_miss: datetime | None = None  # the first of those runs. None while `misses` is 0
+    missed_by: str | None = None  # the source of the site that had no page
 
 
 def _rank(listing: Listing) -> tuple[int, float]:
@@ -1978,6 +1989,14 @@ def _rank(listing: Listing) -> tuple[int, float]:
     else:
         group = 2
     return group, -listing.updated.timestamp()
+
+
+class MissingPage(Frozen):
+    """Why a home is perhaps no longer for sale: the site of its seller has no page for it."""
+
+    seller: str  # the source of the site that has no page
+    since: datetime  # the first of the runs in a row without a page
+    indexes: tuple[str, ...]  # the indexes that still list the home
 
 
 class Home(Frozen):
@@ -2151,6 +2170,31 @@ class Home(Frozen):
         if any(listing.in_index and listing.status is Status.FOR_SALE for listing in current):
             return Status.FOR_SALE
         return Status.GONE
+
+    @cached_property
+    def perhaps_gone(self) -> MissingPage | None:
+        """Why the home is perhaps no longer for sale, or None when no source says so.
+
+        The site of its seller has had no page for it in two complete runs in a row, while an index still
+        lists it. The home counts as "perhaps" gone, not gone: only an index that no longer shows it can
+        end it. A seller that still lists the home itself, or whose page we have read, says that it is for
+        sale, so there is no mark then. The mark says nothing about the home, so it changes no score.
+        """
+        if self.status is not Status.FOR_SALE or self.seller_listing is not None:
+            return None
+        shown = [one for one in self.listings if one.in_index and one.status is Status.FOR_SALE]
+        # `first_miss` and `missed_by` always exist once `misses` is above 0, but the database can be old.
+        missed = [
+            (one.first_miss, one) for one in shown if one.misses >= 2 and one.first_miss and one.missed_by
+        ]
+        if not shown or len(missed) != len(shown):
+            return None
+        since, first = min(missed, key=lambda pair: pair[0])
+        return MissingPage(
+            seller=first.missed_by or "",
+            since=since,
+            indexes=tuple(sorted({one.source for one in shown})),
+        )
 
     @property
     def shown_by(self) -> frozenset[str]:

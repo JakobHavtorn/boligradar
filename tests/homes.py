@@ -22,8 +22,19 @@ TODAY = date(2026, 6, 1)
 CHECKED = datetime(2026, 5, 30, tzinfo=UTC)
 
 
-def stated(number=1, day=1, status=Status.FOR_SALE, own=True, in_index=True, is_read=True, **fields):
-    """What one invented listing says."""
+def stated(
+    number=1,
+    day=1,
+    status=Status.FOR_SALE,
+    own=True,
+    in_index=True,
+    is_read=True,
+    misses=0,
+    first_miss=None,
+    missed_by=None,
+    **fields,
+):
+    """What one invented listing says. `misses` counts the runs in a row without a page of its seller."""
     return Listing(
         id=number,
         home_id=1,
@@ -38,6 +49,9 @@ def stated(number=1, day=1, status=Status.FOR_SALE, own=True, in_index=True, is_
         is_read=is_read,
         first_seen=datetime(2026, 5, 1, tzinfo=UTC),
         updated=datetime(2026, 5, day, tzinfo=UTC),
+        misses=misses,
+        first_miss=first_miss,
+        missed_by=missed_by,
     )
 
 

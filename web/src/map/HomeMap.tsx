@@ -28,13 +28,13 @@ export function HomeMap({ search, house, spots, fits, pointed, onFit, onPoint }:
   const words = texts().home.maps;
   if (!position) return <p>{words.noPosition}</p>;
   if (!state) return null;
-  const { id, street, postcode, city, score } = house;
+  const { id, street, postcode, city, score, perhaps_gone } = house;
   const point: [number, number] = [position.longitude, position.latitude];
   return (
     <div className="home-map">
       <LazyMap
         label={words.with(street)}
-        places={[{ id, street, postcode, city, score, point }]}
+        places={[{ id, street, postcode, city, score, perhaps_gone, point }]}
         regions={[]}
         spots={spots}
         pointedSpot={pointed}

@@ -206,6 +206,7 @@ export function MapPanel(props: Props) {
           <small>
             {places?.some((place) => place.score) && said.scoreNote}
             {said.squaresNote}
+            {places?.some((place) => place.perhaps_gone) && said.perhapsNote}
           </small>
           {places?.some((place) => place.score) && <ScoreKey />}
           {elsewhere.length > 0 && (
