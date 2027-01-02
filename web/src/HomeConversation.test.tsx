@@ -20,7 +20,12 @@ afterEach(() => {
 const FIELDS = new Map([
   [
     "roof_year",
-    { key: "roof_year", label: "Roof replaced", kind: "number", unit: "year" } as unknown as Field,
+    {
+      key: "roof_year",
+      label: { key: "raw", values: ["Roof replaced"] },
+      kind: "number",
+      unit: "year",
+    } as unknown as Field,
   ],
 ]);
 

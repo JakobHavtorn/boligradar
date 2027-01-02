@@ -16,6 +16,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.extraction.answering import Part, QuestionForAgent
 from boligradar.extraction.harness import HarnessError
+from boligradar.model import Sentence, TextKey, sentence
 
 
 class QuestionBody(BaseModel):
@@ -28,7 +29,7 @@ class ExchangeView(BaseModel):
     at: datetime
     is_private_open: bool
     state: AnswerState
-    problem: str | None
+    problem: Sentence | None
     looked_up: list[str]  # the tools, in the order of their first use
     parts: list[Part]
     remarks: list[str]  # how many homes state a fact
@@ -51,13 +52,13 @@ def question_routes(searches: SearchStore, homes: HomeStore, desk: QuestionDesk)
 
     def of_search(search_id: int) -> About:
         if searches.get(search_id) is None:
-            raise HTTPException(404, "There is no such search.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_SEARCH))
         return About(search_id)
 
     def of_home(search_id: int, home_id: int) -> About:
         home = homes.get(home_id)
         if searches.get(search_id) is None or home is None:
-            raise HTTPException(404, "There is no such home.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_HOME))
         return About(search_id, home.id)
 
     routes.include_router(_conversation(desk, lambda: ALL_SEARCHES), prefix="/api/questions")
@@ -82,7 +83,7 @@ def _conversation(desk: QuestionDesk, find: Callable[..., About]) -> APIRouter:
         try:
             desk.ask(about, body.text, is_private_open=body.is_private_open)
         except (Busy, ModelOff, HarnessError) as error:
-            raise HTTPException(409, str(error)) from error
+            raise HTTPException(409, error.why) from error
 
     @routes.delete("", status_code=204)
     def delete_conversation(about: About = found) -> None:

@@ -40,7 +40,7 @@ def suggestion_routes(questions: OwnQuestionStore, model: ModelDesk, languages: 
         try:
             found = suggest(body.text, search, questions.fields(), model, languages.get())
         except (ModelOff, HarnessError) as error:
-            raise HTTPException(409, str(error)) from error
+            raise HTTPException(409, error.why) from error
         return SuggestionsView(**found._asdict())
 
     return routes

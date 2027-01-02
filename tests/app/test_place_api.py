@@ -46,17 +46,22 @@ def test_an_address_gets_its_position(find):
 
 
 @pytest.mark.parametrize(
-    ("answer", "status", "reason"),
+    ("answer", "status", "key", "values"),
     [
-        (NotFound(), 404, "The address register does not know this address"),
-        (Unavailable("Datafordeler does not answer."), 503, "Datafordeler does not answer. You can choose"),
-        (Unavailable("There is no key."), 503, "There is no key. You can choose the place on the map"),
+        (NotFound(), 404, "error.address_unknown", []),
+        (
+            Unavailable("Datafordeler does not answer."),
+            503,
+            "error.place_unavailable",
+            ["Datafordeler does not answer."],
+        ),
+        (Unavailable("There is no key."), 503, "error.place_unavailable", ["There is no key."]),
     ],
 )
-def test_each_way_to_fail_has_its_own_reason(find, answer, status, reason):
+def test_each_way_to_fail_has_its_own_reason(find, answer, status, key, values):
     reply = find(answer)
     assert reply.status_code == status
-    assert reason in reply.json()["detail"]
+    assert reply.json()["detail"] == {"key": key, "values": values}
 
 
 def test_a_postcode_has_four_digits(find):

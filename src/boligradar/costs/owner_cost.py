@@ -8,9 +8,9 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
-from boligradar.costs.maintenance import Line, danish
+from boligradar.costs.maintenance import Line
 from boligradar.costs.remark import Remark
-from boligradar.model import Frozen, Home, Valuation
+from boligradar.model import Frozen, Home, TextKey, Valuation, danish, sentence
 
 # The rates of the property tax act (ejendomsskatteloven) for 2026 and 2027, from Skatteministeriet, page of
 # 27 August 2026. The two shares are §§ 13, 14 and 17, and the rates and the limit are § 22:
@@ -58,8 +58,16 @@ def estimate_owner_cost(home: Home, costs: FixedCosts) -> OwnerCost:
     lines = [
         _value_tax(valuation),
         _land_tax(valuation),
-        Line("House insurance", costs.insurance, "A typical price, from the settings"),
-        Line("Refuse and other fixed costs", costs.other, "A typical amount, from the settings"),
+        Line(
+            sentence(TextKey.LINE_INSURANCE),
+            costs.insurance,
+            sentence(TextKey.LINE_INSURANCE_REASON),
+        ),
+        Line(
+            sentence(TextKey.LINE_OTHER_FIXED),
+            costs.other,
+            sentence(TextKey.LINE_OTHER_FIXED_REASON),
+        ),
     ]
     return OwnerCost(lines, sum((line.yearly for line in lines), Decimal(0)))
 
@@ -69,20 +77,32 @@ def _value_tax(valuation: Valuation) -> Line:
     above = max(taxed - VALUE_LIMIT, Decimal(0))
     amount = ((taxed - above) * VALUE_TAX + above * VALUE_TAX_ABOVE_LIMIT) / 1000
     value = danish(valuation.property_value)
-    reason = f"{danish(VALUE_TAX)} per mille of 80% of the property value of {value} kr."
     if above:
-        reason += f" {danish(VALUE_TAX_ABOVE_LIMIT)} per mille of the part above {danish(VALUE_LIMIT)} kr."
-    return Line("Property value tax (ejendomsværdiskat)", amount, reason)
+        reason = sentence(
+            TextKey.LINE_VALUE_TAX_ABOVE,
+            danish(VALUE_TAX),
+            value,
+            danish(VALUE_TAX_ABOVE_LIMIT),
+            danish(VALUE_LIMIT),
+        )
+    else:
+        reason = sentence(TextKey.LINE_VALUE_TAX_REASON, danish(VALUE_TAX), value)
+    return Line(sentence(TextKey.LINE_VALUE_TAX), amount, reason)
 
 
 def _land_tax(valuation: Valuation) -> Line:
     rate = valuation.land_tax_rate
     amount = valuation.land_value * TAXED_SHARE * rate / 1000
-    reason = (
-        f"{danish(rate)} per mille of 80% of the land value of {danish(valuation.land_value)} kr. "
-        f"That is the rate of the municipality for {valuation.tax_year}."
+    return Line(
+        sentence(TextKey.LINE_LAND_TAX),
+        amount,
+        sentence(
+            TextKey.LINE_LAND_TAX_REASON,
+            danish(rate),
+            danish(valuation.land_value),
+            str(valuation.tax_year),
+        ),
     )
-    return Line("Land tax (grundskyld)", amount, reason)
 
 
 def owner_cost_remarks(home: Home, estimate: OwnerCost) -> list[Remark]:
@@ -93,15 +113,6 @@ def owner_cost_remarks(home: Home, estimate: OwnerCost) -> list[Remark]:
     gap = stated - expected
     if abs(gap) < max(_FAR_AMOUNT, expected * _FAR_SHARE):
         return []
-    amount = f"{danish(Decimal(round(abs(gap) / 100) * 100))} kr. a month"
-    if gap < 0:
-        text = (
-            f"The listing states about {amount} less than our estimate. The owner can have a tax discount "
-            "that ends with the sale. Ask the agent whether the taxes are those of a new owner."
-        )
-    else:
-        text = (
-            f"The listing states about {amount} more than our estimate. "
-            "There can be a fee to an association of owners, or a loan in it. Ask the agent."
-        )
-    return [Remark("Owner cost (ejerudgift) beside our estimate", text, is_known=True)]
+    amount = danish(Decimal(round(abs(gap) / 100) * 100))
+    key = TextKey.REMARK_GAP_LESS if gap < 0 else TextKey.REMARK_GAP_MORE
+    return [Remark(sentence(TextKey.REMARK_OWNER_COST_BESIDE), sentence(key, amount), is_known=True)]

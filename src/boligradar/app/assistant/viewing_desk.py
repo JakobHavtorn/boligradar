@@ -21,7 +21,7 @@ from boligradar.extraction.briefing import (
     question_about,
     read_notes,
 )
-from boligradar.model import Frozen, Home, Language
+from boligradar.model import Frozen, Home, Language, TextKey, in_english, sentence
 from boligradar.search.search import Search
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
@@ -51,7 +51,9 @@ class Preparation(Frozen):
 
 class AlreadyPreparing(Exception):
     def __init__(self) -> None:
-        super().__init__("The model already prepares the viewing of this home.")
+        why = sentence(TextKey.ERROR_ALREADY_PREPARING)
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class ViewingDesk:

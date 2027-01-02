@@ -99,9 +99,17 @@ def test_a_drawing_that_cannot_be_used_says_why(open_client):
         reply = client.post("/api/drawings", json={"points": points})
         return reply.status_code, reply.json()["detail"]
 
-    assert refusal(SHAPE[:2]) == (422, "The drawing is too small. Draw around the whole area.")
-    assert refusal([SHAPE[0], SHAPE[2], SHAPE[1], SHAPE[3]])[1].startswith("The line crosses itself")
-    assert refusal([[x - 9, y] for x, y in SHAPE]) == (422, "The drawing touches no Danish postcode.")
+    assert refusal(SHAPE[:2]) == (
+        422,
+        {"key": "raw", "values": ["The drawing is too small. Draw around the whole area."]},
+    )
+    assert refusal([SHAPE[0], SHAPE[2], SHAPE[1], SHAPE[3]])[1]["values"][0].startswith(
+        "The line crosses itself"
+    )
+    assert refusal([[x - 9, y] for x, y in SHAPE]) == (
+        422,
+        {"key": "error.touches_no_postcode", "values": []},
+    )
 
 
 def test_a_register_that_does_not_answer_is_not_an_empty_drawing(open_client):
@@ -114,7 +122,7 @@ def test_a_register_that_does_not_answer_is_not_an_empty_drawing(open_client):
     client = open_client(Down())
     assert client.get("/api/drawings").json()["problem"] == "There is no key."
     reply = client.post("/api/drawings", json={"points": SHAPE})
-    assert (reply.status_code, reply.json()["detail"]) == (503, "It is down.")
+    assert (reply.status_code, reply.json()["detail"]) == (503, {"key": "raw", "values": ["It is down."]})
 
 
 def test_only_homes_inside_count_and_one_without_a_place_has_a_mark(open_client, save):
@@ -127,7 +135,7 @@ def test_only_homes_inside_count_and_one_without_a_place_has_a_mark(open_client,
         answer = client.post("/api/evaluate", json={"name": "A", "regions": regions}).json()
         return {row["id"]: row["unknown"] for row in answer["rows"]}, answer["regions"]
 
-    assert shown(region()) == ({1: [], 3: ["Place"]}, [1])
+    assert shown(region()) == ({1: [], 3: [{"key": "mark.place", "values": []}]}, [1])
     # A region of postcodes needs no place.
     town = {"name": "Town", "postcodes": ["8000"]}
     assert shown(region(), town) == ({1: [], 2: [], 3: []}, [1, 3])

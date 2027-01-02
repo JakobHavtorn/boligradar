@@ -12,7 +12,7 @@ from boligradar.documents import DocumentType, label_of
 from boligradar.extraction.harness import Fault, HarnessError, Picture, Question, Reply
 from boligradar.extraction.marks import as_data
 from boligradar.extraction.quotes import find_places, find_quote, normalise, tidy
-from boligradar.model import Finding, Language, Unread
+from boligradar.model import Finding, Language, Unread, in_english
 
 # Change them with each change to a prompt or to the form, so that results stay comparable.
 PROMPT_VERSION = "2"
@@ -214,7 +214,7 @@ def _read_part(
         system += "\nAn amount belongs in the quote, exactly as the page has it."
     shown = "\n\n".join(f"[page {number}]\n{text}" for number, text in texts.items())
     prompt = [
-        f"The document: {type_.label}. {type_.ask}",
+        f"The document: {in_english(type_.label)}. {type_.ask}",
         f"What we know about the home:\n{known or 'nothing'}",
         as_data("The text of the pages", shown),
     ]

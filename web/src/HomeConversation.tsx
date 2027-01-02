@@ -8,7 +8,7 @@ import { useLanguage } from "./language";
 import { useNoteBook } from "./noteBook";
 import type { QuestionForAgent } from "./server";
 import type { Source } from "./Sources";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
   search: number;
@@ -127,7 +127,7 @@ function BelowPart({ part: { fact, photo, comparison }, house, fields }: BelowPr
 function SaveFact({ house, field, value }: { house: House; field: Field; value: Value }) {
   const { mutate, error } = useCorrection(house.id);
   const words = texts().home.chat;
-  const shown = `${field.label}: ${formatValue(field, value)}`;
+  const shown = `${write(field.label)}: ${formatValue(field, value)}`;
   if (house.values[field.key] === value) return <small>{words.inValues(shown)}</small>;
   return (
     <p>

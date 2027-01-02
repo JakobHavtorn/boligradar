@@ -4,7 +4,17 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import subject
 
-from boligradar.model import Hollow, Noise, NoiseLevel, Soil, SoilCase, SoilStatus, Water, WaterThreat
+from boligradar.model import (
+    Hollow,
+    Noise,
+    NoiseLevel,
+    Soil,
+    SoilCase,
+    SoilStatus,
+    Water,
+    WaterThreat,
+    in_english,
+)
 from boligradar.search.red_flags import red_flags
 
 
@@ -55,7 +65,7 @@ def test_warns_of_registered_soil_on_the_plot_only():
     labels = [
         red_flags(subject(registers={"soil": soil(case(*one))}).home)[0].label for one in ([v1], [v1, v2])
     ]
-    assert labels == ["Contaminated soil?", "Contaminated soil"]
+    assert [in_english(one) for one in labels] == ["Contaminated soil?", "Contaminated soil"]
 
 
 def test_warns_of_noise_from_the_step_above_the_limit():
@@ -66,6 +76,6 @@ def test_warns_of_noise_from_the_step_above_the_limit():
 
     assert flags(noise=noise(road=60, rail=60)) == []
     [flag] = red_flags(subject(registers={"noise": noise(road=65, airport=55)}).home)
-    assert "roads is at least 65 dB" in flag.reason
-    assert "airport is at least 55 dB" in flag.reason
-    assert "railways" not in flag.reason
+    assert "roads is at least 65 dB" in " ".join(in_english(one) for one in flag.reason)
+    assert "airport is at least 55 dB" in " ".join(in_english(one) for one in flag.reason)
+    assert "railways" not in " ".join(in_english(one) for one in flag.reason)

@@ -16,7 +16,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.extraction.briefing import AgentQuestion
 from boligradar.extraction.harness import HarnessError
-from boligradar.model import Home
+from boligradar.model import Home, TextKey, sentence
 
 
 class PrepareBody(BaseModel):
@@ -52,7 +52,7 @@ def viewing_routes(searches: SearchStore, homes: HomeStore, desk: ViewingDesk) -
     def find(search_id: int, home_id: int) -> Home:
         home = homes.get(home_id)
         if searches.get(search_id) is None or home is None:
-            raise HTTPException(404, "There is no such home.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_HOME))
         return home
 
     @routes.get("")
@@ -68,7 +68,7 @@ def viewing_routes(searches: SearchStore, homes: HomeStore, desk: ViewingDesk) -
         try:
             made = desk.prepare(home, search_id, is_private_open=body.is_private_open)
         except (AlreadyPreparing, ModelOff, HarnessError) as error:
-            raise HTTPException(409, str(error)) from error
+            raise HTTPException(409, error.why) from error
         return PreparationView.of(made, is_old=False)
 
     @routes.get("/page")
@@ -76,7 +76,7 @@ def viewing_routes(searches: SearchStore, homes: HomeStore, desk: ViewingDesk) -
         """The page to print, or to put on a phone, in the language that the user chose."""
         made = desk.last(search_id, find(search_id, home_id).id)
         if made is None:
-            raise HTTPException(404, "Nobody has prepared a viewing of this home.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_VIEWING))
         headers = {"Content-Security-Policy": ONLY_TEXT}
         if as_file:
             name = re.sub(r"[^a-z0-9]+", "-", made.title.casefold()).strip("-")

@@ -60,8 +60,13 @@ const ANSWER: Exchange = {
 
 const FIELDS = new Map(
   [
-    { key: "plot_size", label: "Plot", kind: "number", unit: "m²" },
-    { key: "roof_year", label: "Roof replaced", kind: "number", unit: "year" },
+    { key: "plot_size", label: { key: "raw", values: ["Plot"] }, kind: "number", unit: "m²" },
+    {
+      key: "roof_year",
+      label: { key: "raw", values: ["Roof replaced"] },
+      kind: "number",
+      unit: "year",
+    },
   ].map((field) => [field.key, field as unknown as Field]),
 );
 

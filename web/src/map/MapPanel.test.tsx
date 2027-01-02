@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
-import { fakeApi, region, row, search, SHAPE } from "../test/fakeApi";
+import { SHAPE, fakeApi, region, row, search, words } from "../test/fakeApi";
 import type { CanvasProps } from "./MapCanvas";
 
 // jsdom cannot draw a map. This one shows what the real one gets, and the end-to-end test draws the real one.
@@ -160,7 +160,7 @@ describe("the map file", () => {
 
   it("says why a download failed", async () => {
     const api = fakeApi([search()]);
-    api.mapFile.problem = "The map provider answered 500.";
+    api.mapFile.problem = words("The map provider answered 500.");
     show();
     expect(await screen.findByText("The map provider answered 500.")).toBeDefined();
   });

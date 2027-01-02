@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import type { LocalPlan } from "./api";
 import type { HomeDocument } from "./documents";
 import { PlanDocuments, PlanProgress, type LocalPlansState } from "./LocalPlans";
-import { fakeApi, search } from "./test/fakeApi";
+import { fakeApi, search, words } from "./test/fakeApi";
 
 const URL = "https://dokument.plandata.dk/a.pdf";
 const PLAN = { number: "12", name: "Boliger", url: URL } as LocalPlan;
@@ -32,7 +32,7 @@ it("shows how many plans are left, and stops them", async () => {
 });
 
 it("says why the plans wait", async () => {
-  show({ waiting: 2, problem: "The site answered 403" }, <PlanProgress />);
+  show({ waiting: 2, problem: words("The site answered 403") }, <PlanProgress />);
   expect((await screen.findByRole("alert")).textContent).toContain("The site answered 403");
   expect(screen.getByRole("button", { name: "Try the plans again" })).toBeDefined();
 });
@@ -43,7 +43,7 @@ it("tells that each user needs a permission while it is off", async () => {
 });
 
 it("leads to the file by hand when a plan could not be fetched", async () => {
-  const failed = [{ url: URL, problem: "It has more than 60 MB" }];
+  const failed = [{ url: URL, problem: words("It has more than 60 MB") }];
   show({ failed }, <PlanDocuments plans={[PLAN]} documents={[]} />);
   const text = (await screen.findByText(/could not be fetched/)).parentElement?.textContent;
   expect(text).toContain("It has more than 60 MB. Open the plan, save it, and add the file");

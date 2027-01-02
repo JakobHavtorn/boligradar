@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { texts, write } from "../texts";
 
 import type { Search } from "../api";
 import { useModel } from "../model";
 import { useOwnQuestions, useSimilarFields, type OwnQuestion } from "../ownQuestions";
 import { useSearches } from "../searches";
-import { texts } from "../texts";
 import { useDebounced } from "../useDebounced";
 import { RemoveButton } from "./RemoveButton";
 import { Section } from "./Section";
@@ -89,11 +89,11 @@ function QuestionBox({ question, usedBy, onRemove }: BoxProps) {
     if (isAsking) keep.current?.focus();
   }, [isAsking]);
   return (
-    <div className="box" role="group" aria-label={said.question(name)}>
+    <div className="box" role="group" aria-label={said.question(write(name))}>
       <div className="row">
-        <strong>{name}</strong>
+        <strong>{write(name)}</strong>
         <RemoveButton
-          label={said.removeQuestion(name)}
+          label={said.removeQuestion(write(name))}
           onRemove={() => {
             if (usedBy.length > 0) setIsAsking(true);
             else onRemove();
@@ -106,7 +106,7 @@ function QuestionBox({ question, usedBy, onRemove }: BoxProps) {
         {waiting > 0 && said.waits(waiting)}
       </small>
       {isAsking && (
-        <div role="alertdialog" aria-label={said.removeName(name)}>
+        <div role="alertdialog" aria-label={said.removeName(write(name))}>
           <p>
             {usedBy.length === 1 ? said.usesOne : said.usesMany}: {usedBy.join(", ")}. {said.lose.trim()}
           </p>
@@ -172,7 +172,7 @@ function NewQuestionBox({ error, onAdd, onCancel }: NewProps) {
         aria-label={said.nameLabel}
         placeholder={said.namePlaceholder}
       />
-      {similar.length > 0 && <small role="status">{said.has(similar.join(", "))}</small>}
+      {similar.length > 0 && <small role="status">{said.has(similar.map(write).join(", "))}</small>}
       {error && <small role="alert">{error}</small>}
       <button>{said.askEvery}</button>
     </form>

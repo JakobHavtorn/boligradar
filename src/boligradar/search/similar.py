@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 
 from boligradar.facts import FACTS
+from boligradar.model import Sentence
 from boligradar.search.fields import FIELDS
 
 # Danish and English words for what the listings and the registers state. The facts have their own words.
@@ -40,7 +41,7 @@ _WORDS: Mapping[str, str] = {
 }
 
 
-def similar_fields(text: str) -> list[str]:
+def similar_fields(text: str) -> list[Sentence]:
     """The labels of the fields that are about the same thing as the question."""
     asked = " ".join(text.casefold().split())
     patterns = {**{key: fact.words for key, fact in FACTS.items()}, **_WORDS}

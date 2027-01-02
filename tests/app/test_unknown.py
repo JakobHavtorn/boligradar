@@ -3,7 +3,7 @@ from dataclasses import replace
 from tests.homes import subject
 
 from boligradar.app.judging.unknown import reasons_of
-from boligradar.model import HomeType
+from boligradar.model import HomeType, in_english
 from boligradar.search.fields import FIELDS, is_known
 
 
@@ -23,11 +23,11 @@ def test_each_unknown_value_has_a_reason_and_no_other_value_has_one():
 
 
 def test_a_page_that_we_have_not_read_can_still_state_the_value():
-    assert reasons_of(on_an_index_page(), FIELDS)["build_year"] == "not read yet"
-    assert reasons_of(subject(), FIELDS)["build_year"] == "not found"
-    assert reasons_of(subject(), FIELDS)["own_rating"] == "not rated"
+    assert in_english(reasons_of(on_an_index_page(), FIELDS)["build_year"]) == "not read yet"
+    assert in_english(reasons_of(subject(), FIELDS)["build_year"]) == "not found"
+    assert in_english(reasons_of(subject(), FIELDS)["own_rating"]) == "not rated"
 
 
 def test_a_register_that_has_not_answered_is_not_one_without_the_value():
-    assert reasons_of(subject(), FIELDS)["road_noise"] == "not checked yet"
-    assert reasons_of(subject(), FIELDS)["heating"] == "not checked yet"
+    assert in_english(reasons_of(subject(), FIELDS)["road_noise"]) == "not checked yet"
+    assert in_english(reasons_of(subject(), FIELDS)["heating"]) == "not checked yet"

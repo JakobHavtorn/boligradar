@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.model import Area, Border
+from boligradar.model import Area, Border, Sentence, unkeyed
 from boligradar.registers.base import Found, PublicRegister, Unavailable
 
 type Borders = PublicRegister[Area, Border]
@@ -45,15 +45,15 @@ class BorderStore:
             )
 
 
-def look_up_borders(register: Borders, database: Database, clock: Callable[[], datetime]) -> str | None:
+def look_up_borders(register: Borders, database: Database, clock: Callable[[], datetime]) -> Sentence | None:
     """Look up the areas of all searches that need it. Returns why some have to wait for the next time."""
     at, store = clock(), BorderStore(database)
     known = store.answered_since(at - _ASK_AGAIN_AFTER)
     waiting = [area for area in SearchStore(database).bordered_areas() if area not in known]
-    problem = None
+    problem: Sentence | None = None
     for area, answer in zip(waiting, register.lookup(waiting), strict=True):
         if isinstance(answer, Unavailable):
-            problem = problem or answer.reason
+            problem = problem or unkeyed(answer.reason)
             continue
         store.save(area, answer.value if isinstance(answer, Found) else None, at)
     return problem

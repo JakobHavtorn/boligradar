@@ -25,7 +25,7 @@ from boligradar.extraction.answering import (
 from boligradar.extraction.harness import Draft, Event, HarnessError, Question, ToolAnswer, ToolUse
 from boligradar.extraction.numbers import values_in
 from boligradar.facts import FactType
-from boligradar.model import Language, Photo
+from boligradar.model import Language, Photo, TextKey, in_english, sentence
 
 _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 _TIMEOUT = 300
@@ -34,7 +34,9 @@ _MOST_EARLIER = 10  # exchanges that go to the model again
 
 class Busy(Exception):
     def __init__(self) -> None:
-        super().__init__("The model still answers your last question here.")
+        why = sentence(TextKey.ERROR_BUSY)
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class _Stopped(Exception):
@@ -185,10 +187,10 @@ class QuestionDesk:
         except _Stopped:
             self._change(about, state=AnswerState.STOPPED)
         except (ModelOff, HarnessError) as error:
-            self._change(about, state=AnswerState.FAILED, problem=str(error))
+            self._change(about, state=AnswerState.FAILED, problem=error.why)
 
     def _fail(self, about: About, error: Exception) -> None:
-        self._change(about, state=AnswerState.FAILED, problem=in_words("The question got no answer", error))
+        self._change(about, state=AnswerState.FAILED, problem=in_words(TextKey.ERROR_QUESTION_FAULT, error))
 
     def _change(self, about: About, **changes: object) -> None:
         with self._lock:

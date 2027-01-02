@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { write } from "./texts";
 
 import type { Field, House, NearPlace } from "./api";
 import { FieldValue } from "./FieldValue";
@@ -176,8 +177,8 @@ function TravelTimes({ house, fields }: Omit<Props, "search">) {
         {times.map((field) => (
           <tr key={field.key}>
             <th scope="row">
-              {field.label}
-              {field.note && <Help of={field.label}>{field.note}</Help>}
+              {write(field.label)}
+              {field.note.key !== "empty" && <Help of={write(field.label)}>{write(field.note)}</Help>}
             </th>
             <td>
               <FieldValue field={field} home={house} isInWords />

@@ -18,7 +18,7 @@ from boligradar.app.storage.home_store import now
 from boligradar.app.storage.run_store import RunStore, Wanted
 from boligradar.app.storage.site_store import Checking, look_up_sites
 from boligradar.app.work import Worker, in_words
-from boligradar.model import Area, HomeType
+from boligradar.model import Area, HomeType, Sentence, TextKey, unkeyed
 from boligradar.sources.base import AreaNotCovered, PageReader, SourceError
 
 FRESH_FOR = timedelta(hours=6)  # an area whose last run is older than this is collected again by itself
@@ -124,9 +124,9 @@ class Collector:
         self.activity: Activity | None = None
         self.checking: Checking | None = None
         """How far the questions about the places of the homes are, while they run."""
-        self.problem: str | None = None
+        self.problem: Sentence | None = None
         """Why the last round could not start or continue, apart from the errors of a source."""
-        self.register_problem: str | None = None
+        self.register_problem: Sentence | None = None
         """Why some addresses, borders or places have not been looked up."""
 
     @property
@@ -235,7 +235,7 @@ class Collector:
         self._end(problem)
         return bool(self._waiting)
 
-    def _end(self, problem: str | None) -> None:
+    def _end(self, problem: Sentence | None) -> None:
         with self._lock:
             self.activity, self.checking, self._reading = None, None, None
             self.problem = problem
@@ -243,19 +243,19 @@ class Collector:
                 self._waiting.clear()
 
     def _fail(self, error: Exception) -> None:
-        self._end(in_words("Collecting stopped", error))
+        self._end(in_words(TextKey.ERROR_COLLECTING_FAULT, error))
 
-    def _run_round(self) -> str | None:
+    def _run_round(self) -> Sentence | None:
         try:
             for _ in collect_round(
                 self._sources, self._next_areas(), self._database, self._report, self._stopped, self._clock
             ):
                 pass
         except AlreadyCollecting as error:
-            return str(error)
+            return unkeyed(str(error))
         except Exception as error:
             logging.getLogger(__name__).exception("collecting stopped")
-            return f"Collecting stopped because of a fault: {error}"
+            return in_words(TextKey.ERROR_COLLECTING_FAULT, error)
         return None
 
     def _look_up(self) -> None:
@@ -266,7 +266,7 @@ class Collector:
             combine_homes(self._database, self._clock)
         except Exception as error:
             logging.getLogger(__name__).exception("looking up in the registers stopped")
-            self.register_problem = in_words("Looking up addresses stopped", error)
+            self.register_problem = in_words(TextKey.ERROR_ADDRESSES_FAULT, error)
 
     def _look_up_sites(self) -> None:
         """Ask about the places of the homes. An area that arrives in the meantime comes first."""
@@ -283,7 +283,7 @@ class Collector:
             self.register_problem = self.register_problem or problem
         except Exception as error:
             logging.getLogger(__name__).exception("asking about the places of the homes stopped")
-            self.register_problem = in_words("Checking the places stopped", error)
+            self.register_problem = in_words(TextKey.ERROR_PLACES_FAULT, error)
 
     def _next_areas(self) -> Iterator[Visit]:
         """The waiting areas, also those that arrive during the round."""

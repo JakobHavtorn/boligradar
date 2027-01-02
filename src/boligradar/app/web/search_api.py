@@ -27,7 +27,7 @@ from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.app.storage.tag_store import TagStore
-from boligradar.model import Status
+from boligradar.model import Status, TextKey, sentence
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import Field as SearchField
 from boligradar.search.groups import group_homes, problem_with
@@ -60,7 +60,7 @@ def search_routes(
         """The fields that the search can use now."""
         fields = questions.fields()
         if found := problems(search, fields, settings.people):
-            raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
+            raise HTTPException(422, sentence(TextKey.ERROR_SEARCH_CANNOT_BE_USED, "; ".join(found)))
         return fields
 
     def marks() -> dict[int, tuple[str, ...]]:
@@ -95,7 +95,7 @@ def search_routes(
     def replace_search(search_id: int, search: Search) -> None:
         check(search)
         if not searches.replace(search_id, search):
-            raise HTTPException(404, "There is no such search.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_SEARCH))
         news.follow(search_id, search)
         collect_new(search)
 
@@ -107,7 +107,7 @@ def search_routes(
     def mark_seen(search_id: int) -> None:
         search = searches.get(search_id)
         if search is None:
-            raise HTTPException(404, "There is no such search.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_SEARCH))
         news.mark_seen(search_id, search)
 
     @routes.post("/evaluate")
@@ -175,7 +175,7 @@ def search_routes(
         """
         fields = check(search)
         if problem := problem_with(by, borders, fields):
-            raise HTTPException(422, f"These homes cannot be grouped: {problem}.")
+            raise HTTPException(422, sentence(TextKey.ERROR_CANNOT_GROUP, problem))
         answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]

@@ -32,7 +32,16 @@ from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.app.web.api import Services, create_api
 from boligradar.app.work import AFTER_COLLECTING, Queue
-from boligradar.model import Checked, DocumentKind, LocalPlan, Plans, Surroundings
+from boligradar.model import (
+    Checked,
+    DocumentKind,
+    LocalPlan,
+    Plans,
+    Surroundings,
+    TextKey,
+    in_english,
+    sentence,
+)
 from boligradar.search.search import Limit, Op, Search
 from boligradar.sources.base import FileRefused, SourceBlocked, SourceUnavailable
 from boligradar.sources.local_plans import SITE
@@ -242,7 +251,7 @@ def test_a_refusal_stops_everything_until_the_user_asks(setup):
     setup.fetcher.work()
     assert len(setup.asked) == 1
     state = setup.fetcher.progress()
-    assert (state.problem, state.waiting) == ("The site answered 403", 2)
+    assert (in_english(state.problem), state.waiting) == ("The site answered 403", 2)
     setup.answers = {}
     setup.fetcher.resume()
     setup.fetcher.work()
@@ -338,4 +347,4 @@ def test_the_waiting_files_have_a_reason(setup):
     setup.fetcher.work()
     assert setup.fetcher.queue() == Queue(1, AFTER_COLLECTING)
     setup.fetcher.stop()
-    assert setup.fetcher.queue() == Queue(1, "You stopped it")
+    assert setup.fetcher.queue() == Queue(1, sentence(TextKey.REASON_STOPPED))

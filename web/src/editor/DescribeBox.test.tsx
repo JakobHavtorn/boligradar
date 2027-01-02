@@ -9,8 +9,20 @@ import { DescribeBox } from "./DescribeBox";
 
 const FIELDS = new Map(
   [
-    { key: "living_area", label: "Living area", kind: "number", unit: "m²", group: "home" },
-    { key: "station_distance", label: "Distance to station", kind: "number", unit: "km", group: "location" },
+    {
+      key: "living_area",
+      label: { key: "raw", values: ["Living area"] },
+      kind: "number",
+      unit: "m²",
+      group: "home",
+    },
+    {
+      key: "station_distance",
+      label: { key: "raw", values: ["Distance to station"] },
+      kind: "number",
+      unit: "km",
+      group: "location",
+    },
   ].map((one) => [one.key, one as unknown as Field]),
 );
 

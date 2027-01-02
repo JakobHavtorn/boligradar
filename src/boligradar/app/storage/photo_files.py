@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from PIL import Image, UnidentifiedImageError
 
 from boligradar.app.storage.home_store import now
-from boligradar.model import Photo
+from boligradar.model import Photo, Sentence, TextKey, in_english, sentence
 from boligradar.sources.base import PageMissing, SourceBlocked, SourceError
 
 PHOTOS_FOLDER = "photos"
@@ -36,7 +36,11 @@ class PhotoClient(Protocol):
 
 
 class PhotosUnavailable(Exception):
-    """We could get none of the photos. The text is a sentence for the user."""
+    """We could get none of the photos. `why` is a sentence for the user."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class StoredPhoto(NamedTuple):
@@ -96,7 +100,7 @@ class PhotoFiles:
             try:
                 shared.execute("BEGIN EXCLUSIVE")
             except sqlite3.OperationalError as error:
-                raise PhotosUnavailable("Boligradar gets other photos now. Try again later.") from error
+                raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_OTHER)) from error
             shared.execute("CREATE TABLE IF NOT EXISTS waits (key TEXT PRIMARY KEY, until TEXT NOT NULL)")
             for key, until in shared.execute("SELECT key, until FROM waits"):
                 self._waits[key] = max(datetime.fromisoformat(until), self._waits.get(key, _LONG_AGO))
@@ -144,7 +148,7 @@ class PhotoFiles:
                 unfinished.replace(file)
             found.append(StoredPhoto(photo, file.read_bytes()))
         if not found:
-            raise PhotosUnavailable(f"We could not get the photos: {problem}.")
+            raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_PROBLEM, str(problem)))
         self._waits.update({photo.url: self._clock() + _WAIT for photo in missed})
         return Got(found, missed)
 

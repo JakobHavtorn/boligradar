@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from boligradar.app.home_page.views import DownloadView
 from boligradar.app.storage.border_store import BorderStore
 from boligradar.app.storage.map_store import MapStore
-from boligradar.model import Border
+from boligradar.model import Border, Sentence, TextKey, sentence
 from boligradar.registers.borders import BorderRegister
 from boligradar.search.search import Region
 
@@ -24,7 +24,7 @@ class InstalledView(BaseModel):
 class MapView(BaseModel):
     installed: InstalledView | None
     download: DownloadView | None  # None when no download runs
-    problem: str | None  # why the last download failed
+    problem: Sentence | None  # why the last download failed
 
 
 class RegionView(BaseModel):
@@ -68,7 +68,7 @@ def map_routes(borders: BorderStore, maps: MapStore) -> APIRouter:
     def get_tile(build: str, zoom: int, x: int, y: int) -> Response:
         archive = maps.archive()
         if archive is None or archive.info.build != build:
-            raise HTTPException(404, "This map is not on this computer.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_MAP))
         kept = {"Cache-Control": "private, max-age=31536000, immutable"}
         tile = archive.tile(zoom, x, y)
         if tile is None:

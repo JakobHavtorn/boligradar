@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-import type { Field, House } from "./api";
+import type { Field, House, Sentence } from "./api";
 import { FieldValue } from "./FieldValue";
 import { formatNumber, formatValue } from "./format";
 import { newestRating, ratingNames } from "./assessments";
 import { PointsBar, ScoreBar } from "./ScoreBar";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 import { isDistance, isTravelField, minutesOf, placeOf, wayNames } from "./travel";
 import { upperFirst, whyNoAmount } from "./unknown";
 import { groupNames } from "./wishes";
@@ -100,8 +100,10 @@ function scoreSection(houses: House[]): RowSection {
   return { title, rows: [{ label: said.total, cells: total }, ...groups] };
 }
 
-/** The labels of all homes together, in the order in which they come. */
-const labelsOf = (lists: { label: string }[][]) => [...new Set(lists.flat().map(({ label }) => label))];
+/** The labels of all homes together, in the order in which they come, each once. */
+const labelsOf = (lists: { label: Sentence }[][]) => [
+  ...new Map(lists.flat().map((one) => [one.label.key, one.label])).values(),
+];
 
 function costSection(houses: House[], fields: Map<string, Field>): RowSection {
   const said = texts().beside;
@@ -111,22 +113,22 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
       : estimate(kr(costs.monthly_total)),
   );
   const parts = labelsOf(houses.map((house) => house.costs.monthly)).map((label): BesideRow => ({
-    label,
+    label: write(label),
     cells: houses.map((house) => {
-      const part = house.costs.monthly.find((one) => one.label === label);
+      const part = house.costs.monthly.find((one) => one.label.key === label.key);
       if (!part) return notApplicable();
       if (part.amount === null) return unknown(whyNoAmount(part, house));
       return part.is_estimate ? estimate(kr(part.amount)) : known(kr(part.amount));
     }),
   }));
   const remarks = labelsOf(houses.map((house) => house.costs.remarks)).map((label): BesideRow => ({
-    label,
+    label: write(label),
     cells: houses.map((house) => {
-      const remark = house.costs.remarks.find((one) => one.label === label);
+      const remark = house.costs.remarks.find((one) => one.label.key === label.key);
       if (!remark) return notApplicable();
       const content = (
         <small>
-          {remark.text}
+          {write(remark.text)}
           {remark.quotes.map((quote) => (
             <q key={quote} lang="da">
               {quote}
@@ -134,10 +136,11 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
           ))}
         </small>
       );
-      return remark.is_known ? known(remark.text, content) : { state: "unknown", content };
+      return remark.is_known ? known(write(remark.text), content) : { state: "unknown", content };
     }),
   }));
-  const title = fields.get("monthly_cost")?.label ?? said.monthlyCost;
+  const field = fields.get("monthly_cost");
+  const title = field ? write(field.label) : said.monthlyCost;
   return { title, rows: [{ label: said.total, cells: total }, ...parts, ...remarks] };
 }
 
@@ -150,7 +153,8 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
     label: name,
     cells: houses.map((house) => {
       const trip = house.travel?.trips.find((one) => one.name === name);
-      if (!trip) return unknown(house.reasons.weekly_travel ?? said.notKnown);
+      if (!trip)
+        return unknown(house.reasons.weekly_travel ? write(house.reasons.weekly_travel) : said.notKnown);
       if (!trip.way) return unknown(said.noRoute);
       return known(`${minutesOf(trip.way.minutes)} ${wayNames()[trip.way.mode]}`);
     }),
@@ -178,7 +182,7 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
 function fieldSection(houses: House[], fields: Map<string, Field>): RowSection {
   const all = [...fields.values()].filter((field) => !isTravelField(field));
   const applies = (field: Field) => houses.some((house) => !house.not_applicable.includes(field.key));
-  const others = all.filter((field) => !applies(field)).map((field) => field.label);
+  const others = all.filter((field) => !applies(field)).map((field) => write(field.label));
   const rows = all.filter(applies).map((field) => valueRow(field, houses));
   return {
     title: texts().beside.allValues,
@@ -188,7 +192,7 @@ function fieldSection(houses: House[], fields: Map<string, Field>): RowSection {
 }
 
 const valueRow = (field: Field, houses: House[]): BesideRow => ({
-  label: field.label,
+  label: write(field.label),
   cells: houses.map((house): Cell => {
     if (house.not_applicable.includes(field.key)) return notApplicable();
     const value = house.values[field.key] ?? null;

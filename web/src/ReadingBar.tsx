@@ -2,7 +2,7 @@ import type { Search } from "./api";
 import { formatMoment } from "./format";
 import { useAutoReading, useModel } from "./model";
 import { ReadMore } from "./ReadMore";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 interface Props {
   id: number;
@@ -50,7 +50,7 @@ export function ReadingBar({ id, search, onChange }: Props) {
       {isOn && <ReadMore day={state} />}
       {isOn && problem && (
         <small role="alert">
-          {problem} {until && said.continues(formatMoment(until))} {!skipped && again}
+          {write(problem)} {until && said.continues(formatMoment(until))} {!skipped && again}
         </small>
       )}
       {isOn && skipped > 0 && (

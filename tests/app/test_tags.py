@@ -192,6 +192,8 @@ def test_homes_can_be_grouped_by_tag(client, save):
         (None, 1, "unknown"),  # the homes without any tag
     ]
     assert [row["id"] for row in groups[0]["rows"]] == [1, 2]
-    assert (
-        "only a number" in client.post("/api/groups?by=tag&borders=1", json={"name": "All"}).json()["detail"]
-    )
+    # The refusal goes out as a key with its values, and the page writes it (m8-18).
+    assert client.post("/api/groups?by=tag&borders=1", json={"name": "All"}).json()["detail"] == {
+        "key": "error.cannot_group",
+        "values": ["only a number has borders"],
+    }

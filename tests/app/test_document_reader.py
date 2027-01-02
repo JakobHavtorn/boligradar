@@ -12,7 +12,16 @@ from boligradar.app.storage.document_store import DocumentStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.work import Queue
 from boligradar.extraction.harness import Fault, HarnessError
-from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings
+from boligradar.model import (
+    Checked,
+    DocumentKind,
+    LocalPlan,
+    PlanRules,
+    Plans,
+    Surroundings,
+    in_english,
+    unkeyed,
+)
 
 PLAN = pdf("§ 7.2 Tage skal belægges med røde tegl i hele området.")
 NOTHING: dict[str, list[object]] = {"findings": []}
@@ -140,7 +149,7 @@ def test_it_goes_on_when_the_limit_of_the_subscription_ends(setup):
     setup.add(1)
     until = setup.time + timedelta(hours=3)
     assert setup.work(HarnessError(Fault.LIMIT_REACHED, "No more.", until)) == 1
-    assert setup.reader.queue() == Queue(1, "No more.", until)
+    assert setup.reader.queue() == Queue(1, unkeyed("No more."), until)
     setup.time += timedelta(hours=2)
     assert setup.work() == 0
     setup.time += timedelta(hours=2)
@@ -159,7 +168,7 @@ def test_a_plan_that_fails_or_is_stopped_does_not_block_the_others(setup):
 
     assert setup.work(HarnessError(Fault.TIME_UP, "Too slow."), stopped, NOTHING) == 3
     assert [setup.is_read(one) for one in (1, 2, 3)] == [[False], [False], [True]]
-    assert setup.desk.progress(first).problem == "Too slow."
+    assert in_english(setup.desk.progress(first).problem) == "Too slow."
     assert setup.work() == 0
 
 

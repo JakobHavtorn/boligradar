@@ -22,6 +22,7 @@ from boligradar.model import (
     PlanRules,
     Plans,
     Surroundings,
+    in_english,
 )
 from boligradar.search.red_flags import red_flags
 
@@ -75,10 +76,10 @@ def test_a_report_gives_a_warning_only_after_a_model_has_read_it(setup):
     setup.harness.answers = [FOUND]
     setup.read(document)
     [flag] = red_flags(setup.home)
-    assert (flag.label, flag.reason) == (
-        "Serious remarks",
-        "The condition report has 1 remark of the most serious grade: Tagdækning (page 1).",
-    )
+    assert in_english(flag.label) == "Serious remarks"
+    assert [" ".join(in_english(one) for one in flag.reason)] == [
+        "The condition report has 1 of the most serious grade: Tagdækning (page 1)."
+    ]
     [stored] = setup.home.documents
     assert (stored.pages, stored.reading.unread) == (2, {2: "no_text"})
     assert document_texts(setup.home) == {"Condition report": "Der er huller i undertaget"}
@@ -133,7 +134,9 @@ def test_a_failed_reading_says_why_and_keeps_the_last_one(setup):
     setup.harness.answers = [FOUND, HarnessError(Fault.LIMIT_REACHED, "The limit is reached.")]
     setup.read(document)
     setup.read(document)
-    assert setup.desk.progress(document) == (False, 0, "The limit is reached.")
+    progress = setup.desk.progress(document)
+    assert (progress.is_reading, progress.pages) == (False, 0)
+    assert in_english(progress.problem) == "The limit is reached."
     assert setup.home.documents[0].reading.findings
 
 
@@ -164,14 +167,18 @@ def test_the_page_adds_shows_and_removes_a_document(client, save):
     path = "/api/homes/1/documents?kind=condition&name=rapport.pdf"
     document = client.post(path, content=REPORT).json()
     [shown] = client.get(f"/api/searches/{search}/homes/1").json()["documents"]
-    assert (shown["label"], shown["pages"], shown["reading"]) == ("Condition report", 2, None)
+    assert (shown["label"], shown["pages"], shown["reading"]) == (
+        {"key": "doc.condition", "values": []},
+        2,
+        None,
+    )
     file = client.get(f"/api/documents/{document}/file")
     assert (file.content, file.headers["content-type"]) == (REPORT, "application/pdf")
     assert client.get(f"/api/documents/{document}/pages/2").headers["content-type"] == "image/jpeg"
     assert client.get(f"/api/documents/{document}/pages/3").status_code == 404
     refused = client.post(f"/api/documents/{document}/reading", json={"has_pictures": False})
     assert refused.status_code == 409
-    assert "off" in refused.json()["detail"]
+    assert refused.json()["detail"] == {"key": "error.model_off", "values": []}
     assert client.post(path, content=b"no").status_code == 422
     assert client.post(path.replace("/1/", "/9/"), content=REPORT).status_code == 404
     client.delete(f"/api/documents/{document}")
@@ -217,7 +224,10 @@ def test_an_amount_in_a_document_changes_no_cost(setup, client):
     after = client.get(path).json()
     assert after["costs"] == before
     [shown] = after["documents"]
-    assert (shown["advice"], shown["reading"]["findings"][0]["quote"]) == ("legal", quote)
+    assert (shown["advice"], shown["reading"]["findings"][0]["quote"]) == (
+        {"key": "doc.advice_legal", "values": []},
+        quote,
+    )
     assert after["red_flags"] == []
 
 

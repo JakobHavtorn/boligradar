@@ -1,5 +1,6 @@
 import { ArrowUp, CornerDownRight, Lock, LockOpen, Square } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { texts, write } from "./texts";
 
 import { AnswerText, type AnswerTextProps } from "./AnswerText";
 import type { Field } from "./api";
@@ -10,7 +11,6 @@ import { formatDate, formatMoment } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
 import { ReadAloud, SpeechHelp } from "./ReadAloud";
-import { texts } from "./texts";
 
 export interface ConversationProps extends Omit<AnswerTextProps, "exchange"> {
   subject: Subject;
@@ -232,7 +232,7 @@ function Answer({ exchange, fields, nameOf, showMore, showActions, ...text }: An
         </p>
       )}
       {state === "stopped" && <p>{words.stopped}</p>}
-      {problem && <p role="alert">{problem}</p>}
+      {problem && <p role="alert">{write(problem)}</p>}
       {showMore(exchange)}
       {state === "done" && (
         <div className="row answer-actions">

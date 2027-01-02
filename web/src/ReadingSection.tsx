@@ -4,7 +4,7 @@ import { formatDate, formatNumber, formatValue, sourceName } from "./format";
 import { markedParts } from "./marks";
 import { useModel } from "./model";
 import { SeenFacts } from "./SeenFacts";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 import { lowerFirst, upperFirst } from "./unknown";
 
 interface Props {
@@ -21,7 +21,7 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
   const isBusy = reading.state !== "idle";
   const isRead = reading.texts.some(({ read }) => read) || reading.photos.looked !== null;
   const news = newsOf(reading);
-  const problem = error?.message ?? reading.problem;
+  const problem = error?.message ?? (reading.problem && write(reading.problem));
   return (
     <section aria-labelledby="reading">
       <h3 id="reading">{words.title}</h3>
@@ -128,12 +128,14 @@ function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; is
       )}
       {read && notStated.length > 0 && (
         <p>
-          <span className="unknown">{words.notInText}</span> {notStated.map(lowerFirst).join(", ")}.
+          <span className="unknown">{words.notInText}</span>{" "}
+          {notStated.map((one) => lowerFirst(write(one))).join(", ")}.
         </p>
       )}
       {unverified.length > 0 && (
         <p>
-          <span className="unknown">{words.noRealQuote}</span> {unverified.map(lowerFirst).join(", ")}.
+          <span className="unknown">{words.noRealQuote}</span>{" "}
+          {unverified.map((one) => lowerFirst(write(one))).join(", ")}.
         </p>
       )}
       {changes.map(({ since, removed, added }, index) => (
@@ -184,7 +186,7 @@ function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Fiel
   return (
     <tr>
       <th scope="row">
-        {fact.label}
+        {write(fact.label)}
         <q lang="da">{fact.quote}</q>
         {attic !== undefined && (
           <small>{attic > 0 ? words.attic.yes(formatNumber(attic)) : words.attic.no}</small>
@@ -212,7 +214,7 @@ function Corrections({ house, fields }: Props) {
         <tbody>
           {corrections.map(({ key, label, value }) => (
             <tr key={key}>
-              <th scope="row">{label}</th>
+              <th scope="row">{write(label)}</th>
               <td>
                 {value === null ? (
                   <span className="unknown">{words.notWhatModelRead}</span>
@@ -220,7 +222,7 @@ function Corrections({ house, fields }: Props) {
                   formatValue({ unit: fields.get(key)?.unit ?? "" }, value)
                 )}
                 <button
-                  aria-label={words.takeBackAria(label)}
+                  aria-label={words.takeBackAria(write(label))}
                   onClick={() => {
                     mutate({ fact: key, value: undefined });
                   }}

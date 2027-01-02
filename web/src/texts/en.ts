@@ -1,4 +1,5 @@
 import type { Group, HomeType, IfUnknown, LoanType, Op, PlaceKind, Show, TravelMode, WayMode } from "../api";
+import type { TextKey } from "../server";
 import type { Doubt } from "../ask";
 import type { TagColour } from "../server";
 
@@ -6,9 +7,408 @@ import type { TagColour } from "../server";
  * The texts of the page in English. `da.ts` must have the same keys, or the type check fails.
  * A text with values is a function. The terms follow `GLOSSARY.md`.
  */
+/** A text of the server: plain words, or a function that takes the values of the sentence. */
+export type ServerText = string | ((...values: string[]) => string);
+
+/** Each sentence of the server, by the key that it sends. The type names a key that the page lacks. */
+const server: Record<TextKey, ServerText> = {
+  raw: (v0) => `${v0}`,
+  empty: "",
+  "field.price": "Price",
+  "field.technical_price": "Technical price of a cooperative home",
+  "field.price_per_m2": "Price per m²",
+  "field.plot_price_per_m2": "Price per m² of a plot",
+  "field.price_vs_similar": "Price beside similar homes",
+  "field.price_vs_postcode": "Price beside the postcode",
+  "field.owner_cost": "Owner cost (ejerudgift)",
+  "field.association_fee": "Association fee, in the owner cost",
+  "field.monthly_cost": "Monthly cost",
+  "field.loan": "Loan",
+  "field.maintenance": "Maintenance",
+  "field.heating_cost": "Heating cost",
+  "field.days_on_market": "Days on market",
+  "field.living_area": "Living area",
+  "field.plot_size": "Plot",
+  "field.is_for_all_year": "Plot for a home all year",
+  "field.rooms": "Rooms",
+  "field.bathrooms": "Bathrooms",
+  "field.toilets": "Toilets",
+  "field.floors": "Number of floors",
+  "field.floor": "Floor (ground floor is 0)",
+  "field.has_lift": "Lift",
+  "field.has_covered_parking": "Garage or carport",
+  "field.own_rating": "Our own rating",
+  "field.garage_area": "Garage",
+  "field.carport_area": "Carport",
+  "field.covered_parking_area": "Garage and carport together",
+  "field.build_year": "Build year",
+  "field.rebuilt_year": "Rebuilt or extended",
+  "field.energy_label": "Energy label",
+  "field.heating": "Heating",
+  "field.roof": "Roof",
+  "field.basement_area": "Basement",
+  "field.road_noise": "Road noise",
+  "field.lake_on_plot": "Lake or pond on the plot",
+  "field.lake_nearby": "Lake or pond within 100 m",
+  "field.stream_on_plot": "Stream on the plot",
+  "field.stream_nearby": "Stream within 100 m",
+  "field.nature_share": "Protected nature, of the plot",
+  "field.nature_nearby": "Protected nature within 100 m",
+  "field.weekly_travel": "Weekly travel",
+  "field.longest_trip": "Longest trip",
+  "field.shop_distance": "Distance to supermarket",
+  "field.school_distance": "Distance to school",
+  "field.daycare_distance": "Distance to daycare",
+  "field.station_distance": "Distance to station",
+  "field.park_distance": "Distance to park",
+  "field.forest_distance": "Distance to forest",
+  "field.coast_distance": "Distance to coast",
+  "field.lake_distance": "Distance to lake",
+  "field.condition": "Overall condition",
+  "field.roof_year": "Roof replaced",
+  "field.windows_year": "Windows replaced",
+  "field.kitchen_year": "Kitchen renewed",
+  "field.bathroom_year": "Bathroom renewed",
+  "field.bedrooms": "Bedrooms",
+  "field.home_office": "Home office",
+  "field.guest_room": "Guest room",
+  "field.open_kitchen": "Open kitchen",
+  "field.utility_room": "Utility room",
+  "field.on_one_floor": "Everything on one floor",
+  "field.garden_direction": "Garden faces",
+  "field.private_garden": "Private garden",
+  "field.unused_attic": "Unused attic",
+  "field.view": "View",
+  "field.balcony": "Balcony",
+  "field.balcony_direction": "Balcony faces",
+  "field.without_liability": "Seller takes no liability",
+  "field.garage_placement": "Garage or carport stands",
+  "field.kitchen_state": "State of the kitchen",
+  "field.bathroom_state": "State of the bathroom",
+  "field.floor_covering": "Floors in the rooms",
+  "field.finish": "Finish",
+  "field.roof_state": "State of the roof",
+  "field.daylight": "Daylight",
+  "field.bedroom_layout": "Bedrooms are",
+  "note.is_for_all_year": "No means a plot for a holiday home.",
+  "note.road_noise":
+    "The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
+  "note.nature_share":
+    "Lakes, bogs, meadows, heaths and grassland. To change them, you need a permit. From the register of protected nature (§ 3), which can lack a small pond or a ditch.",
+  "note.nature_nearby":
+    "A lake, stream, bog, meadow, heath or grassland on the plot or within 100 m of it. From the register of protected nature (§ 3), which can lack a small pond or a ditch.",
+  "note.lake_on_plot":
+    "Protected or not. A small garden pond is often missing on the map. A model also looks for it in the text and the photos, which is less certain.",
+  "note.lake_nearby": "Protected or not. A small garden pond is often missing on the map.",
+  "note.stream_on_plot":
+    "Protected or not, and not in a pipe. One at the edge of the plot is on the plot. A model also looks for it in the text and the photos, which is less certain.",
+  "note.stream_nearby": "Protected or not, and not in a pipe. One at the edge of the plot is on the plot.",
+  "note.price_vs_similar": (v0, v1) =>
+    `The price per m² beside homes of the same type, with a size within ${v0}, and within ${v1} km.`,
+  "note.price_vs_postcode":
+    "The price per m² beside all homes of the same type in the postcode. Houses and terraced houses are compared with each other.",
+  "note.weekly_travel":
+    "All trips of the search, for all people together. Two adults in one car count twice. Times by car are without queues.",
+  "note.longest_trip": "The longest trip of the search, one time.",
+  "note.distance_walk":
+    "The way on foot to the nearest, from OpenStreetMap. Volunteers make it, so a place can be missing or closed.",
+  "note.distance_straight":
+    "In a straight line to its edge, from OpenStreetMap. Volunteers make it, so a place can be missing or closed.",
+  "note.distance_lake":
+    "In a straight line to its edge, from OpenStreetMap. A lake counts from 1 hectare. Volunteers make it, so a place can be missing or closed.",
+  "note.from_text": "A model reads this in the text of the listing, so it can be wrong.",
+  "note.from_photos": "A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.own_question": (v0) => `${v0} A model reads this in the text of the listing, so it can be wrong.`,
+  "note.garage_placement":
+    "Where the garage or the carport of the home stands. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.kitchen_state":
+    "How the kitchen looks. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.bathroom_state":
+    "How the bathroom looks. With several, the worst one. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.floor_covering":
+    "What covers most floors of the living rooms and bedrooms. Kitchens, bathrooms, basements and loose rugs do not count. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.finish":
+    "The quality of the materials and the work in the kitchen, the bathrooms and the rooms together. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.roof_state":
+    "How the covering of the roof looks. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.daylight":
+    "How much daylight the living rooms get. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.bedroom_layout":
+    "Where the bedrooms are. A model sees this in the photos of the listing. That is less certain than a text.",
+  "accuracy.not_measured": "not measured",
+  "accuracy.text": (right, stated, invented) =>
+    `right in ${right} of ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`}
+      where the text states it, invented in ${invented}`,
+  "accuracy.photos": (right, stated, invented) =>
+    `right in ${right} of ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`}
+      where the photos show it, invented in ${invented}`,
+  "accuracy.text_too_few": (right, stated, invented) =>
+    `too few to tell: right in ${right} of
+      ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`} where the text
+      states it, invented in ${invented}`,
+  "accuracy.photos_too_few": (right, stated, invented) =>
+    `too few to tell: right in ${right} of
+      ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`} where the photos
+      show it, invented in ${invented}`,
+  "reason.not_rated": "not rated",
+  "reason.needs": (v0) => `needs ${v0}`,
+  "reason.cannot_estimate": "we cannot estimate it",
+  "reason.not_read_yet": "not read yet",
+  "reason.not_found": "not found",
+  "reason.could_not_be_read": "could not be read",
+  "reason.not_checked_yet": "not checked yet",
+  "reason.not_in_register": "not in the register",
+  "reason.not_mapped_here": "not mapped here",
+  "reason.plot_not_in_register": "its plot is not in the register",
+  "reason.no_house_yet": "the plot has no house yet",
+  "reason.heating_use": "it depends on how much you use the home",
+  "reason.monthly_heating_use": "heating: it depends on how much you use the home",
+  "reason.plot_use_unknown": "we do not know whether the plot is for a home all year",
+  "reason.not_on_map":
+    'your copy of the roads has none. Get them again under "Places and trips" in the search',
+  "reason.no_way": "we found no way to one",
+  "reason.no_network": "the road network is not on this computer",
+  "reason.no_position": "we do not know where the home is",
+  "reason.being_calculated": "being calculated",
+  "reason.calculation_failed": "it could not be calculated",
+  "reason.no_timetables": "public transport needs the timetables, which are not on this computer",
+  "reason.no_school_on_map": (v0) => `we could not find the school of the district on the map, for ${v0}`,
+  "reason.no_way_to": (v0) => `we found no way to ${v0}`,
+  "reason.no_route": (v0) => `there is no route for ${v0}`,
+  "reason.too_few_similar": (v0) => `too few similar homes nearby to compare (${v0})`,
+  "reason.too_few_apartments": (v0, v1) => `too few apartments in ${v0} to compare (${v1})`,
+  "reason.too_few_homes": (v0, v1) => `too few homes in ${v0} to compare (${v1})`,
+  "reason.rejected": "you rejected what the model read",
+  "reason.none_of_the_photos": "none of the photos that we could get shows it",
+  "reason.no_photo_shows": "no photo shows it",
+  "reason.photos_not_looked": "no model has looked at the photos",
+  "reason.no_real_quote": "the model gave no real quote",
+  "reason.text_changed": "the text has changed since the model read it",
+  "reason.not_in_text": "not in the text",
+  "reason.text_not_read": "the text is not read yet",
+  "reason.no_text": "no text to read",
+  "reason.no_real_quote_and_none":
+    "the model gave no real quote, and none of the photos that we could get shows it",
+  "reason.no_real_quote_and_no": "the model gave no real quote, and no photo shows it",
+  "reason.text_changed_and_none":
+    "the text has changed since the model read it, and none of the photos that we could get shows it",
+  "reason.text_changed_and_no": "the text has changed since the model read it, and no photo shows it",
+  "reason.not_in_text_and_none": "not in the text, and none of the photos that we could get shows it",
+  "reason.not_in_text_and_no": "not in the text, and no photo shows it",
+  "reason.text_not_read_and_none":
+    "the text is not read yet, and none of the photos that we could get shows it",
+  "reason.text_not_read_and_no": "the text is not read yet, and no photo shows it",
+  "reason.no_text_and_none": "no text to read, and none of the photos that we could get shows it",
+  "reason.no_text_and_no": "no text to read, and no photo shows it",
+  "flag.remarks": "Serious remarks",
+  "flag.remarks_condition": (count, names) =>
+    `The condition report has ${count === "1" ? "1 remark" : `${count} remarks`} of the most serious grade: ${names}.`,
+  "flag.remarks_electrical": (count, names) =>
+    `The electrical report has ${count === "1" ? "1 remark" : `${count} remarks`} of the most serious grade: ${names}.`,
+  "flag.asbestos": "Asbestos in the roof?",
+  "flag.asbestos_reason":
+    "The building register gives the roof a material that can contain asbestos. Such a roof is costly to replace.",
+  "flag.flood": "Flood risk",
+  "flag.flood_reason": "The municipality has marked this place, because it can be flooded.",
+  "flag.erosion": "Erosion risk",
+  "flag.erosion_reason": "The municipality has marked this place, because the sea can take land.",
+  "flag.hollow": "Rain can collect",
+  "flag.hollow_reason": (v0, v1) =>
+    `The home is in or beside a hollow of up to ${v0} cm deep. ${v1} mm of rain fills it.`,
+  "flag.soil_documented": "Contaminated soil",
+  "flag.soil_documented_reason": "The region has documented contamination on this land (V2).",
+  "flag.soil_suspected": "Contaminated soil?",
+  "flag.soil_suspected_reason": "The region has a reason to suspect contamination on this land (V1).",
+  "flag.noise": "Heavy noise",
+  "flag.noise_roads": (v0, v1) =>
+    `The noise from roads is at least ${v0} dB over a day. The limit for homes is ${v1} dB.`,
+  "flag.noise_railways": (v0, v1) =>
+    `The noise from railways is at least ${v0} dB over a day. The limit for homes is ${v1} dB.`,
+  "flag.noise_airport": (v0, v1) =>
+    `The noise from an airport is at least ${v0} dB over a day. The limit for homes is ${v1} dB.`,
+  "remark.fee": "Fee to the association (fællesudgifter)",
+  "remark.fee_not_stated":
+    "By law the owner cost includes it, without heat, water and other consumption. The listing does not state the fee on its own, so we cannot check it.",
+  "remark.fee_higher":
+    "By law the owner cost includes it, without heat, water and other consumption. But the fee is higher than the owner cost, so the real cost is probably higher.",
+  "remark.fee_counted":
+    "By law the owner cost includes it, without heat, water and other consumption. We do not add the fee a second time.",
+  "remark.loan": "Loan of the association (fælleslån)",
+  "remark.loan_not_counted":
+    "Not counted here, because the listing only writes about it. The payments can be a part of the owner cost. Your share of the debt can come on top of the price. Ask the agent.",
+  "remark.loan_not_known":
+    "Not known. We found nothing about a loan, and that does not mean none. The payments can be a part of the owner cost. Your share of the debt can come on top of the price. Ask the agent.",
+  "remark.holiday_use": "Use of a holiday home",
+  "remark.holiday_use_text":
+    "You may live there from March to October, and in winter for weekends and short stays only. A pensioner who has owned it for one year may normally live there all year. Ask the municipality about other cases.",
+  "remark.holiday_heating": "Heating of a holiday home",
+  "remark.holiday_heating_text":
+    "Not counted here, because it depends on how much you use the home. Ask to see the seller's bills.",
+  "remark.share_loan": "Loan for a share",
+  "remark.share_loan_text":
+    "You buy a share in an association, and cannot mortgage it. So the whole loan is a bank loan, at the bank rate of the settings. The rate can differ much from one association to another. Ask the bank.",
+  "remark.share_questions": "Ask about the share",
+  "remark.share_questions_text":
+    "The law sets a highest price for it, and you can be liable for a part of the debt of the association. Ask the agent for both in writing. Ask the bank whether any tax on the purchase comes on top.",
+  "remark.no_building": "A plot without a building",
+  "remark.no_building_text":
+    "The price and the monthly cost hold no house, no soil test, and no connection to water, sewer and power. Ask the agent what the seller has paid for.",
+  "remark.debt": "Net debt of the association",
+  "remark.debt_not_known":
+    "Not known, because the listing does not state the technical price. The fee pays for it, so we do not add it to your loan.",
+  "remark.debt_lower":
+    "Not known, because the technical price is lower than the price. Ask the agent. The fee pays for it, so we do not add it to your loan.",
+  "remark.debt_part": (v0) =>
+    `Your part of it is ${v0} kr. That is its debt without its cash and other current assets. The technical price is the price and this part together. The fee pays for it, so we do not add it to your loan. Ask for the accounts, and whether the interest of its loans can rise.`,
+  "remark.build": "What you may build",
+  "remark.build_all_year":
+    "The plot is for a home to live in all year. The local plan and the municipality decide the rest.",
+  "remark.build_holiday":
+    "The plot is for a holiday home, so you may not live there all year. The local plan and the municipality decide the rest.",
+  "remark.build_unknown":
+    "The listing does not say whether the plot is for a holiday home or for a home all year. The local plan and the municipality decide the rest.",
+  "remark.owner_cost_beside": "Owner cost (ejerudgift) beside our estimate",
+  "remark.gap_less": (v0) =>
+    `The listing states about ${v0} kr. a month less than our estimate. The owner can have a tax discount that ends with the sale. Ask the agent whether the taxes are those of a new owner.`,
+  "remark.gap_more": (v0) =>
+    `The listing states about ${v0} kr. a month more than our estimate. There can be a fee to an association of owners, or a loan in it. Ask the agent.`,
+  "part.loan_after_tax": "Loan after tax",
+  "part.owner_cost": "Owner cost (ejerudgift)",
+  "part.fee": "Fee to the association (boligydelse)",
+  "part.maintenance": "Maintenance",
+  "part.heating": "Heating",
+  "part.house_to_build": "The house to build",
+  "part.lawyer": "Lawyer",
+  "part.deed": "Registration of the deed",
+  "part.survey": "Survey",
+  "part.loans": "Registration of the loans",
+  "part.loan_fees": "Loan fees",
+  "part.trading": "Trading of the bonds",
+  "line.upkeep": "Upkeep",
+  "line.upkeep_house": (v0, v1) => `${v0} kr. per m² for a house of ${v1} m²`,
+  "line.upkeep_terraced": (v0, v1) => `${v0} kr. per m² for a terraced house of ${v1} m²`,
+  "line.upkeep_apartment": (v0, v1) => `${v0} kr. per m² for the inside of an apartment of ${v1} m²`,
+  "line.upkeep_cooperative": (v0, v1) => `${v0} kr. per m² for the inside of a cooperative home of ${v1} m²`,
+  "line.age": "Age",
+  "line.age_for": (v0, v1) => `${v0} kr. per m² for a home from ${v1}`,
+  "line.age_assumed": (v0, v1) => `${v0} kr. per m². The build year is unknown, so we assume ${v1} years`,
+  "line.fixed_fee": "Fixed fee",
+  "line.fixed_fee_reason": "The average of the country",
+  "line.service": "Service",
+  "line.service_reason": "A typical price",
+  "line.heating_label": (v0, v1, v2, v3) =>
+    `${v0} kWh per m² in homes with energy label ${v1}, for ${v2} m², at ${v3} kr. per kWh`,
+  "line.heating_year": (v0, v1, v2, v3) =>
+    `${v0} kWh per m² in homes from about ${v1}, because the energy label is unknown, for ${v2} m², at ${v3} kr. per kWh`,
+  "line.heating_typical": (v0, v1, v2) =>
+    `${v0} kWh per m² in a typical home, because the energy label and the build year are unknown, for ${v1} m², at ${v2} kr. per kWh`,
+  "line.value_tax": "Property value tax (ejendomsværdiskat)",
+  "line.value_tax_reason": (v0, v1) => `${v0} per mille of 80% of the property value of ${v1} kr.`,
+  "line.value_tax_above": (v0, v1, v2, v3) =>
+    `${v0} per mille of 80% of the property value of ${v1} kr. ${v2} per mille of the part above ${v3} kr.`,
+  "line.land_tax": "Land tax (grundskyld)",
+  "line.land_tax_reason": (v0, v1, v2) =>
+    `${v0} per mille of 80% of the land value of ${v1} kr. That is the rate of the municipality for ${v2}.`,
+  "line.insurance": "House insurance",
+  "line.insurance_reason": "A typical price, from the settings",
+  "line.other_fixed": "Refuse and other fixed costs",
+  "line.other_fixed_reason": "A typical amount, from the settings",
+  "doc.condition": "Condition report",
+  "doc.electrical": "Electrical report",
+  "doc.plan": "Local plan",
+  "doc.association": "Papers of the association or the sale",
+  "doc.energy": "Energy label report",
+  "doc.advice_technical": "technical",
+  "doc.advice_legal": "legal",
+  "grade.condition_red": "Red: critical",
+  "grade.condition_yellow": "Yellow: serious",
+  "grade.condition_black": "Black: possible damage",
+  "grade.condition_grey": "Grey: less serious",
+  "grade.condition_k3": "K3: critical",
+  "grade.condition_k2": "K2: serious",
+  "grade.condition_un": "UN: look into it",
+  "grade.condition_k1": "K1: less serious",
+  "grade.condition_k0": "K0: only looks",
+  "grade.electrical_fire": "Red: risk of fire",
+  "grade.electrical_shock": "Yellow: risk of a shock",
+  "grade.electrical_examine": "Black: look into it",
+  "grade.electrical_unlawful": "Black: unlawful",
+  "grade.electrical_k3": "K3: critical",
+  "grade.electrical_k2": "K2: serious",
+  "grade.electrical_k1": "K1: less serious",
+  "parking.named": "Named",
+  "parking.cars": "Cars",
+  "parking.place": "Place",
+  "parking.charger": "Charger for a car",
+  "mark.place": "Place",
+  "error.no_such_home": "There is no such home.",
+  "error.no_such_search": "There is no such search.",
+  "error.no_such_tag": "There is no such tag.",
+  "error.no_such_home_or_tag": "There is no such home or tag.",
+  "error.no_such_home_or_place": "There is no such home or place.",
+  "error.no_such_assessment": "There is no such assessment.",
+  "error.no_such_document": "There is no such document.",
+  "error.no_such_home_or_fact": "There is no such home, or no such fact.",
+  "error.no_such_photo": "There is no such photo.",
+  "error.no_such_key": "There is no such key.",
+  "error.no_such_endpoint": "There is no such endpoint.",
+  "error.no_such_viewing": "Nobody has prepared a viewing of this home.",
+  "error.search_cannot_be_used": (v0) => `This search cannot be used: ${v0}.`,
+  "error.cannot_group": (v0) => `These homes cannot be grouped: ${v0}.`,
+  "error.listing_changed": "The listing has changed. Load this page again.",
+  "error.label_must_fit": "The label must say something about each fact, and about no other.",
+  "error.fact_value": (v0) => `${v0} cannot have this value.`,
+  "error.file_too_large": "The file is larger than 60 MB.",
+  "error.other_account": "The program uses another account now. Look at it, and decide again.",
+  "error.model_off": "The model is off. Switch it on under Model.",
+  "error.account_gone": "This account is no longer on this computer.",
+  "error.model_missing": "This account does not have that model.",
+  "error.already_ask": (v0) => `You already ask this, as ${v0}.`,
+  "error.name_taken": (v0) => `There is already a value with the name ${v0}.`,
+  "error.most_questions": (v0) => `You can ask at most ${v0} questions. Remove one first.`,
+  "error.place_unavailable": (v0) => `${v0} You can choose the place on the map.`,
+  "error.address_unknown":
+    "The address register does not know this address. Check the number and the postcode, or choose the place on the map.",
+  "error.touches_no_postcode": "The drawing touches no Danish postcode.",
+  "error.no_map": "This map is not on this computer.",
+  "error.key_unreadable": "This does not look like a key. Copy it again, without other text.",
+  "error.key_future": "The day when the key was made is in the future.",
+  "error.no_new_key": "There is no new key.",
+  "error.tag_favourite_change": "The favourite cannot change.",
+  "error.tag_favourite_delete": "The favourite cannot be deleted.",
+  "error.tag_needs_name": "A tag needs a name.",
+  "error.tag_longest": (v0) => `A tag has at most ${v0} characters.`,
+  "error.tag_taken": (v0) => `A tag with the name "${v0}" exists.`,
+  "error.photos_other": "Boligradar gets other photos now. Try again later.",
+  "error.photos_problem": (v0) => `We could not get the photos: ${v0}.`,
+  "error.photos_gone": "Some of the labelled photos are gone.",
+  "error.no_such_page": "The document has no such page.",
+  "error.file_gone": "The file is gone. Remove the document, and add it again.",
+  "error.not_a_pdf": "This is no PDF file that we can open. It can also have a password.",
+  "error.broken_page": "A page of this PDF file is broken.",
+  "error.already_preparing": "The model already prepares the viewing of this home.",
+  "error.busy": "The model still answers your last question here.",
+  "error.file_gone_from_folder": (v0) => `${v0} is gone from the folder.`,
+  "error.not_waiting": "This file no longer waits.",
+  "error.reading_fault": (v0) => `The home could not be read because of a fault: ${v0}`,
+  "error.document_fault": (v0) => `The document could not be read because of a fault: ${v0}`,
+  "error.question_fault": (v0) => `The question got no answer because of a fault: ${v0}`,
+  "error.stopped_fault": (v0) => `It stopped because of a fault: ${v0}`,
+  "error.collecting_fault": (v0) => `Collecting stopped because of a fault: ${v0}`,
+  "error.addresses_fault": (v0) => `Looking up addresses stopped because of a fault: ${v0}`,
+  "error.places_fault": (v0) => `Checking the places stopped because of a fault: ${v0}`,
+  "error.download_fault": (v0) => `The download stopped because of a fault: ${v0}`,
+  "error.backup_fault": (v0) => `The backup stopped because of a fault: ${v0}`,
+  "reason.after_collecting": "It continues after the collection",
+  "reason.stopped": "You stopped it",
+  "reason.day_limit_homes": (v0) => `The limit of ${v0} homes for today is reached`,
+  "reason.day_limit_documents": (v0) => `The limit of ${v0} documents for today is reached`,
+};
+
 export const en = {
   yes: "Yes",
   no: "No",
+  server,
   homeTypes: {
     house: "House",
     terraced_house: "Terraced house",
@@ -37,6 +437,7 @@ export const en = {
     destr: "DESTR, short rate",
     cibor: "CIBOR, short rate",
   } satisfies Record<LoanType, string>,
+  withoutHeating: (label: string) => `${label} without heating`,
   loan: {
     interestOnly: "Interest-only years",
     none: "None",

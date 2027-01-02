@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from boligradar.app.storage.database import Database
-from boligradar.model import Address, RegisteredAddress
+from boligradar.model import Address, RegisteredAddress, Sentence, unkeyed
 from boligradar.registers.base import Found, PublicRegister, Unavailable
 
 type Addresses = PublicRegister[Address, RegisteredAddress]
@@ -15,18 +15,20 @@ type Addresses = PublicRegister[Address, RegisteredAddress]
 _ASK_AGAIN_AFTER = timedelta(days=30)
 
 
-def look_up_addresses(register: Addresses, database: Database, clock: Callable[[], datetime]) -> str | None:
+def look_up_addresses(
+    register: Addresses, database: Database, clock: Callable[[], datetime]
+) -> Sentence | None:
     """Look up the homes that need it. Returns why some have to wait for the next time."""
     at = clock()
     waiting = _waiting(database, at)
     if not waiting:
         return None
-    problem = None
+    problem: Sentence | None = None
     answers = register.lookup(list(waiting.values()))
     with database.connect() as db:
         for (home_id, address), answer in zip(waiting.items(), answers, strict=True):
             if isinstance(answer, Unavailable):
-                problem = problem or answer.reason
+                problem = problem or unkeyed(answer.reason)
                 continue
             found = answer.value if isinstance(answer, Found) else None
             db.execute(

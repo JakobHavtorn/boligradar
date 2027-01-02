@@ -22,6 +22,7 @@ from boligradar.app.storage.border_store import look_up_borders
 from boligradar.app.storage.map_store import MapStore
 from boligradar.app.storage.settings import Settings
 from boligradar.app.web.api import Services, create_api
+from boligradar.model import in_english, unkeyed
 from boligradar.registers.base import Unavailable
 
 DAY = datetime(2026, 1, 1, tzinfo=UTC)
@@ -82,7 +83,7 @@ def test_a_failed_download_says_why(open_client, tmp_path):
     maps.download.wait(30)
     state = client.get("/api/map").json()
     assert state["download"] is None
-    assert "no list of maps" in state["problem"]
+    assert "no list of maps" in state["problem"]["values"][0]
 
 
 def test_the_user_can_stop_a_download(open_client, tmp_path):
@@ -129,7 +130,7 @@ def test_a_region_shows_its_borders_and_names_what_is_missing(database, client):
             return [Unavailable("It is down.")] * len(questions)
 
     assert region() == (0, ["8000", "9999"])
-    assert look_up_borders(Down(), database, lambda: DAY) == "It is down."
+    assert in_english(look_up_borders(Down(), database, lambda: DAY) or unkeyed("")) == "It is down."
     register = Counting()
     for day in (0, 29, 31):
         assert look_up_borders(register, database, partial(at_day, day)) is None

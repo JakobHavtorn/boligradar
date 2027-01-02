@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import type { DownloadState, useDownload } from "./downloads";
 import { formatSize } from "./format";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 interface Props<Installed> {
   file: ReturnType<typeof useDownload<DownloadState<Installed>>>;
@@ -60,14 +60,11 @@ export function DownloadBar<Installed>({
           </button>
         </div>
       )}
-      {[problem, error?.message].map(
-        (text) =>
-          text && (
-            <p role="alert" key={text}>
-              {text}
-            </p>
-          ),
-      )}
+      {[problem && write(problem), error?.message].filter(Boolean).map((text) => (
+        <p role="alert" key={text}>
+          {text}
+        </p>
+      ))}
     </div>
   );
 }

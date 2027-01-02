@@ -12,7 +12,7 @@ from boligradar.app.storage.photo_files import PhotoFiles
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.extraction.harness import Effort
 from boligradar.facts import own_fact
-from boligradar.model import Correction, Home, PhotoFacts
+from boligradar.model import Correction, Home, PhotoFacts, in_english
 from boligradar.search.search import Search
 from boligradar.sources.base import PageMissing, SourceBlocked, SourceUnavailable
 
@@ -44,11 +44,11 @@ def test_the_photos_come_after_the_text_and_only_for_what_is_missing(setup):
     facts = setup.home.facts
     assert (facts["kitchen_state"].value, facts["kitchen_state"].photo) == ("Dated", KITCHEN.url)
     assert (facts["garage_placement"].value, facts["garage_placement"].photo) == ("Freestanding", None)
-    assert [(one.label, one.caption, one.counts) for one in view.seen] == [
+    assert [(in_english(one.label), one.caption, one.counts) for one in view.seen] == [
         ("Everything on one floor", "Stueplan", True),
         ("State of the kitchen", "Køkken", True),
     ]
-    assert "State of the bathroom" in view.not_seen
+    assert "State of the bathroom" in [in_english(one) for one in view.not_seen]
     assert (view.has_new, view.shown, view.offered) == (False, 3, 3)
 
 
@@ -127,7 +127,7 @@ def test_a_photo_that_fails_for_a_moment_comes_later(setup):
     setup.site.answers = {KITCHEN.url: SourceUnavailable("timed out")}
     setup.read({}, {})
     reason = "not in the text, and none of the photos that we could get shows it"
-    assert setup.home.why_no_fact("kitchen_state") == reason
+    assert in_english(setup.home.why_no_fact("kitchen_state")) == reason
     assert not setup.view().has_new  # We leave the site alone for a day.
 
     setup.time += timedelta(days=2)
@@ -158,7 +158,7 @@ def test_a_refusal_stops_the_site_for_a_day(setup):
     setup.site.answers = {KITCHEN.url: SourceBlocked("403")}
     setup.read({})
     assert setup.site.asked == [KITCHEN.url]
-    assert setup.desk.progress(setup.home.id).problem == "We could not get the photos: 403."
+    assert in_english(setup.desk.progress(setup.home.id).problem) == "We could not get the photos: 403."
     assert not setup.view().has_new
     setup.time += timedelta(days=2)
     assert setup.view().has_new
@@ -196,10 +196,12 @@ def test_the_page_gets_only_files_that_we_made(client, database):
 
 
 def test_a_home_without_a_fact_from_a_photo_says_why(setup):
-    assert setup.home.why_no_fact("kitchen_state", in_text=False) == "no model has looked at the photos"
+    assert in_english(setup.home.why_no_fact("kitchen_state", in_text=False)) == (
+        "no model has looked at the photos"
+    )
     setup.read({}, {})
-    assert setup.home.why_no_fact("kitchen_state", in_text=False) == "no photo shows it"
-    assert setup.home.why_no_fact("open_kitchen") == "not in the text, and no photo shows it"
+    assert in_english(setup.home.why_no_fact("kitchen_state", in_text=False)) == "no photo shows it"
+    assert in_english(setup.home.why_no_fact("open_kitchen")) == "not in the text, and no photo shows it"
 
 
 def test_the_page_of_a_home_has_all_photos_of_the_listing(client, database, setup):

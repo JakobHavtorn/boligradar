@@ -1,5 +1,5 @@
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup, filled, read_in_text, seen
 
@@ -7,6 +7,7 @@ from boligradar.app.measure_command import measure_models
 from boligradar.app.reading.measure_desk import MeasureDesk
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.label_store import LabelStore, Medium
+from boligradar.app.web.api import say_the_detail
 from boligradar.app.web.label_api import label_routes
 from boligradar.extraction.accuracy import Accuracy
 from boligradar.extraction.harness import Fault, HarnessError
@@ -30,6 +31,7 @@ def desk(setup, database):
 @pytest.fixture
 def page(setup, desk):
     api = FastAPI()
+    api.add_exception_handler(HTTPException, say_the_detail)
     api.include_router(label_routes(setup.homes, desk, setup.photos.files))
     return TestClient(api)
 
@@ -173,4 +175,7 @@ def test_the_command_needs_labels_and_the_consent_of_the_user(setup, desk, capsy
 def test_a_field_shows_how_often_it_is_right(client):
     fields = {one["key"]: one for one in client.get("/api/catalogue").json()["fields"]}
     assert (fields["price"]["accuracy"], fields["price"]["is_uncertain"]) == ([], False)
-    assert (fields["roof_year"]["accuracy"], fields["roof_year"]["is_uncertain"]) == (["not measured"], True)
+    assert (fields["roof_year"]["accuracy"], fields["roof_year"]["is_uncertain"]) == (
+        [{"key": "accuracy.not_measured", "values": []}],
+        True,
+    )

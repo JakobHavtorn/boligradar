@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { Sentence } from "./api";
 import { send } from "./api";
 
 /** Something that the user downloads to this computer once. */
@@ -7,8 +8,8 @@ export interface DownloadState<Installed> {
   installed: Installed | null;
   /** In bytes. `total` is 0 until it is known. `null` when no download runs. */
   download: { done: number; total: number } | null;
-  /** Why the last download failed. */
-  problem: string | null;
+  /** Why the last download failed, as a sentence of the server. */
+  problem: Sentence | null;
 }
 
 const POLL_EVERY = 500;

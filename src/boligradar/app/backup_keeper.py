@@ -23,6 +23,7 @@ from boligradar.app.storage.backup import (
 )
 from boligradar.app.storage.home_store import now
 from boligradar.app.work import Worker, in_words
+from boligradar.model import Sentence, TextKey, unkeyed
 
 _LOOK_EVERY = 900.0  # seconds
 _LATE = timedelta(days=7)
@@ -31,11 +32,11 @@ _SECOND_COPY = "second-copy"  # the time of the newest backup that the second fo
 
 class BackupView(BaseModel):
     last_made: datetime | None
-    problem: str | None  # why the last try failed
+    problem: Sentence | None  # why the last try failed
     is_late: bool  # whether changes of more than a week have no backup
     has_second: bool  # whether the user chose a second folder
     second_made: datetime | None  # of the newest backup in the second folder
-    second_problem: str | None
+    second_problem: Sentence | None
     second_is_late: bool
 
 
@@ -47,8 +48,8 @@ class BackupKeeper:
         self._backups = BackupFolder(database.parent / BACKUP_FOLDER)
         self._second = second
         self._clock = clock
-        self._problem: str | None = None
-        self._second_problem: str | None = None
+        self._problem: Sentence | None = None
+        self._second_problem: Sentence | None = None
         self._worker = Worker("backups", self._step, on_fault=self._fail, every=_LOOK_EVERY)
 
     def start(self) -> None:
@@ -60,7 +61,7 @@ class BackupKeeper:
         return False
 
     def _fail(self, error: Exception) -> None:
-        self._problem = in_words("The backup stopped", error)
+        self._problem = in_words(TextKey.ERROR_BACKUP_FAULT, error)
 
     def work(self) -> None:
         """Make today's backup when something has changed, and copy it to the second folder."""
@@ -70,10 +71,10 @@ class BackupKeeper:
             self._problem = None
         except (BackupError, OSError, sqlite3.Error) as error:
             logging.getLogger(__name__).exception("the daily backup failed")
-            self._problem = str(error)
+            self._problem = unkeyed(str(error))
         self.copy()
 
-    def copy(self) -> str | None:
+    def copy(self) -> Sentence | None:
         """Bring the second folder up to date. Returns why that failed."""
         self._second_problem = None
         if self._second is None:
@@ -89,7 +90,7 @@ class BackupKeeper:
                 made = copies[0].contents.made.isoformat()
                 (self._backups.folder / _SECOND_COPY).write_text(made, encoding="utf-8")
         except (BackupError, OSError) as error:
-            self._second_problem = str(error)
+            self._second_problem = unkeyed(str(error))
         return self._second_problem
 
     def view(self) -> BackupView:

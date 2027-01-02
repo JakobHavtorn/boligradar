@@ -12,7 +12,7 @@ from boligradar.app.collecting.coverage import RegionCoverage, coverage
 from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.run_store import RunStore
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.model import Area
+from boligradar.model import Area, Sentence, TextKey, sentence
 
 
 class ActivityView(BaseModel):
@@ -49,8 +49,8 @@ class CollectionView(BaseModel):
     activity: ActivityView | None
     checking: CheckingView | None  # how far the questions to the registers about the places are
     waiting: int
-    problem: str | None
-    register_problem: str | None  # why some addresses, borders or places have not been looked up
+    problem: Sentence | None
+    register_problem: Sentence | None  # why some addresses, borders or places have not been looked up
     sources: list[str]
     areas: list[AreaView]
 
@@ -64,7 +64,7 @@ def collection_routes(
     def get_coverage(search_id: int) -> list[RegionCoverage]:
         search = searches.get(search_id)
         if search is None:
-            raise HTTPException(404, "There is no such search.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_SEARCH))
         return coverage(search, homes.all(), collector.source_names, runs.results())
 
     @routes.get("/collection")

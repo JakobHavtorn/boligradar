@@ -7,6 +7,7 @@ from datetime import datetime
 
 from boligradar.app.storage.database import Database
 from boligradar.facts import FACTS, FactType, own_fact
+from boligradar.model import in_english
 from boligradar.search.fields import FIELDS, Field, fields_with
 from boligradar.search.search import Search, uses_field, without_field
 
@@ -34,7 +35,7 @@ class OwnQuestionStore:
         with self._database.connect() as db:
             db.execute(
                 "INSERT INTO own_questions VALUES (?, ?, ?, ?)",
-                (question.key, question.label, question.ask, at.isoformat()),
+                (question.key, in_english(question.label), question.ask, at.isoformat()),
             )
 
     def remove(self, key: str) -> None:

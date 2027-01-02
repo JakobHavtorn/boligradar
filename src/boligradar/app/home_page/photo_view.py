@@ -12,14 +12,14 @@ from pydantic import BaseModel
 from boligradar.app.reading.photo_desk import PhotoDesk
 from boligradar.app.storage.photo_files import MEDIA_TYPE, PhotoFiles
 from boligradar.facts import FactType
-from boligradar.model import Confidence, FactValue, Home
+from boligradar.model import Confidence, FactValue, Home, Sentence, TextKey, sentence
 
 
 class SeenView(BaseModel):
     """What a model saw in one photo."""
 
     key: str
-    label: str
+    label: Sentence
     value: FactValue
     confidence: Confidence
     photo: str | None  # the path of the file. None when we no longer have it.
@@ -34,7 +34,7 @@ class PhotosView(BaseModel):
     model: str | None
     shown: int  # how many the model got
     seen: list[SeenView]
-    not_seen: list[str]  # the labels of what the model looked for and no photo shows
+    not_seen: list[Sentence]  # the labels of what the model looked for and no photo shows
     has_new: bool  # whether the model can still learn something from the photos
 
     @classmethod
@@ -82,7 +82,7 @@ def photo_routes(files: PhotoFiles) -> APIRouter:
     def get_photo(name: str) -> FileResponse:
         file = files.find(name)
         if file is None:
-            raise HTTPException(404, "There is no such photo.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_PHOTO))
         return FileResponse(file, media_type=MEDIA_TYPE, headers={"X-Content-Type-Options": "nosniff"})
 
     return routes

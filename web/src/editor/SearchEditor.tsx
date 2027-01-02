@@ -17,7 +17,7 @@ import { Section } from "./Section";
 import { TextField } from "./TextField";
 import { TravelSection } from "./TravelSection";
 import { WishSection } from "./WishSection";
-import { texts } from "../texts";
+import { texts, write } from "../texts";
 
 interface Props {
   search: Search;
@@ -222,7 +222,7 @@ export function SearchEditor(props: Props) {
         evaluation={evaluation}
         onChange={onChange}
         onAdd={(field) => {
-          focusNext.current = `.wishes [aria-label="${said.wishes.wish(field.label)}"]`;
+          focusNext.current = `.wishes [aria-label="${said.wishes.wish(write(field.label))}"]`;
         }}
       />
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { write } from "./texts";
 
 import type { House } from "./api";
 import {
@@ -55,7 +56,7 @@ export function DocumentSection({ house }: { house: House }) {
         provider={model?.account?.provider ?? words.providerFallback}
         isModelOn={!!model?.is_on}
       />
-      {advice.size > 0 && <small>{words.notAdvice([...advice].join(" or "))}</small>}
+      {advice.size > 0 && <small>{words.notAdvice([...advice].map(write).join(" or "))}</small>}
     </>
   );
 }
@@ -163,10 +164,10 @@ function Document({
     !!reading &&
     !reading.has_pictures &&
     (isUnclear || reading.unread.some(({ reason }) => reason === "no_text"));
-  const problem = actions.read.error?.message ?? document.problem;
+  const problem = actions.read.error?.message ?? (document.problem && write(document.problem));
   return (
-    <article className="document" aria-label={`${label}: ${name}`}>
-      <h3>{label}</h3>
+    <article className="document" aria-label={`${write(label)}: ${name}`}>
+      <h3>{write(label)}</h3>
       <p>
         <a href={fileOf(document)} target="_blank" rel="noreferrer">
           {name}
@@ -267,7 +268,7 @@ function FindingRow({ finding, document }: { finding: Finding; document: HomeDoc
   return (
     <li>
       <b>{about}</b>
-      {grade && <span className={grade.is_most_serious ? "red-flag" : "tag"}>{grade.label}</span>}
+      {grade && <span className={grade.is_most_serious ? "red-flag" : "tag"}>{write(grade.label)}</span>}
       {!grade && document.has_grades && <span className="unknown">{words.gradeUnclear}</span>}
       <a href={fileOf(document, page)} target="_blank" rel="noreferrer">
         {words.pageLink(page)}

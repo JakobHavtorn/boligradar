@@ -4,11 +4,11 @@
 
 **Blocked by:** m8-09
 
-**Status:** ready-for-agent
+**Status:** done
 
 ADR 0001 decides this. The sentences stand in many Python files: names and help texts of fields, reasons why a value is unknown, warnings and red flags, lines of an estimate, notes of the registers, and errors.
 
-- [ ] Each of these goes out as a key and its values, in a type that `model` holds, and the page has the text in both languages
-- [ ] A test fails when the server sends a key that the page lacks
-- [ ] An error that the page does not know still shows, in English
-- [ ] The commands in the terminal stay in English
+- [x] Each of these goes out as a key and its values, in a type that `model` holds, and the page has the text in both languages
+- [x] A test fails when the server sends a key that the page lacks
+- [x] An error that the page does not know still shows, in English
+- [x] The commands in the terminal stay in English

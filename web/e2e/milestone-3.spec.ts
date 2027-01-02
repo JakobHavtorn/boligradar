@@ -1,10 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+import { en } from "../src/texts/en";
 import { collect } from "./collect";
+
+/** The words of a sentence of the server, as the page shows them in English. */
+const write = (sentence: { key: string; values: string[] }) => {
+  const template = en.server[sentence.key as keyof typeof en.server];
+  return typeof template === "string" ? template : template(...sentence.values);
+};
 
 interface Row {
   id: number;
-  red_flags: { label: string }[];
+  red_flags: { label: { key: string; values: string[] } }[];
   values: Record<string, number | string | null>;
 }
 
@@ -24,7 +31,7 @@ test("a home shows its registers, its warning and an earlier sale", async ({ pag
   if (!home) throw new Error("no home has a warning");
 
   await page.goto(`/searches/${id}/homes/${home.id}`);
-  await expect(page.getByText(home.red_flags[0]?.label ?? "").first()).toBeVisible();
+  await expect(page.getByText(home.red_flags[0] ? write(home.red_flags[0].label) : "").first()).toBeVisible();
   const risks = page.getByRole("region", { name: "Risks and rules" });
   await expect(risks).not.toContainText("Not checked yet");
   await expect(risks).toContainText("Støjkortlægning 2022");

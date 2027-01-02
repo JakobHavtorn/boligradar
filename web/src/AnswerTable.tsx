@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
+import { texts, write } from "./texts";
 
 import type { Field, Value } from "./api";
 import type { AnswerTable as Table, Comparison, NamedHome } from "./ask";
 import { formatValue } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
 import { streetOf } from "./NamedText";
-import { texts } from "./texts";
 
 const SCORE = "score_of_100";
 const NOT_APPLICABLE = "does not apply"; // the value that the server sends for such a cell
@@ -18,7 +18,7 @@ interface Props {
 }
 
 export const headingOf = (key: string, field: Field | undefined) =>
-  key === SCORE ? texts().home.answerTable.score : (field?.label ?? key);
+  key === SCORE ? texts().home.answerTable.score : field ? write(field.label) : key;
 
 /** The value in words, for a table without signs. */
 export const shownValue = (value: Value | null, field: Field | undefined) =>

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Amount, EstimateLine, Field, House } from "./api";
 import { FieldValue } from "./FieldValue";
 import { formatDate, formatNumber } from "./format";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 import { Help } from "./Help";
 import { KEY_FACTS } from "./KeyFacts";
 import { MoreLine } from "./MoreLine";
@@ -29,17 +29,17 @@ export function CostSection({ home, fields }: Props) {
         {isWithoutHeating && texts().home.costs.withoutHeating}
       </h3>
       <div className="stack" aria-hidden="true">
-        {costs.monthly.map(({ label, amount }) => (
+        {costs.monthly.map((part) => (
           <i
-            key={label}
-            className={amount === null ? "hatched" : undefined}
-            style={{ flexGrow: amount ?? costs.monthly_known * 0.1 }}
+            key={part.label.key}
+            className={part.amount === null ? "hatched" : undefined}
+            style={{ flexGrow: part.amount ?? costs.monthly_known * 0.1 }}
           />
         ))}
       </div>
       <div>
         {costs.monthly.map((part) => (
-          <CostPart key={part.label} part={part} home={home} fields={fields} />
+          <CostPart key={part.label.key} part={part} home={home} fields={fields} />
         ))}
       </div>
       <Remarks remarks={costs.remarks} />
@@ -63,7 +63,7 @@ function CostPart({ part, home, fields }: Props & { part: Amount }) {
       <MoreLine
         name={
           <>
-            {part.label}
+            {write(part.label)}
             {isStated && <Origin field={field} house={home} />}
           </>
         }
@@ -135,7 +135,7 @@ function Loan({ costs }: { costs: House["costs"] }) {
         {after !== null && ` ${words.counts}`}
       </p>
       <p>{home.paysPrice}</p>
-      <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
+      <Lines lines={costs.purchase.map((one) => [write(one.label), one.amount])} />
     </>
   );
 }
@@ -158,10 +158,10 @@ const Estimate = ({ lines }: { lines: EstimateLine[] }) => (
     <caption>{texts().home.costs.estimatePerYear}</caption>
     <tbody>
       {lines.map(({ label, yearly, reason }) => (
-        <tr key={label}>
+        <tr key={label.key}>
           <th scope="row">
-            {label}
-            {reason && <Help of={label}>{reason}</Help>}
+            {write(label)}
+            {reason.key !== "empty" && <Help of={write(label)}>{write(reason)}</Help>}
           </th>
           <td>
             <span className="estimate">{kr(yearly)}</span>
@@ -177,10 +177,10 @@ function Remarks({ remarks }: { remarks: House["costs"]["remarks"] }) {
   return (
     <dl className="remarks">
       {remarks.map(({ label, text, quotes }) => (
-        <div key={label}>
-          <dt>{label}</dt>
+        <div key={label.key}>
+          <dt>{write(label)}</dt>
           <dd>
-            {text}
+            {write(text)}
             {quotes.map((quote) => (
               <q key={quote} lang="da">
                 {quote}
@@ -212,7 +212,7 @@ function OtherAmounts({ home, fields }: Props) {
         {others.map((field) => (
           <tr key={field.key}>
             <th scope="row">
-              {field.label}
+              {write(field.label)}
               <Origin field={field} house={home} />
             </th>
             <td>

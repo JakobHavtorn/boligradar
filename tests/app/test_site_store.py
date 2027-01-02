@@ -18,6 +18,7 @@ from boligradar.model import (
     Property,
     RegisteredAddress,
     Status,
+    in_english,
 )
 from boligradar.registers.base import Found, NotFound, Unavailable
 from boligradar.search.search import Region, Search
@@ -130,7 +131,7 @@ def test_an_answer_about_an_earlier_address_does_not_count(homes, save, look_up)
 
 def test_nothing_found_is_an_answer_and_a_fault_is_not(homes, save, look_up):
     save(1)
-    assert look_up(FakePlaces(Unavailable("It is down."))) == "It is down."
+    assert in_english(look_up(FakePlaces(Unavailable("It is down.")))) == "It is down."
     assert homes.get(1).surroundings.heritage is None
     look_up(FakePlaces(NotFound()))
     assert homes.get(1).surroundings.heritage.found is None
@@ -140,7 +141,7 @@ def test_one_home_that_fails_does_not_stop_the_others(homes, save, look_up):
     for number in range(1, 5):
         save(number)
     places = FakePlaces(Prøvevej_1=Unavailable("Not readable."))
-    assert look_up(places) == "Not readable."
+    assert in_english(look_up(places)) == "Not readable."
     assert [homes.get(one).surroundings.heritage is None for one in range(1, 5)] == [
         True,
         False,
@@ -153,7 +154,7 @@ def test_a_service_that_is_down_is_left_alone_and_the_next_one_is_asked(homes, s
     for number in range(1, 6):
         save(number)
     down, other = FakePlaces(Unavailable("Down.")), FakePlaces(NotFound())
-    assert look_up(down, other) == "Down."
+    assert in_english(look_up(down, other)) == "Down."
     assert (len(down.asked), len(other.asked)) == (3, 5)
 
 

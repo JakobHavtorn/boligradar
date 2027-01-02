@@ -6,11 +6,12 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from boligradar.app.reading.plan_fetcher import PlanFetcher
+from boligradar.model import Sentence, unkeyed
 
 
 class FailedView(BaseModel):
     url: str
-    problem: str
+    problem: Sentence
 
 
 class LocalPlansView(BaseModel):
@@ -18,7 +19,7 @@ class LocalPlansView(BaseModel):
     waiting: int  # plans that we have not asked for yet
     is_fetching: bool
     is_stopped: bool
-    problem: str | None
+    problem: Sentence | None
     fetched: int
     without_text: int  # of the fetched ones, those that are only pictures
     failed: list[FailedView]
@@ -30,7 +31,7 @@ def local_plan_routes(fetcher: PlanFetcher) -> APIRouter:
     @routes.get("")
     def get_state() -> LocalPlansView:
         state = fetcher.progress()
-        failed = [FailedView(url=one.url, problem=one.problem) for one in state.failed]
+        failed = [FailedView(url=one.url, problem=unkeyed(one.problem)) for one in state.failed]
         return LocalPlansView(is_on=fetcher.is_on, **state._asdict() | {"failed": failed})
 
     @routes.post("", status_code=202)

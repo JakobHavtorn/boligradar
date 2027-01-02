@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from boligradar.model import DocumentKind, Language
+from boligradar.model import DocumentKind, Language, Sentence, TextKey, sentence
 
 
 class Grade(NamedTuple):
     value: str  # what the model answers, and what we store
-    label: str
+    label: Sentence
     meaning: str
     words: str  # a pattern for normalised text that states the grade
     is_most_serious: bool = False
@@ -39,12 +39,14 @@ def label_of(topic: Topic, language: Language | None) -> str:
 
 class DocumentType(NamedTuple):
     kind: DocumentKind
-    label: str
+    label: Sentence
     danish: str  # the name that stands on the paper
     ask: str  # what the model looks for
-    advice: str  # the kind of advice that this is not
+    advice: Sentence  # the kind of advice that this is not
     grades: tuple[Grade, ...] = ()  # in the order in which a buyer must look at them
     topics: tuple[Topic, ...] = ()  # Without topics, a finding is about any part of the home.
+    # The sentence that names this document in a red flag about serious remarks.
+    remarks_key: TextKey = TextKey.RAW
 
     def grade(self, value: str | None) -> Grade | None:
         return next((one for one in self.grades if one.value == value), None)
@@ -69,41 +71,60 @@ def _code(code: str) -> str:
 
 _LOOK_INTO = _word("un") + "|undersøges nærmere"
 _CONDITION = (
-    Grade("Red", "Red: critical", "kritisk skade", _colour("rød[te]?") + "|kritisk", True),
-    Grade("Yellow", "Yellow: serious", "alvorlig skade", _colour("gule?") + "|(?<!mindre )alvorlig"),
-    Grade("Black", "Black: possible damage", "mulig skade", _colour("sorte?") + "|mulige? skade"),
-    Grade("Grey", "Grey: less serious", "mindre alvorlig skade", _colour("gråt?") + "|mindre alvorlig"),
-    Grade("K3", "K3: critical", "old scale: kritisk skade", _code("3"), True),
-    Grade("K2", "K2: serious", "old scale: alvorlig skade", _code("2")),
-    Grade("UN", "UN: look into it", "old scale: bør undersøges nærmere", _LOOK_INTO),
-    Grade("K1", "K1: less serious", "old scale: mindre alvorlig skade", _code("1")),
-    Grade("K0", "K0: only looks", "old scale: kosmetisk skade", _code("[0o]")),
+    Grade(
+        "Red", sentence(TextKey.GRADE_CONDITION_RED), "kritisk skade", _colour("rød[te]?") + "|kritisk", True
+    ),
+    Grade(
+        "Yellow",
+        sentence(TextKey.GRADE_CONDITION_YELLOW),
+        "alvorlig skade",
+        _colour("gule?") + "|(?<!mindre )alvorlig",
+    ),
+    Grade(
+        "Black", sentence(TextKey.GRADE_CONDITION_BLACK), "mulig skade", _colour("sorte?") + "|mulige? skade"
+    ),
+    Grade(
+        "Grey",
+        sentence(TextKey.GRADE_CONDITION_GREY),
+        "mindre alvorlig skade",
+        _colour("gråt?") + "|mindre alvorlig",
+    ),
+    Grade("K3", sentence(TextKey.GRADE_CONDITION_K3), "old scale: kritisk skade", _code("3"), True),
+    Grade("K2", sentence(TextKey.GRADE_CONDITION_K2), "old scale: alvorlig skade", _code("2")),
+    Grade("UN", sentence(TextKey.GRADE_CONDITION_UN), "old scale: bør undersøges nærmere", _LOOK_INTO),
+    Grade("K1", sentence(TextKey.GRADE_CONDITION_K1), "old scale: mindre alvorlig skade", _code("1")),
+    Grade("K0", sentence(TextKey.GRADE_CONDITION_K0), "old scale: kosmetisk skade", _code("[0o]")),
 )
 _ELECTRICAL = (
     Grade(
         "Fire",
-        "Red: risk of fire",
+        sentence(TextKey.GRADE_ELECTRICAL_FIRE),
         "red: risiko for brand",
         _word("brand(?:fare|risiko)?") + "|" + _colour("rød[te]?"),
         True,
     ),
     Grade(
         "Shock",
-        "Yellow: risk of a shock",
+        sentence(TextKey.GRADE_ELECTRICAL_SHOCK),
         "yellow: risiko for stød",
         _word("stød(?:fare|risiko)?") + "|" + _colour("gule?"),
         True,
     ),
-    Grade("Examine", "Black: look into it", "black with a question mark: undersøges nærmere", _LOOK_INTO),
+    Grade(
+        "Examine",
+        sentence(TextKey.GRADE_ELECTRICAL_EXAMINE),
+        "black with a question mark: undersøges nærmere",
+        _LOOK_INTO,
+    ),
     Grade(
         "Unlawful",
-        "Black: unlawful",
+        sentence(TextKey.GRADE_ELECTRICAL_UNLAWFUL),
         "black with a stroke: ulovlig installation, without one of the risks",
         "ulovlig(?!.*(?:risiko|stød|brand))",
     ),
-    Grade("K3", "K3: critical", "old scale: K3", _code("3"), True),
-    Grade("K2", "K2: serious", "old scale: K2", _code("2")),
-    Grade("K1", "K1: less serious", "old scale: K1", _code("1")),
+    Grade("K3", sentence(TextKey.GRADE_ELECTRICAL_K3), "old scale: K3", _code("3"), True),
+    Grade("K2", sentence(TextKey.GRADE_ELECTRICAL_K2), "old scale: K2", _code("2")),
+    Grade("K1", sentence(TextKey.GRADE_ELECTRICAL_K1), "old scale: K1", _code("1")),
 )
 
 _PLAN = (
@@ -197,35 +218,44 @@ DOCUMENT_TYPES = {
     for one in (
         DocumentType(
             DocumentKind.CONDITION,
-            "Condition report",
+            sentence(TextKey.DOC_CONDITION),
             "tilstandsrapport",
             _ASK_REMARKS,
-            "technical",
+            sentence(TextKey.DOC_ADVICE_TECHNICAL),
             _CONDITION,
+            remarks_key=TextKey.FLAG_REMARKS_CONDITION,
         ),
         DocumentType(
             DocumentKind.ELECTRICAL,
-            "Electrical report",
+            sentence(TextKey.DOC_ELECTRICAL),
             "elinstallationsrapport",
             _ASK_REMARKS,
-            "technical",
+            sentence(TextKey.DOC_ADVICE_TECHNICAL),
             _ELECTRICAL,
+            remarks_key=TextKey.FLAG_REMARKS_ELECTRICAL,
         ),
-        DocumentType(DocumentKind.PLAN, "Local plan", "lokalplan", _ASK_RULES, "legal", topics=_PLAN),
+        DocumentType(
+            DocumentKind.PLAN,
+            sentence(TextKey.DOC_PLAN),
+            "lokalplan",
+            _ASK_RULES,
+            sentence(TextKey.DOC_ADVICE_LEGAL),
+            topics=_PLAN,
+        ),
         DocumentType(
             DocumentKind.ASSOCIATION,
-            "Papers of the association or the sale",
+            sentence(TextKey.DOC_ASSOCIATION),
             "regnskab, referat, vedtægter, prospekt",
             _ASK_TOPICS,
-            "legal",
+            sentence(TextKey.DOC_ADVICE_LEGAL),
             topics=_ASSOCIATION,
         ),
         DocumentType(
             DocumentKind.ENERGY,
-            "Energy label report",
+            sentence(TextKey.DOC_ENERGY),
             "energimærkningsrapport",
             _ASK_TOPICS,
-            "technical",
+            sentence(TextKey.DOC_ADVICE_TECHNICAL),
             topics=_ENERGY,
         ),
     )

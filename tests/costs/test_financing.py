@@ -15,7 +15,7 @@ from boligradar.costs.financing import (
     finance,
     loan_specs,
 )
-from boligradar.model import HomeType, LoanChoice, LoanType
+from boligradar.model import HomeType, LoanChoice, LoanType, in_english
 
 RATES = PurchaseRates()
 TERMS = LoanTerms()
@@ -35,7 +35,7 @@ def test_the_loan_is_price_plus_purchase_costs_minus_cash(cash):
 @pytest.mark.parametrize("cash", [0, 600_000, 900_000])
 def test_the_costs_follow_the_rates(cash):
     result = buy(cash=cash)
-    costs = {cost.label: cost.amount for cost in result.costs}
+    costs = {in_english(cost.label): cost.amount for cost in result.costs}
     registrations = 2 if result.bank_loan else 1
     assert costs["Registration of the deed"] == Decimal(1850 + 18_000)
     assert costs["Registration of the loans"] == pytest.approx(
@@ -72,21 +72,21 @@ def test_the_type_decides_how_much_a_mortgage_covers(home_type, most):
 def test_a_share_has_one_bank_loan_and_no_deed():
     """300,000 kr. of loan, with one registration of 1,825 kr. and 1.25%, and one fee."""
     result = buy(price=1_000_000, cash=700_000, home_type=HomeType.COOPERATIVE_HOME)
-    costs = {cost.label: cost.amount for cost in result.costs}
+    costs = {in_english(cost.label): cost.amount for cost in result.costs}
     assert costs.keys() == {"Lawyer", "Survey", "Registration of the loans", "Loan fees"}
     assert costs["Registration of the loans"] == pytest.approx(1825 + result.loan * Decimal("0.0125"))
     assert costs["Loan fees"] == RATES.bank_loan_fee
 
 
 def test_a_plot_has_nothing_to_survey():
-    assert "Survey" not in {cost.label for cost in buy(home_type=HomeType.PLOT).costs}
+    assert "Survey" not in {in_english(cost.label) for cost in buy(home_type=HomeType.PLOT).costs}
 
 
 @pytest.mark.parametrize("cash", [3_032_850, 9_000_000])
 def test_enough_cash_gives_no_loan_and_no_payment(cash):
     result = buy(cash=cash)
     assert (result.loan, result.payment) == (0, 0)
-    assert "Registration of the loans" not in {cost.label for cost in result.costs}
+    assert "Registration of the loans" not in {in_english(cost.label) for cost in result.costs}
 
 
 def test_the_payment_agrees_with_the_annuity_formula():

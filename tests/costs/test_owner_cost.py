@@ -4,7 +4,7 @@ import pytest
 from tests.homes import subject
 
 from boligradar.costs.owner_cost import FixedCosts, estimate_owner_cost, owner_cost_remarks
-from boligradar.model import HomeType, Valuation
+from boligradar.model import HomeType, Valuation, in_english
 
 COSTS = FixedCosts(insurance=Decimal(6_000), other=Decimal(3_000))
 
@@ -60,4 +60,4 @@ def test_a_stated_cost_far_from_the_estimate_gets_a_remark(stated, words):
     """The estimate is 3,437 kr. a month."""
     one = home(owner_cost=stated)
     remarks = owner_cost_remarks(one, estimate_owner_cost(one, COSTS))
-    assert [words in remark.text for remark in remarks] == ([True] if words else [])
+    assert [words in in_english(remark.text) for remark in remarks] == ([True] if words else [])

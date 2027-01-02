@@ -14,6 +14,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.model import in_english
 
 TEXT = "Taget er fra 2015. Haven er stor."
 
@@ -82,10 +83,10 @@ def test_the_facts_of_a_text_are_stored_with_their_quotes(reader):
     reader.read()
     view = reader.view()
     [text] = view.texts
-    assert [(one.label, one.value, one.quote) for one in text.facts] == [
+    assert [(in_english(one.label), one.value, one.quote) for one in text.facts] == [
         ("Roof replaced", 2015, "Taget er fra 2015")
     ]
-    assert "Bedrooms" in text.not_stated
+    assert "Bedrooms" in [in_english(one) for one in text.not_stated]
     assert "Balcony" not in text.not_stated
     assert (view.has_new_text, view.questions, text.is_old) == (False, ["Hvor stor er haven?"], False)
 
@@ -121,7 +122,7 @@ def test_a_changed_text_marks_the_facts_as_old_and_shows_the_change(reader):
     assert reader.home.facts["roof_year"].value == 2015
     reader.write("Haven er stor. Der er et bryggers.")
     assert "roof_year" not in reader.home.facts
-    assert reader.home.why_no_fact("roof_year") == "the text has changed since the model read it"
+    assert in_english(reader.home.why_no_fact("roof_year")) == "the text has changed since the model read it"
     [text] = reader.view().texts
     assert text.is_old
     assert (text.changes[0].removed, text.changes[0].added) == (
@@ -139,7 +140,7 @@ def test_each_claim_is_stored_also_a_rejected_one(reader):
     reader.answers(roof(2015, "Nyt tag"), wrong, wrong)
     reader.read()
     [text] = reader.view().texts
-    assert (text.facts, text.unverified) == ([], ["Roof replaced"])
+    assert (text.facts, [in_english(one) for one in text.unverified]) == ([], ["Roof replaced"])
     with reader.database.connect() as db:
         rows = db.execute("SELECT fact, number, rejected FROM reading_attempts").fetchall()
     assert [tuple(row) for row in rows] == [("roof_year", one, "no_such_quote") for one in (1, 2, 3)]
@@ -175,7 +176,7 @@ def test_nothing_is_sent_without_a_text_or_while_the_model_is_off(reader):
 def test_a_fault_shows_and_the_next_try_works(reader):
     reader.answers(HarnessError(Fault.LIMIT_REACHED, "The limit is reached."), {})
     reader.read()
-    assert reader.view().problem == "The limit is reached."
+    assert in_english(reader.view().problem) == "The limit is reached."
     assert reader.view().has_new_text
     reader.read()
     assert (reader.view().problem, reader.view().has_new_text) == (None, False)
@@ -216,7 +217,7 @@ def test_a_fact_is_a_value_that_a_search_can_use(client, database, save):
     search_id = client.post("/api/searches", json=search).json()["id"]
     page = f"/api/searches/{search_id}/homes/1"
     before = client.get(page).json()
-    assert before["reasons"]["roof_year"] == "the text is not read yet"
+    assert before["reasons"]["roof_year"] == {"key": "reason.text_not_read", "values": []}
     assert before["read_by_model"] is False
 
     reader.answers(roof(2015, "Taget er fra 2015"))
@@ -226,7 +227,7 @@ def test_a_fact_is_a_value_that_a_search_can_use(client, database, save):
     assert (home["values"]["roof_year"], home["failures"]) == (2015, [])
     assert "roof_year" in home["from_model"]
     assert home["stated"]["roof_year"][0]["model_found_it_in"] == "text"
-    assert home["reasons"]["bedrooms"] == "not in the text"
+    assert home["reasons"]["bedrooms"] == {"key": "reason.not_in_text", "values": []}
     assert "balcony" in home["not_applicable"]
 
 
@@ -247,7 +248,7 @@ def test_the_user_wins_over_the_model_also_after_the_next_reading(client, databa
     client.put(fact, json={"value": None})
     home = client.get(page).json()
     assert home["values"]["roof_year"] is None
-    assert home["reasons"]["roof_year"] == "you rejected what the model read"
+    assert home["reasons"]["roof_year"] == {"key": "reason.rejected", "values": []}
 
     client.delete(fact)
     assert client.get(page).json()["values"]["roof_year"] == 2016

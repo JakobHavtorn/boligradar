@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from decimal import Decimal
 
-from boligradar.app.assistant.home_tools import named_texts
+from boligradar.app.assistant.home_tools import named_texts, reason_in_english
 from boligradar.app.home_page.house_view import HouseView, StatedView
 from boligradar.app.home_page.views import PlainValue
 from boligradar.extraction.briefing import Brief, Point, Side
-from boligradar.model import FIRST_STEP, Building, Home, Surroundings, WaterThreat, plain_number
+from boligradar.model import FIRST_STEP, Building, Home, Surroundings, WaterThreat, in_english, plain_number
 from boligradar.search.fields import Field
 from boligradar.search.search import Op, Search, Wish
 
@@ -31,7 +31,11 @@ def _points(view: HouseView, search: Search, fields: Mapping[str, Field]) -> Ite
     broken = {one.field for one in view.failures}
     wishes = {one.field: one for one in search.wishes}
     for flag in view.red_flags:
-        yield Point("warning", f"{flag.label}: {flag.reason}", Side.AGAINST)
+        yield Point(
+            "warning",
+            f"{in_english(flag.label)}: {' '.join(in_english(one) for one in flag.reason)}",
+            Side.AGAINST,
+        )
     for limit in search.must:
         if (value := view.values[limit.field]) is not None and limit.value not in (None, ()):
             side = Side.AGAINST if limit.field in broken else Side.FOR
@@ -51,11 +55,12 @@ def _points(view: HouseView, search: Search, fields: Mapping[str, Field]) -> Ite
             yield Point("wish", text, side)
     for key, stated in view.stated.items():
         if len(names := _differing(key, stated)) > 1:
-            yield Point("disagreement", f"{fields[key].label}: {'; '.join(names)}")
+            yield Point("disagreement", f"{in_english(fields[key].label)}: {'; '.join(names)}")
     asked = dict.fromkeys([one.field for one in search.must] + [one.field for one in search.wishes])
     for key in asked:
         if view.values[key] is None and key not in view.not_applicable:
-            yield Point("unknown", f"{fields[key].label} is unknown: {view.reasons[key]}")
+            why = reason_in_english(view.reasons[key], fields, view.reasons)
+            yield Point("unknown", f"{in_english(fields[key].label)} is unknown: {why}")
 
 
 def _wanted(field: Field, value: object) -> str:
@@ -93,7 +98,7 @@ def _agree(key: str, one: PlainValue, other: PlainValue) -> bool:
 
 
 def _said(field: Field, value: PlainValue) -> str:
-    return f"{field.label}: {_with_unit(field, value)}"
+    return f"{in_english(field.label)}: {_with_unit(field, value)}"
 
 
 def _with_unit(field: Field, value: PlainValue) -> str:

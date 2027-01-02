@@ -11,7 +11,7 @@ from boligradar.app.storage.border_store import Borders, look_up_borders
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.settings import Settings
 from boligradar.app.storage.site_store import SiteCheck
-from boligradar.model import HomeType
+from boligradar.model import HomeType, Sentence
 from boligradar.registers.buildings import BuildingRegister
 from boligradar.registers.cadastre import CadastreRegister
 from boligradar.registers.datafordeler import Datafordeler
@@ -60,7 +60,7 @@ def site_checks(settings: Settings, service: Datafordeler) -> list[SiteCheck]:
     ]
 
 
-def look_up_all(registers: Registers, database: Database, clock: Callable[[], datetime]) -> str | None:
+def look_up_all(registers: Registers, database: Database, clock: Callable[[], datetime]) -> Sentence | None:
     """Look up every address and border without an answer. Returns why some have to wait for the next time."""
     border_problem = look_up_borders(registers.borders, database, clock)
     return look_up_addresses(registers.addresses, database, clock) or border_problem

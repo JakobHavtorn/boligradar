@@ -29,6 +29,9 @@ from boligradar.model import (
     Language,
     PlanRules,
     ReportPart,
+    Sentence,
+    TextKey,
+    in_english,
 )
 from boligradar.reports import NO_PERIOD, Period, read_first_page
 
@@ -39,7 +42,7 @@ _TIMEOUT = 300
 class DocumentProgress(NamedTuple):
     is_reading: bool = False
     pages: int = 0  # that the model has read by now
-    problem: str | None = None  # why the last reading failed
+    problem: Sentence | None = None  # why the last reading failed
 
 
 _AT_REST = DocumentProgress()
@@ -167,7 +170,7 @@ class DocumentDesk:
             self._progress[document_id] = progress
 
     def _fail(self, document_id: int, error: Exception) -> None:
-        self._set(document_id, DocumentProgress(problem=in_words("The document could not be read", error)))
+        self._set(document_id, DocumentProgress(problem=in_words(TextKey.ERROR_DOCUMENT_FAULT, error)))
 
     def stop(self, document_id: int) -> None:
         self._readings.stop(document_id)
@@ -180,14 +183,14 @@ class DocumentDesk:
         self, task: Task[int], home: Home, document: HomeDocument, has_pictures: bool
     ) -> Exception | None:
         """Gives why it ended early."""
-        problem: str | None = None
+        problem: Sentence | None = None
         ended: Exception | None = None
         try:
             self._read(home, document, has_pictures, task)
         except DocumentStopped as error:
             ended = error
         except (ModelOff, HarnessError, NotReadable) as error:
-            problem, ended = str(error), error
+            problem, ended = error.why, error
         self._set(document.id, DocumentProgress(problem=problem))
         return ended
 
@@ -237,7 +240,7 @@ def context_of(home: Home, kind: DocumentKind, language: Language | None = None)
     """
     type_, known = _asked(home, kind)
     topics = [(label_of(one, language), one.ask) for one in type_.topics]
-    asked = json.dumps([*_VERSIONS, type_.label, type_.ask, topics, known, str(language)])
+    asked = json.dumps([*_VERSIONS, in_english(type_.label), type_.ask, topics, known, str(language)])
     return hashlib.sha256(asked.encode()).hexdigest()
 
 

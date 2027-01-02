@@ -1,4 +1,5 @@
 import type { Asked, Exchange } from "../ask";
+import type { Sentence } from "../api";
 import type { Collection, RegionCoverage } from "../collection";
 import type { Backup } from "../backup";
 import type { Key } from "../keys";
@@ -33,9 +34,13 @@ import type {
   Sale,
 } from "../api";
 
+/** The label of an invented field: a raw sentence holds the words that the page shows. */
+export const words = (text: string): Sentence => ({ key: "raw", values: [text] });
+export const none: Sentence = { key: "empty", values: [] };
+
 const number = (key: string, label: string, changes: Partial<Field> = {}): Field => ({
   key,
-  label,
+  label: words(label),
   kind: "number",
   group: "home",
   unit: "m²",
@@ -48,7 +53,7 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   operators: ["<=", ">=", "="],
   is_whole: false,
   compared_with: null,
-  note: "",
+  note: none,
   only_in_text: false,
   is_of_one_type: false,
   accuracy: [],
@@ -72,7 +77,7 @@ export const CATALOGUE: Catalogue = {
       high: 50,
       is_whole: true,
       compared_with: "similar",
-      note: "The same type.",
+      note: words("The same type."),
       only_in_text: false,
       is_of_one_type: false,
       accuracy: [],
@@ -353,7 +358,7 @@ export function fakeApi(
     problem: null,
     until: null,
   };
-  const own = { questions: [] as OwnQuestion[], similar: [] as string[] };
+  const own = { questions: [] as OwnQuestion[], similar: [] as Sentence[] };
   const described = {
     answer: { suggestions: [], not_expressible: [], left_to_user: [], refused: 0 } as Suggestions,
     asked: [] as object[],
@@ -523,7 +528,9 @@ export function fakeApi(
       if (method === "GET") return [200, own.questions];
       if (method === "DELETE") own.questions = own.questions.filter((one) => !path.endsWith(one.key));
       if (method === "POST") {
-        const added = { ...(body as unknown as OwnQuestion), key: "own_new" };
+        // The page sends the name and the question as text; the server sends them back as sentences.
+        const sent = body as unknown as { name: string; text: string };
+        const added = { ...sent, name: words(sent.name), key: "own_new" };
         own.questions = [...own.questions, { ...added, yes: 0, no: 0, not_stated: 0, waiting: 0 }];
       }
       return [method === "POST" ? 201 : 204];
@@ -554,7 +561,9 @@ export function fakeApi(
     }
     if (path.includes("/homes/")) {
       const home = rows.find((one) => one.id === (sameAs[id] ?? id));
-      return home ? [200, house(home, details)] : [404, { detail: "There is no such home." }];
+      return home
+        ? [200, house(home, details)]
+        : [404, { detail: { key: "error.no_such_home", values: [] } }];
     }
     if (path === "/api/work") return [200, work];
     if (path === "/api/backup") return [200, backup];

@@ -22,7 +22,7 @@ from boligradar.extraction.photos import Known
 from boligradar.extraction.quotes import normalise, tidy
 from boligradar.extraction.reading import PROMPT_VERSION, read_text
 from boligradar.facts import PHOTO_SCHEMA_VERSION, SCHEMA_VERSION, FactType, text_facts
-from boligradar.model import Home, HomeType, Listing, ParkingKind
+from boligradar.model import Home, HomeType, Listing, ParkingKind, Sentence, TextKey, in_english
 
 TEXT_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 PHOTO_VERSIONS = Versions(PHOTO_PROMPT_VERSION, PHOTO_SCHEMA_VERSION)
@@ -36,7 +36,7 @@ class ReadingState(StrEnum):
 
 class Progress(NamedTuple):
     state: ReadingState
-    problem: str | None  # why the last reading of this home failed
+    problem: Sentence | None  # why the last reading of this home failed
 
 
 class Supply(Protocol):
@@ -72,7 +72,7 @@ class ReadingDesk:
         self._waiting: list[int] = []
         self._current: int | None = None
         self._stop = threading.Event()
-        self._problems: dict[int, str] = {}
+        self._problems: dict[int, Sentence] = {}
         self._worker = Worker("readings", self._step)
 
     def read(self, home_id: int) -> None:
@@ -135,7 +135,7 @@ class ReadingDesk:
         with self._lock:
             self._current = None
             if error and not isinstance(error, Stopped):
-                self._problems[home_id] = _in_words(error)
+                self._problems[home_id] = _problem_of(error)
         if supplied is not None and self.supply:
             self.supply.done(home_id, error)
         return True
@@ -199,10 +199,13 @@ class ReadingDesk:
             raise Stopped
 
 
-def _in_words(error: Exception) -> str:
-    if isinstance(error, (ModelOff, HarnessError, PhotosUnavailable)):
-        return str(error)
-    return in_words("The home could not be read", error)
+def _problem_of(error: Exception) -> Sentence:
+    """Why a reading failed, as a sentence for the user."""
+    if isinstance(error, ModelOff):
+        return error.why
+    if isinstance(error, (HarnessError, PhotosUnavailable)):
+        return error.why
+    return in_words(TextKey.ERROR_READING_FAULT, error)
 
 
 def texts_of(home: Home) -> list[tuple[Listing, str]]:
@@ -266,11 +269,12 @@ def known_for_photos(home: Home, facts: Mapping[str, FactType]) -> Known:
         for key, quoted in listing.reading.found.facts.items():
             if key in facts and key not in lines:
                 lines[key] = (
-                    f"{facts[key].label}: {quoted.value}. The text says {quoted.quote[:_LONGEST_QUOTE]!r}"
+                    f"{in_english(facts[key].label)}: {quoted.value}. "
+                    f"The text says {quoted.quote[:_LONGEST_QUOTE]!r}"
                 )
     for key, correction in home.corrections.items():
         if key in facts and correction.value is not None:
-            lines[key] = f"{facts[key].label}: {correction.value}. The household says so"
+            lines[key] = f"{in_english(facts[key].label)}: {correction.value}. The household says so"
     found = [
         f"The {document.kind} report, page {finding.page}, about {finding.about}"
         f"{f', grade {finding.grade}' if finding.grade else ''}: {finding.quote[:_LONGEST_QUOTE]!r}"

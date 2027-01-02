@@ -9,7 +9,7 @@ from typing import Any, Literal, NamedTuple
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.model import Frozen, Home, HomeType, Site, Status
+from boligradar.model import Frozen, Home, HomeType, Sentence, Site, Status, unkeyed
 from boligradar.registers.base import Found, PublicRegister, Unavailable
 
 # A service that fails this many times in a row is probably down. One home that it cannot answer about must
@@ -52,7 +52,7 @@ def look_up_sites(
     clock: Callable[[], datetime],
     report: Callable[[Checking], None] = lambda _: None,
     must_stop: Callable[[], bool] = lambda: False,
-) -> str | None:
+) -> Sentence | None:
     """Ask about the homes for sale that a search wants, and whose answer is missing or old.
 
     It stops early when `must_stop` says so. The next call continues. Returns why some homes have to wait.
@@ -64,7 +64,7 @@ def look_up_sites(
     ]
     waiting = [(check, [home for home in homes if _is_due(home, check, clock())]) for check in checks]
     done, all_ = 0, sum(len(due) for _, due in waiting)
-    problem: str | None = None
+    problem: Sentence | None = None
     for check, due in waiting:
         faults = 0
         for number, home in enumerate(due):
@@ -74,7 +74,7 @@ def look_up_sites(
             assert home.site is not None
             [answer] = check.register.lookup([home.site])
             if isinstance(answer, Unavailable):
-                problem = problem or answer.reason
+                problem = problem or unkeyed(answer.reason)
                 faults += 1
                 if faults == _FAULTS_IN_A_ROW:
                     break

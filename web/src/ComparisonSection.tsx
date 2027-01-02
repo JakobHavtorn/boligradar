@@ -4,7 +4,7 @@ import { formatValue } from "./format";
 import { Help } from "./Help";
 import { PriceHistogram } from "./PriceHistogram";
 import { askingPrices } from "./comparison";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 import { upperFirst } from "./unknown";
 
 interface Props {
@@ -27,7 +27,7 @@ export function ComparisonSection({ house, fields, onOpen }: Props) {
     <section aria-labelledby="similar">
       <h3 id="similar">
         {words.besideSimilar}
-        <Help of="similar homes">{field.note}</Help>
+        <Help of="similar homes">{write(field.note)}</Help>
       </h3>
       <p className="beside-others">
         <FieldValue field={field} home={house} isInWords />
@@ -43,8 +43,8 @@ export function ComparisonSection({ house, fields, onOpen }: Props) {
             <thead className="visually-hidden">
               <tr>
                 <th>{words.home}</th>
-                <th>{upperFirst(area.label)}</th>
-                <th>{price.label}</th>
+                <th>{upperFirst(write(area.label))}</th>
+                <th>{write(price.label)}</th>
               </tr>
             </thead>
             <tbody>

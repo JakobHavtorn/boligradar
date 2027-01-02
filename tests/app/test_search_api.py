@@ -26,7 +26,7 @@ def test_evaluating_gives_the_homes_and_what_each_limit_does(client, save):
     assert result["considered"] == 2
     assert result["order"] == [1]
     assert result["rows"][0]["values"]["price"] == 2_000_000
-    assert result["rows"][0]["unknown"] == ["Rooms"]
+    assert result["rows"][0]["unknown"] == [{"key": "field.rooms", "values": []}]
     assert result["limits"][0] == {"ruled_out": 1, "unknown": 0}
     assert sum(result["distributions"]["price"]["counts"]) == 2
 
@@ -73,7 +73,7 @@ def test_only_the_first_rows_carry_values(client, save):
 def test_a_search_that_does_not_fit_is_refused_with_a_reason(client):
     answer = client.post("/api/searches", json={"name": "X", "must": [{"field": "sauna", "op": "="}]})
     assert answer.status_code == 422
-    assert "sauna" in answer.json()["detail"]
+    assert "sauna" in answer.json()["detail"]["values"][0]
 
 
 def test_the_catalogue_lists_fields_and_municipalities(client):
@@ -114,7 +114,7 @@ def test_groups_come_with_their_first_homes_and_medians(client, save):
 
 def test_a_grouping_that_makes_no_sense_is_refused(client):
     answer = client.post("/api/groups?by=energy_label&borders=1", json={"name": "All"})
-    assert (answer.status_code, "only a number" in answer.json()["detail"]) == (422, True)
+    assert (answer.status_code, "only a number" in answer.json()["detail"]["values"][0]) == (422, True)
 
 
 HERE = {"name": "Here", "regions": [{"name": "Town", "postcodes": ["8000"]}]}

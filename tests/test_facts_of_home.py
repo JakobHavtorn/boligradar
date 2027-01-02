@@ -20,6 +20,7 @@ from boligradar.model import (
     Quoted,
     ReadParking,
     TextFacts,
+    in_english,
 )
 from boligradar.search.fields import FIELDS
 
@@ -68,11 +69,11 @@ def test_the_user_counts_before_a_listing_and_a_listing_before_its_text(
 
 
 def test_an_unknown_fact_says_why():
-    assert subject().home.why_no_fact("view") == "no text to read"
+    assert in_english(subject().home.why_no_fact("view")) == "no text to read"
     home = reads(subject(), corrections={"bedrooms": None}).home
-    assert home.why_no_fact("view") == "the model gave no real quote"
-    assert home.why_no_fact("roof_year") == "not in the text"
-    assert home.why_no_fact("bedrooms") == "you rejected what the model read"
+    assert in_english(home.why_no_fact("view")) == "the model gave no real quote"
+    assert in_english(home.why_no_fact("roof_year")) == "not in the text"
+    assert in_english(home.why_no_fact("bedrooms")) == "you rejected what the model read"
 
 
 def views(stated, read, **more):

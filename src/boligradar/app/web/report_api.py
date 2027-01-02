@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from boligradar.app.reading.report_inbox import NotWaiting, ReportInbox, Waiting
 from boligradar.app.storage.document_files import NotReadable
-from boligradar.model import DocumentKind, ReportPart
+from boligradar.model import DocumentKind, ReportPart, unkeyed
 
 
 class FolderView(BaseModel):
@@ -35,7 +35,7 @@ def report_routes(inbox: ReportInbox) -> APIRouter:
         try:
             inbox.watch(Path(body.path).expanduser() if body.path else None)
         except NotADirectoryError as error:
-            raise HTTPException(422, str(error)) from error
+            raise HTTPException(422, unkeyed(str(error))) from error
         return get_folder()
 
     @routes.get("/waiting")
@@ -49,17 +49,17 @@ def report_routes(inbox: ReportInbox) -> APIRouter:
         try:
             return inbox.confirm(file_id, body.home_id, body.kind, body.part)
         except NotWaiting as error:
-            raise HTTPException(404, str(error)) from error
+            raise HTTPException(404, error.why) from error
         except LookupError as error:
-            raise HTTPException(404, str(error)) from error
+            raise HTTPException(404, unkeyed(str(error))) from error
         except NotReadable as error:
-            raise HTTPException(422, str(error)) from error
+            raise HTTPException(422, error.why) from error
 
     @routes.delete("/waiting/{file_id}", status_code=204)
     def ignore(file_id: int) -> None:
         try:
             inbox.ignore(file_id)
         except NotWaiting as error:
-            raise HTTPException(404, str(error)) from error
+            raise HTTPException(404, error.why) from error
 
     return routes

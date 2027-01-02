@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from boligradar.documents import DOCUMENT_TYPES
-from boligradar.model import Hollow, Home, SoilStatus, WaterThreat
+from boligradar.model import Hollow, Home, Sentence, SoilStatus, TextKey, WaterThreat, danish, sentence
 
 # When a hollow counts. The limits are our own, because no authority has one: a cloudburst of 100 mm is rare
 # but has happened, and shallow water seldom reaches the floor of a house.
@@ -23,8 +23,8 @@ LOUD_ROAD, LOUD_RAILWAY, LOUD_AIRPORT = 65, 65, 55
 
 class RedFlag(NamedTuple):
     key: str
-    label: str
-    reason: str
+    label: Sentence
+    reason: tuple[Sentence, ...]  # the page joins the parts of the reason with a space
 
 
 def red_flags(home: Home) -> list[RedFlag]:
@@ -34,7 +34,7 @@ def red_flags(home: Home) -> list[RedFlag]:
 
 
 def _about_reports(home: Home) -> list[RedFlag]:
-    reasons = []
+    parts: dict[TextKey, list[str]] = {}
     for document in home.current_documents:
         type_ = DOCUMENT_TYPES[document.kind]
         found = [
@@ -43,21 +43,24 @@ def _about_reports(home: Home) -> list[RedFlag]:
             if (grade := type_.grade(one.grade)) and grade.is_most_serious
         ]
         if found:
-            remarks = "1 remark" if len(found) == 1 else f"{len(found)} remarks"
-            named = ", ".join(dict.fromkeys(found))
-            reasons.append(f"The {type_.label.lower()} has {remarks} of the most serious grade: {named}.")
-    return [RedFlag("remarks", "Serious remarks", " ".join(reasons))] if reasons else []
+            parts.setdefault(type_.remarks_key, []).extend(found)
+    if not parts:
+        return []
+    reasons = [sentence(key, str(len(names)), ", ".join(names)) for key, names in parts.items()]
+    return [RedFlag("remarks", sentence(TextKey.FLAG_REMARKS), tuple(reasons))]
 
 
 def _about_buildings(home: Home) -> list[RedFlag]:
     buildings = home.surroundings.buildings
     if not (buildings and buildings.found and buildings.found.main.can_have_asbestos_roof):
         return []
-    reason = (
-        "The building register gives the roof a material that can contain asbestos. "
-        "Such a roof is costly to replace."
-    )
-    return [RedFlag("asbestos", "Asbestos in the roof?", reason)]
+    return [
+        RedFlag(
+            "asbestos",
+            sentence(TextKey.FLAG_ASBESTOS),
+            (sentence(TextKey.FLAG_ASBESTOS_REASON),),
+        )
+    ]
 
 
 def _about_water(home: Home) -> list[RedFlag]:
@@ -66,27 +69,24 @@ def _about_water(home: Home) -> list[RedFlag]:
         return []
     flags = []
     if WaterThreat.FLOOD in water.found.threats:
-        flags.append(
-            RedFlag(
-                "flood", "Flood risk", "The municipality has marked this place, because it can be flooded."
-            )
-        )
+        flags.append(RedFlag("flood", sentence(TextKey.FLAG_FLOOD), (sentence(TextKey.FLAG_FLOOD_REASON),)))
     if WaterThreat.EROSION in water.found.threats:
         flags.append(
-            RedFlag(
-                "erosion",
-                "Erosion risk",
-                "The municipality has marked this place, because the sea can take land.",
-            )
+            RedFlag("erosion", sentence(TextKey.FLAG_EROSION), (sentence(TextKey.FLAG_EROSION_REASON),))
         )
     hollow = water.found.hollow
     if hollow and _counts(hollow):
         flags.append(
             RedFlag(
                 "hollow",
-                "Rain can collect",
-                f"The home is in or beside a hollow of up to {hollow.depth * 100:.0f} cm deep. "
-                f"{hollow.rain:.0f} mm of rain fills it.",
+                sentence(TextKey.FLAG_HOLLOW),
+                (
+                    sentence(
+                        TextKey.FLAG_HOLLOW_REASON,
+                        danish(hollow.depth * 100),
+                        danish(hollow.rain),
+                    ),
+                ),
             )
         )
     return flags
@@ -96,11 +96,21 @@ def _about_soil(home: Home) -> list[RedFlag]:
     soil = home.surroundings.soil
     on_plot = [one for one in soil.found.cases if one.on_plot] if soil and soil.found else []
     if any(SoilStatus.DOCUMENTED in one.statuses for one in on_plot):
-        reason = "The region has documented contamination on this land (V2)."
-        return [RedFlag("soil", "Contaminated soil", reason)]
+        return [
+            RedFlag(
+                "soil",
+                sentence(TextKey.FLAG_SOIL_DOCUMENTED),
+                (sentence(TextKey.FLAG_SOIL_DOCUMENTED_REASON),),
+            )
+        ]
     if on_plot:
-        reason = "The region has a reason to suspect contamination on this land (V1)."
-        return [RedFlag("soil", "Contaminated soil?", reason)]
+        return [
+            RedFlag(
+                "soil",
+                sentence(TextKey.FLAG_SOIL_SUSPECTED),
+                (sentence(TextKey.FLAG_SOIL_SUSPECTED_REASON),),
+            )
+        ]
     return []
 
 
@@ -109,16 +119,16 @@ def _about_noise(home: Home) -> list[RedFlag]:
     if noise is None or noise.found is None:
         return []
     sources = [
-        ("roads", noise.found.road, LOUD_ROAD, 58),
-        ("railways", noise.found.rail, LOUD_RAILWAY, 64),
-        ("an airport", noise.found.airport, LOUD_AIRPORT, 55),
+        (TextKey.FLAG_NOISE_ROADS, noise.found.road, LOUD_ROAD),
+        (TextKey.FLAG_NOISE_RAILWAYS, noise.found.rail, LOUD_RAILWAY),
+        (TextKey.FLAG_NOISE_AIRPORT, noise.found.airport, LOUD_AIRPORT),
     ]
     loud = [
-        f"The noise from {name} is at least {level.day} dB over a day. The limit for homes is {limit} dB."
-        for name, level, least, limit in sources
+        sentence(key, str(level.day), str(least))
+        for key, level, least in sources
         if level.day is not None and level.day >= least
     ]
-    return [RedFlag("noise", "Heavy noise", " ".join(loud))] if loud else []
+    return [RedFlag("noise", sentence(TextKey.FLAG_NOISE), tuple(loud))] if loud else []
 
 
 def _counts(hollow: Hollow) -> bool:

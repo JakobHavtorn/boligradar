@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from boligradar.app.assistant.question_desk import QuestionDesk
 from boligradar.app.assistant.question_topics import Topics
@@ -75,6 +76,7 @@ from boligradar.app.web.suggestion_api import suggestion_routes
 from boligradar.app.web.tag_api import tag_routes
 from boligradar.app.web.viewing_api import viewing_routes
 from boligradar.app.web.work_api import work_routes
+from boligradar.model import TextKey, sentence
 from boligradar.sources import local_plans
 from boligradar.sources.local_plans import LocalPlanClient
 from boligradar.sources.photos import SERVERS as PHOTO_SERVERS
@@ -109,6 +111,14 @@ ONLY_THIS_COMPUTER = "; ".join(
         "frame-ancestors 'none'",
     ]
 )
+
+
+def say_the_detail(_: Request, error: Exception) -> JSONResponse:
+    """A sentence of the detail goes out as its key and its values, so that the page writes it in the
+    language that the user chose."""
+    assert isinstance(error, HTTPException)
+    detail = error.detail.model_dump() if isinstance(error.detail, BaseModel) else error.detail
+    return JSONResponse({"detail": detail}, status_code=error.status_code, headers=error.headers)
 
 
 def is_local_request(host: str, origin: str | None) -> bool:
@@ -226,6 +236,8 @@ def create_api(
         found = [{"loc": one["loc"], "msg": one["msg"]} for one in error.errors()]
         return JSONResponse({"detail": found}, status_code=422)
 
+    api.add_exception_handler(HTTPException, say_the_detail)
+
     @api.middleware("http")
     async def only_local(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_local_request(request.headers.get("host", ""), request.headers.get("origin")):
@@ -283,7 +295,7 @@ def create_api(
 
     @api.get("/api/{_:path}")
     def unknown_endpoint() -> None:
-        raise HTTPException(404, "There is no such endpoint.")
+        raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_ENDPOINT))
 
     if page_folder.exists():
         api.mount("/assets", StaticFiles(directory=page_folder / "assets"), name="assets")

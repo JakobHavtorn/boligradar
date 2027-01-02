@@ -1,12 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { words } from "./test/fakeApi";
 
 import type { Failure, Field } from "./api";
 import { Failures } from "./Failures";
 
-const monthly = { key: "monthly_cost", label: "Monthly cost", unit: "kr./month" } as Field;
-const label = { key: "energy_label", label: "Energy label", unit: "" } as Field;
-const rooms = { key: "rooms", label: "Rooms", unit: "" } as Field;
+const monthly = { key: "monthly_cost", label: words("Monthly cost"), unit: "kr./month" } as unknown as Field;
+const label = { key: "energy_label", label: words("Energy label"), unit: "" } as unknown as Field;
+const rooms = { key: "rooms", label: words("Rooms"), unit: "" } as unknown as Field;
 
 const cost = (value: number | null, is_least = false): Failure => ({
   field: "monthly_cost",

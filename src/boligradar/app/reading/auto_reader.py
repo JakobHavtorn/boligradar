@@ -14,9 +14,9 @@ from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.app.work import AFTER_COLLECTING, Queue
+from boligradar.app.work import AFTER_COLLECTING, Queue, in_words
 from boligradar.extraction.harness import Fault, HarnessError
-from boligradar.model import Home, Status
+from boligradar.model import Home, Sentence, Status, TextKey, sentence
 from boligradar.search.search import Search
 
 _PAUSE = timedelta(hours=1)  # when we do not know when the model answers again
@@ -29,7 +29,7 @@ _COUNT_HOLDS = timedelta(seconds=30)
 
 class Pause(NamedTuple):
     until: datetime
-    reason: str
+    reason: Sentence
 
 
 class Unread(NamedTuple):
@@ -140,7 +140,7 @@ class AutoReader:
         if self._is_collecting():
             return Queue(waiting, AFTER_COLLECTING)
         limit = self.limit
-        reached = f"The limit of {limit} homes for today is reached"
+        reached = sentence(TextKey.REASON_DAY_LIMIT_HOMES, str(limit))
         return Queue(waiting, reached if self.read_today() >= limit else None)
 
     def next(self) -> int | None:
@@ -180,7 +180,10 @@ class AutoReader:
             return
         until = error.until if isinstance(error, HarnessError) else None
         self._failures = 0
-        self._pause = Pause(until or self._clock() + _PAUSE, str(error))
+        self._pause = Pause(
+            until or self._clock() + _PAUSE,
+            getattr(error, "why", None) or in_words(TextKey.ERROR_READING_FAULT, error),
+        )
 
     def resume(self) -> None:
         """The user asks again, so no earlier fault counts."""

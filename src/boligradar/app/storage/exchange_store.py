@@ -6,11 +6,13 @@ from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple
 
+from pydantic import model_validator
+
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import MEMBERS, first_id
 from boligradar.extraction.answering import Part, QuestionForAgent
 from boligradar.extraction.harness import Json
-from boligradar.model import Frozen
+from boligradar.model import Frozen, Sentence, unkeyed
 
 
 class AnswerState(StrEnum):
@@ -45,13 +47,21 @@ class Exchange(Frozen):
     at: datetime
     is_private_open: bool
     state: AnswerState = AnswerState.ANSWERING
-    problem: str | None = None
+    problem: Sentence | None = None
     looked_up: tuple[LookUp, ...] = ()
     parts: tuple[Part, ...] = ()
     remarks: tuple[str, ...] = ()  # of the tools, about how much is known
     question_for_agent: QuestionForAgent | None = None
     follow_ups: tuple[str, ...] = ()  # what the household can ask next
     model: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_old_problem(cls, data: object) -> object:
+        """A problem stored before m8-18 is an English text, so it keeps showing as it is."""
+        if isinstance(data, dict) and isinstance(data.get("problem"), str):
+            data = {**data, "problem": unkeyed(data["problem"])}
+        return data
 
 
 class ExchangeStore:

@@ -16,7 +16,7 @@ from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.extraction.harness import HarnessError
 from boligradar.facts import fits
-from boligradar.model import FactValue
+from boligradar.model import FactValue, Sentence, TextKey, in_english, sentence
 
 
 def reading_routes(homes: HomeStore, desk: ReadingDesk) -> APIRouter:
@@ -25,11 +25,11 @@ def reading_routes(homes: HomeStore, desk: ReadingDesk) -> APIRouter:
     @routes.post("", status_code=202)
     def read_home(home_id: int) -> None:
         if homes.get(home_id) is None:
-            raise HTTPException(404, "There is no such home.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_HOME))
         try:
             desk.read(home_id)
         except (ModelOff, HarnessError) as error:
-            raise HTTPException(409, str(error)) from error
+            raise HTTPException(409, error.why) from error
 
     @routes.delete("", status_code=204)
     def stop_reading(home_id: int) -> None:
@@ -47,7 +47,7 @@ class AutoReadingView(BaseModel):
     read_today: int  # for all searches together, also those that the user asked for
     limit: int  # homes today
     per_day: int  # what one press adds to the limit of today, and the limit of a new day
-    problem: str | None  # why it waits
+    problem: Sentence | None  # why it waits
     until: datetime | None
 
 
@@ -58,7 +58,7 @@ def auto_reading_routes(searches: SearchStore, auto: AutoReader, desk: ReadingDe
     def get_readings(search_id: int) -> AutoReadingView:
         search = searches.get(search_id)
         if search is None:
-            raise HTTPException(404, "There is no such search.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_SEARCH))
         if search.reads_texts:
             auto.wake()  # A new day has a new limit, and a pause ends.
         pause, unread = auto.pause, auto.unread(search_id, search)
@@ -122,9 +122,9 @@ def fact_routes(homes: HomeStore, corrections: CorrectionStore, questions: OwnQu
     def correct(home_id: int, key: str, body: CorrectionBody) -> None:
         fact = questions.facts().get(key)
         if homes.get(home_id) is None or fact is None:
-            raise HTTPException(404, "There is no such home, or no such fact.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_HOME_OR_FACT))
         if body.value is not None and not fits(fact, body.value):
-            raise HTTPException(422, f"{fact.label} cannot have this value.")
+            raise HTTPException(422, sentence(TextKey.ERROR_FACT_VALUE, in_english(fact.label)))
         corrections.correct(home_id, key, body.value, now())
 
     @routes.delete("", status_code=204)

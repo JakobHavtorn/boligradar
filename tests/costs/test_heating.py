@@ -5,7 +5,7 @@ from tests.buildings import buildings
 from tests.homes import subject
 
 from boligradar.costs.heating import HeatingRates, estimate_heating
-from boligradar.model import Heating, HomeType
+from boligradar.model import Heating, HomeType, in_english
 
 RATES = HeatingRates()
 
@@ -22,12 +22,12 @@ def heat(cost):
 
 def test_the_steps_from_the_area_to_the_amount():
     cost = estimate(living_area=100, energy_label="C")
-    assert [(line.label, line.yearly) for line in cost.lines] == [
+    assert [(in_english(line.label), line.yearly) for line in cost.lines] == [
         ("District heating", Decimal("95") * 100 * Decimal("0.69")),
         ("Fixed fee", 4525),
     ]
-    assert (
-        "95 kWh per m² in homes with energy label C, for 100 m², at 0,69 kr. per kWh" in cost.lines[0].reason
+    assert "95 kWh per m² in homes with energy label C, for 100 m², at 0,69 kr. per kWh" in in_english(
+        cost.lines[0].reason
     )
     assert (cost.yearly, cost.missing) == (11_080, [])
 
@@ -35,7 +35,7 @@ def test_the_steps_from_the_area_to_the_amount():
 def test_without_a_label_the_build_year_counts_and_the_reason_says_so():
     cost = estimate(living_area=100, build_year=1972)
     assert heat(cost) == 11_500
-    assert "from about 1972, because the energy label is unknown" in cost.lines[0].reason
+    assert "from about 1972, because the energy label is unknown" in in_english(cost.lines[0].reason)
     assert cost.missing == ["energy_label"]
 
 

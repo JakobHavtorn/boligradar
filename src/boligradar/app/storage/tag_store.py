@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import MEMBERS, first_id
+from boligradar.model import Sentence, TextKey, in_english, sentence
 
 LONGEST_NAME = 40
 
@@ -34,7 +35,11 @@ class Tag(NamedTuple):
 
 
 class TagProblem(ValueError):
-    """The user cannot make or change a tag in this way. The message says why."""
+    """The user cannot make or change a tag in this way. `why` is a sentence for the user."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
 
 
 # A combined home has the tags of all its homes, under the id of the first one.
@@ -87,7 +92,7 @@ class TagStore:
             if row is None:
                 return False
             if row["is_favourite"]:
-                raise TagProblem("The favourite cannot change.")
+                raise TagProblem(sentence(TextKey.ERROR_TAG_FAVOURITE_CHANGE))
             name = _free_name(db, name, tag_id)
             db.execute("UPDATE tags SET name = ?, colour = ? WHERE id = ?", (name, colour, tag_id))
             return True
@@ -96,7 +101,7 @@ class TagStore:
         """Takes the tag from all homes too. Raises `TagProblem` for the favourite."""
         with self._database.connect() as db:
             if _is_favourite(db, tag_id):
-                raise TagProblem("The favourite cannot be deleted.")
+                raise TagProblem(sentence(TextKey.ERROR_TAG_FAVOURITE_DELETE))
             db.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
 
     def put(self, home_id: int, tag_id: int) -> bool:
@@ -126,12 +131,12 @@ def _free_name(db: sqlite3.Connection, name: str, tag_id: int | None) -> str:
     """The name without spaces around it. Two tags cannot differ by case only."""
     name = " ".join(name.split())
     if not name:
-        raise TagProblem("A tag needs a name.")
+        raise TagProblem(sentence(TextKey.ERROR_TAG_NEEDS_NAME))
     if len(name) > LONGEST_NAME:
-        raise TagProblem(f"A tag has at most {LONGEST_NAME} characters.")
+        raise TagProblem(sentence(TextKey.ERROR_TAG_LONGEST, str(LONGEST_NAME)))
     others = db.execute("SELECT name FROM tags WHERE id IS NOT ?", (tag_id,)).fetchall()
     if any(row["name"].casefold() == name.casefold() for row in others):
-        raise TagProblem(f'A tag with the name "{name}" exists.')
+        raise TagProblem(sentence(TextKey.ERROR_TAG_TAKEN, name))
     return name
 
 

@@ -21,7 +21,7 @@ from boligradar.extraction.photos import FROM_AGENTS, NOT_REAL
 from boligradar.extraction.quotes import find_quote
 from boligradar.extraction.reading import is_proven
 from boligradar.facts import FactKind, FactType
-from boligradar.model import FactValue, Language, Photo
+from boligradar.model import FactValue, Language, Photo, in_english
 
 PROMPT_VERSION = "11"
 SCHEMA_VERSION = "8"
@@ -563,7 +563,7 @@ def _described(fact: FactType) -> str:
         FactKind.COUNT: "a number",
         FactKind.YEAR: "a year",
     }
-    label = f"{fact.label} ({fact.ask})" if fact.is_own else fact.label
+    label = f"{in_english(fact.label)} ({fact.ask})" if fact.is_own else in_english(fact.label)
     return f"- {fact.key}: {label}. {values[fact.kind]}"
 
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { texts, write } from "./texts";
 
 import { useCorrection, type Field, type Value } from "./api";
 import { formatValue } from "./format";
-import { texts } from "./texts";
 
 /** The button and the form with which the user corrects or rejects what a model read. */
 export function FactForm({ home, field, value }: { home: number; field: Field; value: Value }) {
@@ -30,7 +30,7 @@ export function FactForm({ home, field, value }: { home: number; field: Field; v
       <button
         ref={button}
         aria-expanded={isOpen}
-        aria-label={words.correctAria(field.label)}
+        aria-label={words.correctAria(write(field.label))}
         onClick={() => {
           setIsOpen(!isOpen);
         }}
@@ -38,7 +38,7 @@ export function FactForm({ home, field, value }: { home: number; field: Field; v
         {words.correct}
       </button>
       {isOpen && (
-        <form className="row" aria-label={words.correctAria(field.label)} onSubmit={onSubmit}>
+        <form className="row" aria-label={words.correctAria(write(field.label))} onSubmit={onSubmit}>
           {field.kind === "number" ? (
             <>
               <input
@@ -47,7 +47,7 @@ export function FactForm({ home, field, value }: { home: number; field: Field; v
                 min={0}
                 required
                 ref={input}
-                aria-label={words.rightValue(field.label)}
+                aria-label={words.rightValue(write(field.label))}
               />
               <button>{words.useThis}</button>
             </>

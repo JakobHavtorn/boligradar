@@ -9,7 +9,10 @@ import { showLanguage } from "./language";
 import { speechOf } from "./speech";
 
 const FIELDS = new Map([
-  ["price", { key: "price", label: "Price", kind: "number", unit: "" } as unknown as Field],
+  [
+    "price",
+    { key: "price", label: { key: "raw", values: ["Price"] }, kind: "number", unit: "" } as unknown as Field,
+  ],
 ]);
 
 const answer = (parts: Partial<AnswerPart>[], changes: Partial<Exchange> = {}) =>

@@ -1,6 +1,6 @@
 import type { Field, Limit, Search, Wish } from "./api";
 import { formatList, formatNumber, formatValue, HOME_TYPES } from "./format";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 /** The search in a few short parts, for the line above the list. */
 export function sumUp(search: Search, fields: Map<string, Field>): string[] {
@@ -30,7 +30,7 @@ export function describeLimit(limit: Limit, fields: Map<string, Field>): string 
   const field = fields.get(limit.field);
   const { value } = limit;
   if (!field || value === null || (Array.isArray(value) && value.length === 0)) return null;
-  const label = field.label.toLowerCase();
+  const label = write(field.label).toLowerCase();
   if (Array.isArray(value)) return `${label} ${texts().ops[limit.op]} ${value.join(", ")}`;
   if (typeof value === "boolean") return `${label}: ${formatValue(field, value).toLowerCase()}`;
   return `${label} ${texts().ops[limit.op]} ${formatValue(field, value)}`;
@@ -40,7 +40,7 @@ export function describeLimit(limit: Limit, fields: Map<string, Field>): string 
 export function describeWish(wish: Wish, fields: Map<string, Field>): string | null {
   const field = fields.get(wish.field);
   if (!field) return null;
-  const label = field.label.toLowerCase();
+  const label = write(field.label).toLowerCase();
   const said = texts().list.summary;
   const { value, ideal, worst, good } = wish;
   if (Array.isArray(value)) {

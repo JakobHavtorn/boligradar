@@ -25,7 +25,7 @@ from boligradar.extraction.harness import Fault, HarnessError, Picture, Question
 from boligradar.extraction.photos import ShownPhoto, look_at_photos
 from boligradar.extraction.reading import read_text
 from boligradar.facts import FactType, photo_facts, text_facts
-from boligradar.model import FactValue, Home, HomeType
+from boligradar.model import FactValue, Home, HomeType, TextKey, sentence
 
 _VERSIONS = {Medium.TEXT: TEXT_VERSIONS, Medium.PHOTOS: PHOTO_VERSIONS}
 _PURPOSES = {Medium.TEXT: Purpose.READING, Medium.PHOTOS: Purpose.PHOTOS}
@@ -173,7 +173,7 @@ class MeasureDesk:
             )
         stored = self._photos.files.get(material.photos, lambda: None).photos
         if len(stored) < len(material.photos):
-            raise PhotosUnavailable("Some of the labelled photos are gone.")
+            raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_GONE))
         shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]
         seen = look_at_photos(shown, known_for_photos(home, self._questions.facts()), facts, ask)
         return _Found({key: one.value for key, one in seen.items()})

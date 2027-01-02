@@ -16,7 +16,6 @@ from boligradar.facts import FACTS, FactKind, FactType
 from boligradar.model import (
     FIRST_STEP,
     STEP,
-    VISITED,
     Buildings,
     Heating,
     Home,
@@ -26,6 +25,10 @@ from boligradar.model import (
     ParkingKind,
     PlaceKind,
     Roof,
+    Sentence,
+    TextKey,
+    in_english,
+    sentence,
 )
 from boligradar.search.market import (
     AREA_WITHIN,
@@ -81,8 +84,8 @@ class Subject:
     calculated: Mapping[str, Value | None] = field(default_factory=dict)
     # For an unknown number: what it is at least, from the parts that we do know.
     at_least: Mapping[str, Decimal] = field(default_factory=dict)
-    # Why a calculated value is unknown, in words for the user, when its field cannot tell.
-    reasons: Mapping[str, str] = field(default_factory=dict)
+    # Why a calculated value is unknown, for the user, when its field cannot tell.
+    reasons: Mapping[str, Sentence] = field(default_factory=dict)
     market: Market = NOBODY  # the homes for sale to compare with, also those that do not fit the search
     has_trips: bool = False  # whether the search has trips to calculate
     # All fields that a search can use now, also those of the household.
@@ -92,7 +95,7 @@ class Subject:
 @dataclass(frozen=True)
 class Field:
     key: str
-    label: str
+    label: Sentence
     kind: Kind
     group: Group
     value: Callable[[Subject], Value | None]  # The value for a home that the field applies to.
@@ -111,7 +114,7 @@ class Field:
     only_for: HomeType | None = None  # The type that alone has the value. The other types do not mention it.
     is_whole: bool = False  # Whether a number is always whole, so that "2 to 3" holds nothing between them.
     compared_with: Basis | None = None  # For a percentage above or below other homes: which ones.
-    note: str = ""  # what the user must know to read the value
+    note: Sentence = field(default_factory=lambda: sentence(TextKey.EMPTY))  # what the user must know
     # For a value that only a public register gives: the part of `Surroundings` that has it.
     register: Literal["buildings", "noise", "nature", "open_water"] | None = None
     # What the register itself says, for a value that a model can add to.
@@ -190,11 +193,11 @@ def _days_on_market(subject: Subject) -> Decimal | None:
     return Decimal(max(0, (subject.today - posted).days)) if posted else None
 
 
-def _beside(basis: Basis, key: str, label: str, note: str) -> Field:
+def _beside(basis: Basis, key: str, label: TextKey, note: TextKey) -> Field:
     """How far the price per m² is above other homes, in percent. It is negative below them."""
     return Field(
         key,
-        label,
+        sentence(label),
         Kind.NUMBER,
         Group.COSTS,
         lambda subject: subject.market.compare(subject.home, basis).percent,
@@ -204,13 +207,13 @@ def _beside(basis: Basis, key: str, label: str, note: str) -> Field:
         needs=("price", "technical_price", "living_area"),
         is_whole=True,
         compared_with=basis,
-        note=note,
+        note=sentence(note, f"{AREA_WITHIN:.0%}", f"{NEAR_KM:.0f}"),
     )
 
 
 def _number(
     key: str,
-    label: str,
+    label: TextKey,
     group: Group,
     unit: str,
     typical: tuple[int, int],
@@ -232,7 +235,7 @@ def _number(
         read = _from_listing(stated)
     return Field(
         key,
-        label,
+        sentence(label),
         Kind.NUMBER,
         group,
         read,
@@ -260,11 +263,11 @@ def _from_buildings(read: Callable[[Buildings], Value | None]) -> Callable[[Subj
 
 
 def _of_building(
-    key: str, label: str, group: Group, options: Iterable[str], read: Callable[[Buildings], str | None]
+    key: str, label: TextKey, group: Group, options: Iterable[str], read: Callable[[Buildings], str | None]
 ) -> Field:
     return Field(
         key,
-        label,
+        sentence(label),
         Kind.CATEGORY,
         group,
         _from_buildings(read),
@@ -287,11 +290,13 @@ def _road_noise(subject: Subject) -> Decimal | None:
 
 
 _NOTES_OF_WATER = {
-    OpenWaterType.LAKE: "Protected or not. A small garden pond is often missing on the map.",
-    OpenWaterType.STREAM: "Protected or not, and not in a pipe. One at the edge of the plot is on the plot.",
+    OpenWaterType.LAKE: TextKey.NOTE_LAKE_NEARBY,
+    OpenWaterType.STREAM: TextKey.NOTE_STREAM_NEARBY,
 }
-_NOTE_OF_FOUND_WATER = "A model also looks for it in the text and the photos, which is less certain."
-_NOTE_OF_NATURE = "From the register of protected nature (§ 3), which can lack a small pond or a ditch."
+_NOTES_OF_WATER_ON_PLOT = {
+    OpenWaterType.LAKE: TextKey.NOTE_LAKE_ON_PLOT,
+    OpenWaterType.STREAM: TextKey.NOTE_STREAM_ON_PLOT,
+}
 
 
 def _nature_near(subject: Subject) -> bool | None:
@@ -334,15 +339,15 @@ def _water_on_plot(type_: OpenWaterType) -> Field:
         applies_when=_can_have_plot,
         register="open_water",
         in_register=on_map,
-        note=f"{_NOTES_OF_WATER[type_]} {_NOTE_OF_FOUND_WATER}",
+        note=sentence(_NOTES_OF_WATER_ON_PLOT[type_]),
         is_fact=True,
     )
 
 
-def _water_nearby(type_: OpenWaterType, label: str) -> Field:
+def _water_nearby(type_: OpenWaterType, label: TextKey) -> Field:
     return Field(
         f"{type_}_nearby",
-        label,
+        sentence(label),
         Kind.YES_NO,
         Group.LOCATION,
         _on_map(type_, on_plot=False),
@@ -350,17 +355,19 @@ def _water_nearby(type_: OpenWaterType, label: str) -> Field:
         Decimal(1),
         (0, 1),
         register="open_water",
-        note=_NOTES_OF_WATER[type_],
+        note=sentence(_NOTES_OF_WATER[type_]),
     )
 
 
 WEEKLY_TRAVEL, LONGEST_TRIP = "weekly_travel", "longest_trip"
 
 
-def _travel_time(key: str, label: str, unit: str, typical: tuple[int, int], step: int, note: str) -> Field:
+def _travel_time(
+    key: str, label: TextKey, unit: str, typical: tuple[int, int], step: int, note: TextKey
+) -> Field:
     return Field(
         key,
-        label,
+        sentence(label),
         Kind.NUMBER,
         Group.LOCATION,
         _calculated(key),
@@ -369,19 +376,19 @@ def _travel_time(key: str, label: str, unit: str, typical: tuple[int, int], step
         typical,
         applies_when=lambda subject: subject.has_trips,
         is_whole=True,
-        note=note,
+        note=sentence(note),
     )
 
 
 _KINDS_OF_PLACE = {
-    PlaceKind.SHOP: "Supermarket",
-    PlaceKind.SCHOOL: "School",
-    PlaceKind.DAYCARE: "Daycare",
-    PlaceKind.STATION: "Station",
-    PlaceKind.PARK: "Park",
-    PlaceKind.FOREST: "Forest",
-    PlaceKind.COAST: "Coast",
-    PlaceKind.LAKE: "Lake",
+    PlaceKind.SHOP: (TextKey.FIELD_SHOP_DISTANCE, TextKey.NOTE_DISTANCE_WALK),
+    PlaceKind.SCHOOL: (TextKey.FIELD_SCHOOL_DISTANCE, TextKey.NOTE_DISTANCE_WALK),
+    PlaceKind.DAYCARE: (TextKey.FIELD_DAYCARE_DISTANCE, TextKey.NOTE_DISTANCE_WALK),
+    PlaceKind.STATION: (TextKey.FIELD_STATION_DISTANCE, TextKey.NOTE_DISTANCE_WALK),
+    PlaceKind.PARK: (TextKey.FIELD_PARK_DISTANCE, TextKey.NOTE_DISTANCE_WALK),
+    PlaceKind.FOREST: (TextKey.FIELD_FOREST_DISTANCE, TextKey.NOTE_DISTANCE_STRAIGHT),
+    PlaceKind.COAST: (TextKey.FIELD_COAST_DISTANCE, TextKey.NOTE_DISTANCE_STRAIGHT),
+    PlaceKind.LAKE: (TextKey.FIELD_LAKE_DISTANCE, TextKey.NOTE_DISTANCE_LAKE),
 }
 
 
@@ -389,19 +396,17 @@ def distance_key(kind: PlaceKind) -> str:
     return f"{kind}_distance"
 
 
-def _distance(kind: PlaceKind, label: str) -> Field:
-    way = "The way on foot to the nearest" if kind in VISITED else "In a straight line to its edge"
-    least = " A lake counts from 1 hectare." if kind is PlaceKind.LAKE else ""
+def _distance(kind: PlaceKind, label: TextKey, note: TextKey) -> Field:
     return Field(
         distance_key(kind),
-        f"Distance to {label.lower()}",
+        sentence(label),
         Kind.NUMBER,
         Group.LOCATION,
         _calculated(distance_key(kind)),
         "km",
         Decimal("0.1"),
         (0, 5),
-        note=f"{way}, from OpenStreetMap.{least} Volunteers make it, so a place can be missing or closed.",
+        note=sentence(note),
     )
 
 
@@ -440,8 +445,19 @@ def _with_fact(key: str, stated: Stated | None = None) -> Callable[[Subject], Va
     return value
 
 
-_NOTE_OF_FACTS = "A model reads this in the text of the listing, so it can be wrong."
-_NOTE_OF_SIGHTS = "A model sees this in the photos of the listing. That is less certain than a text."
+_NOTE_OF_FACTS = TextKey.NOTE_FROM_TEXT
+_NOTE_OF_SIGHTS = TextKey.NOTE_FROM_PHOTOS
+# A fact that only a photo can state: its note says what the model must decide from the photos.
+_PHOTO_NOTES = {
+    "garage_placement": TextKey.NOTE_GARAGE_PLACEMENT,
+    "kitchen_state": TextKey.NOTE_KITCHEN_STATE,
+    "bathroom_state": TextKey.NOTE_BATHROOM_STATE,
+    "floor_covering": TextKey.NOTE_FLOOR_COVERING,
+    "finish": TextKey.NOTE_FINISH,
+    "roof_state": TextKey.NOTE_ROOF_STATE,
+    "daylight": TextKey.NOTE_DAYLIGHT,
+    "bedroom_layout": TextKey.NOTE_BEDROOM_LAYOUT,
+}
 _FACTS_ABOUT_CONDITION = {
     "condition",
     "kitchen_state",
@@ -465,23 +481,28 @@ _KIND_OF_FACT = {
 
 def _of_fact(fact: FactType, stated: Stated | None = None, fields: tuple[str, ...] = ()) -> Field:
     """Only a text or a photo can state a fact, unless `stated` reads it from the fields too."""
-    key, is_year = fact.key, fact.kind is FactKind.YEAR
-    note = _NOTE_OF_FACTS if fact.in_text else _NOTE_OF_SIGHTS
+    key = fact.key
+    if fact.is_own:
+        note = sentence(TextKey.NOTE_OWN_QUESTION, fact.ask)
+    elif not fact.in_text:
+        note = sentence(_PHOTO_NOTES[key])
+    else:
+        note = sentence(TextKey.NOTE_FROM_TEXT)
     return Field(
         key,
         fact.label,
         _KIND_OF_FACT[fact.kind],
         Group.CONDITION if key in _FACTS_ABOUT_CONDITION else Group.HOME,
         _with_fact(key, stated),
-        "year" if is_year else "",
-        Decimal(5 if is_year else 1),
-        (1970, 2026) if is_year else (0, 6),
+        "year" if fact.kind is FactKind.YEAR else "",
+        Decimal(5 if fact.kind is FactKind.YEAR else 1),
+        (1970, 2026) if fact.kind is FactKind.YEAR else (0, 6),
         options=tuple(option.value for option in fact.options),
         stated=stated,
         facts=fields,
         applies_when=lambda subject: subject.home.home_type in fact.home_types,
         is_whole=True,
-        note=f"{fact.ask} {note}" if fact.is_own or not fact.in_text else note,
+        note=note,
         is_fact=True,
         is_in_text=fact.in_text,
         is_own=fact.is_own,
@@ -496,10 +517,10 @@ _ENERGY_LABELS = ("A2020", "A2015", "A2010", "A", "B", "C", "D", "E", "F", "G")
 FIELDS: dict[str, Field] = {
     entry.key: entry
     for entry in [
-        _number("price", "Price", Group.COSTS, "kr.", (0, 8_000_000), 50_000),
+        _number("price", TextKey.FIELD_PRICE, Group.COSTS, "kr.", (0, 8_000_000), 50_000),
         _number(
             "technical_price",
-            "Technical price of a cooperative home",
+            TextKey.FIELD_TECHNICAL_PRICE,
             Group.COSTS,
             "kr.",
             (0, 8_000_000),
@@ -508,7 +529,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "price_per_m2",
-            "Price per m²",
+            TextKey.FIELD_PRICE_PER_M2,
             Group.COSTS,
             "kr./m²",
             (0, 60_000),
@@ -519,7 +540,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "plot_price_per_m2",
-            "Price per m² of a plot",
+            TextKey.FIELD_PLOT_PRICE_PER_M2,
             Group.COSTS,
             "kr./m²",
             (0, 5_000),
@@ -531,20 +552,18 @@ FIELDS: dict[str, Field] = {
         _beside(
             Basis.SIMILAR,
             "price_vs_similar",
-            "Price beside similar homes",
-            "The price per m² beside homes of the same type, with a size within "
-            f"{AREA_WITHIN:.0%}, and within {NEAR_KM:.0f} km.",
+            TextKey.FIELD_PRICE_VS_SIMILAR,
+            TextKey.NOTE_PRICE_VS_SIMILAR,
         ),
         _beside(
             Basis.POSTCODE,
             "price_vs_postcode",
-            "Price beside the postcode",
-            "The price per m² beside all homes of the same type in the postcode. Houses and terraced houses "
-            "are compared with each other.",
+            TextKey.FIELD_PRICE_VS_POSTCODE,
+            TextKey.NOTE_PRICE_VS_POSTCODE,
         ),
         _number(
             "owner_cost",
-            "Owner cost (ejerudgift)",
+            TextKey.FIELD_OWNER_COST,
             Group.COSTS,
             "kr./month",
             (0, 8_000),
@@ -555,7 +574,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "association_fee",
-            "Association fee, in the owner cost",
+            TextKey.FIELD_ASSOCIATION_FEE,
             Group.COSTS,
             "kr./month",
             (0, 5_000),
@@ -564,7 +583,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "monthly_cost",
-            "Monthly cost",
+            TextKey.FIELD_MONTHLY_COST,
             Group.COSTS,
             "kr./month",
             (0, 40_000),
@@ -573,11 +592,18 @@ FIELDS: dict[str, Field] = {
             needs=("price", "owner_cost", "living_area", "heating"),
         ),
         _number(
-            "loan", "Loan", Group.COSTS, "kr.", (0, 8_000_000), 50_000, is_estimate=True, needs=("price",)
+            "loan",
+            TextKey.FIELD_LOAN,
+            Group.COSTS,
+            "kr.",
+            (0, 8_000_000),
+            50_000,
+            is_estimate=True,
+            needs=("price",),
         ),
         _number(
             "maintenance",
-            "Maintenance",
+            TextKey.FIELD_MAINTENANCE,
             Group.COSTS,
             "kr./month",
             (0, 4_000),
@@ -588,7 +614,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "heating_cost",
-            "Heating cost",
+            TextKey.FIELD_HEATING_COST,
             Group.COSTS,
             "kr./month",
             (0, 5_000),
@@ -599,7 +625,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "days_on_market",
-            "Days on market",
+            TextKey.FIELD_DAYS_ON_MARKET,
             Group.COSTS,
             "days",
             (0, 365),
@@ -608,22 +634,38 @@ FIELDS: dict[str, Field] = {
             facts=("posted",),
             is_whole=True,
         ),
-        _number("living_area", "Living area", Group.HOME, "m²", (40, 300), 5, applies_when=_has_building),
-        _number("plot_size", "Plot", Group.HOME, "m²", (0, 2_000), 50, applies_when=_can_have_plot),
+        _number(
+            "living_area",
+            TextKey.FIELD_LIVING_AREA,
+            Group.HOME,
+            "m²",
+            (40, 300),
+            5,
+            applies_when=_has_building,
+        ),
+        _number(
+            "plot_size",
+            TextKey.FIELD_PLOT_SIZE,
+            Group.HOME,
+            "m²",
+            (0, 2_000),
+            50,
+            applies_when=_can_have_plot,
+        ),
         Field(
             "is_for_all_year",
-            "Plot for a home all year",
+            sentence(TextKey.FIELD_IS_FOR_ALL_YEAR),
             Kind.YES_NO,
             Group.HOME,
             _from_listing(_stored("is_for_all_year")),
             stated=_stored("is_for_all_year"),
             facts=("is_for_all_year",),
             only_for=HomeType.PLOT,
-            note="No means a plot for a holiday home.",
+            note=sentence(TextKey.NOTE_IS_FOR_ALL_YEAR),
         ),
         _number(
             "rooms",
-            "Rooms",
+            TextKey.FIELD_ROOMS,
             Group.HOME,
             "",
             (1, 10),
@@ -632,7 +674,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "bathrooms",
-            "Bathrooms",
+            TextKey.FIELD_BATHROOMS,
             Group.HOME,
             "",
             (0, 4),
@@ -641,17 +683,19 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "toilets",
-            "Toilets",
+            TextKey.FIELD_TOILETS,
             Group.HOME,
             "",
             (0, 4),
             is_whole=True,
             applies_when=_has_building,
         ),
-        _number("floors", "Number of floors", Group.HOME, "", (1, 4), applies_when=_is_house, is_whole=True),
+        _number(
+            "floors", TextKey.FIELD_FLOORS, Group.HOME, "", (1, 4), applies_when=_is_house, is_whole=True
+        ),
         _number(
             "floor",
-            "Floor (ground floor is 0)",
+            TextKey.FIELD_FLOOR,
             Group.HOME,
             "",
             (0, 6),
@@ -664,7 +708,14 @@ FIELDS: dict[str, Field] = {
             lambda fields: bool(fields.covered_parking) or None,
             ("covered_parking",),
         ),
-        _number("own_rating", "Our own rating", Group.HOME, "of 2", (0, 2), read=_calculated("own_rating")),
+        _number(
+            "own_rating",
+            TextKey.FIELD_OWN_RATING,
+            Group.HOME,
+            "of 2",
+            (0, 2),
+            read=_calculated("own_rating"),
+        ),
         *(
             _number(
                 f"{kind}_area",
@@ -677,11 +728,14 @@ FIELDS: dict[str, Field] = {
                 facts=("covered_parking",),
                 applies_when=_has_building,
             )
-            for kind, label in [(ParkingKind.GARAGE, "Garage"), (ParkingKind.CARPORT, "Carport")]
+            for kind, label in [
+                (ParkingKind.GARAGE, TextKey.FIELD_GARAGE_AREA),
+                (ParkingKind.CARPORT, TextKey.FIELD_CARPORT_AREA),
+            ]
         ),
         _number(
             "covered_parking_area",
-            "Garage and carport together",
+            TextKey.FIELD_COVERED_PARKING_AREA,
             Group.HOME,
             "m²",
             (0, 80),
@@ -692,7 +746,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "build_year",
-            "Build year",
+            TextKey.FIELD_BUILD_YEAR,
             Group.CONDITION,
             "year",
             (1850, 2026),
@@ -702,7 +756,7 @@ FIELDS: dict[str, Field] = {
         ),
         _number(
             "rebuilt_year",
-            "Rebuilt or extended",
+            TextKey.FIELD_REBUILT_YEAR,
             Group.CONDITION,
             "year",
             (1950, 2026),
@@ -712,7 +766,7 @@ FIELDS: dict[str, Field] = {
         ),
         Field(
             "energy_label",
-            "Energy label",
+            sentence(TextKey.FIELD_ENERGY_LABEL),
             Kind.CATEGORY,
             Group.CONDITION,
             _from_listing(_stored("energy_label")),
@@ -721,11 +775,13 @@ FIELDS: dict[str, Field] = {
             facts=("energy_label",),
             applies_when=_has_building,
         ),
-        _of_building("heating", "Heating", Group.CONDITION, Heating, lambda found: found.main.heating),
-        _of_building("roof", "Roof", Group.CONDITION, Roof, lambda found: found.main.roof),
+        _of_building(
+            "heating", TextKey.FIELD_HEATING, Group.CONDITION, Heating, lambda found: found.main.heating
+        ),
+        _of_building("roof", TextKey.FIELD_ROOF, Group.CONDITION, Roof, lambda found: found.main.roof),
         Field(
             "basement_area",
-            "Basement",
+            sentence(TextKey.FIELD_BASEMENT_AREA),
             Kind.NUMBER,
             Group.HOME,
             _from_buildings(lambda found: found.basement),
@@ -737,7 +793,7 @@ FIELDS: dict[str, Field] = {
         ),
         Field(
             "road_noise",
-            "Road noise",
+            sentence(TextKey.FIELD_ROAD_NOISE),
             Kind.NUMBER,
             Group.LOCATION,
             _road_noise,
@@ -745,16 +801,16 @@ FIELDS: dict[str, Field] = {
             Decimal(STEP),
             (50, 75),
             is_whole=True,
-            note="The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
+            note=sentence(TextKey.NOTE_ROAD_NOISE),
             register="noise",
         ),
         _water_on_plot(OpenWaterType.LAKE),
-        _water_nearby(OpenWaterType.LAKE, "Lake or pond within 100 m"),
+        _water_nearby(OpenWaterType.LAKE, TextKey.FIELD_LAKE_NEARBY),
         _water_on_plot(OpenWaterType.STREAM),
-        _water_nearby(OpenWaterType.STREAM, "Stream within 100 m"),
+        _water_nearby(OpenWaterType.STREAM, TextKey.FIELD_STREAM_NEARBY),
         Field(
             "nature_share",
-            "Protected nature, of the plot",
+            sentence(TextKey.FIELD_NATURE_SHARE),
             Kind.NUMBER,
             Group.LOCATION,
             _nature_share,
@@ -764,12 +820,11 @@ FIELDS: dict[str, Field] = {
             is_whole=True,
             applies_when=_can_have_plot,
             register="nature",
-            note="Lakes, bogs, meadows, heaths and grassland. To change them, you need a permit. "
-            + _NOTE_OF_NATURE,
+            note=sentence(TextKey.NOTE_NATURE_SHARE),
         ),
         Field(
             "nature_nearby",
-            "Protected nature within 100 m",
+            sentence(TextKey.FIELD_NATURE_NEARBY),
             Kind.YES_NO,
             Group.LOCATION,
             _nature_near,
@@ -777,22 +832,25 @@ FIELDS: dict[str, Field] = {
             Decimal(1),
             (0, 1),
             register="nature",
-            note="A lake, stream, bog, meadow, heath or grassland on the plot or within 100 m of it. "
-            + _NOTE_OF_NATURE,
+            note=sentence(TextKey.NOTE_NATURE_NEARBY),
         ),
         _travel_time(
             WEEKLY_TRAVEL,
-            "Weekly travel",
+            TextKey.FIELD_WEEKLY_TRAVEL,
             "min/week",
             (0, 1_500),
             10,
-            "All trips of the search, for all people together. Two adults in one car count twice. Times by "
-            "car are without queues.",
+            TextKey.NOTE_WEEKLY_TRAVEL,
         ),
         _travel_time(
-            LONGEST_TRIP, "Longest trip", "min", (0, 90), 5, "The longest trip of the search, one time."
+            LONGEST_TRIP,
+            TextKey.FIELD_LONGEST_TRIP,
+            "min",
+            (0, 90),
+            5,
+            TextKey.NOTE_LONGEST_TRIP,
         ),
-        *(_distance(kind, label) for kind, label in _KINDS_OF_PLACE.items()),
+        *(_distance(kind, label, note) for kind, (label, note) in _KINDS_OF_PLACE.items()),
         *(_of_fact(fact) for key, fact in FACTS.items() if key not in _ALSO_STATED),
     ]
 }
@@ -813,4 +871,4 @@ def explain(field: Field) -> str:
         case Kind.NUMBER:
             low, high = field.typical
             values = f"a number in {field.unit or 'units'}, normally {low} to {high}"
-    return f"- {field.key}: {field.label}, {values}. {field.note}".strip()
+    return f"- {field.key}: {in_english(field.label)}, {values}. {in_english(field.note)}".strip()

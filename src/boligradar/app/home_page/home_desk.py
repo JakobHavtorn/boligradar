@@ -29,7 +29,7 @@ from boligradar.app.storage.road_store import Roads
 from boligradar.app.storage.sale_store import SaleStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
-from boligradar.model import Home
+from boligradar.model import Home, Sentence
 from boligradar.search.search import Search
 from boligradar.sources.polite import PoliteClient
 
@@ -117,7 +117,7 @@ class HomeDesk:
             news,
             list(related.values()),
             []
-            if isinstance(near, str)
+            if isinstance(near, Sentence)
             else NearPlaceView.all_of(near, self.travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
             self.photos.store.of_home(home),

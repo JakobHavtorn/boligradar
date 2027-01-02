@@ -9,7 +9,17 @@ from pydantic import BaseModel
 
 from boligradar.app.collecting.collector import Collector
 from boligradar.app.storage.home_store import HomeStore
-from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, Point, Polygon, Status
+from boligradar.model import (
+    DEFAULT_HOME_TYPES,
+    Area,
+    AreaKind,
+    Point,
+    Polygon,
+    Status,
+    TextKey,
+    sentence,
+    unkeyed,
+)
 from boligradar.registers.base import NotFound, PublicRegister, Unavailable
 from boligradar.search.drawing import DrawingError, repair
 from boligradar.search.search import HomeTypes, Region
@@ -50,12 +60,12 @@ def drawing_routes(postcodes: Postcodes, homes: HomeStore, collector: Collector)
         try:
             shape = repair(body.points)
         except DrawingError as error:
-            raise HTTPException(422, str(error)) from error
+            raise HTTPException(422, unkeyed(str(error))) from error
         [answer] = postcodes.lookup([((*shape, shape[0]),)])
         if isinstance(answer, Unavailable):
-            raise HTTPException(503, answer.reason)
+            raise HTTPException(503, unkeyed(answer.reason))
         if isinstance(answer, NotFound):
-            raise HTTPException(422, "The drawing touches no Danish postcode.")
+            raise HTTPException(422, sentence(TextKey.ERROR_TOUCHES_NO_POSTCODE))
         region = Region(name="", postcodes=answer.value, drawing=shape)
         areas = [Area(kind=AreaKind.POSTCODE, code=code) for code in answer.value]
         placed = [

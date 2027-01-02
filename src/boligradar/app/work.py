@@ -12,14 +12,16 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import NamedTuple
 
-AFTER_COLLECTING = "It continues after the collection"
+from boligradar.model import Sentence, TextKey, sentence
+
+AFTER_COLLECTING = sentence(TextKey.REASON_AFTER_COLLECTING)
 
 
 class Queue(NamedTuple):
     """What a worker says about the things that it still has to do."""
 
     waiting: int = 0  # without what the worker does now
-    reason: str | None = None  # why it does not continue
+    reason: Sentence | None = None  # why it does not continue
     until: datetime | None = None
 
 
@@ -187,9 +189,10 @@ class Tasks[Key]:
             del self._running[task.key]
 
 
-def in_words(what: str, error: Exception) -> str:
-    """A fault for the user. The message of the error can hold private data, so only its type is in it."""
-    return f"{what} because of a fault: {type(error).__name__}"
+def in_words(what: TextKey, error: Exception) -> Sentence:
+    """A fault for the user, as a sentence. The message of the error can hold private data, so only its
+    type is in it."""
+    return sentence(what, type(error).__name__)
 
 
 def _report(name: str, error: Exception, on_fault: Callable[[Exception], None]) -> None:

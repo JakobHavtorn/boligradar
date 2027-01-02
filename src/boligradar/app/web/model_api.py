@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from boligradar.app.reading.model_desk import Choice, ModelDesk, NoSuchChoice
 from boligradar.extraction.harness import Account, Fault, HarnessError
+from boligradar.model import Sentence, TextKey, sentence
 
 
 class AccountView(BaseModel):
@@ -39,7 +40,7 @@ class ModelView(BaseModel):
     account: AccountView | None  # None when the program cannot be used
     is_on: bool
     fault: Fault | None
-    problem: str | None  # why it cannot be used
+    problem: Sentence | None  # why it cannot be used
     until: datetime | None
     reading: str  # the model that reads homes
     assistant: str
@@ -64,7 +65,7 @@ def model_routes(desk: ModelDesk) -> APIRouter:
             account=account and AccountView(**account._asdict()),
             is_on=is_on,
             fault=error and error.fault,
-            problem=str(error) if error else None,
+            problem=error.why if error else None,
             until=error and error.until,
             reading=chosen.reading,
             assistant=chosen.assistant,
@@ -92,11 +93,11 @@ def model_routes(desk: ModelDesk) -> APIRouter:
         try:
             is_same = desk.switch_on(Account(body.provider, body.name), choice)
         except NoSuchChoice as error:
-            raise HTTPException(409, str(error)) from error
+            raise HTTPException(409, error.why) from error
         except HarnessError as error:
-            raise HTTPException(503, str(error)) from error
+            raise HTTPException(503, error.why) from error
         if not is_same:
-            raise HTTPException(409, "The program uses another account now. Look at it, and decide again.")
+            raise HTTPException(409, sentence(TextKey.ERROR_OTHER_ACCOUNT))
         return get_model()
 
     @routes.delete("/consent")

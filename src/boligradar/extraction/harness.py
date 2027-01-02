@@ -9,6 +9,8 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, NamedTuple, Protocol
 
+from boligradar.model import unkeyed
+
 type Json = dict[str, Any]
 
 
@@ -22,10 +24,11 @@ class Fault(StrEnum):
 
 
 class HarnessError(Exception):
-    """There is no answer. The text is a sentence for the user."""
+    """There is no answer. `why` is a sentence for the user, and holds the English text."""
 
     def __init__(self, fault: Fault, text: str, until: datetime | None = None) -> None:
         super().__init__(text)
+        self.why = unkeyed(text)
         self.fault = fault
         self.until = until  # when a limit ends, if we know it
 
