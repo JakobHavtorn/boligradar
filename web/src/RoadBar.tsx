@@ -19,8 +19,7 @@ export function RoadBar() {
       />
       {file.state && (
         <small>
-          {file.state.credit}.{" "}
-          {file.state.installed && said.uses(formatSize(file.state.installed.size))}
+          {file.state.credit}. {file.state.installed && said.uses(formatSize(file.state.installed.size))}
           {said.queues}
         </small>
       )}

@@ -50,7 +50,7 @@ function FolderForm({ path }: { path: string | null }) {
         {said.folder}{" "}
         <input
           value={typed}
-          placeholder="~/Downloads/Reports"
+          placeholder={said.placeholder}
           onChange={(event) => {
             setTyped(event.target.value);
           }}
@@ -88,7 +88,10 @@ function WaitingReport({ file, homes }: { file: WaitingFile; homes: HomeChoice[]
   const [part, setPart] = useState("home");
   const chosen = homes.find((one) => one.id === home);
   const period = suggestion.period_start
-    ? said.valid(formatDate(suggestion.period_start), suggestion.period_end ? formatDate(suggestion.period_end) : null)
+    ? said.valid(
+        formatDate(suggestion.period_start),
+        suggestion.period_end ? formatDate(suggestion.period_end) : null,
+      )
     : said.noPeriod;
   return (
     <article className="waiting-report" aria-label={file.name}>
@@ -97,9 +100,7 @@ function WaitingReport({ file, homes }: { file: WaitingFile; homes: HomeChoice[]
         <p className="unknown">{said.cannot(suggestion.problem)}</p>
       ) : (
         <p>
-          {suggested.length > 0
-            ? said.names(suggested.map(addressOf).join(" and "))
-            : said.namesNone}{" "}
+          {suggested.length > 0 ? said.names(suggested.map(addressOf).join(" and ")) : said.namesNone}{" "}
           {period}
         </p>
       )}

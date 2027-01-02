@@ -1254,7 +1254,8 @@ export const da: Texts = {
       about: (day: string) => `Vejnet fra ${day}`,
       starting: "Forespørger vejene",
       finishing: "Bygger netværket, under et minut",
-      missing: "Rejsetider og afstande kræver Danmarks veje på denne computer. Hentningen er på ca. 500 MB og bruger derefter ca. 1,1 GB. Derefter kræver ingen rejsetid internet.",
+      missing:
+        "Rejsetider og afstande kræver Danmarks veje på denne computer. Hentningen er på ca. 500 MB og bruger derefter ca. 1,1 GB. Derefter kræver ingen rejsetid internet.",
       uses: (size: string) => `Netværket bruger ${size} på disken. `,
       queues: "Køretider er uden køer.",
     },
@@ -1265,7 +1266,8 @@ export const da: Texts = {
       blocked: "Hent vejene først.",
       starting: "Forespørger Rejseplanen om køreplanerne",
       finishing: "Bygger netværket igen med dem, ca. 15 minutter",
-      missing: "Rejsetider med offentlig transport kræver Rejseplanens køreplaner på denne computer. Hentningen er på ca. 50 MB. Derefter bygges vejnettet igen med dem, hvilket tager ca. 15 minutter og op til 4 GB hukommelse.",
+      missing:
+        "Rejsetider med offentlig transport kræver Rejseplanens køreplaner på denne computer. Hentningen er på ca. 50 MB. Derefter bygges vejnettet igen med dem, hvilket tager ca. 15 minutter og op til 4 GB hukommelse.",
       weekday: (day: string) => `Rejsetider bruger afgangene fra ${day}, en almindelig hverdag. `,
       note: "Der er ingen forsinkelser i dem. Rejseplanen laver nye køreplaner nu og da.",
     },
@@ -1344,7 +1346,8 @@ export const da: Texts = {
       touchesOne: "Den rører 1 postnummer.",
       touchesMany: (count: number) => `Den rører ${count} postnumre.`,
       notCollected: "Flere boliger kan komme, fordi vi ikke har indsamlet ",
-      many: (count: number) => `Indsamling af ${count} postnumre tager lang tid. En mindre tegning er hurtigere.`,
+      many: (count: number) =>
+        `Indsamling af ${count} postnumre tager lang tid. En mindre tegning er hurtigere.`,
       save: "Gem",
       saveCollect: "Gem og indsaml",
       collectAll: (count: number) => `Indsaml alle ${count} og gem`,
@@ -1428,7 +1431,12 @@ export const da: Texts = {
       title: "Nøgler",
       intro:
         "Nogle tjenester giver deres data kun til folk med en nøgle. Boligradar virker uden dem, men viser mindre. En nøgle ligger i en fil på denne computer og går kun til sin egen tjeneste.",
-      states: { works: "Virker", missing: "Ikke sat op", refused: "Ikke accepteret", unknown: "Kunne ikke tjekkes" },
+      states: {
+        works: "Virker",
+        missing: "Ikke sat op",
+        refused: "Ikke accepteret",
+        unknown: "Kunne ikke tjekkes",
+      },
       noAnswer: "Tjenesten svarer ikke lige nu",
       endsSoon: "Udløber snart",
       without: "Uden den:",
@@ -1518,6 +1526,7 @@ export const da: Texts = {
         "Gem de rapporter, som ejendomsmægleren sender dig, i én mappe. Boligradar læser side 1 af hver ny PDF-fil dér, med kode og på denne computer, og foreslår boligen. Den ændrer eller sletter aldrig en fil i mappen. Ingen fil går til en model, før du føjer den til en bolig.",
       none: "Ingen ny rapport venter.",
       folder: "Mappe, der overvåges",
+      placeholder: "~/Downloads/Rapporter",
       change: "Skift",
       watch: "Overvåg",
       stopWatch: "Stop overvågning",
@@ -1621,7 +1630,8 @@ export const da: Texts = {
       notApplicable: (count: number) => `, gælder ikke for ${count}`,
     },
     plans: {
-      getting: (waiting: number, minutes: string) => `Henter lokalplaner langsomt: ${waiting} tilbage, ca. ${minutes}`,
+      getting: (waiting: number, minutes: string) =>
+        `Henter lokalplaner langsomt: ${waiting} tilbage, ca. ${minutes}`,
       stopped: "Du har stoppet lokalplanerne.",
       waiting: (problem: string) => `Lokalplaner venter: ${problem}.`,
       left: "tilbage",
@@ -1635,7 +1645,8 @@ export const da: Texts = {
     },
     news: {
       name: "Nyt siden dit sidste besøg",
-      count: (count: number) => `${count} ${count === 1 ? "bolig" : "boliger"} med nyt siden dit sidste besøg`,
+      count: (count: number) =>
+        `${count} ${count === 1 ? "bolig" : "boliger"} med nyt siden dit sidste besøg`,
       onlyThese: "Vis kun disse",
       markSeen: "Markér som set",
       noLonger: "Ikke længere til salg:",

@@ -62,11 +62,7 @@ export function DescribeBox({ search, fields, onChange }: Props) {
         />
         <button disabled={!model.is_on || isPending}>{said.suggest}</button>
       </form>
-      <small>
-        {model.is_on
-          ? said.goesTo(model.account?.provider ?? said.theModel)
-          : said.off}
-      </small>
+      <small>{model.is_on ? said.goesTo(model.account?.provider ?? said.theModel) : said.off}</small>
       {isPending && <p role="status">{said.reads}</p>}
       {error && <p role="alert">{error.message}</p>}
       {data && (
@@ -154,9 +150,7 @@ function Found({ found, search, fields, ticked, onTick, onAdd }: FoundProps) {
       {ask.error && <p role="alert">{ask.error.message}</p>}
       {left.length > 0 && <h3>{said.setYourself}</h3>}
       {left.map(({ words, about }) => (
-        <p key={words}>
-          {said.use(words, said.topics[about])}
-        </p>
+        <p key={words}>{said.use(words, said.topics[about])}</p>
       ))}
     </div>
   );

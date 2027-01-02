@@ -86,9 +86,7 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
           <button
             key={person}
             aria-pressed={trip.people.includes(person)}
-            title={
-              trip.people.length === 1 && trip.people[0] === person ? said.needsOnePerson : undefined
-            }
+            title={trip.people.length === 1 && trip.people[0] === person ? said.needsOnePerson : undefined}
             onClick={() => {
               const chosen = household.filter((one) => trip.people.includes(one) !== (one === person));
               if (chosen.length > 0) onChange({ ...trip, people: chosen });

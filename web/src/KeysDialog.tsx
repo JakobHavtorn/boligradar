@@ -9,7 +9,10 @@ import { texts } from "./texts";
 const statesOf = () => {
   const said = texts().windows.keys.states;
   const states: Record<KeyState, string> = { ...said };
-  return { states, results: { ...states, unknown: texts().windows.keys.noAnswer } as Record<KeyState, string> };
+  return {
+    states,
+    results: { ...states, unknown: texts().windows.keys.noAnswer } as Record<KeyState, string>,
+  };
 };
 
 /** Shows each key that Boligradar can use, and adds, tests and removes them. */
@@ -59,9 +62,7 @@ function OneKey({ one }: { one: Key }) {
             {said.test}
           </button>
           {isTested && (
-            <span role="status">
-              {one.new ? said.newKey(results[one.new.state]) : results[one.state]}
-            </span>
+            <span role="status">{one.new ? said.newKey(results[one.new.state]) : results[one.state]}</span>
           )}
           {!isReplacing && (
             <button

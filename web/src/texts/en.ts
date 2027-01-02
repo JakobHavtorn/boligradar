@@ -1199,8 +1199,7 @@ export const en = {
       fixed: "A fixed place, such as work",
       bestFor: "The best one for each home",
       addTrip: "Add a trip",
-      needsPerson:
-        "A trip needs a person. Add the names of the household to `people` in the settings.",
+      needsPerson: "A trip needs a person. Add the names of the household to `people` in the settings.",
       allTrips: "All trips",
       bikeTo: "Take the bike up to",
       bikeSpeed: "Speed of the bike on a flat road",
@@ -1278,14 +1277,16 @@ export const en = {
       starting: "Finds the parts with Denmark",
       finishing: "Stores the map",
       streetsMissing: "The streets are missing",
-      missing: "Download the map of Denmark to this computer, about 625 MB. After that, it works without the internet.",
+      missing:
+        "Download the map of Denmark to this computer, about 625 MB. After that, it works without the internet.",
     },
     roads: {
       name: "road network",
       about: (day: string) => `Road network of ${day}`,
       starting: "Asks for the roads",
       finishing: "Builds the network, less than a minute",
-      missing: "Travel times and distances need the roads of Denmark on this computer. The download is about 500 MB, and then uses about 1.1 GB. After that, no travel time needs the internet.",
+      missing:
+        "Travel times and distances need the roads of Denmark on this computer. The download is about 500 MB, and then uses about 1.1 GB. After that, no travel time needs the internet.",
       uses: (size: string) => `The network uses ${size} on the disk. `,
       queues: "Times by car are without queues.",
     },
@@ -1296,7 +1297,8 @@ export const en = {
       blocked: "Download the roads first.",
       starting: "Asks Rejseplanen for the timetables",
       finishing: "Builds the network again with them, about 15 minutes",
-      missing: "Travel times by public transport need the timetables of Rejseplanen on this computer. The download is about 50 MB. Then the road network is built again with them, which takes about 15 minutes and up to 4 GB of memory.",
+      missing:
+        "Travel times by public transport need the timetables of Rejseplanen on this computer. The download is about 50 MB. Then the road network is built again with them, which takes about 15 minutes and up to 4 GB of memory.",
       weekday: (day: string) => `Travel times use the departures of ${day}, a normal weekday. `,
       note: "There are no delays in them. Rejseplanen makes new timetables now and then.",
     },
@@ -1460,7 +1462,12 @@ export const en = {
       title: "Keys",
       intro:
         "Some services give their data only to people with a key. Boligradar works without them, but shows less. A key stays in a file on this computer, and goes only to its own service.",
-      states: { works: "Works", missing: "Not set up", refused: "Not accepted", unknown: "Could not be checked" },
+      states: {
+        works: "Works",
+        missing: "Not set up",
+        refused: "Not accepted",
+        unknown: "Could not be checked",
+      },
       noAnswer: "The service does not answer now",
       endsSoon: "Ends soon",
       without: "Without it:",
@@ -1550,6 +1557,7 @@ export const en = {
         "Save the reports that the estate agent sends you in one folder. Boligradar reads page 1 of each new PDF file there, with code and on this computer, and suggests the home. It never changes or deletes a file in the folder. No file goes to a model before you add it to a home.",
       none: "No new report waits.",
       folder: "Folder to watch",
+      placeholder: "~/Downloads/Reports",
       change: "Change",
       watch: "Watch",
       stopWatch: "Stop watching",
@@ -1654,7 +1662,8 @@ export const en = {
       notApplicable: (count: number) => `, does not apply to ${count}`,
     },
     plans: {
-      getting: (waiting: number, minutes: string) => `Gets local plans slowly: ${waiting} left, about ${minutes}`,
+      getting: (waiting: number, minutes: string) =>
+        `Gets local plans slowly: ${waiting} left, about ${minutes}`,
       stopped: "You stopped the local plans.",
       waiting: (problem: string) => `Local plans wait: ${problem}.`,
       left: "left",

@@ -42,11 +42,7 @@ export function ReadingBar({ id, search, onChange }: Props) {
         {said.auto}
       </label>
       <small role="status">
-        {waiting > 0
-          ? said.waits(waiting)
-          : skipped > 0
-            ? said.noneWaits
-            : said.allRead}
+        {waiting > 0 ? said.waits(waiting) : skipped > 0 ? said.noneWaits : said.allRead}
         {`, ${said.today(read, limit)}`}
         {isOn && isFull && waiting > 0 && said.tomorrow}
         {isOn && !isFull && !problem && isReading && said.now}

@@ -64,9 +64,7 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
         </button>
       </div>
       {!isLoading && houses.length < 2 && <p>{said.pick(MOST_PICKS)}</p>}
-      {found.length > houses.length && (
-        <p role="status">{said.sameHome}</p>
-      )}
+      {found.length > houses.length && <p role="status">{said.sameHome}</p>}
       {lost.length > 0 && (
         <p role="alert">
           {said.cannotOpen(lost.length)}{" "}

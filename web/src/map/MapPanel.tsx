@@ -178,7 +178,9 @@ export function MapPanel(props: Props) {
             </details>
           )}
           {missing.length > 0 && (
-            <p role="status">{said.noBorder(missing.map((code) => municipalities[code] ?? code).join(", "))}</p>
+            <p role="status">
+              {said.noBorder(missing.map((code) => municipalities[code] ?? code).join(", "))}
+            </p>
           )}
           {error && <p role="alert">{error.message}</p>}
         </div>

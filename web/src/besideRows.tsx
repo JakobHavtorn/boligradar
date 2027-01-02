@@ -205,7 +205,9 @@ function assessmentSection(houses: House[]): RowSection {
     label: person,
     cells: houses.map((house) => {
       const rating = newestRating(house.assessments, person);
-      return rating === null ? unknown(texts().beside.notRated) : known(ratingNames()[rating] ?? String(rating));
+      return rating === null
+        ? unknown(texts().beside.notRated)
+        : known(ratingNames()[rating] ?? String(rating));
     }),
   }));
   return { title: texts().beside.assessment, rows };

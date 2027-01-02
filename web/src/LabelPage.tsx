@@ -125,10 +125,7 @@ function Question(props: { question: LabelQuestion; medium: LabelPart["medium"];
   const said = texts();
   const choices =
     kind === "yes_no"
-      ? [
-          { value: "yes", name: said.yes },
-          ...(canBeNo ? [{ value: "no", name: said.no }] : []),
-        ]
+      ? [{ value: "yes", name: said.yes }, ...(canBeNo ? [{ value: "no", name: said.no }] : [])]
       : options.map((one) => ({
           value: one.value,
           name: one.meaning ? `${one.value}: ${one.meaning}` : one.value,

@@ -33,9 +33,7 @@ export function DrawingPanel(props: Props) {
   return (
     <div className="map-note drawing-panel" role="group" aria-label={said.group}>
       {problem && <p role="alert">{problem}</p>}
-      {!problem && !checked && (
-        <p role="status">{isChecking ? said.looksUp : said.drawAround}</p>
-      )}
+      {!problem && !checked && <p role="status">{isChecking ? said.looksUp : said.drawAround}</p>}
       {checked && !problem ? (
         <SaveForm {...props} checked={checked} again={again} />
       ) : (
@@ -87,9 +85,7 @@ function SaveForm({
           }}
         />
       </label>
-      {!isUsable && (
-        <p role="alert">{chosen === "" ? said.giveName : said.otherName}</p>
-      )}
+      {!isUsable && <p role="alert">{chosen === "" ? said.giveName : said.otherName}</p>}
       <p>
         {homes === 1 ? said.insideOne : said.insideMany(homes)}
         {unplaced > 0 && said.unplaced(unplaced)}
@@ -98,14 +94,18 @@ function SaveForm({
         <p>{said.collectedAll}</p>
       ) : (
         <div>
-          {postcodes.length === 1 ? said.touchesOne : said.touchesMany(postcodes.length)}{" "}
-          {said.notCollected} <LongList names={fresh} many={said.ofThem} />
+          {postcodes.length === 1 ? said.touchesOne : said.touchesMany(postcodes.length)} {said.notCollected}{" "}
+          <LongList names={fresh} many={said.ofThem} />
         </div>
       )}
       {fresh.length > MANY && <p role="alert">{said.many(fresh.length)}</p>}
       <div className="row">
         <button className="primary" disabled={!isUsable}>
-          {fresh.length === 0 ? said.save : fresh.length > MANY ? said.collectAll(fresh.length) : said.saveCollect}
+          {fresh.length === 0
+            ? said.save
+            : fresh.length > MANY
+              ? said.collectAll(fresh.length)
+              : said.saveCollect}
         </button>
         {again}
         <button type="button" onClick={onCancel}>

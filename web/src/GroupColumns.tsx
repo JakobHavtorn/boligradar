@@ -62,9 +62,7 @@ export function GroupColumns({
             </div>
             {group.count < LEAST_FOR_MEDIAN ? (
               <p className="no-medians">
-                <small>
-                  {group.count === 0 ? said.noMedianNone : said.noMedian(LEAST_FOR_MEDIAN)}
-                </small>
+                <small>{group.count === 0 ? said.noMedianNone : said.noMedian(LEAST_FOR_MEDIAN)}</small>
               </p>
             ) : (
               group.medians.map((median) => (

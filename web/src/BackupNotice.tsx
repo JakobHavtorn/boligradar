@@ -12,8 +12,7 @@ export function BackupNotice() {
   return (
     <section className="alert key-notice" aria-label={said.name}>
       <p role="alert">
-        <b>{isLate ? said.late : said.second}</b>{" "}
-        {since ? said.last(formatMoment(since)) : said.none}
+        <b>{isLate ? said.late : said.second}</b> {since ? said.last(formatMoment(since)) : said.none}
       </p>
       <small>{(isLate ? backup.problem : null) ?? backup.second_problem}</small>
     </section>

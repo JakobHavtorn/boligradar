@@ -74,7 +74,9 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
             </th>
             <th>{said.home}</th>
             <th>{said.type}</th>
-            {hasScores && <SortHeading name="score" label={said.score} sort={sort} onSort={onSort} isBestFirst />}
+            {hasScores && (
+              <SortHeading name="score" label={said.score} sort={sort} onSort={onSort} isBestFirst />
+            )}
             {columns.map((field) => (
               <SortHeading key={field.key} name={field.key} label={field.label} sort={sort} onSort={onSort} />
             ))}

@@ -42,8 +42,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
     <div className="collection">
       <div className="row">
         <span>
-          {said.from}{" "}
-          {formatList(state.sources.map(sourceName)) || said.noSource}
+          {said.from} {formatList(state.sources.map(sourceName)) || said.noSource}
           {isCollecting ? "" : `, ${age(areas.map((one) => one.last_complete))}`}
         </span>
         {isCollecting ? (
@@ -71,9 +70,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
           {said.notes}
           {failed > 0 && <span className="doubt">{said.problems(failed)}</span>}
         </summary>
-        {state.checking && (
-          <p role="status">{said.checks(state.checking.done, state.checking.all)}</p>
-        )}
+        {state.checking && <p role="status">{said.checks(state.checking.done, state.checking.all)}</p>}
         <PlanProgress />
         <Coverage search={id} />
         {notes.map(({ source, message, failed: hasFailed, areas: same }) => (
