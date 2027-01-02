@@ -11,7 +11,7 @@ interface Props {
 export function IfUnknownChoice({ count, value, onChange }: Props) {
   return (
     <label className="row">
-      <small>{count} not known:</small>
+      <small>{texts().editor.notKnown(count)}</small>
       <select
         value={value}
         onChange={(event) => {

@@ -5,6 +5,7 @@ import { withNumber } from "../names";
 import { canBeCalled } from "../travel";
 import { PlaceFinder } from "./PlaceFinder";
 import { RemoveButton } from "./RemoveButton";
+import { texts } from "../texts";
 
 interface Props {
   places: StopPlace[];
@@ -14,7 +15,8 @@ interface Props {
 
 /** A fixed place that has no position yet. */
 export function NewPlaceBox({ places, onAdd, onCancel }: Props) {
-  const [typed, setTyped] = useState(() => withNumber(places, "Work"));
+  const said = texts().editor.travel;
+  const [typed, setTyped] = useState(() => withNumber(places, said.work));
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     field.current?.focus();
@@ -22,12 +24,12 @@ export function NewPlaceBox({ places, onAdd, onCancel }: Props) {
   const name = typed.trim();
   const isValid = canBeCalled(places, name);
   return (
-    <div className="box" role="group" aria-label="New place">
+    <div className="box" role="group" aria-label={said.newPlace}>
       <div className="row">
         <input
           type="text"
           ref={field}
-          aria-label="Name of the new place"
+          aria-label={said.nameOfNew}
           aria-invalid={!isValid}
           value={typed}
           onFocus={(event) => {
@@ -37,9 +39,9 @@ export function NewPlaceBox({ places, onAdd, onCancel }: Props) {
             setTyped(event.target.value);
           }}
         />
-        <RemoveButton label="Do not add this place" onRemove={onCancel} />
+        <RemoveButton label={said.doNotAdd} onRemove={onCancel} />
       </div>
-      {!isValid && <small role="alert">A place needs a name of its own.</small>}
+      {!isValid && <small role="alert">{said.needsOwnName}</small>}
       <PlaceFinder
         places={places}
         isReady={isValid}

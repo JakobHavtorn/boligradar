@@ -4,10 +4,11 @@
 
 **Blocked by:** m8-09
 
-**Status:** ready-for-agent
+**Status:** done
 
 ADR 0001 says how. Do it in parts if one PR gets too big, one area at a time.
 
-- [ ] Every text of the search editor, the list of homes, the map, the windows and the chats comes from `texts()`
-- [ ] The lint rule in `web/eslint.config.js` covers all of `web/src`, with no list. CI fails when a text stands in a component by itself
-- [ ] A test shows each of these pages in Danish
+- [x] Every text of the search editor, the list of homes, the map, the windows and the chats comes from `texts()`
+- [x] The lint rule in `web/eslint.config.js` covers all of `web/src`, with no list. CI fails when a text stands in a component by itself
+      (the rule now takes `src/**/*.{ts,tsx}` and leaves out `**/*.test.*` and `src/test/`. It could cover all of `src` once the texts of m8-16 were in the stack under this ticket.)
+- [x] A test shows each of these pages in Danish

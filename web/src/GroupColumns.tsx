@@ -4,6 +4,7 @@ import { formatValue } from "./format";
 import { countText, groupName } from "./groups";
 import { HomeCard } from "./HomeCards";
 import type { Picks } from "./picks";
+import { texts } from "./texts";
 import { useTags } from "./tags";
 import { useRowKeys } from "./useRowKeys";
 
@@ -39,6 +40,7 @@ export function GroupColumns({
   const ids = groups.flatMap((group) => group.rows.map((row) => row.id));
   const starts = groups.map((_, at) => groups.slice(0, at).reduce((sum, one) => sum + one.rows.length, 0));
   const tags = useTags();
+  const said = texts().list.grouping;
   const { list, itemProps } = useRowKeys<HTMLDivElement>({
     ids,
     startAt,
@@ -60,11 +62,7 @@ export function GroupColumns({
             </div>
             {group.count < LEAST_FOR_MEDIAN ? (
               <p className="no-medians">
-                <small>
-                  {group.count === 0
-                    ? "No home fits, so there are no medians."
-                    : `No medians, because a median needs at least ${LEAST_FOR_MEDIAN} homes.`}
-                </small>
+                <small>{group.count === 0 ? said.noMedianNone : said.noMedian(LEAST_FOR_MEDIAN)}</small>
               </p>
             ) : (
               group.medians.map((median) => (
@@ -98,7 +96,7 @@ export function GroupColumns({
                     onShowAll(group.key);
                   }}
                 >
-                  Show all {group.count} in the table
+                  {said.allInTable(group.count)}
                 </button>
               )}
             </div>
@@ -116,28 +114,29 @@ export function GroupColumns({
 
 /** The homes come in the order of the search, and only a score says that a home is better. */
 function firstHomes({ sort, wishes }: Search, fields: Map<string, Field>): string {
-  if (wishes.length > 0 && ["score", "best_score"].includes(sort.field)) return "Best homes";
+  const said = texts().list.grouping;
+  if (wishes.length > 0 && ["score", "best_score"].includes(sort.field)) return said.bestHomes;
   const label = fields.get(sort.field)?.label ?? "Price";
-  return `First homes by ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  return said.firstHomes(`${label.charAt(0).toLowerCase()}${label.slice(1)}`);
 }
 
 function MedianRow({ median, field, most }: { median: Median; field: Field | undefined; most: number }) {
   if (!field) return null;
   const { value, known, unknown, not_applicable } = median;
+  const said = texts();
   const total = known + unknown;
-  const others = not_applicable > 0 && total > 0 ? `, does not apply to ${not_applicable}` : "";
+  const others = not_applicable > 0 && total > 0 ? said.list.grouping.notApplicable(not_applicable) : "";
   return (
     <div className="median">
       <span>
-        Median {field.label.charAt(0).toLowerCase()}
-        {field.label.slice(1)}
+        {said.list.grouping.median(`${field.label.charAt(0).toLowerCase()}${field.label.slice(1)}`)}
       </span>
       {total === 0 ? (
-        <span className="not-applicable">does not apply</span>
+        <span className="not-applicable">{said.common.doesNotApply}</span>
       ) : (
         <>
           {value === null ? (
-            <span className="unknown">not shown</span>
+            <span className="unknown">{said.list.grouping.notShown}</span>
           ) : (
             <b>
               <span className={field.is_estimate ? "estimate" : undefined}>
@@ -150,10 +149,10 @@ function MedianRow({ median, field, most }: { median: Median; field: Field | und
           </span>
           <small>
             {value === null
-              ? `known for ${known} of ${total}, and a median needs ${LEAST_FOR_MEDIAN}`
+              ? said.list.grouping.knownForNeeds(known, total, LEAST_FOR_MEDIAN)
               : unknown === 0
-                ? `known for all ${known}`
-                : `known for ${known} of ${total}`}
+                ? said.list.grouping.knownForAll(known)
+                : said.list.grouping.knownFor(known, total)}
             {others}
           </small>
         </>

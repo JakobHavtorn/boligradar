@@ -5,6 +5,7 @@ import { send, type Field, type Search } from "../api";
 import { useModel } from "../model";
 import { useOwnQuestions } from "../ownQuestions";
 import { describeLimit, describeWish } from "../summary";
+import { texts } from "../texts";
 import { upperFirst } from "../unknown";
 import { withWishes } from "../wishes";
 import type { Suggestion, SuggestionsView } from "../server";
@@ -12,13 +13,6 @@ import type { Suggestion, SuggestionsView } from "../server";
 export type { Suggestion } from "../server";
 
 export type Suggestions = SuggestionsView;
-
-const TOPICS = {
-  region: "Regions",
-  place_or_trip: "Travel",
-  home_type: "the types at the top",
-  budget: "Budget",
-};
 
 interface Props {
   search: Search;
@@ -29,6 +23,7 @@ interface Props {
 /** Turns a description into limits and wishes. Nothing changes until the user ticks and adds them. */
 export function DescribeBox({ search, fields, onChange }: Props) {
   const { data: model } = useModel();
+  const said = texts().editor.describe;
   const [text, setText] = useState("");
   const [ticked, setTicked] = useState<Suggestion[]>([]);
   const { data, error, isPending, mutate, reset } = useMutation({
@@ -48,7 +43,7 @@ export function DescribeBox({ search, fields, onChange }: Props) {
     setText("");
   };
   return (
-    <section className="describe" aria-label="Describe the home">
+    <section className="describe" aria-label={said.section}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -57,22 +52,18 @@ export function DescribeBox({ search, fields, onChange }: Props) {
       >
         <textarea
           rows={2}
-          aria-label="Describe the home that you look for"
-          placeholder="A quiet house of at least 120 m², close to a station, with a garden in the sun"
+          aria-label={said.label}
+          placeholder={said.placeholder}
           value={text}
           disabled={!model.is_on}
           onChange={(event) => {
             setText(event.target.value);
           }}
         />
-        <button disabled={!model.is_on || isPending}>Suggest limits and wishes</button>
+        <button disabled={!model.is_on || isPending}>{said.suggest}</button>
       </form>
-      <small>
-        {model.is_on
-          ? `Your text, and the limits and wishes of this search, go to ${model.account?.provider ?? "the model"}. Your budget, regions and places do not.`
-          : "The model is off. Switch it on under Model, at the top."}
-      </small>
-      {isPending && <p role="status">The model reads your text.</p>}
+      <small>{model.is_on ? said.goesTo(model.account?.provider ?? said.theModel) : said.off}</small>
+      {isPending && <p role="status">{said.reads}</p>}
       {error && <p role="alert">{error.message}</p>}
       {data && (
         <Found found={data} search={search} fields={fields} ticked={ticked} onTick={setTicked} onAdd={add} />
@@ -93,11 +84,12 @@ interface FoundProps {
 function Found({ found, search, fields, ticked, onTick, onAdd }: FoundProps) {
   const { suggestions, not_expressible: others, left_to_user: left, refused } = found;
   const { questions, add: ask } = useOwnQuestions();
+  const said = texts().editor.describe;
   return (
     <div className="suggestions">
       <p role="status">
-        {suggestions.length === 0 ? "No new limits or wishes." : "Tick what you want to add."}
-        {refused > 0 && ` ${refused} did not pass our check, so they are not here.`}
+        {suggestions.length === 0 ? said.none : said.tick}
+        {refused > 0 && said.refused(refused)}
       </p>
       {suggestions.map((one, index) => (
         <label key={index}>
@@ -108,38 +100,39 @@ function Found({ found, search, fields, ticked, onTick, onAdd }: FoundProps) {
               onTick(ticked.includes(one) ? ticked.filter((other) => other !== one) : [...ticked, one]);
             }}
           />{" "}
-          <strong>{one.limit ? "Must have" : "Nice to have"}</strong>{" "}
+          <strong>{one.limit ? said.mustHave : said.niceToHave}</strong>{" "}
           {upperFirst(
             (one.limit && describeLimit(one.limit, fields)) ??
               (one.wish && describeWish(one.wish, fields)) ??
               "",
           )}{" "}
           <small>
-            for “{one.words}”{one.has_own_number && ". The model chose the number"}
-            {search.wishes.some((wish) => wish.field === one.wish?.field) && ". It replaces your wish of now"}
+            {said.forWords(one.words)}
+            {one.has_own_number && said.ownNumber}
+            {search.wishes.some((wish) => wish.field === one.wish?.field) && said.replaces}
           </small>
         </label>
       ))}
       {suggestions.length > 0 && (
         <p className="row">
           <button className="primary" disabled={ticked.length === 0} onClick={onAdd}>
-            Add {ticked.length} to the search
+            {said.add(ticked.length)}
           </button>
           <button
             onClick={() => {
               onTick(suggestions);
             }}
           >
-            Tick all
+            {said.tickAll}
           </button>
         </p>
       )}
-      {others.length > 0 && <h3>No value of a home says this</h3>}
+      {others.length > 0 && <h3>{said.noValue}</h3>}
       {others.map(({ words, name, question }) => (
         <p key={words} className="row">
           <span>“{words}”</span>
           {name && question && questions.some((one) => one.text === question) ? (
-            <small>You ask this of every home, as {name}.</small>
+            <small>{said.youAsk(name)}</small>
           ) : (
             name &&
             question && (
@@ -148,18 +141,16 @@ function Found({ found, search, fields, ticked, onTick, onAdd }: FoundProps) {
                   ask.mutate({ name: name.slice(0, 40), text: question });
                 }}
               >
-                Ask every home: {question}
+                {said.askEvery(question)}
               </button>
             )
           )}
         </p>
       ))}
       {ask.error && <p role="alert">{ask.error.message}</p>}
-      {left.length > 0 && <h3>Set this yourself</h3>}
+      {left.length > 0 && <h3>{said.setYourself}</h3>}
       {left.map(({ words, about }) => (
-        <p key={words}>
-          “{words}”: use {TOPICS[about]}
-        </p>
+        <p key={words}>{said.use(words, said.topics[about])}</p>
       ))}
     </div>
   );

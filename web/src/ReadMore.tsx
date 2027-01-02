@@ -1,4 +1,5 @@
 import { useMoreReadings, type DayOfReading } from "./model";
+import { texts } from "./texts";
 
 /** Lets the model read more homes today, once it has reached the limit and homes still wait. */
 export function ReadMore({ day }: { day: DayOfReading }) {
@@ -13,7 +14,7 @@ export function ReadMore({ day }: { day: DayOfReading }) {
           mutate();
         }}
       >
-        Read {perDay} more today
+        {texts().list.reading.moreToday(perDay)}
       </button>
       {error && <small role="alert">{error.message}</small>}
     </>

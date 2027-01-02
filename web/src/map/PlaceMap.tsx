@@ -1,5 +1,6 @@
 import { Dialog } from "../Dialog";
 import type { StopPlace } from "../api";
+import { texts } from "../texts";
 import { useMapFile, type Point } from "./api";
 import { LazyMap } from "./LazyMap";
 import type { Spot } from "./pins";
@@ -16,22 +17,23 @@ export const spotsOf = (places: StopPlace[]): Spot[] =>
 /** A map in a dialog, where the user clicks on a place. */
 export function PlaceMap({ places, onChoose, onClose }: Props) {
   const { state } = useMapFile();
+  const said = texts().map.place;
   return (
     <Dialog className="place-map" onClose={onClose} aria-labelledby="place-map-title">
       <div className="row spread">
-        <h2 id="place-map-title">Click where the place is</h2>
+        <h2 id="place-map-title">{said.title}</h2>
         <button
           type="button"
           onClick={({ currentTarget }) => {
             currentTarget.closest("dialog")?.close();
           }}
         >
-          Cancel
+          {said.cancel}
         </button>
       </div>
       {state && (
         <LazyMap
-          label="Map to choose a place"
+          label={said.label}
           places={[]}
           regions={[]}
           spots={spotsOf(places)}
@@ -42,7 +44,7 @@ export function PlaceMap({ places, onChoose, onClose }: Props) {
           onSpot={onChoose}
         />
       )}
-      {state && !state.installed && <small>Open the map of a search to download the streets.</small>}
+      {state && !state.installed && <small>{said.downloadFirst}</small>}
     </Dialog>
   );
 }

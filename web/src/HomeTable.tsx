@@ -53,6 +53,7 @@ interface Props {
 export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen }: Props) {
   const rows = groups.flatMap((group) => group.rows);
   const tags = useTags();
+  const said = texts().list.table;
   const { list, itemProps } = useRowKeys<HTMLTableElement>({
     ids: rows.map((row) => row.id),
     startAt,
@@ -69,11 +70,13 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
         <thead>
           <tr>
             <th>
-              <span className="visually-hidden">Favourite, and pick to compare</span>
+              <span className="visually-hidden">{said.favouriteAndPick}</span>
             </th>
-            <th>Home</th>
-            <th>Type</th>
-            {hasScores && <SortHeading name="score" label="Score" sort={sort} onSort={onSort} isBestFirst />}
+            <th>{said.home}</th>
+            <th>{said.type}</th>
+            {hasScores && (
+              <SortHeading name="score" label={said.score} sort={sort} onSort={onSort} isBestFirst />
+            )}
             {columns.map((field) => (
               <SortHeading key={field.key} name={field.key} label={field.label} sort={sort} onSort={onSort} />
             ))}
@@ -157,12 +160,12 @@ function SortHeading({ name, label, sort, onSort, isBestFirst = false }: Heading
 /** Names the limits that we could not check for a home. */
 export function UnknownMarks({ row }: { row: Row }) {
   if (row.unknown.length === 0) return null;
-  return <small className="unknown-marks">Not known: {row.unknown.join(", ")}</small>;
+  return <small className="unknown-marks">{texts().list.table.notKnown(row.unknown.join(", "))}</small>;
 }
 
 /** Says that the list may show the same home twice. The page of the home names the other one. */
 export function TwiceMark({ row }: { row: Row }) {
-  return row.may_be_twice && <small className="unknown-marks">May be in the list twice</small>;
+  return row.may_be_twice && <small className="unknown-marks">{texts().list.table.twice}</small>;
 }
 
 /** A small sign that a model has read the home. */

@@ -21,6 +21,7 @@ interface Props {
 
 /** What to group the homes by. For a number, also where one group ends and the next one starts. */
 export function GroupChoice({ label, search, fields, groupBy, borders, canBeNone, onChange }: Props) {
+  const said = texts().list.grouping;
   const field = groupBy ? fields.get(groupBy.by) : undefined;
   const isChosen = groupBy !== null && groupBy.borders.length > 0;
   const shown = isChosen ? groupBy.borders : borders;
@@ -36,24 +37,24 @@ export function GroupChoice({ label, search, fields, groupBy, borders, canBeNone
             onChange(by ? { by, borders: [] } : null);
           }}
         >
-          {canBeNone && <option value="">Nothing</option>}
-          {search.regions.length > 0 && <option value={REGION}>Region</option>}
+          {canBeNone && <option value="">{said.nothing}</option>}
+          {search.regions.length > 0 && <option value={REGION}>{said.region}</option>}
           <option value={TAG}>{texts().tags.tags}</option>
           <FieldOptions fields={[...fields.values()]} />
         </select>
       </label>
       {groupBy && field?.kind === "number" && (
-        <span className="row" role="group" aria-label="Borders of the groups">
-          Borders
+        <span className="row" role="group" aria-label={said.bordersName}>
+          {said.borders}
           {places.map((border, index) => (
             <NumberField
               key={index}
-              label={`Border ${index + 1}`}
+              label={said.border(index + 1)}
               value={border}
               unit={field.unit}
               step={field.step}
               least={leastOf(field)}
-              emptyText="Add"
+              emptyText={said.add}
               startAt={shown.at(-1) ?? field.low}
               onChange={(value) => {
                 const changed = [...shown.toSpliced(index, 1), ...(value === null ? [] : [value])];
@@ -68,7 +69,7 @@ export function GroupChoice({ label, search, fields, groupBy, borders, canBeNone
                 onChange({ by: groupBy.by, borders: [] });
               }}
             >
-              Use round borders
+              {said.round}
             </button>
           )}
         </span>

@@ -11,6 +11,7 @@ import { byAddress, isPlaced } from "./pins";
 import { PickBox, PickButton } from "../PickControls";
 import { StarButton } from "../TagControls";
 import { useTags } from "../tags";
+import { texts } from "../texts";
 import type { Picks } from "../picks";
 import { freeName, isNameFree } from "../names";
 
@@ -92,15 +93,18 @@ export function MapPanel(props: Props) {
       >
         {place.street}, {place.city}
       </button>
-      {place.score && place.score.points !== null && <small> score {Math.round(place.score.points)}</small>}
+      {place.score && place.score.points !== null && (
+        <small> {texts().map.score(Math.round(place.score.points))}</small>
+      )}
       {here.includes(place) && <PickBox home={place} picks={picks} />}
     </li>
   );
+  const said = texts().map;
   return (
-    <section className="map" aria-label="Map">
+    <section className="map" aria-label={said.name}>
       {isReady && (
         <LazyMap
-          label="Map of the homes"
+          label={said.ofHomes}
           places={placed}
           regions={shownRegions}
           chosen={chosen}
@@ -134,26 +138,26 @@ export function MapPanel(props: Props) {
         />
       ) : (
         <button className="draw-button" onClick={onDraw}>
-          <PenLine /> Draw a region
+          <PenLine /> {said.drawRegion}
         </button>
       )}
       {!drawing && here.length === 0 && current && (
-        <div className="map-note at-top row" role="group" aria-label="Chosen home">
+        <div className="map-note at-top row" role="group" aria-label={said.chosenHome}>
           <b>{current.street}</b>
           <StarButton home={current} tags={tags} />
           <PickButton home={current} picks={picks} />
         </div>
       )}
       {!drawing && here.length > 0 && (
-        <div className="map-note at-top" role="group" aria-label="Homes on the same spot">
+        <div className="map-note at-top" role="group" aria-label={said.sameSpot}>
           <div className="row spread">
-            <b>{here.length} homes on the same spot</b>
+            <b>{said.sameSpotCount(here.length)}</b>
             <button
               onClick={() => {
                 setSameSpot([]);
               }}
             >
-              Close
+              {said.close}
             </button>
           </div>
           <ul>{here.map((place) => link(place, onChoose))}</ul>
@@ -163,22 +167,19 @@ export function MapPanel(props: Props) {
         <div className="map-note map-corner">
           <MapFileBar file={file} />
           <small>
-            {places?.some((place) => place.score) &&
-              "The number in a circle is the score. A dashed edge means that much is unknown. "}
-            A square counts homes that stand close together.
+            {places?.some((place) => place.score) && said.scoreNote}
+            {said.squaresNote}
           </small>
           {elsewhere.length > 0 && (
             <details>
-              <summary>
-                {elsewhere.length} {elsewhere.length === 1 ? "home is" : "homes are"} not on the map
-              </summary>
-              <p>We do not know where {elsewhere.length === 1 ? "it is" : "they are"}.</p>
+              <summary>{said.notOnMap(elsewhere.length)}</summary>
+              <p>{said.where(elsewhere.length)}</p>
               <ul>{elsewhere.map((place) => link(place, onOpen))}</ul>
             </details>
           )}
           {missing.length > 0 && (
             <p role="status">
-              No border to show for {missing.map((code) => municipalities[code] ?? code).join(", ")}.
+              {said.noBorder(missing.map((code) => municipalities[code] ?? code).join(", "))}
             </p>
           )}
           {error && <p role="alert">{error.message}</p>}

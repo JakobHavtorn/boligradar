@@ -3,31 +3,32 @@ import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { formatDate, formatMoment } from "./format";
 import { useKeyChange, useKeys, type Key, type KeyState } from "./keys";
+import { texts } from "./texts";
 
-const STATES: Record<KeyState, string> = {
-  works: "Works",
-  missing: "Not set up",
-  refused: "Not accepted",
-  unknown: "Could not be checked",
+/** The name of each state of a key, and what the service says about a test. */
+const statesOf = () => {
+  const said = texts().windows.keys.states;
+  const states: Record<KeyState, string> = { ...said };
+  return {
+    states,
+    results: { ...states, unknown: texts().windows.keys.noAnswer } as Record<KeyState, string>,
+  };
 };
-const RESULTS: Record<KeyState, string> = { ...STATES, unknown: "The service does not answer now" };
 
 /** Shows each key that Boligradar can use, and adds, tests and removes them. */
 export function KeysDialog({ onClose }: { onClose: () => void }) {
   const { data: keys, error } = useKeys();
+  const said = texts().windows.keys;
   return (
     <Dialog onClose={onClose} aria-labelledby="keys-title" className="keys">
-      <h2 id="keys-title">Keys</h2>
-      <p>
-        Some services give their data only to people with a key. Boligradar works without them, but shows
-        less. A key stays in a file on this computer, and goes only to its own service.
-      </p>
+      <h2 id="keys-title">{said.title}</h2>
+      <p>{said.intro}</p>
       {error && <p role="alert">{error.message}</p>}
       {keys?.map((key) => (
         <OneKey key={key.id} one={key} />
       ))}
       <form method="dialog">
-        <button>Close</button>
+        <button>{texts().windows.close}</button>
       </form>
     </Dialog>
   );
@@ -36,6 +37,8 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
 function OneKey({ one }: { one: Key }) {
   const change = useKeyChange(one.id);
   const [isReplacing, setIsReplacing] = useState(false);
+  const said = texts().windows.keys;
+  const { results } = statesOf();
   const has = one.state !== "missing";
   const isTested = change.isSuccess && !change.isPending && change.variables.path === "/test";
   return (
@@ -44,7 +47,7 @@ function OneKey({ one }: { one: Key }) {
         {one.name} <span className={`key-state ${one.state}`}>{stateOf(one)}</span>
       </h3>
       <p>
-        <b>Without it:</b> {one.without}
+        <b>{said.without}</b> {one.without}
       </p>
       {has && <Facts one={one} />}
       {one.new && <NewOne one={one} change={change} />}
@@ -56,12 +59,10 @@ function OneKey({ one }: { one: Key }) {
               change.mutate({ path: "/test", method: "POST" });
             }}
           >
-            Test
+            {said.test}
           </button>
           {isTested && (
-            <span role="status">
-              {one.new ? `The new key: ${RESULTS[one.new.state]}` : RESULTS[one.state]}
-            </span>
+            <span role="status">{one.new ? said.newKey(results[one.new.state]) : results[one.state]}</span>
           )}
           {!isReplacing && (
             <button
@@ -69,20 +70,20 @@ function OneKey({ one }: { one: Key }) {
                 setIsReplacing(true);
               }}
             >
-              Replace
+              {said.replace}
             </button>
           )}
           <button
             disabled={change.isPending}
             onClick={() => {
-              if (!window.confirm(`Remove the key for ${one.name} from this computer?`)) return;
+              if (!window.confirm(said.confirmRemove(one.name))) return;
               change.mutate({ method: "DELETE" });
             }}
           >
-            Remove
+            {said.remove}
           </button>
           <a href={one.account_url} target="_blank" rel="noreferrer">
-            Your account at {one.name}
+            {said.account(one.name)}
           </a>
         </div>
       )}
@@ -102,29 +103,33 @@ function OneKey({ one }: { one: Key }) {
 
 type Change = ReturnType<typeof useKeyChange>;
 
-const stateOf = (one: Key) => (one.state === "works" && one.is_ending ? "Ends soon" : STATES[one.state]);
+const stateOf = (one: Key) => {
+  const { states } = statesOf();
+  return one.state === "works" && one.is_ending ? texts().windows.keys.endsSoon : states[one.state];
+};
 
 function Facts({ one }: { one: Key }) {
   const change = useKeyChange(one.id);
   const [made, setMade] = useState("");
+  const said = texts().windows.keys.facts;
   return (
     <dl>
       <div>
-        <dt>Key</dt>
-        <dd>{one.tail ? `ends with ${one.tail}` : "too short to show a part of it"}</dd>
+        <dt>{said.key}</dt>
+        <dd>{one.tail ? said.tail(one.tail) : said.tooShort}</dd>
       </div>
       <div>
-        <dt>Added</dt>
-        <dd>{one.added ? formatMoment(one.added) : "not known"}</dd>
+        <dt>{said.added}</dt>
+        <dd>{one.added ? formatMoment(one.added) : said.notKnown}</dd>
       </div>
       <div>
-        <dt>Last worked</dt>
-        <dd>{one.worked ? formatMoment(one.worked) : "not known"}</dd>
+        <dt>{said.lastWorked}</dt>
+        <dd>{one.worked ? formatMoment(one.worked) : said.notKnown}</dd>
       </div>
       <div>
-        <dt>Ends</dt>
+        <dt>{said.ends}</dt>
         <dd>
-          {one.ends ? formatDate(one.ends) : "not known"}
+          {one.ends ? formatDate(one.ends) : said.notKnown}
           {one.asks_made && !one.made && (
             <form
               className="row"
@@ -134,7 +139,7 @@ function Facts({ one }: { one: Key }) {
               }}
             >
               <label>
-                When was it made?{" "}
+                {said.whenMade}{" "}
                 <input
                   type="date"
                   required
@@ -145,7 +150,7 @@ function Facts({ one }: { one: Key }) {
                   }}
                 />
               </label>
-              <button disabled={change.isPending || !made}>Save</button>
+              <button disabled={change.isPending || !made}>{said.save}</button>
             </form>
           )}
           {change.error && <span role="alert"> {change.error.message}</span>}
@@ -158,12 +163,12 @@ function Facts({ one }: { one: Key }) {
 /** A key that waits to replace the one in use. */
 function NewOne({ one, change }: { one: Key; change: Change }) {
   if (!one.new) return null;
+  const said = texts().windows.keys.newOne;
   return (
     <div className="new-key">
       <p>
-        <b>A new key waits{one.new.tail && `, which ends with ${one.new.tail}`}.</b> It replaces the old one
-        as soon as it works.{" "}
-        {one.new.state === "unknown" ? "It could not be checked yet." : "Not accepted yet."} {one.wait}
+        <b>{said.head(one.new.tail)}</b> {said.replaces}{" "}
+        {one.new.state === "unknown" ? said.notChecked : said.notAccepted} {one.wait}
       </p>
       <div className="row">
         <button
@@ -172,7 +177,7 @@ function NewOne({ one, change }: { one: Key; change: Change }) {
             change.mutate({ path: "/new", method: "POST" });
           }}
         >
-          Use it anyway
+          {said.useAnyway}
         </button>
         <button
           disabled={change.isPending}
@@ -180,7 +185,7 @@ function NewOne({ one, change }: { one: Key; change: Change }) {
             change.mutate({ path: "/new", method: "DELETE" });
           }}
         >
-          Keep the old one
+          {said.keepOld}
         </button>
       </div>
     </div>
@@ -190,6 +195,7 @@ function NewOne({ one, change }: { one: Key; change: Change }) {
 function AddKey({ one, change, onAdded }: { one: Key; change: Change; onAdded: () => void }) {
   const [key, setKey] = useState("");
   const [made, setMade] = useState(today());
+  const said = texts().windows.keys.add;
   return (
     <form
       className="add-key"
@@ -207,7 +213,7 @@ function AddKey({ one, change, onAdded }: { one: Key; change: Change; onAdded: (
       }}
     >
       <details open={one.state === "missing"}>
-        <summary>How to get one ({one.cost.toLowerCase()})</summary>
+        <summary>{said.how(one.cost.toLowerCase())}</summary>
         <ol>
           {one.steps.map((step) => (
             <li key={step}>{step}</li>
@@ -215,16 +221,16 @@ function AddKey({ one, change, onAdded }: { one: Key; change: Change; onAdded: (
         </ol>
         <p className="row">
           <a href={one.account_url} target="_blank" rel="noreferrer">
-            Go to {one.name}
+            {said.goTo(one.name)}
           </a>
           <a href={one.guide_url} target="_blank" rel="noreferrer">
-            Its guide
+            {said.guide}
           </a>
         </p>
       </details>
       <div className="row">
         <label>
-          Key{" "}
+          {said.key}{" "}
           <input
             type="password"
             autoComplete="off"
@@ -237,7 +243,7 @@ function AddKey({ one, change, onAdded }: { one: Key; change: Change; onAdded: (
         </label>
         {one.asks_made && (
           <label>
-            Made on{" "}
+            {said.made}{" "}
             <input
               type="date"
               max={today()}
@@ -249,7 +255,7 @@ function AddKey({ one, change, onAdded }: { one: Key; change: Change; onAdded: (
           </label>
         )}
         <button className="primary" disabled={change.isPending || key.trim() === ""}>
-          {change.isPending ? "Testing" : "Add and test"}
+          {change.isPending ? said.testing : said.addTest}
         </button>
       </div>
       {one.wait && <small>{one.wait}</small>}

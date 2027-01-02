@@ -8,11 +8,11 @@ export function BackupNotice() {
   if (!backup?.is_late && !backup?.second_is_late) return null;
   const { is_late: isLate, last_made: last, second_made: second } = backup;
   const since = isLate ? last : second;
+  const said = texts().windows.backup;
   return (
-    <section className="alert key-notice" aria-label="Backup">
+    <section className="alert key-notice" aria-label={said.name}>
       <p role="alert">
-        <b>{isLate ? "Your data has no new backup." : "The second folder has no new backup."}</b>{" "}
-        {since ? `The last one is from ${formatMoment(since)}.` : "There is none yet."}
+        <b>{isLate ? said.late : said.second}</b> {since ? said.last(formatMoment(since)) : said.none}
       </p>
       <small>{(isLate ? backup.problem : null) ?? backup.second_problem}</small>
     </section>

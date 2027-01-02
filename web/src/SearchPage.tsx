@@ -140,29 +140,21 @@ export function SearchPage(props: Props) {
     goTo({ view: "list", search: props.id, mark: chosen });
   };
   const calculates = evaluation?.calculates;
+  const said = texts().list;
   const heading = (
     <>
-      <h1 aria-live="polite">
-        {count === undefined
-          ? "…"
-          : `${count} ${show === "hidden" ? "hidden " : show === "news" ? "new or changed " : ""}${count === 1 ? "home" : "homes"}`}
-      </h1>
-      {calculates && (
-        <small role="status">
-          Calculates distances: {calculates.done} of {calculates.total} homes
-        </small>
-      )}
+      <h1 aria-live="polite">{count === undefined ? "…" : said.heading(count, show)}</h1>
+      {calculates && <small role="status">{said.calculates(calculates.done, calculates.total)}</small>}
     </>
   );
   const lost = homes && count !== undefined ? homes.length - count : 0;
   const choice = homes && (
-    <div className="row choice" role="group" aria-label="Homes of an answer">
+    <div className="row choice" role="group" aria-label={said.homesOfAnswer}>
       <b>
-        Only the homes of an answer.
-        {lost > 0 &&
-          ` ${lost} of the ${homes.length} ${lost === 1 ? "does" : "do"} not match the search now.`}
+        {said.onlyHomes}
+        {lost > 0 && said.lostOf(lost, homes.length)}
       </b>
-      <button onClick={showAll}>Show all homes</button>
+      <button onClick={showAll}>{said.showAll}</button>
     </div>
   );
   const nothing =
@@ -177,11 +169,7 @@ export function SearchPage(props: Props) {
       count === 0 &&
       show === "matches" &&
       !homes && (
-        <p>
-          {evaluation.considered === 0
-            ? "There are no collected homes in these regions."
-            : `The limits hide all ${evaluation.considered} homes in these regions.`}
-        </p>
+        <p>{evaluation.considered === 0 ? said.noneCollected : said.limitsHideAll(evaluation.considered)}</p>
       )
     );
   const showMore = () => {
@@ -189,7 +177,7 @@ export function SearchPage(props: Props) {
   };
   const more = count !== undefined && count > place.rows && (
     <div>
-      <button onClick={showMore}>Show {Math.min(ROWS, count - place.rows)} more</button>
+      <button onClick={showMore}>{said.showMore(Math.min(ROWS, count - place.rows))}</button>
     </div>
   );
 
@@ -197,7 +185,7 @@ export function SearchPage(props: Props) {
     return (
       <div className="work">
         <SearchEditor {...props} evaluation={evaluation} onDone={() => onEdit(false)} onDraw={startDrawing} />
-        <section className="live" aria-label="Homes">
+        <section className="live" aria-label={said.homes}>
           {heading}
           <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
           <ReadingBar id={props.id} search={search} onChange={onChange} />
@@ -222,7 +210,7 @@ export function SearchPage(props: Props) {
           onEdit(true);
         }}
       >
-        <SlidersHorizontal /> Edit search
+        <SlidersHorizontal /> {said.edit}
       </button>
       {choice}
       {sumUp(search, fields).map((part) => (
@@ -257,7 +245,7 @@ export function SearchPage(props: Props) {
       <>
         {summary}
         <main className="map-first">
-          <section className="map-side" id="homes" aria-label="Homes">
+          <section className="map-side" id="homes" aria-label={said.homes}>
             {tools}
             <SortChoice
               fields={fields}
@@ -280,15 +268,7 @@ export function SearchPage(props: Props) {
             )}
             {more}
           </section>
-          <Edge
-            name="homes"
-            label="Width of the homes"
-            of="homes"
-            side="right"
-            least={280}
-            normal={340}
-            most={720}
-          />
+          <Edge name="homes" label={said.width} of="homes" side="right" least={280} normal={340} most={720} />
           <MapPanel
             search={props.id}
             regions={search.regions}

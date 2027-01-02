@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { send, type StopPlace } from "../api";
 import { PlaceMap } from "../map/PlaceMap";
+import { texts } from "../texts";
 
 type Found = Pick<StopPlace, "address" | "point">;
 
@@ -20,6 +21,7 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
   const [street, setStreet] = useState("");
   const [postcode, setPostcode] = useState("");
   const [isOnMap, setIsOnMap] = useState(false);
+  const said = texts().editor.travel.finder;
   // The user can change the rest of the search while the register answers.
   const latest = useRef(onFind);
   useEffect(() => {
@@ -51,8 +53,8 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
         <input
           type="text"
           className="street"
-          aria-label="Street and number"
-          placeholder="Street and number"
+          aria-label={said.street}
+          placeholder={said.street}
           value={street}
           readOnly={find.isPending}
           onChange={(event) => {
@@ -63,7 +65,7 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
           type="text"
           className="postcode"
           inputMode="numeric"
-          aria-label="Postcode"
+          aria-label={said.postcode}
           placeholder="8000"
           value={postcode}
           readOnly={find.isPending}
@@ -72,7 +74,7 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
           }}
         />
         <button className="primary" disabled={!canFind}>
-          Find
+          {said.find}
         </button>
       </div>
       {find.error && <small role="alert">{find.error.message}</small>}
@@ -84,15 +86,15 @@ export function PlaceFinder({ places, isReady = true, onFind, onCancel }: Props)
             setIsOnMap(true);
           }}
         >
-          Choose on the map
+          {said.choose}
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel}>
-            Cancel
+            {said.cancel}
           </button>
         )}
       </div>
-      <small>“Find” asks the official address register. Nothing else sends the address.</small>
+      <small>{said.note}</small>
       {isOnMap && (
         <PlaceMap
           places={places}

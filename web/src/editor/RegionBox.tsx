@@ -5,6 +5,7 @@ import { LongList } from "../LongList";
 import { AddMenu } from "./AddMenu";
 import { RemoveButton } from "./RemoveButton";
 import { TextField } from "./TextField";
+import { texts } from "../texts";
 
 interface Props {
   region: Region;
@@ -19,41 +20,42 @@ interface Props {
 
 export function RegionBox({ region, municipalities, homes, isNameFree, onChange, onRemove, onDraw }: Props) {
   const [problem, setProblem] = useState("");
+  const said = texts().editor.regions;
   const free = Object.entries(municipalities)
     .filter(([code]) => !region.municipalities.includes(code))
     .sort(([, a], [, b]) => a.localeCompare(b, "da-DK"));
   return (
-    <div className="box" role="group" aria-label={`Region ${region.name}`}>
+    <div className="box" role="group" aria-label={said.groupLabel(region.name)}>
       <div className="row">
         <TextField
-          label="Name of the region"
+          label={said.name}
           value={region.name}
           isValid={(name) => name !== "" && isNameFree(name)}
           onChange={(name) => {
             onChange({ ...region, name });
           }}
         />
-        <small>{homes ?? 0} homes</small>
-        <RemoveButton label={`Remove the region ${region.name}`} onRemove={onRemove} />
+        <small>{said.homes(homes ?? 0)}</small>
+        <RemoveButton label={said.remove(region.name)} onRemove={onRemove} />
       </div>
       {region.drawing ? (
         <div className="row spread">
           <small>
-            Drawn on the map. It touches <LongList names={region.postcodes} many="postcodes" />
+            {said.drawn} <LongList names={region.postcodes} many={said.postcodesWord} />
           </small>
-          <button onClick={onDraw}>Draw again</button>
+          <button onClick={onDraw}>{said.drawAgain}</button>
         </div>
       ) : (
         <>
           <div>
-            <small>Postcodes</small>
+            <small>{said.postcodes}</small>
             <TextField
-              label="Postcodes"
+              label={said.postcodes}
               value={region.postcodes.join(", ")}
               placeholder="8000, 8200"
               isValid={(text) => {
                 const wrong = split(text).filter((code) => !/^\d{4}$/.test(code));
-                setProblem(wrong.length ? `${wrong.join(", ")} is not a postcode of four digits.` : "");
+                setProblem(wrong.length ? said.notPostcode(wrong.join(", ")) : "");
                 return wrong.length === 0;
               }}
               onChange={(text) => {
@@ -67,7 +69,7 @@ export function RegionBox({ region, municipalities, homes, isNameFree, onChange,
               <span className="chip" key={code}>
                 {municipalities[code]}
                 <RemoveButton
-                  label={`Remove ${municipalities[code] ?? code}`}
+                  label={texts().editor.regions.removeMunicipality(municipalities[code] ?? code)}
                   onRemove={() => {
                     onChange({
                       ...region,
@@ -78,7 +80,7 @@ export function RegionBox({ region, municipalities, homes, isNameFree, onChange,
               </span>
             ))}
             <AddMenu
-              label="Add a municipality"
+              label={said.addMunicipality}
               onAdd={(code) => {
                 onChange({ ...region, municipalities: [...region.municipalities, code] });
               }}

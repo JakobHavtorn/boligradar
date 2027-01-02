@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import type { Field, House } from "./api";
 import { FieldValue } from "./FieldValue";
 import { formatNumber, formatValue } from "./format";
-import { newestRating, RATING_NAMES } from "./assessments";
+import { newestRating, ratingNames } from "./assessments";
 import { PointsBar, ScoreBar } from "./ScoreBar";
+import { texts } from "./texts";
 import { isDistance, isTravelField, minutesOf, placeOf, wayNames } from "./travel";
 import { upperFirst, whyNoAmount } from "./unknown";
 import { groupNames } from "./wishes";
@@ -33,10 +34,11 @@ const unknown = (why: string): Cell => ({
   state: "unknown",
   content: <span className="unknown">{why}</span>,
 });
-const NOT_APPLICABLE: Cell = {
+/** Built at each use, so that it speaks the language of the page. */
+const notApplicable = (): Cell => ({
   state: "not_applicable",
-  content: <span className="not-applicable">does not apply</span>,
-};
+  content: <span className="not-applicable">{texts().common.doesNotApply}</span>,
+});
 const estimate = (text: string) => known(text, <span className="estimate">{text}</span>);
 const kr = (amount: number) => `${formatNumber(Math.round(amount))} kr.`;
 
@@ -65,10 +67,11 @@ export const sectionsOf = (houses: House[], fields: Map<string, Field>): RowSect
 const points = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 1 });
 
 function scoreSection(houses: House[]): RowSection {
-  const title = "Score";
+  const said = texts().beside;
+  const title = said.score;
   if (houses.every((house) => house.score === null)) return { title, rows: [] };
   const total = houses.map(({ score }): Cell => {
-    if (!score) return NOT_APPLICABLE;
+    if (!score) return notApplicable();
     const text = `${score.points === null ? "" : Math.round(score.points)} ${Math.round(score.best)}`;
     const content = <ScoreBar score={score} />;
     return score.points === null ? { state: "unknown", content } : known(text, content);
@@ -80,9 +83,9 @@ function scoreSection(houses: House[]): RowSection {
     label,
     cells: houses.map((house) => {
       const own = house.score_groups.find(({ group }) => group === key);
-      if (!own) return NOT_APPLICABLE;
+      if (!own) return notApplicable();
       if (own.parts.every((part) => part.points === null)) {
-        return unknown(`not known, up to ${points.format(own.most)}`);
+        return unknown(said.notKnownUpTo(points.format(own.most)));
       }
       const text = `${points.format(own.points)} of ${points.format(own.most)}`;
       return known(
@@ -94,23 +97,24 @@ function scoreSection(houses: House[]): RowSection {
       );
     }),
   }));
-  return { title, rows: [{ label: "Total", cells: total }, ...groups] };
+  return { title, rows: [{ label: said.total, cells: total }, ...groups] };
 }
 
 /** The labels of all homes together, in the order in which they come. */
 const labelsOf = (lists: { label: string }[][]) => [...new Set(lists.flat().map(({ label }) => label))];
 
 function costSection(houses: House[], fields: Map<string, Field>): RowSection {
+  const said = texts().beside;
   const total = houses.map(({ costs }): Cell =>
     costs.monthly_total === null
-      ? unknown(`at least ${kr(costs.monthly_known)}`)
+      ? unknown(said.atLeast(kr(costs.monthly_known)))
       : estimate(kr(costs.monthly_total)),
   );
   const parts = labelsOf(houses.map((house) => house.costs.monthly)).map((label): BesideRow => ({
     label,
     cells: houses.map((house) => {
       const part = house.costs.monthly.find((one) => one.label === label);
-      if (!part) return NOT_APPLICABLE;
+      if (!part) return notApplicable();
       if (part.amount === null) return unknown(whyNoAmount(part, house));
       return part.is_estimate ? estimate(kr(part.amount)) : known(kr(part.amount));
     }),
@@ -119,7 +123,7 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
     label,
     cells: houses.map((house) => {
       const remark = house.costs.remarks.find((one) => one.label === label);
-      if (!remark) return NOT_APPLICABLE;
+      if (!remark) return notApplicable();
       const content = (
         <small>
           {remark.text}
@@ -133,11 +137,12 @@ function costSection(houses: House[], fields: Map<string, Field>): RowSection {
       return remark.is_known ? known(remark.text, content) : { state: "unknown", content };
     }),
   }));
-  const title = fields.get("monthly_cost")?.label ?? "Monthly cost";
-  return { title, rows: [{ label: "Total", cells: total }, ...parts, ...remarks] };
+  const title = fields.get("monthly_cost")?.label ?? said.monthlyCost;
+  return { title, rows: [{ label: said.total, cells: total }, ...parts, ...remarks] };
 }
 
 function travelSection(houses: House[], fields: Map<string, Field>): RowSection {
+  const said = texts().beside;
   const own = [...fields.values()].filter(isTravelField);
   const times = own.filter((field) => !isDistance(field)).map((field) => valueRow(field, houses));
   const names = houses.flatMap(({ travel }) => travel?.trips.map(({ name }) => name) ?? []);
@@ -145,8 +150,8 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
     label: name,
     cells: houses.map((house) => {
       const trip = house.travel?.trips.find((one) => one.name === name);
-      if (!trip) return unknown(house.reasons.weekly_travel ?? "not known");
-      if (!trip.way) return unknown("no route");
+      if (!trip) return unknown(house.reasons.weekly_travel ?? said.notKnown);
+      if (!trip.way) return unknown(said.noRoute);
       return known(`${minutesOf(trip.way.minutes)} ${wayNames()[trip.way.mode]}`);
     }),
   }));
@@ -166,7 +171,7 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
       }),
     };
   });
-  return { title: "Neighbourhood", rows: [...times, ...trips, ...distances] };
+  return { title: said.neighbourhood, rows: [...times, ...trips, ...distances] };
 }
 
 /** The fields in the order and with the names of the page of a home. */
@@ -176,16 +181,16 @@ function fieldSection(houses: House[], fields: Map<string, Field>): RowSection {
   const others = all.filter((field) => !applies(field)).map((field) => field.label);
   const rows = all.filter(applies).map((field) => valueRow(field, houses));
   return {
-    title: "All values",
+    title: texts().beside.allValues,
     rows,
-    ...(others.length > 0 && { text: `Does not apply to any of these homes: ${others.join("; ")}.` }),
+    ...(others.length > 0 && { text: texts().beside.noneApplies(others.join("; ")) }),
   };
 }
 
 const valueRow = (field: Field, houses: House[]): BesideRow => ({
   label: field.label,
   cells: houses.map((house): Cell => {
-    if (house.not_applicable.includes(field.key)) return NOT_APPLICABLE;
+    if (house.not_applicable.includes(field.key)) return notApplicable();
     const value = house.values[field.key] ?? null;
     const content = <FieldValue field={field} home={house} isInWords />;
     if (value === null) return { state: "unknown", content };
@@ -200,14 +205,17 @@ function assessmentSection(houses: House[]): RowSection {
     label: person,
     cells: houses.map((house) => {
       const rating = newestRating(house.assessments, person);
-      return rating === null ? unknown("not rated") : known(RATING_NAMES[rating] ?? String(rating));
+      return rating === null
+        ? unknown(texts().beside.notRated)
+        : known(ratingNames()[rating] ?? String(rating));
     }),
   }));
-  return { title: "Assessment", rows };
+  return { title: texts().beside.assessment, rows };
 }
 
 function noteSection(houses: House[]): RowSection {
-  const none = <span className="not-applicable">none</span>;
+  const said = texts().beside;
+  const none = <span className="not-applicable">{said.none}</span>;
   const notes = houses.map(({ notes: { text } }) =>
     known(text, text ? <span className="note-text">{text}</span> : none),
   );
@@ -219,10 +227,10 @@ function noteSection(houses: House[]): RowSection {
     );
   });
   return {
-    title: "Your notes",
+    title: said.notes,
     rows: [
-      { label: "Notes", cells: notes },
-      { label: "Open questions for the agent", cells: questions },
+      { label: said.notesRow, cells: notes },
+      { label: said.openQuestions, cells: questions },
     ],
   };
 }

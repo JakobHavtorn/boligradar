@@ -3,11 +3,12 @@ import { RefreshCw } from "lucide-react";
 import type { Search } from "./api";
 import { areasOf, useCollection, type Area, type AreaState, type Collection } from "./collection";
 import { Coverage } from "./Coverage";
-import { formatMoment, sourceName } from "./format";
+import { formatList, formatMoment, sourceName } from "./format";
 import { LongList } from "./LongList";
 import { useKeys } from "./keys";
 import { PlanProgress } from "./LocalPlans";
 import { useShortcuts } from "./shortcuts";
+import { texts } from "./texts";
 
 interface Props {
   id: number;
@@ -36,12 +37,12 @@ export function CollectionBar({ id, search, municipalities }: Props) {
   const areas = areasOf(search, state.areas);
   const notes = byMessage(areas);
   const failed = notes.filter((note) => note.failed).length;
+  const said = texts().list.collection;
   return (
     <div className="collection">
       <div className="row">
         <span>
-          Homes from{" "}
-          {state.sources.map(sourceName).join(" and ") || "no source, because all are off in the settings"}
+          {said.from} {formatList(state.sources.map(sourceName)) || said.noSource}
           {isCollecting ? "" : `, ${age(areas.map((one) => one.last_complete))}`}
         </span>
         {isCollecting ? (
@@ -52,7 +53,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
               start();
             }}
           >
-            <RefreshCw /> Collect now
+            <RefreshCw /> {said.now}
           </button>
         )}
       </div>
@@ -66,14 +67,10 @@ export function CollectionBar({ id, search, municipalities }: Props) {
       )}
       <details className="source-notes">
         <summary>
-          Notes on the sources
-          {failed > 0 && <span className="doubt">, {failed === 1 ? "1 problem" : `${failed} problems`}</span>}
+          {said.notes}
+          {failed > 0 && <span className="doubt">{said.problems(failed)}</span>}
         </summary>
-        {state.checking && (
-          <p role="status">
-            Checks plans and risks around the homes: {state.checking.done} of {state.checking.all}
-          </p>
-        )}
+        {state.checking && <p role="status">{said.checks(state.checking.done, state.checking.all)}</p>}
         <PlanProgress />
         <Coverage search={id} />
         {notes.map(({ source, message, failed: hasFailed, areas: same }) => (
@@ -83,7 +80,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
               `, ${same.map(nameOf).join()}: ${message}`
             ) : (
               <>
-                : {message}. This holds for <LongList names={same.map(nameOf)} many="regions" />
+                : {message}. {said.holdsFor} <LongList names={same.map(nameOf)} many={said.regionsWord} />
               </>
             )}
           </div>
@@ -111,18 +108,19 @@ function byMessage(states: AreaState[]) {
 
 function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) => string }) {
   const { activity, waiting } = state;
-  if (!activity) return <span>Starts to collect</span>;
+  const said = texts().list.collection;
+  if (!activity) return <span>{said.starts}</span>;
   const { pages, pages_read: read, found } = activity;
   return (
     <>
       <progress
-        aria-label="Collection"
+        aria-label={said.progress}
         {...(pages === null ? {} : { max: Math.max(1, pages), value: pages === 0 ? 1 : read })}
       />
       <span>
-        {sourceName(activity.source)}, {nameOf(activity.area)}: {found} homes
-        {pages !== null && pages > 0 && `, ${read} of ${pages} pages`}
-        {waiting > 0 && `. Then ${waiting} more ${waiting === 1 ? "region" : "regions"}`}
+        {sourceName(activity.source)}, {nameOf(activity.area)}: {said.homes(found)}
+        {pages !== null && pages > 0 && `, ${said.pages(read, pages)}`}
+        {waiting > 0 && said.thenMore(waiting)}
       </span>
     </>
   );
@@ -130,9 +128,10 @@ function Running({ state, nameOf }: { state: Collection; nameOf: (area: Area) =>
 
 /** The age of the oldest part, so that the text never promises too much. */
 function age(moments: (string | null)[]): string {
-  if (moments.length === 0) return "no region yet";
+  const said = texts().list.collection;
+  if (moments.length === 0) return said.noRegion;
   const known = moments.filter((moment) => moment !== null).sort();
   const missing = moments.length - known.length;
-  if (known[0] === undefined) return "not collected yet";
-  return `collected ${formatMoment(known[0])}${missing > 0 ? `, ${missing} not collected yet` : ""}`;
+  if (known[0] === undefined) return said.notCollected;
+  return `${said.collected(formatMoment(known[0]))}${missing > 0 ? said.missing(missing) : ""}`;
 }

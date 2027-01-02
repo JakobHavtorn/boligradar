@@ -20,13 +20,14 @@ interface Props {
 }
 
 export function LimitBox({ field, limit, effect, distribution, onChange, onRemove }: Props) {
+  const said = texts().editor.limit;
   return (
     <div className="box" role="group" aria-label={field.label}>
       <div className="row">
         <b>{field.label}</b>
         {field.operators.length > 1 && (
           <select
-            aria-label={`${field.label}: rule`}
+            aria-label={said.rule(field.label)}
             value={limit.op}
             onChange={(event) => {
               onChange({ ...limit, op: event.target.value as Op });
@@ -40,7 +41,7 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
           </select>
         )}
         {field.kind === "number" && <LimitNumber field={field} limit={limit} onChange={onChange} />}
-        <RemoveButton label={`Remove the limit on ${field.label}`} onRemove={onRemove} />
+        <RemoveButton label={said.remove(field.label)} onRemove={onRemove} />
       </div>
       <FieldNote field={field} />
       {field.kind === "number" && (
@@ -95,7 +96,7 @@ function LimitNumber({ field, limit, onChange }: PartProps) {
       unit={field.unit}
       step={field.step}
       least={leastOf(field)}
-      emptyText="No limit"
+      emptyText={texts().editor.limit.noLimit}
       startAt={limit.op === ">=" ? field.low : field.high}
       onChange={(value) => {
         onChange({ ...limit, value });

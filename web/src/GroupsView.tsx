@@ -4,6 +4,7 @@ import { GroupChoice } from "./GroupChoice";
 import { GroupColumns } from "./GroupColumns";
 import { REGION, usualGroupBy } from "./groups";
 import type { Picks } from "./picks";
+import { texts } from "./texts";
 import { useDebounced } from "./useDebounced";
 
 const BEST = 3;
@@ -31,7 +32,7 @@ export function GroupsView(props: Props) {
   return (
     <>
       <GroupChoice
-        label="Compare by"
+        label={texts().list.grouping.compareBy}
         search={search}
         fields={fields}
         groupBy={groupBy}

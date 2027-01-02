@@ -116,8 +116,9 @@ export function useSpokenAnswers(talks: Talk[]) {
 }
 
 function wordsOf({ name, isOpen }: Talk, { state, parts }: Exchange): string {
+  const said = texts().chats.spoken;
   if (state === "stopped") return "";
-  if (!isOpen) return `A new answer about ${name} waits.`;
+  if (!isOpen) return said.waits(name);
   // The box shows a problem as an alert, which a screen reader hears already.
-  return state === "failed" ? "" : `About ${name}: ${parts.map((part) => part.text).join(" ")}`;
+  return state === "failed" ? "" : said.about(name, parts.map((part) => part.text).join(" "));
 }

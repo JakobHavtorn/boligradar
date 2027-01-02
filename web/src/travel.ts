@@ -1,4 +1,4 @@
-import type { Field, PlaceKind, StopPlace, Travel, TravelMode, Trip, WayMode } from "./api";
+import type { Field, StopPlace, Travel, Trip, WayMode } from "./api";
 import { formatNumber } from "./format";
 import { isNameFree, withNumber } from "./names";
 import { texts } from "./texts";
@@ -6,20 +6,11 @@ import { texts } from "./texts";
 /** The stop that is the home itself. */
 export const HOME = "home";
 
-export const KIND_NAMES: Record<PlaceKind, string> = {
-  shop: "Supermarket",
-  school: "School",
-  daycare: "Daycare",
-  station: "Station",
-};
+/** The names of the kinds of place, in the language of the page. */
+export const kindNames = () => texts().editor.travel.kinds;
 
-export const MODE_NAMES: Record<TravelMode, string> = {
-  auto: "By bike, or by car when it is far",
-  bike: "By bike",
-  car: "By car",
-  walk: "On foot",
-  transit: "By public transport",
-};
+/** The names of the ways to travel, in the language of the page. */
+export const modeNames = () => texts().editor.travel.modes;
 
 const PLACE_FIELD = /_distance$/;
 
@@ -75,7 +66,7 @@ export function newTrip(travel: Travel, people: string[]): Trip | null {
   const [person] = people;
   if (!place || person === undefined) return null;
   return {
-    name: withNumber(travel.trips, `Home to ${place.name}`),
+    name: withNumber(travel.trips, texts().editor.travel.newTripName(place.name)),
     people: [person],
     stops: [HOME, place.name],
     times_per_week: 5,
@@ -88,7 +79,7 @@ export function newTrip(travel: Travel, people: string[]): Trip | null {
 /** The same trip in the other direction. */
 export const wayBack = (travel: Travel, trip: Trip): Trip => ({
   ...trip,
-  name: withNumber(travel.trips, `${trip.name}, back`),
+  name: withNumber(travel.trips, texts().editor.travel.wayBackName(trip.name)),
   stops: trip.stops.toReversed(),
 });
 

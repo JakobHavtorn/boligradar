@@ -4,6 +4,7 @@ import type { Value } from "./api";
 import { formatValue } from "./format";
 import { useLabels, useLabelling, type LabelPart, type LabelQuestion } from "./labels";
 import { useShortcuts } from "./shortcuts";
+import { texts } from "./texts";
 import { lowerFirst } from "./unknown";
 
 interface Props {
@@ -16,33 +17,30 @@ interface Props {
 export function LabelPage({ home, onBack, onNext }: Props) {
   const { data, error } = useLabels(home);
   useShortcuts({ Escape: onBack });
+  const said = texts().label;
   const next = data?.next ?? null;
   return (
     <main className="house">
       <div className="row tools">
         <button className="first" onClick={onBack}>
-          Back
+          {said.back}
         </button>
-        {data && <small>{data.labelled === 1 ? "1 home" : `${data.labelled} homes`} labelled</small>}
+        {data && <small>{said.labelled(data.labelled)}</small>}
         <button
           disabled={next === null}
           onClick={() => {
             if (next !== null) onNext(next);
           }}
         >
-          Next home to label
+          {said.next}
         </button>
       </div>
-      {error && <p role="alert">Cannot open this home. {error.message}</p>}
+      {error && <p role="alert">{said.cannotOpen(error.message)}</p>}
       {data && (
         <>
-          <h1>Label {data.street}</h1>
-          <p>
-            Say only what the text states and what the photos show, also when you know better. With 10 homes
-            that state a fact, Boligradar can say how often the model is right. What the model says appears
-            after you save.
-          </p>
-          {data.parts.length === 0 && <p>This home has no text and no photos that a model has seen.</p>}
+          <h1>{said.title(data.street)}</h1>
+          <p>{said.text}</p>
+          {data.parts.length === 0 && <p>{said.noParts}</p>}
           {data.parts.map((part) => (
             <Part key={`${home} ${part.medium} ${part.version}`} home={home} part={part} />
           ))}
@@ -56,7 +54,8 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
   const { medium, version, text, photos, questions, label } = part;
   const { mutate, isPending, error } = useLabelling(home);
   const [isEditing, setIsEditing] = useState(label === null);
-  const title = medium === "text" ? "The text" : "The photos";
+  const said = texts().label;
+  const title = medium === "text" ? said.textTitle : said.photosTitle;
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const typed = new FormData(event.currentTarget);
@@ -86,10 +85,10 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
             <li key={index}>
               {path ? (
                 <a href={path} target="_blank" rel="noreferrer">
-                  <img src={path} alt={caption ?? `Number ${index + 1}`} />
+                  <img src={path} alt={caption ?? said.photo(index + 1)} />
                 </a>
               ) : (
-                <span className="unknown">The photo is gone</span>
+                <span className="unknown">{said.photoGone}</span>
               )}
               {caption && <small>{caption}</small>}
             </li>
@@ -98,11 +97,11 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
       </div>
       {isEditing ? (
         <form onSubmit={onSubmit}>
-          <h2>What {medium === "text" ? "it states" : "they show"}</h2>
+          <h2>{medium === "text" ? said.whatText : said.whatPhotos}</h2>
           {questions.map((one) => (
             <Question key={one.key} question={one} medium={medium} value={label?.[one.key] ?? null} />
           ))}
-          <button disabled={isPending}>Save this label</button>
+          <button disabled={isPending}>{said.save}</button>
           {error && <p role="alert">{error.message}</p>}
         </form>
       ) : (
@@ -117,20 +116,22 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
   );
 }
 
-const NOTHING = { text: "The text does not say", photos: "No photo shows it" };
+const nothing = () => ({ text: texts().label.notSayText, photos: texts().label.notSayPhotos });
 
 function Question(props: { question: LabelQuestion; medium: LabelPart["medium"]; value: Value | null }) {
   const { question, medium, value } = props;
   const { key, label, ask, kind, options, can_be_no: canBeNo } = question;
   const help = useId();
+  const said = texts();
   const choices =
     kind === "yes_no"
-      ? [{ value: "yes", name: "Yes" }, ...(canBeNo ? [{ value: "no", name: "No" }] : [])]
+      ? [{ value: "yes", name: said.yes }, ...(canBeNo ? [{ value: "no", name: said.no }] : [])]
       : options.map((one) => ({
           value: one.value,
           name: one.meaning ? `${one.value}: ${one.meaning}` : one.value,
         }));
   const known = value === true ? "yes" : value === false ? "no" : String(value ?? "");
+  const notSay = nothing()[medium];
   return (
     <div className="label-question">
       <label>
@@ -141,12 +142,12 @@ function Question(props: { question: LabelQuestion; medium: LabelPart["medium"];
             type="number"
             min={0}
             defaultValue={known}
-            placeholder={NOTHING[medium]}
+            placeholder={notSay}
             aria-describedby={help}
           />
         ) : (
           <select name={key} defaultValue={known} aria-describedby={help}>
-            <option value="">{NOTHING[medium]}</option>
+            <option value="">{notSay}</option>
             {choices.map((one) => (
               <option key={one.value} value={one.value}>
                 {one.name}
@@ -170,9 +171,10 @@ function valueOf({ kind }: LabelQuestion, typed: string): Value | null {
 function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
   const { questions, medium } = part;
   const [label, model] = [part.label ?? {}, part.model ?? {}];
+  const said = texts().label;
   const show = (kind: LabelQuestion["kind"], value: Value | null | undefined) =>
     value === null || value === undefined ? (
-      <span className="unknown">not stated</span>
+      <span className="unknown">{said.notStated}</span>
     ) : (
       formatValue({ unit: kind === "year" ? "year" : "" }, value)
     );
@@ -180,13 +182,13 @@ function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
   const others = questions.filter((one) => !stated.includes(one));
   return (
     <div>
-      <h2>You and the model</h2>
+      <h2>{said.youAndModel}</h2>
       <table className="lines">
         <thead>
           <tr>
-            <th scope="col">Fact</th>
-            <th scope="col">You</th>
-            <th scope="col">Model</th>
+            <th scope="col">{said.fact}</th>
+            <th scope="col">{said.you}</th>
+            <th scope="col">{said.model}</th>
           </tr>
         </thead>
         <tbody>
@@ -196,7 +198,7 @@ function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
               <td>{show(kind, label[key])}</td>
               <td>
                 {show(kind, model[key])}
-                {(label[key] ?? null) !== (model[key] ?? null) && <small> Different</small>}
+                {(label[key] ?? null) !== (model[key] ?? null) && <small> {said.different}</small>}
               </td>
             </tr>
           ))}
@@ -204,11 +206,12 @@ function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
       </table>
       {others.length > 0 && (
         <p>
-          <span className="unknown">{NOTHING[medium]}, and the model agrees:</span>{" "}
-          {others.map(({ label: name }) => lowerFirst(name)).join(", ")}.
+          <span className="unknown">
+            {said.agrees(nothing()[medium], others.map(({ label: name }) => lowerFirst(name)).join(", "))}
+          </span>
         </p>
       )}
-      <button onClick={onEdit}>Change this label</button>
+      <button onClick={onEdit}>{said.change}</button>
     </div>
   );
 }

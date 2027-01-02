@@ -9,6 +9,7 @@ import { HomeLink, type OpenHome } from "./HomeLink";
 import { NamedText, splitAtStreets, streetOf } from "./NamedText";
 import { PickButton } from "./PickControls";
 import { usePicks } from "./picks";
+import { texts } from "./texts";
 import type { Source } from "./Sources";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
@@ -29,12 +30,13 @@ const withHomes =
 
 /** The questions about all homes of a search. */
 export function SearchConversation({ search, name, fields, onModel, onOpen, onShowHomes }: Props) {
+  const said = texts().chats;
   return (
     <Conversation
       subject={{ search, home: null }}
       name={name}
       fields={fields}
-      example="Which three have the best garden for children, and why?"
+      example={said.exampleSearch}
       nameOf={(tool) => lookedUpInAll()[tool] ?? tool}
       sourceOf={sourceOf}
       showWords={withHomes(search, onOpen)}
@@ -56,12 +58,13 @@ export function AllSearchesConversation({
   onModel,
   onOpen,
 }: Omit<Props, "name" | "onShowHomes">) {
+  const said = texts();
   return (
     <Conversation
       subject={ALL_SEARCHES}
-      name="all searches"
+      name={said.sidebar.allSearches}
       fields={fields}
-      example="Which homes in all our searches are near a forest and within our budget?"
+      example={said.chats.exampleAll}
       nameOf={(tool) => lookedUpInAll()[tool] ?? tool}
       sourceOf={sourceOf}
       showWords={withHomes(search, onOpen)}
@@ -75,10 +78,11 @@ export function AllSearchesConversation({
 function sourceOf({ source, homes, quoted_home: quoted }: AnswerPart): Source | null {
   if (!source) return null;
   const home = homes.find((one) => one.id === quoted);
+  const said = texts().chats;
   return {
     key: `${source} ${quoted}`,
-    label: "Listing",
-    name: `The text of ${sourceName(source)}${home ? ` about ${streetOf(home)}` : ""}`,
+    label: said.listing,
+    name: said.textOf(sourceName(source), home ? streetOf(home) : null),
   };
 }
 
@@ -129,8 +133,8 @@ function HomesOfAnswer({ exchange, search }: { exchange: Exchange; search: numbe
   if (exchange.state !== "done" || homes.length === 0) return null;
   return (
     <div className="answer-picks">
-      <small>Pick to compare</small>
-      <ul aria-label="Homes in this answer">
+      <small>{texts().chats.pick}</small>
+      <ul aria-label={texts().chats.homesIn}>
         {homes.map((home) => (
           <li key={home.id}>
             <PickButton isInList home={{ id: home.id, street: streetOf(home) }} picks={picks} />
@@ -143,13 +147,17 @@ function HomesOfAnswer({ exchange, search }: { exchange: Exchange; search: numbe
 
 type MapProps = Pick<Props, "onShowHomes"> & { homes: NamedHome[] };
 
-const MapButton = ({ homes, onShowHomes }: MapProps) =>
-  homes.length > 0 && (
-    <button
-      onClick={() => {
-        onShowHomes(homes.map(({ id }) => id));
-      }}
-    >
-      {homes.length === 1 ? "Show this home on the map" : "Show these homes on the map"}
-    </button>
+const MapButton = ({ homes, onShowHomes }: MapProps) => {
+  const said = texts().chats;
+  return (
+    homes.length > 0 && (
+      <button
+        onClick={() => {
+          onShowHomes(homes.map(({ id }) => id));
+        }}
+      >
+        {homes.length === 1 ? said.mapOne : said.mapMany}
+      </button>
+    )
   );
+};

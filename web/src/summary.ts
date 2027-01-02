@@ -1,28 +1,29 @@
 import type { Field, Limit, Search, Wish } from "./api";
-import { formatNumber, formatValue, HOME_TYPES } from "./format";
+import { formatList, formatNumber, formatValue, HOME_TYPES } from "./format";
 import { texts } from "./texts";
 
 /** The search in a few short parts, for the line above the list. */
 export function sumUp(search: Search, fields: Map<string, Field>): string[] {
-  const types = HOME_TYPES.filter((type) => search.home_types.includes(type))
-    .map((type) => texts().homeTypes[type])
-    .join(" or ");
+  const said = texts().list.summary;
+  const types = formatList(
+    HOME_TYPES.filter((type) => search.home_types.includes(type)).map((type) => texts().homeTypes[type]),
+    "or",
+  );
   const regions = search.regions.length
-    ? search.regions.map((region) => region.name).join(" and ")
-    : "every collected region";
+    ? formatList(search.regions.map((region) => region.name))
+    : said.everyRegion;
   const limits = search.must.flatMap((limit) => describeLimit(limit, fields) ?? []);
   const { cash, max_loan, max_monthly_cost, counts_heating } = search.budget;
   const budget = [
-    cash && `${formatNumber(cash)} kr. cash`,
-    max_loan && `loan at most ${formatNumber(max_loan)} kr.`,
-    max_monthly_cost &&
-      `at most ${formatNumber(max_monthly_cost)} kr. per month${counts_heating ? "" : " without heating"}`,
+    cash && said.cash(formatNumber(cash)),
+    max_loan && said.loanAtMost(formatNumber(max_loan)),
+    max_monthly_cost && said.perMonth(formatNumber(max_monthly_cost), counts_heating),
   ].filter((part) => typeof part === "string");
   const trips = search.travel.trips.length;
-  const travel = trips ? [`${trips} ${trips === 1 ? "trip" : "trips"}`] : [];
+  const travel = trips ? [said.trips(trips)] : [];
   const count = search.wishes.length;
-  const wishes = count ? [`score from ${count} ${count === 1 ? "wish" : "wishes"}`] : [];
-  return [`${types} in ${regions}`, ...budget, ...travel, ...limits, ...wishes];
+  const wishes = count ? [said.wishes(count)] : [];
+  return [said.in(types, regions), ...budget, ...travel, ...limits, ...wishes];
 }
 
 export function describeLimit(limit: Limit, fields: Map<string, Field>): string | null {
@@ -40,14 +41,15 @@ export function describeWish(wish: Wish, fields: Map<string, Field>): string | n
   const field = fields.get(wish.field);
   if (!field) return null;
   const label = field.label.toLowerCase();
+  const said = texts().list.summary;
   const { value, ideal, worst, good } = wish;
   if (Array.isArray(value)) {
-    const partly = Object.entries(wish.partly).map(([option, share]) => `${option} for ${share}%`);
+    const partly = Object.entries(wish.partly).map(([option, share]) => said.partly(option, share));
     const full = value.length > 0 ? [`${texts().ops[wish.op]} ${value.join(", ")}`] : [];
     return `${label} ${[...full, ...partly].join(", ")}`;
   }
   if (value !== null) return `${label}: ${formatValue(field, value).toLowerCase()}`;
-  if (good) return `${label}: best from ${formatValue(field, good[0])} to ${formatValue(field, good[1])}`;
+  if (good) return `${label}: ${said.range(formatValue(field, good[0]), formatValue(field, good[1]))}`;
   if (ideal === null || worst === null) return null;
-  return `${label}: best at ${formatValue(field, ideal)}, no points at ${formatValue(field, worst)}`;
+  return `${label}: ${said.bestAt(formatValue(field, ideal))}, ${said.noPoints(formatValue(field, worst))}`;
 }

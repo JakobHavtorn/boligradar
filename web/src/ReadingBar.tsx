@@ -2,6 +2,7 @@ import type { Search } from "./api";
 import { formatMoment } from "./format";
 import { useAutoReading, useModel } from "./model";
 import { ReadMore } from "./ReadMore";
+import { texts } from "./texts";
 
 interface Props {
   id: number;
@@ -17,6 +18,7 @@ export function ReadingBar({ id, search, onChange }: Props) {
   if (!model?.is_on || !state) return null;
   const { waiting, skipped, read_today: read, limit, problem, until, is_reading: isReading } = state;
   const isFull = read >= limit;
+  const said = texts().list.reading;
   const again = (
     <button
       className="link"
@@ -24,7 +26,7 @@ export function ReadingBar({ id, search, onChange }: Props) {
         tryAgain();
       }}
     >
-      Try now
+      {said.tryNow}
     </button>
   );
   return (
@@ -37,28 +39,24 @@ export function ReadingBar({ id, search, onChange }: Props) {
             onChange({ ...search, reads_texts: !isOn });
           }}
         />{" "}
-        The model reads the texts of these homes by itself
+        {said.auto}
       </label>
       <small role="status">
-        {waiting > 0
-          ? `${waiting} ${waiting === 1 ? "home waits" : "homes wait"}`
-          : skipped > 0
-            ? "No home waits"
-            : "All are read"}
-        {`, ${read} read today, at most ${limit} today`}
-        {isOn && isFull && waiting > 0 && ". It continues tomorrow"}
-        {isOn && !isFull && !problem && isReading && ". It reads now"}
+        {waiting > 0 ? said.waits(waiting) : skipped > 0 ? said.noneWaits : said.allRead}
+        {`, ${said.today(read, limit)}`}
+        {isOn && isFull && waiting > 0 && said.tomorrow}
+        {isOn && !isFull && !problem && isReading && said.now}
       </small>
       {isOn && <ReadMore day={state} />}
       {isOn && problem && (
         <small role="alert">
-          {problem} {until && `It continues ${formatMoment(until)}.`} {!skipped && again}
+          {problem} {until && said.continues(formatMoment(until))} {!skipped && again}
         </small>
       )}
       {isOn && skipped > 0 && (
         <small>
-          {skipped === 1 ? "1 home is not read" : `${skipped} homes are not read`}, because it failed or you
-          stopped it. {again}
+          {said.notRead(skipped)}
+          {again}
         </small>
       )}
     </div>

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type { DownloadState, useDownload } from "./downloads";
 import { formatSize } from "./format";
+import { texts } from "./texts";
 
 interface Props<Installed> {
   file: ReturnType<typeof useDownload<DownloadState<Installed>>>;
@@ -30,6 +31,7 @@ export function DownloadBar<Installed>({
   finishing,
 }: Props<Installed>) {
   const { state, error, download, stop } = file;
+  const said = texts().downloads;
   if (!state) return error && <p role="alert">{error.message}</p>;
   const { installed, download: running, problem } = state;
   return (
@@ -38,12 +40,12 @@ export function DownloadBar<Installed>({
       {running ? (
         <div className="row">
           <progress
-            aria-label={`Download of the ${name}`}
+            aria-label={said.of(name)}
             {...(running.total > 0 &&
               running.done < running.total && { max: running.total, value: running.done })}
           />
           <span>{describe(running, starting, finishing)}</span>
-          <button onClick={stop}>Stop</button>
+          <button onClick={stop}>{said.stop}</button>
         </div>
       ) : (
         <div className="row">
@@ -54,7 +56,7 @@ export function DownloadBar<Installed>({
             title={blocked ?? undefined}
             onClick={download}
           >
-            {installed ? `Download the newest ${name}` : `Download the ${name}`}
+            {installed ? said.newest(name) : said.get(name)}
           </button>
         </div>
       )}

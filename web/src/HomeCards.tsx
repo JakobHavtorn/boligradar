@@ -103,7 +103,9 @@ export function HomeCard(props: CardProps) {
         <small>{show("monthly_cost")}</small>
       </span>
       {fields.has("weekly_travel") && !row.not_applicable.includes("weekly_travel") && (
-        <small>Travel {show("weekly_travel")}</small>
+        <small>
+          {texts().list.travel} {show("weekly_travel")}
+        </small>
       )}
       {row.score && <ScoreBar score={row.score} />}
       {showsComparison && <BesideSimilar row={row} fields={fields} />}

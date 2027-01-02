@@ -5,6 +5,7 @@ import { countText, groupName } from "./groups";
 import { HomeTable, type TableGroup } from "./HomeTable";
 import type { Picks } from "./picks";
 import type { ListPlace } from "./place";
+import { texts } from "./texts";
 import { useDebounced } from "./useDebounced";
 
 /** How many homes a group shows while other groups are in the table too. */
@@ -29,6 +30,7 @@ interface Props {
 /** The homes in a table, in one list or in groups. A home that is in two regions is in both groups. */
 export function TableView(props: Props) {
   const { id, search, evaluation, fields, place, groupBy, only, picks, onGroupBy, onMore } = props;
+  const said = texts().list.grouping;
   const rows = only === null ? FIRST : place.rows;
   const asked = groupBy && { ...groupBy, rows, only, show: place.show };
   const { data, error } = useGroups(id, useDebounced(search, 60), asked);
@@ -49,7 +51,7 @@ export function TableView(props: Props) {
             else onMore();
           }}
         >
-          {only === null ? `Show all ${group.count}` : "Show more"}
+          {only === null ? said.all(group.count) : said.more}
         </button>
       ),
     };
@@ -58,7 +60,7 @@ export function TableView(props: Props) {
   return (
     <>
       <GroupChoice
-        label="Group by"
+        label={said.by}
         search={search}
         fields={fields}
         groupBy={groupBy}
@@ -75,7 +77,7 @@ export function TableView(props: Props) {
               onGroupBy(groupBy, null);
             }}
           >
-            Show all groups
+            {said.allGroups}
           </button>
         </div>
       )}

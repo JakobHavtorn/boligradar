@@ -9,6 +9,7 @@ import { OptionShares } from "./OptionShares";
 import { RemoveButton } from "./RemoveButton";
 import { WeightDots } from "./WeightDots";
 import { YesNoButtons } from "./YesNoButtons";
+import { texts } from "../texts";
 
 interface Props {
   field: Field;
@@ -19,12 +20,13 @@ interface Props {
 }
 
 export function WishBox({ field, wish, distribution, onChange, onRemove }: Props) {
+  const said = texts().editor.wishes;
   return (
-    <div className="box" role="group" aria-label={`Wish: ${field.label}`}>
+    <div className="box" role="group" aria-label={said.wish(field.label)}>
       <div className="row">
         <b>{field.label}</b>
         <small>
-          {[distribution?.unknown && `${distribution.unknown} not known`, doesNotApply(distribution)]
+          {[distribution?.unknown && said.notKnown(distribution.unknown), doesNotApply(distribution)]
             .filter(Boolean)
             .join(", ")}
         </small>
@@ -36,7 +38,7 @@ export function WishBox({ field, wish, distribution, onChange, onRemove }: Props
               onChange({ ...wish, weight });
             }}
           />
-          <RemoveButton label={`Remove the wish for ${field.label}`} onRemove={onRemove} />
+          <RemoveButton label={said.remove(field.label)} onRemove={onRemove} />
         </span>
       </div>
       <FieldNote field={field} />
@@ -85,7 +87,7 @@ function NumberWish({ field, wish, distribution, onChange }: Omit<Props, "onRemo
             <i className={isHollow ? "mark hollow" : "mark"} />
             {name}
             <NumberField
-              label={`${field.label}: ${name.toLowerCase()}`}
+              label={texts().editor.wishes.endLabel(field.label, name)}
               value={value}
               unit={field.unit}
               step={field.step}
@@ -102,7 +104,7 @@ function NumberWish({ field, wish, distribution, onChange }: Omit<Props, "onRemo
             onChange({ ...wish, ...(isRange ? asNumberWish(field) : asRangeWish(field)) });
           }}
         >
-          {isRange ? "Use a best value" : "Use a good range"}
+          {isRange ? texts().editor.wishes.useBest : texts().editor.wishes.useRange}
         </button>
       </div>
     </>
@@ -118,14 +120,14 @@ interface End {
 
 const numberEnds = (wish: Wish, onChange: Props["onChange"]): End[] => [
   {
-    name: "Full points",
+    name: texts().editor.wishes.fullPoints,
     value: wish.ideal ?? 0,
     set: (ideal) => {
       onChange({ ...wish, ideal });
     },
   },
   {
-    name: "No points",
+    name: texts().editor.wishes.noPoints,
     value: wish.worst ?? 0,
     isHollow: true,
     set: (worst) => {
@@ -136,17 +138,18 @@ const numberEnds = (wish: Wish, onChange: Props["onChange"]): End[] => [
 
 /** The two ends push each other, so that the lower one stays the lower one. An own `zero` no longer fits then. */
 const rangeEnds = (wish: Wish, onChange: Props["onChange"]): End[] => {
+  const said = texts().editor.wishes;
   const [low, high] = wish.good ?? [0, 0];
   return [
     {
-      name: "Good from",
+      name: said.goodFrom,
       value: low,
       set: (value) => {
         onChange({ ...wish, good: [value, Math.max(value, high)], zero: null });
       },
     },
     {
-      name: "Good to",
+      name: said.goodTo,
       value: high,
       set: (value) => {
         onChange({ ...wish, good: [Math.min(value, low), value], zero: null });
