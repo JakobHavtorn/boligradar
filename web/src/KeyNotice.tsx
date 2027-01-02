@@ -1,4 +1,5 @@
 import { formatDate } from "./format";
+import { texts } from "./texts";
 import { troubleOf, useKeyChange, useKeys, type Key } from "./keys";
 
 /** Says that a key has stopped working, ends soon or is not there, and leads to the keys. */
@@ -6,13 +7,14 @@ export function KeyNotice({ onOpen }: { onOpen: () => void }) {
   const { data: keys } = useKeys();
   const troubled = keys?.filter((key) => troubleOf(key) !== null) ?? [];
   if (troubled.length === 0) return null;
+  const said = texts().windows.keys;
   return (
-    <section className="alert key-notice" aria-label="Keys">
+    <section className="alert key-notice" aria-label={said.title}>
       {troubled.map((key) => (
         <Trouble key={key.id} one={key} />
       ))}
       <p className="row">
-        <button onClick={onOpen}>Open Keys</button>
+        <button onClick={onOpen}>{texts().windows.keys.openKeys}</button>
         {troubled
           .filter((key) => key.state === "missing")
           .map((key) => (
@@ -25,26 +27,24 @@ export function KeyNotice({ onOpen }: { onOpen: () => void }) {
 
 function Trouble({ one }: { one: Key }) {
   const trouble = troubleOf(one);
+  const said = texts().windows.keys.notice;
   if (trouble === "refused") {
     return (
       <p role="alert">
-        <b>{one.name} does not accept your key.</b> It may have ended. Until it works: {lower(one.without)}
+        <b>{said.refused(one.name)}</b> {said.mayHaveEnded} {lower(one.without)}
       </p>
     );
   }
   if (trouble === "ending" && one.ends) {
     return (
       <p role="alert">
-        <b>
-          Your key for {one.name} ends on {formatDate(one.ends)}.
-        </b>{" "}
-        Renew it or make a new one before that.
+        <b>{said.ends(one.name, formatDate(one.ends))}</b> {said.renew}
       </p>
     );
   }
   return (
     <p>
-      <b>There is no key for {one.name}.</b> Without one: {lower(one.without)} The rest works.
+      <b>{said.missing(one.name)}</b> {said.withoutOne} {lower(one.without)} {said.rest}
     </p>
   );
 }
@@ -58,7 +58,7 @@ function Hide({ one }: { one: Key }) {
         change.mutate({ path: "/hide", method: "POST" });
       }}
     >
-      Do not ask for {one.name} again
+      {texts().windows.keys.notice.hide(one.name)}
     </button>
   );
 }

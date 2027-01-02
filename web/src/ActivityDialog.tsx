@@ -3,24 +3,8 @@ import type { Area } from "./collection";
 import { formatMoment, formatNumber, sourceName } from "./format";
 import { useDayOfReading, useModel } from "./model";
 import { ReadMore } from "./ReadMore";
+import { texts } from "./texts";
 import { stopPath, useStop, useWork, type Job, type WorkItem } from "./work";
-
-const TITLES: Record<Job["kind"], string> = {
-  collecting: "Collecting homes",
-  registers: "Asking the registers about homes",
-  plans: "Fetching local plans",
-  homes: "Reading listings with the model",
-  documents: "Reading documents with the model",
-  questions: "Answering questions",
-  map: "Downloading the map",
-  roads: "Downloading the roads",
-};
-const WAITING: Partial<Record<Job["kind"], [one: string, many: string]>> = {
-  collecting: ["region waits", "regions wait"],
-  plans: ["file waits", "files wait"],
-  homes: ["home waits", "homes wait"],
-  documents: ["document waits", "documents wait"],
-};
 
 interface Props {
   municipalities: Record<string, string>;
@@ -33,10 +17,11 @@ interface Props {
 export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
   const { data: jobs, error } = useWork({ isOpen: true });
   const { mutate: stop, isPending, error: stopError } = useStop();
+  const said = texts().windows.activity;
   const nameOf = ({ kind, code }: Area) => (kind === "postcode" ? code : (municipalities[code] ?? code));
   return (
     <Dialog onClose={onClose} aria-labelledby="activity-title" className="activity">
-      <h2 id="activity-title">Activity</h2>
+      <h2 id="activity-title">{said.title}</h2>
       {[error, stopError].map(
         (one, at) =>
           one && (
@@ -45,10 +30,10 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
             </p>
           ),
       )}
-      {jobs?.length === 0 && <p>Nothing runs, and nothing waits.</p>}
+      {jobs?.length === 0 && <p>{said.none}</p>}
       {jobs?.map((job) => (
         <section key={job.kind} aria-labelledby={`activity-${job.kind}`}>
-          <h3 id={`activity-${job.kind}`}>{TITLES[job.kind]}</h3>
+          <h3 id={`activity-${job.kind}`}>{said.jobs[job.kind]}</h3>
           {job.items.map((item, at) => {
             const path = stopPath(job, item);
             const { home } = item;
@@ -64,18 +49,18 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
                           onOpen(home);
                         }}
                       >
-                        {item.street ?? "a home"}
+                        {item.street ?? said.aHome}
                       </button>
                     ) : (
                       item.street
                     ))}
                   {item.source && `${sourceName(item.source)}, `}
                   {item.area && nameOf(item.area)}
-                  {job.kind === "questions" && home === null && "About all homes of a search"}
+                  {job.kind === "questions" && home === null && said.aboutAll}
                   {describe(job.kind, item)}
                 </span>
                 {item.total > 0 && (
-                  <progress value={item.done} max={item.total} aria-label={TITLES[job.kind]} />
+                  <progress value={item.done} max={item.total} aria-label={said.jobs[job.kind]} />
                 )}
                 {path && (
                   <button
@@ -84,7 +69,7 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
                       stop(path);
                     }}
                   >
-                    Stop
+                    {said.stop}
                   </button>
                 )}
               </div>
@@ -95,7 +80,7 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
         </section>
       ))}
       <form method="dialog">
-        <button className="primary">Close</button>
+        <button className="primary">{texts().windows.close}</button>
       </form>
     </Dialog>
   );
@@ -109,7 +94,8 @@ function MoreToday() {
 }
 
 function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
-  const [one, many] = WAITING[kind] ?? ["waits", "wait"];
+  const said = texts().windows.activity;
+  const [one, many] = said.waiting[kind as keyof typeof said.waiting] ?? ["waits", "wait"];
   return (
     <>
       {waiting > 0 && (
@@ -119,7 +105,7 @@ function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
       )}
       {reason && (
         <p className="reason">
-          {reason.replace(/\.$/, "")}.{until && ` It continues after ${formatMoment(until)}.`}
+          {reason.replace(/\.$/, "")}.{until && said.continues(formatMoment(until))}
         </p>
       )}
     </>
@@ -129,18 +115,19 @@ function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
 const megabytes = (bytes: number) => formatNumber(Math.round(bytes / 1_000_000));
 
 function describe(kind: Job["kind"], { done, total }: WorkItem): string {
+  const said = texts().windows.activity;
   switch (kind) {
     case "collecting":
-      return total > 0 ? `: ${done} of ${total} pages` : ": looking for homes";
+      return total > 0 ? said.pages(done, total) : said.looking;
     case "registers":
-      return `${formatNumber(done)} of ${formatNumber(total)} answers`;
+      return said.answers(formatNumber(done), formatNumber(total));
     case "documents":
-      return `: ${done} of ${total} pages`;
+      return said.pages(done, total);
     case "map":
     case "roads":
-      return total > 0 ? `${megabytes(done)} of ${megabytes(total)} MB` : "Starting";
+      return total > 0 ? said.megabytes(megabytes(done), megabytes(total)) : said.starting;
     case "plans":
-      return "One file now";
+      return said.oneFile;
     default:
       return "";
   }

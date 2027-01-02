@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Region } from "../api";
 import { useShortcuts } from "../shortcuts";
+import { texts } from "../texts";
 import type { CheckedDrawing } from "./drawing";
 
 /** From this many new postcodes, collecting takes so long that the user must ask for it. */
@@ -26,24 +27,21 @@ interface Props {
 /** Leads through a drawing: draw, look at what it means, name it, save it. */
 export function DrawingPanel(props: Props) {
   const { problem, isChecking, checked, onAgain, onCancel } = props;
+  const said = texts().map.draw;
   useShortcuts({ Escape: onCancel });
-  const again = onAgain && <button onClick={onAgain}>Draw again</button>;
+  const again = onAgain && <button onClick={onAgain}>{said.drawAgain}</button>;
   return (
-    <div className="map-note drawing-panel" role="group" aria-label="Draw a region">
+    <div className="map-note drawing-panel" role="group" aria-label={said.group}>
       {problem && <p role="alert">{problem}</p>}
       {!problem && !checked && (
-        <p role="status">
-          {isChecking
-            ? "Looks up the postcodes"
-            : "Draw around the area with the mouse or a finger. The line closes by itself."}
-        </p>
+        <p role="status">{isChecking ? said.looksUp : said.drawAround}</p>
       )}
       {checked && !problem ? (
         <SaveForm {...props} checked={checked} again={again} />
       ) : (
         <div className="row">
           {problem && again}
-          <button onClick={onCancel}>{problem && !onAgain ? "Close" : "Cancel"}</button>
+          <button onClick={onCancel}>{problem && !onAgain ? said.close : said.cancel}</button>
         </div>
       )}
     </div>
@@ -59,6 +57,7 @@ function SaveForm({
   again,
 }: Props & { checked: CheckedDrawing; again: React.ReactNode }) {
   const { drawing, postcodes, new_postcodes: fresh, homes, unplaced } = checked;
+  const said = texts().map.draw;
   const [typed, setTyped] = useState(name);
   const field = useRef<HTMLInputElement>(null);
   const chosen = typed.trim();
@@ -74,7 +73,7 @@ function SaveForm({
       }}
     >
       <label>
-        Name of the region
+        {said.name}
         <input
           ref={field}
           type="text"
@@ -88,34 +87,29 @@ function SaveForm({
           }}
         />
       </label>
-      {!isUsable && <p role="alert">{chosen === "" ? "Give it a name." : "Another region has this name."}</p>}
+      {!isUsable && (
+        <p role="alert">{chosen === "" ? said.giveName : said.otherName}</p>
+      )}
       <p>
-        {homes === 1 ? "1 collected home is" : `${homes} collected homes are`} inside.
-        {unplaced > 0 &&
-          ` For ${unplaced} more in these postcodes, we do not know the place. They show with a mark.`}
+        {homes === 1 ? said.insideOne : said.insideMany(homes)}
+        {unplaced > 0 && said.unplaced(unplaced)}
       </p>
       {fresh.length === 0 ? (
-        <p>We have collected all its postcodes.</p>
+        <p>{said.collectedAll}</p>
       ) : (
         <div>
-          It touches {postcodes.length === 1 ? "1 postcode" : `${postcodes.length} postcodes`}. More homes can
-          come, because we have not collected <LongList names={fresh} many="of them" />
+          {postcodes.length === 1 ? said.touchesOne : said.touchesMany(postcodes.length)}{" "}
+          {said.notCollected} <LongList names={fresh} many={said.ofThem} />
         </div>
       )}
-      {fresh.length > MANY && (
-        <p role="alert">Collecting {fresh.length} postcodes takes long. A smaller drawing is faster.</p>
-      )}
+      {fresh.length > MANY && <p role="alert">{said.many(fresh.length)}</p>}
       <div className="row">
         <button className="primary" disabled={!isUsable}>
-          {fresh.length === 0
-            ? "Save"
-            : fresh.length > MANY
-              ? `Collect all ${fresh.length} and save`
-              : "Save and collect"}
+          {fresh.length === 0 ? said.save : fresh.length > MANY ? said.collectAll(fresh.length) : said.saveCollect}
         </button>
         {again}
         <button type="button" onClick={onCancel}>
-          Cancel
+          {said.cancel}
         </button>
       </div>
     </form>

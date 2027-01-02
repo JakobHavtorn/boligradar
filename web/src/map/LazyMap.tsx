@@ -1,12 +1,13 @@
 import { Component, lazy, Suspense, type ReactNode } from "react";
 
+import { texts } from "../texts";
 import type { CanvasProps } from "./MapCanvas";
 
 const MapCanvas = lazy(() => import("./MapCanvas"));
 
 /** The map, or a message in its place when this browser cannot draw it. The rest of the page still works. */
 export const LazyMap = (props: CanvasProps) => (
-  <IfItFails message="This browser cannot show the map. The list has all homes.">
+  <IfItFails message={texts().map.failed}>
     <Suspense fallback={<div className="map-canvas" />}>
       <MapCanvas {...props} />
     </Suspense>

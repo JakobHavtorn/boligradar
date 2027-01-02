@@ -3,19 +3,21 @@ import { useId, useState } from "react";
 import { Dialog } from "./Dialog";
 import { useAccounts, useDayOfReading, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
 import { ReadMore } from "./ReadMore";
+import { texts } from "./texts";
 
 const PROGRAMS: Record<string, string> = { "claude-code": "Claude Code", opencode: "opencode" };
 
 /** Says which account gets which data, and switches the model on and off. */
 export function ModelDialog({ onClose }: { onClose: () => void }) {
   const { data: model, error } = useModel();
+  const said = texts().windows.model;
   return (
     <Dialog onClose={onClose} aria-labelledby="model-title" className="model">
-      <h2 id="model-title">Model</h2>
+      <h2 id="model-title">{said.title}</h2>
       {error && <p role="alert">{error.message}</p>}
       {model && <Switch model={model} />}
       <form method="dialog">
-        <button>Close</button>
+        <button>{texts().windows.close}</button>
       </form>
     </Dialog>
   );
@@ -31,32 +33,33 @@ function Switch({ model }: { model: ModelState }) {
   const offer = picked ?? offers.find((one) => one.sign_in === sign_in);
   const isPresent = offer?.sign_in === sign_in && offer.reading === reading && offer.assistant === assistant;
   const isInUse = model.is_on && isPresent;
+  const said = texts().windows.model;
   return (
     <>
       <div className="model-state">
         {model.is_on ? (
           <>
-            <p role="status">The model is on, with {account?.name}.</p>
+            <p role="status">{said.on(account?.name ?? "")}</p>
             <button
               disabled={change.isPending}
               onClick={() => {
                 change.mutate(null);
               }}
             >
-              Switch the model off
+              {said.switchOff}
             </button>
           </>
         ) : (
-          <p>The model is off. It can read what no field and no register says. All else works without it.</p>
+          <p>{said.off}</p>
         )}
       </div>
       {model.problem && <p role="alert">{model.problem}</p>}
       {model.is_on && <Today model={model} />}
-      {isPending && <p role="status">Looking for accounts on this computer…</p>}
+      {isPending && <p role="status">{said.looking}</p>}
       {error && <p role="alert">{error.message}</p>}
       {offers.length > 0 && (
         <fieldset>
-          <legend>Account</legend>
+          <legend>{said.account}</legend>
           {offers.map((one) => (
             <label key={one.sign_in} className="model-account">
               <input
@@ -69,20 +72,18 @@ function Switch({ model }: { model: ModelState }) {
               />
               <span>
                 {one.account.name}
-                <small>
-                  To {one.account.provider}, through {through(one)}
-                </small>
+                <small>{said.to(one.account.provider, through(one))}</small>
               </span>
             </label>
           ))}
-          <small>To use another account, sign in with its own program and open this window again.</small>
+          <small>{said.another}</small>
         </fieldset>
       )}
       {offer && (
         <>
-          <section className="model-choices" aria-label="Models">
+          <section className="model-choices" aria-label={said.models}>
             <ModelChoice
-              label="Reads homes"
+              label={said.reads}
               models={offer.models}
               value={offer.reading}
               onChange={(name) => {
@@ -90,7 +91,7 @@ function Switch({ model }: { model: ModelState }) {
               }}
             />
             <ModelChoice
-              label="Answers questions"
+              label={said.answers}
               models={offer.models}
               value={offer.assistant}
               onChange={(name) => {
@@ -100,7 +101,7 @@ function Switch({ model }: { model: ModelState }) {
           </section>
           {/* Nobody allows an account before this has been on the screen. */}
           <details open={!isInUse} key={String(isInUse)}>
-            <summary>What the model gets to see</summary>
+            <summary>{said.what}</summary>
             <WhatGoesThere />
           </details>
           {!isInUse && (
@@ -112,7 +113,7 @@ function Switch({ model }: { model: ModelState }) {
                 change.mutate({ ...allowed, sign_in, reading, assistant });
               }}
             >
-              {model.is_on ? "Allow this account, and use it" : "Allow this account, and switch the model on"}
+              {model.is_on ? said.allowUse : said.allowOn}
             </button>
           )}
         </>
@@ -127,53 +128,47 @@ function Today({ model: { is_on: isOn, calls_today: calls, cost_today: cost } }:
   const { data: day } = useDayOfReading(isOn);
   const title = useId();
   const dollars = cost.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const said = texts().windows.model;
   return (
     <section aria-labelledby={title}>
-      <h3 id={title}>Today</h3>
+      <h3 id={title}>{said.today}</h3>
       {day && (
         <div className="model-state">
           <p>
-            {day.read_today} of {day.limit} homes read
-            {day.waiting > 0 && `, ${day.waiting} ${day.waiting === 1 ? "waits" : "wait"}`}
+            {said.read(day.read_today, day.limit)}
+            {day.waiting > 0 && said.waits(day.waiting)}
           </p>
           <ReadMore day={day} />
         </div>
       )}
-      {calls > 0 && (
-        <small>
-          {calls} {calls === 1 ? "call" : "calls"}, worth {dollars} dollars at list price. With a subscription
-          they count towards its limit instead.
-        </small>
-      )}
+      {calls > 0 && <small>{said.calls(calls, dollars)}</small>}
     </section>
   );
 }
 
-const WhatGoesThere = () => (
-  <dl>
-    <div>
-      <dt>Homes</dt>
-      <dd>
-        The listing texts and the known facts. Some photos too, without the address. It reads the best scores
-        first, by itself.
-      </dd>
-    </div>
-    <div>
-      <dt>Documents</dt>
-      <dd>
-        The text of each one, by itself. A report can name people. Pictures go only when you allow them.
-      </dd>
-    </div>
-    <div>
-      <dt>Questions</dt>
-      <dd>Your question, and what the model looks up to answer it.</dd>
-    </div>
-    <div>
-      <dt>Who sees it</dt>
-      <dd>The company behind the model. With an account from work, your employer may see it too.</dd>
-    </div>
-  </dl>
-);
+const WhatGoesThere = () => {
+  const said = texts().windows.model.whatGoes;
+  return (
+    <dl>
+      <div>
+        <dt>{said.homes}</dt>
+        <dd>{said.homesText}</dd>
+      </div>
+      <div>
+        <dt>{said.documents}</dt>
+        <dd>{said.documentsText}</dd>
+      </div>
+      <div>
+        <dt>{said.questions}</dt>
+        <dd>{said.questionsText}</dd>
+      </div>
+      <div>
+        <dt>{said.who}</dt>
+        <dd>{said.whoText}</dd>
+      </div>
+    </dl>
+  );
+};
 
 /** The sign-in of an account, such as "Claude Code, ~/.claude-own". */
 function through({ harness, sign_in }: Offer) {
@@ -197,7 +192,7 @@ function ModelChoice(props: {
           onChange(event.target.value);
         }}
       >
-        {!value && <option value="">Choose a model</option>}
+        {!value && <option value="">{texts().windows.model.choose}</option>}
         {(models.length ? models : [value]).map((name) => (
           <option key={name}>{name}</option>
         ))}
