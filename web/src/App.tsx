@@ -29,6 +29,7 @@ import { SidebarItem } from "./SidebarItem";
 import { ShortcutDialog } from "./ShortcutDialog";
 import { useShortcuts } from "./shortcuts";
 import { storeView } from "./view";
+import { useTags } from "./tags";
 import { texts } from "./texts";
 
 export function App() {
@@ -50,6 +51,7 @@ export function App() {
   const chosenId = chosen?.id ?? 0;
   const fields = useMemo(() => fieldsFor(catalogue?.fields ?? [], chosen?.search), [catalogue, chosen]);
   const picks = usePicks(chosenId);
+  const tags = useTags();
   // The address holds the homes beside each other. So a bookmark also decides what is picked.
   useEffect(() => {
     if (route.view === "homes") storePicks(route.search, route.homes);
@@ -78,6 +80,14 @@ export function App() {
   const openSearch = (one: StoredSearch) => {
     setPlace(TOP);
     goTo({ view: "list", search: one.id });
+  };
+  // A press opens the favourites of the search of the page, in whatever view it is.
+  const openFavourites = () => {
+    const id = tags.favourite?.id;
+    if (id !== undefined) {
+      setPlace(TOP);
+      goTo({ view: "list", search: chosenId, mark: id });
+    }
   };
   const addAndEdit = async (search: Search | Pick<Search, "name">) => {
     const made = await changes.add({ ...search, name: freeName(search.name, searches ?? []) });
@@ -167,6 +177,7 @@ export function App() {
       start={start}
       windows={windows}
       onSearch={openSearch}
+      onFavourites={openFavourites}
       onModel={() => {
         setShowModel(true);
       }}

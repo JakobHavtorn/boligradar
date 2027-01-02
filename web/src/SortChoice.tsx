@@ -1,5 +1,6 @@
 import type { Field, Search } from "./api";
 import { FieldOptions } from "./FieldOptions";
+import { texts } from "./texts";
 
 const SCORES = { score: "Score", best_score: "Best possible score" };
 
@@ -29,6 +30,7 @@ export function SortChoice({ fields, sort, hasScores, onSort }: Props) {
                 {name}
               </option>
             ))}
+          <option value="tag">{texts().tags.tags}</option>
           <FieldOptions fields={[...fields.values()]} />
         </select>
       </label>

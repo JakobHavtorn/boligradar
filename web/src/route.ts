@@ -6,7 +6,7 @@ import type { GroupBy } from "./api";
 export type Route =
   | { view: "start" }
   /** With groups, the homes are in a table. `only` is the one group that shows all its homes. */
-  | { view: "list"; search: number; groupBy?: GroupBy | null; only?: string | null }
+  | { view: "list"; search: number; groupBy?: GroupBy | null; only?: string | null; mark?: number | null }
   /** Only these homes of the search, such as those of an answer. */
   | { view: "list"; search: number; groupBy?: null; only?: null; homes: number[] }
   | { view: "edit"; search: number }
@@ -37,9 +37,16 @@ export function parseRoute(address: string): Route {
   const by = searchParams.get("by");
   const groupBy = by === null ? null : { by, borders: parseNumbers(searchParams.get("borders")) };
   const homes = [...new Set(parseNumbers(searchParams.get("homes")))];
+  const mark = parseNumbers(searchParams.get("mark"))[0] ?? null;
   if (rest === undefined) {
     if (homes.length > 0) return { view: "list", search, homes };
-    return { view: "list", search, groupBy, only: searchParams.get("only") };
+    return {
+      view: "list",
+      search,
+      groupBy,
+      only: searchParams.get("only"),
+      ...(mark !== null && { mark }),
+    };
   }
   if (!searchParams.has("homes")) return { view: "groups", search, groupBy };
   return { view: "homes", search, homes };
@@ -51,7 +58,7 @@ export function pathOf(route: Route): string {
       return "/";
     case "list":
       if ("homes" in route) return `/searches/${route.search}?homes=${route.homes.join(",")}`;
-      return `/searches/${route.search}${queryOf(route.groupBy, route.only)}`;
+      return `/searches/${route.search}${queryOf(route.groupBy, route.only, route.mark)}`;
     case "edit":
       return `/searches/${route.search}/edit`;
     case "home":
@@ -65,10 +72,19 @@ export function pathOf(route: Route): string {
   }
 }
 
-function queryOf(groupBy: GroupBy | null = null, only: string | null = null): string {
-  if (!groupBy) return "";
-  const borders = groupBy.borders.length > 0 ? `&borders=${groupBy.borders.join(",")}` : "";
-  return `?by=${groupBy.by}${borders}${only === null ? "" : `&only=${only}`}`;
+function queryOf(
+  groupBy: GroupBy | null = null,
+  only: string | null = null,
+  mark: number | null = null,
+): string {
+  const parts = [];
+  if (groupBy) {
+    parts.push(`by=${groupBy.by}`);
+    if (groupBy.borders.length > 0) parts.push(`borders=${groupBy.borders.join(",")}`);
+  }
+  if (only !== null) parts.push(`only=${only}`);
+  if (mark !== null) parts.push(`mark=${mark}`);
+  return parts.length > 0 ? `?${parts.join("&")}` : "";
 }
 
 interface Going {

@@ -225,16 +225,17 @@ def create_api(
             return PlainTextResponse("This tool only answers its own page.", status_code=403)
         return await call_next(request)
 
+    tags = TagStore(database)
     api.include_router(
         search_routes(
-            searches, homes, settings, assessor, news, collector, desk.travel, desk.questions, measuring
+            searches, homes, settings, assessor, news, collector, desk.travel, desk.questions, measuring, tags
         )
     )
     api.include_router(home_routes(database, desk, news, reader, documents))
     topics = Topics(desk, database.folder, is_demo=is_demo)
     languages = LanguageStore(database)
     api.include_router(language_routes(languages))
-    api.include_router(tag_routes(TagStore(database)))
+    api.include_router(tag_routes(tags))
     questions = QuestionDesk(
         ExchangeStore(database), model, topics.of, topics.fingerprint, language=languages.get
     )

@@ -5,7 +5,7 @@ import { Failures } from "./Failures";
 
 import { besideOthers } from "./comparison";
 import { FieldValue } from "./FieldValue";
-import { ReadMark, TwiceMark, UnknownMarks } from "./HomeTable";
+import { ReadMark, StatusMark, OutsideMark, TwiceMark, UnknownMarks } from "./HomeTable";
 import { NewsTags } from "./NewsTags";
 import { PickBox } from "./PickControls";
 import type { Picks } from "./picks";
@@ -97,6 +97,7 @@ export function HomeCard(props: CardProps) {
         {row.city}, {texts().homeTypes[row.home_type].toLowerCase()},{" "}
         {show(row.home_type === "plot" ? "plot_size" : "living_area")}
       </small>
+      <StatusMark row={row} />
       <span className="row spread">
         <b>{show("price")}</b>
         <small>{show("monthly_cost")}</small>
@@ -110,6 +111,7 @@ export function HomeCard(props: CardProps) {
       <NewsTags news={row.news} />
       <TagMarks home={row} tags={tags} />
       <UnknownMarks row={row} />
+      <OutsideMark row={row} />
       <TwiceMark row={row} />
       <Failures failures={row.failures} fields={fields} />
     </li>

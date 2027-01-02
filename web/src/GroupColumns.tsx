@@ -13,8 +13,10 @@ const LEAST_FOR_MEDIAN = 3;
 interface Props {
   search: Search;
   groups: HomeGroup[];
-  /** The field that makes the groups. Without one, they are regions. */
+  /** The field that makes the groups. Without one, they are regions, or the tags of the user. */
   field: Field | undefined;
+  /** What the groups are made by, such as `region` or `tag`. */
+  by: string;
   fields: Map<string, Field>;
   startAt: number | null;
   picks: Picks;
@@ -23,7 +25,17 @@ interface Props {
 }
 
 /** Groups of homes beside each other, with their medians and first homes. */
-export function GroupColumns({ search, groups, field, fields, startAt, picks, onOpen, onShowAll }: Props) {
+export function GroupColumns({
+  search,
+  groups,
+  field,
+  by,
+  fields,
+  startAt,
+  picks,
+  onOpen,
+  onShowAll,
+}: Props) {
   const ids = groups.flatMap((group) => group.rows.map((row) => row.id));
   const starts = groups.map((_, at) => groups.slice(0, at).reduce((sum, one) => sum + one.rows.length, 0));
   const tags = useTags();
@@ -43,7 +55,7 @@ export function GroupColumns({ search, groups, field, fields, startAt, picks, on
           <section key={group.key} className="group">
             <div className="group-head">
               {field && <small>{field.label}</small>}
-              <h2>{groupName(group, field)}</h2>
+              <h2>{groupName(group, field, by)}</h2>
               <small>{countText(group, "matches")}</small>
             </div>
             {group.count < LEAST_FOR_MEDIAN ? (

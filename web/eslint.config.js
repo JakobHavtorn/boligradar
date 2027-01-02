@@ -23,6 +23,7 @@ export default tseslint.config(
       "src/speech.ts",
       "src/answerForm.ts",
       "src/TagControls.tsx",
+      "src/MarkChoice.tsx",
     ],
     rules: {
       "no-restricted-syntax": [

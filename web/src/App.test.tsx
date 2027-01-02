@@ -1535,10 +1535,10 @@ it("sorts the fields of every menu by name, within each section", async () => {
   const groups = within(screen.getByRole("combobox", { name: "Add a wish" })).getAllByRole("group");
   expect(groups.length).toBeGreaterThan(1);
   for (const group of groups) expect(names(group)).toEqual(sorted(names(group)));
-  expect(names(screen.getByRole("combobox", { name: "Sort" }))).toEqual(limits);
+  expect(names(screen.getByRole("combobox", { name: "Sort" }))).toEqual(["Tags", ...limits]);
   await user.keyboard("{Escape}");
   const [nothing, ...rest] = names(await screen.findByRole("combobox", { name: "Group by" }));
-  expect([nothing, rest]).toEqual(["Nothing", limits]);
+  expect([nothing, rest]).toEqual(["Nothing", ["Tags", ...limits]]);
 });
 
 it("keeps the searches apart from the ways to start a new one", async () => {

@@ -100,10 +100,12 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                   <small>
                     {row.postcode} {row.city}
                   </small>
+                  <StatusMark row={row} />
                   <RedFlagMarks flags={row.red_flags} />
                   <NewsTags news={row.news} />
                   <TagMarks home={row} tags={tags} />
                   <UnknownMarks row={row} />
+                  <OutsideMark row={row} />
                   <TwiceMark row={row} />
                   <Failures failures={row.failures} fields={fields} />
                 </td>
@@ -172,4 +174,16 @@ export function ReadMark({ row }: { row: Row }) {
       <Bot aria-hidden="true" />
     </span>
   );
+}
+
+/** Says that the home is sold or no longer for sale. It shows because the user chose it. */
+export function StatusMark({ row }: { row: Row }) {
+  if (row.status === "for_sale") return null;
+  return <span className="tag gone">{texts().statuses[row.status] ?? row.status}</span>;
+}
+
+/** Says why the search does not count the home: its regions, or the type that it asks for. */
+export function OutsideMark({ row }: { row: Row }) {
+  if (row.outside === null) return null;
+  return <small className="outside-mark">{texts().marks.outside[row.outside]}</small>;
 }

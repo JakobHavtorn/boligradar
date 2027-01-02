@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import type { Evaluation, Field, Search, Show } from "./api";
 import { CollectionBar } from "./CollectionBar";
+import { MarkChoice } from "./MarkChoice";
 import { NewsBar } from "./NewsBar";
 import type { View } from "./view";
 
@@ -24,15 +25,19 @@ interface Props {
   heading: ReactNode;
   view: ShownView;
   show: Show;
+  /** The tag that the homes must have. Null shows all homes. */
+  mark: number | null;
   onView: (view: ShownView) => void;
   onShow: (show: Show) => void;
+  onMark: (mark: number | null) => void;
   onOpen: (home: number) => void;
 }
 
 /** What stands above the homes in every view: how many there are, the choice of view, and what is new. */
 export function ViewTools(props: Props) {
-  const { id, search, municipalities, fields, evaluation, error, heading, view, show } = props;
+  const { id, search, municipalities, fields, evaluation, error, heading, view, show, mark } = props;
   const showsHidden = show === "hidden";
+  const isMarked = mark !== null;
   return (
     <>
       <div className="row tools">
@@ -51,7 +56,8 @@ export function ViewTools(props: Props) {
             </button>
           ))}
         </span>
-        {view !== "groups" && (
+        {view !== "groups" && <MarkChoice mark={mark} onChange={props.onMark} />}
+        {view !== "groups" && !isMarked && (
           <button
             aria-pressed={showsHidden}
             onClick={() => {
@@ -63,7 +69,7 @@ export function ViewTools(props: Props) {
         )}
       </div>
       <CollectionBar id={id} search={search} municipalities={municipalities} />
-      {evaluation && view !== "groups" && (
+      {evaluation && view !== "groups" && !isMarked && (
         <NewsBar
           search={id}
           evaluation={evaluation}

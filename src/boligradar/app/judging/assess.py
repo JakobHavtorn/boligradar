@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
@@ -222,8 +222,11 @@ class Assessor:
         fields: Mapping[str, Field] | None = None,
         *,
         hidden: bool = False,
+        keep_all: bool = False,
+        marks: Mapping[int, Sequence[str]] | None = None,
     ) -> Evaluation:
         """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead.
+        With `keep_all`, every home is a match, however the search judges it. `marks` allow sorting by tag.
 
         The household can remove a question while a search with it is on its way. So who shows the search
         itself gives the `fields` that it was checked with. Without them, a field that is gone does not count.
@@ -231,7 +234,9 @@ class Assessor:
         if fields is None:
             fields = self._questions.fields()
             search = with_known_fields(search, fields)
-        return evaluate(search, self.assess(homes, search, search_id, fields), fields, hidden)
+        return evaluate(
+            search, self.assess(homes, search, search_id, fields), fields, hidden, keep_all, marks
+        )
 
     def market(self) -> Market:
         """The homes for sale that a collection still checks, because old prices would mislead.

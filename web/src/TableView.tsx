@@ -38,7 +38,7 @@ export function TableView(props: Props) {
     const canShowMore = group.rows.length < group.count;
     return {
       key: group.key,
-      name: `${field ? `${field.label}: ` : ""}${groupName(group, field)}`,
+      name: `${field ? `${field.label}: ` : ""}${groupName(group, field, groupBy?.by)}`,
       text: countText(group, place.show),
       rows: group.rows,
       more: canShowMore && (

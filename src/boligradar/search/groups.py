@@ -20,9 +20,9 @@ from boligradar.search.fields import (
     Value,
     is_known,
 )
-from boligradar.search.search import Region, Search
+from boligradar.search.search import TAG, Region, Search
 
-REGION = "region"  # what to group by, beside the keys of the fields
+REGION = "region"  # what to group by, beside the keys of the fields and `TAG`
 MOST_BORDERS = 3  # A number has at most 4 groups, because 4 columns fit beside each other.
 MEDIANS = (
     "price_per_m2",
@@ -84,9 +84,9 @@ class _Group(NamedTuple):
 
 def problem_with(by: str, borders: Sequence[Decimal], fields: Mapping[str, Field] = FIELDS) -> str | None:
     """Why homes cannot be grouped like this."""
-    if by != REGION and by not in fields:
+    if by not in (REGION, TAG) and by not in fields:
         return f"there is no field {by}"
-    if borders and (by == REGION or fields[by].kind is not Kind.NUMBER):
+    if borders and (by not in fields or fields[by].kind is not Kind.NUMBER):
         return "only a number has borders"
     if len(borders) > MOST_BORDERS:
         return f"there are more than {MOST_BORDERS} borders"
@@ -100,9 +100,17 @@ def group_homes(
     by: str,
     borders: Sequence[Decimal] = (),
     fields: Mapping[str, Field] = FIELDS,
+    marks: Mapping[int, Sequence[str]] | None = None,
 ) -> Grouping:
-    """`matches` are the homes to show, out of `subjects`. Without `borders`, a number gets round ones."""
+    """`matches` are the homes to show, out of `subjects`. Without `borders`, a number gets round ones.
+
+    With `by` == TAG, `marks` names the marks of each home, such as its tags. A home with several marks is
+    in several groups, and one with none is in a group of its own.
+    """
     considered = [subject for subject in subjects if is_considered(search, subject)]
+    medians = _medians_of(search, considered, fields)
+    if by == TAG:
+        return _by_marks(considered, matches, marks or {}, medians)
     field = fields.get(by)
     answers = {one.home.id: field.read(one) if field else None for one in considered}
     borders = sorted(set(borders))
@@ -111,12 +119,6 @@ def group_homes(
         borders = round_borders([one for one in shown if isinstance(one, Decimal)], field.is_whole)
     made = _by_region(search) if field is None else _by_value(field, borders)
 
-    medians = [
-        fields[name]
-        for name in MEDIANS
-        if (name != WEEKLY_TRAVEL or search.travel.trips)
-        and (not considered or any(fields[name].read(one) is not NOT_APPLICABLE for one in considered))
-    ]
     groups, placed = [], set()
     for number, group in enumerate(made):
         inside = {one.home.id for one in considered if group.holds(one, answers[one.home.id])}
@@ -134,6 +136,44 @@ def group_homes(
         if inside:
             groups.append(_filled(membership.value, membership, nothing, inside, matches, medians))
     return Grouping(list(borders), groups)
+
+
+def _medians_of(search: Search, considered: Sequence[Subject], fields: Mapping[str, Field]) -> list[Field]:
+    """The fields whose medians each group shows, such as the price per m²."""
+    return [
+        fields[name]
+        for name in MEDIANS
+        if (name != WEEKLY_TRAVEL or search.travel.trips)
+        and (not considered or any(fields[name].read(one) is not NOT_APPLICABLE for one in considered))
+    ]
+
+
+def _by_marks(
+    considered: Sequence[Subject],
+    matches: Sequence[Match],
+    marks: Mapping[int, Sequence[str]],
+    medians: Sequence[Field],
+) -> Grouping:
+    """One group for each mark, such as a tag, and one for the homes without any."""
+
+    def holds(name: str) -> _Holds:
+        return lambda subject, _: name in marks.get(subject.home.id, ())
+
+    made = [
+        _Group(name, None, None, holds(name))
+        for name in sorted({one for own in marks.values() for one in own})
+    ]
+    groups, placed = [], set()
+    for number, group in enumerate(made):
+        inside = {one.home.id for one in considered if group.holds(one, None)}
+        placed |= inside
+        if inside:
+            groups.append(_filled(str(number), Membership.KNOWN, group, inside, matches, medians))
+    without = {one.home.id for one in considered} - placed
+    nothing = _Group(None, None, None, lambda *_: False)
+    if without:
+        groups.append(_filled("", Membership.UNKNOWN, nothing, without, matches, medians))
+    return Grouping([], groups)
 
 
 def _by_region(search: Search) -> list[_Group]:

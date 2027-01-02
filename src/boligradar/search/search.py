@@ -136,10 +136,11 @@ class Wish(Frozen):
 
 SCORE = "score"
 BEST_SCORE = "best_score"
+TAG = "tag"  # the names of the marks of the user, which the caller passes to the evaluation
 
 
 class Sort(Frozen):
-    field: str = "price"  # a field, or one of `SCORE` and `BEST_SCORE`
+    field: str = "price"  # a field, `SCORE`, `BEST_SCORE` or `TAG`
     descending: bool = False
 
 
@@ -231,7 +232,7 @@ def problems(search: Search, fields: Mapping[str, Field], people: Collection[str
         found += _limit_problems(limit, fields)
     for wish in search.wishes:
         found += _wish_problems(wish, fields)
-    if search.sort.field not in (*fields, SCORE, BEST_SCORE):
+    if search.sort.field not in (*fields, SCORE, BEST_SCORE, TAG):
         found.append(f"cannot sort by {search.sort.field}")
     return found
 

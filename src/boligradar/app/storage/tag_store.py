@@ -65,6 +65,14 @@ class TagStore:
             tags[row["first_id"]].append(row["tag_id"])
         return dict(tags)
 
+    def homes_of(self, tag_id: int) -> list[int] | None:
+        """The homes with this tag, by the id that stands for each. None when there is no such tag."""
+        with self._database.connect() as db:
+            if db.execute("SELECT 1 FROM tags WHERE id = ?", (tag_id,)).fetchone() is None:
+                return None
+            rows = db.execute(f"{_HOME_TAGS} WHERE tag_id = ?", (tag_id,)).fetchall()
+        return sorted({row["first_id"] for row in rows})
+
     def add(self, name: str, colour: TagColour) -> Tag:
         """Raises `TagProblem` when the name is empty, too long, or taken."""
         with self._database.connect() as db:
