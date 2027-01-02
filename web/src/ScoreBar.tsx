@@ -1,4 +1,5 @@
 import type { Score } from "./api";
+import { texts } from "./texts";
 
 /** The score as a number and a bar. The solid part is known, and the hatched part could still come. */
 export function ScoreBar({ score }: { score: Score }) {
@@ -6,8 +7,8 @@ export function ScoreBar({ score }: { score: Score }) {
   const known = points ?? 0;
   const text =
     points === null
-      ? "No score yet, because no wish is known"
-      : `Score ${Math.round(points)} of 100, at best ${Math.round(best)}`;
+      ? texts().home.score.none
+      : texts().home.score.of100(Math.round(points), Math.round(best));
   return (
     <span className="score" title={text}>
       <span className="visually-hidden">{text}</span>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Field } from "./api";
 import { formatNumber, formatValue } from "./format";
 import { histogramOf, medianOf } from "./histogram";
+import { texts } from "./texts";
 
 interface Props {
   /** The price per m² of each other home. */
@@ -14,6 +15,7 @@ interface Props {
 /** How many homes have each price per m², with marks for this home and for the median. */
 export function PriceHistogram({ prices, own, field }: Props) {
   const [pointed, setPointed] = useState<number>();
+  const words = texts().home.histogram;
   const { low, high, width, counts } = histogramOf(prices, [own]);
   const middle = medianOf(prices);
   const most = Math.max(...counts);
@@ -23,7 +25,13 @@ export function PriceHistogram({ prices, own, field }: Props) {
     return { left: `${share * 100}%`, className: share > 0.6 ? "line to-the-left" : "line" };
   };
   const [mine, others] = [place(own), place(middle)];
-  const summary = `${prices.length} homes, from ${say(Math.min(...prices))} to ${say(Math.max(...prices))}. The median is ${say(middle)}. This home is at ${say(own)}.`;
+  const summary = words.summary(
+    prices.length,
+    say(Math.min(...prices)),
+    say(Math.max(...prices)),
+    say(middle),
+    say(own),
+  );
   return (
     <figure className="histogram">
       <div role="img" aria-label={summary} className="plot">
@@ -43,10 +51,10 @@ export function PriceHistogram({ prices, own, field }: Props) {
           ))}
         </div>
         <span className={`${mine.className} own`} style={{ left: mine.left }}>
-          <b>This home</b>
+          <b>{words.thisHome}</b>
         </span>
         <span className={`${others.className} median`} style={{ left: others.left }}>
-          <b>Median</b>
+          <b>{words.median}</b>
         </span>
       </div>
       <figcaption>
@@ -54,12 +62,14 @@ export function PriceHistogram({ prices, own, field }: Props) {
         <small>
           {pointed === undefined
             ? field.unit
-            : `${formatNumber(low + pointed * width)} to ${formatNumber(low + (pointed + 1) * width)}: ${countOf(counts[pointed] ?? 0)}`}
+            : words.range(
+                formatNumber(low + pointed * width),
+                formatNumber(low + (pointed + 1) * width),
+                words.count(counts[pointed] ?? 0),
+              )}
         </small>
         <small>{formatNumber(high)}</small>
       </figcaption>
     </figure>
   );
 }
-
-const countOf = (count: number) => (count === 1 ? "1 home" : `${count} homes`);

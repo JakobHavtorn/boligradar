@@ -1,5 +1,5 @@
 import type { Field, HomeGroup, Median, Search } from "./api";
-import { ASKING_PRICES } from "./comparison";
+import { askingPrices } from "./comparison";
 import { formatValue } from "./format";
 import { countText, groupName } from "./groups";
 import { HomeCard } from "./HomeCards";
@@ -107,7 +107,7 @@ export function GroupColumns({
       </div>
       <p>
         <small>
-          {fields.get("price_vs_similar")?.note} {ASKING_PRICES}
+          {fields.get("price_vs_similar")?.note} {askingPrices()}
         </small>
       </p>
     </>

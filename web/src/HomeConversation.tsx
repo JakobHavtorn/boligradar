@@ -1,6 +1,6 @@
 import { ComparisonTable } from "./AnswerTable";
 import { useCorrection, useHouse, type Field, type House, type Value } from "./api";
-import { LOOKED_UP, type AnswerPart } from "./ask";
+import { lookedUp, type AnswerPart } from "./ask";
 import { Conversation, type ConversationProps } from "./Conversation";
 import { formatValue, sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
@@ -8,6 +8,7 @@ import { useLanguage } from "./language";
 import { useNoteBook } from "./noteBook";
 import type { QuestionForAgent } from "./server";
 import type { Source } from "./Sources";
+import { texts } from "./texts";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
   search: number;
@@ -19,32 +20,37 @@ type Props = Pick<ConversationProps, "name" | "onModel"> & {
 /** The questions about one home. Each part of an answer shows what it rests on. */
 export function HomeConversation({ search, home, name, fields, onModel, onOpen }: Props) {
   const { data: house, error } = useHouse(search, home);
+  const words = texts().home.chat;
   /** Only this code makes links, and only to parts of the page of this home. */
   const sourceOf = ({ source, tool }: AnswerPart): Source | null => {
-    const basis = tool ? LOOKED_UP[tool] : undefined;
+    const basis = tool ? lookedUp()[tool] : undefined;
     const [section, text] = source
-      ? ["proof", `The text of ${sourceName(source)}`]
+      ? ["proof", words.textOf(sourceName(source))]
       : [basis?.section, basis?.name];
     if (!section) return null;
-    const name = (
+    const link = (
       <HomeLink search={search} home={home} part={section} onOpen={onOpen}>
         {text}
       </HomeLink>
     );
     // The name of a document says its kind. That of a listing says only who wrote it.
     const isListing = source && tool !== "documents";
-    return { key: source ?? section, label: isListing ? "Listing" : (source ?? basis?.label ?? ""), name };
+    return {
+      key: source ?? section,
+      label: isListing ? words.listingLabel : (source ?? basis?.label ?? ""),
+      name: link,
+    };
   };
   return (
     <>
-      {error && <p role="alert">Cannot open this home. {error.message}</p>}
+      {error && <p role="alert">{texts().home.cannotOpen(error.message)}</p>}
       <Conversation
         subject={{ search, home }}
         name={name}
         fields={fields}
         isReady={house !== undefined}
-        example="What if we put in 200,000 kr. more?"
-        nameOf={(tool) => LOOKED_UP[tool]?.name ?? tool}
+        example={words.example}
+        nameOf={(tool) => lookedUp()[tool]?.name ?? tool}
         sourceOf={sourceOf}
         showWords={(words) => words}
         showBelow={({ part }) => house && <BelowPart part={part} house={house} fields={fields} />}
@@ -65,24 +71,26 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
 function ForAgent({ question, house }: { question: QuestionForAgent; house: House }) {
   const { notes, addQuestions, error } = useNoteBook(house);
   const language = useLanguage();
+  const words = texts().home.chat;
   return (
     <div className="row">
       <span>
-        Ask the agent: <span lang="da">{question.danish}</span>
+        {words.askAgent}
+        <span lang="da">{question.danish}</span>
         {question.english && language === "en" && <small>{question.english}</small>}
       </span>
       {notes.questions.some((one) => one.text === question.danish) ? (
-        <small>It is on your list.</small>
+        <small>{words.onYourList}</small>
       ) : (
         <button
           onClick={() => {
             addQuestions([question.danish]);
           }}
         >
-          Add to your questions
+          {words.addToQuestions}
         </button>
       )}
-      {error && <small role="alert">Cannot store your notes. {error.message}</small>}
+      {error && <small role="alert">{texts().home.notes.cannotStore(error.message)}</small>}
     </div>
   );
 }
@@ -91,6 +99,7 @@ type BelowProps = Pick<Props, "fields"> & { part: AnswerPart; house: House };
 
 function BelowPart({ part: { fact, photo, comparison }, house, fields }: BelowProps) {
   const field = fact ? fields.get(fact.key) : undefined;
+  const words = texts().home.chat;
   return (
     <>
       {comparison && <ComparisonTable comparison={comparison} />}
@@ -99,13 +108,13 @@ function BelowPart({ part: { fact, photo, comparison }, house, fields }: BelowPr
           <a href={photo.url} target="_blank" rel="noreferrer">
             <img
               src={photo.url}
-              alt={photo.caption ?? "The photo that the model looked at"}
+              alt={photo.caption ?? words.photoLookedAt}
               loading="lazy"
               referrerPolicy="no-referrer"
             />
           </a>
           <figcaption>
-            <small>Seen in a photo, so less certain than a text. Look at it too.</small>
+            <small>{words.seenInPhoto}</small>
           </figcaption>
         </figure>
       )}
@@ -117,8 +126,9 @@ function BelowPart({ part: { fact, photo, comparison }, house, fields }: BelowPr
 /** Saves what the quote proves as the user's own word about the home, if that is new. */
 function SaveFact({ house, field, value }: { house: House; field: Field; value: Value }) {
   const { mutate, error } = useCorrection(house.id);
+  const words = texts().home.chat;
   const shown = `${field.label}: ${formatValue(field, value)}`;
-  if (house.values[field.key] === value) return <small>{shown} is in the values of this home.</small>;
+  if (house.values[field.key] === value) return <small>{words.inValues(shown)}</small>;
   return (
     <p>
       <button
@@ -126,7 +136,7 @@ function SaveFact({ house, field, value }: { house: House; field: Field; value: 
           mutate({ fact: field.key, value });
         }}
       >
-        Save as {shown}
+        {words.saveAs(shown)}
       </button>
       {error && <small role="alert">{error.message}</small>}
     </p>

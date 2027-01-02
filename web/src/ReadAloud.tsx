@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Field } from "./api";
 import type { Exchange } from "./ask";
 import { speechOf, voiceFor } from "./speech";
+import { texts } from "./texts";
 
 const NONE: SpeechSynthesisVoice[] = [];
 let known = NONE;
@@ -70,10 +71,11 @@ export function ReadAloud({ exchange, fields }: { exchange: Exchange; fields: Ma
     for (const words of spoken) window.speechSynthesis.speak(words);
   };
   const isReading = reading !== undefined;
+  const words = texts().home.readAloud;
   return (
     <button
-      aria-label={isReading ? "Stop reading" : "Read aloud"}
-      title={isReading ? "Stop reading" : "Read aloud"}
+      aria-label={isReading ? words.stop : words.read}
+      title={isReading ? words.stop : words.read}
       onClick={() => {
         if (isReading) setReading(undefined);
         else read();
@@ -87,21 +89,16 @@ export function ReadAloud({ exchange, fields }: { exchange: Exchange; fields: Ma
 /** How to dictate a question, and what a computer without a voice needs. */
 export function SpeechHelp() {
   const voices = useVoices();
-  const missing = [voiceFor("en", voices) ? "" : "English", voiceFor("da", voices) ? "" : "Danish"].filter(
-    Boolean,
-  );
+  const words = texts().home.readAloud;
+  const missing = [
+    voiceFor("en", voices) ? "" : words.languageWords.en,
+    voiceFor("da", voices) ? "" : words.languageWords.da,
+  ].filter(Boolean);
   return (
     <>
       {" "}
-      To dictate, put the cursor in the field and use the dictation of the computer. On a Mac, its key stands
-      in System Settings, Keyboard, Dictation.
-      {"speechSynthesis" in window && missing.length > 0 && (
-        <>
-          {" "}
-          This computer has no {missing.join(" or ")} voice, so an answer in that language has no button to
-          read it aloud. On a Mac, search for “voice” in System Settings to add one.
-        </>
-      )}
+      {words.dictate}
+      {"speechSynthesis" in window && missing.length > 0 && <> {words.noVoice(missing)}</>}
     </>
   );
 }

@@ -28,6 +28,13 @@ _VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
 _TIMEOUT = 180
 
 
+def _price(price: object, language: Language | None) -> str:
+    """Numbers keep the Danish format in both languages, and so does the word for a missing price."""
+    if isinstance(price, (int, float)):
+        return f"{price:,}".replace(",", ".") + " kr."
+    return "ukendt" if language is Language.DANISH else "unknown"
+
+
 class Preparation(Frozen):
     """What the household takes to a viewing."""
 
@@ -56,7 +63,8 @@ class ViewingDesk:
         clock: Callable[[], datetime] = now,
         language: Callable[[], Language | None] = lambda: None,
     ) -> None:
-        self._language = language  # the chosen one, read for each viewing
+        # The chosen language, read for each viewing: the model writes in it, and so does the printed page.
+        self.language = language
         self._database = database
         self._desk = desk
         self._model = model
@@ -72,10 +80,9 @@ class ViewingDesk:
                 raise AlreadyPreparing
             self._busy.add(key)
         try:
+            language = self.language()
             view, search, brief = self._look(home, search_id, is_private_open=is_private_open)
-            reply = self._model.ask(
-                Purpose.ASSISTANT, question_about(brief, self._language()), _VERSIONS, _TIMEOUT
-            )
+            reply = self._model.ask(Purpose.ASSISTANT, question_about(brief, language), _VERSIONS, _TIMEOUT)
             price = view.values["price"]
             made = Preparation(
                 at=self._clock(),
@@ -83,7 +90,7 @@ class ViewingDesk:
                 is_private_open=is_private_open,
                 fingerprint=brief.fingerprint,
                 title=f"{view.street}, {view.postcode} {view.city}",
-                price=f"{price:,} kr." if isinstance(price, (int, float)) else "unknown",
+                price=_price(price, language),
                 search=search.name if is_private_open else None,
                 unknown=tuple(one.text for one in brief.points.values() if one.kind == "unknown"),
                 briefing=read_notes(reply.answer, brief),

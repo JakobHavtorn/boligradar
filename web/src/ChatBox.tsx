@@ -3,12 +3,13 @@ import type { ReactNode, Ref } from "react";
 
 import { setColumn } from "./chats";
 import { Edge } from "./Edge";
+import { texts } from "./texts";
 import type { Talk, Topic } from "./talks";
 
 interface Props {
   ref: Ref<HTMLElement>;
   talk: Talk;
-  /** What the page shows. */
+  /** The page shows. */
   page: Topic;
   isPageSubject: boolean;
   isColumn: boolean;
@@ -21,6 +22,7 @@ interface Props {
 /** One conversation, as a box on the page or as a column beside it. It is a part of the page, so the page stays in use beside it. */
 export function ChatBox(props: Props) {
   const { ref, talk, page, isPageSubject, isColumn, onAskAboutPage, onSmall, onClose, children } = props;
+  const words = texts().home.chat;
   return (
     <section
       className={isColumn ? "chat column" : "chat"}
@@ -34,7 +36,7 @@ export function ChatBox(props: Props) {
         {...(isColumn
           ? { name: "column", normal: 420, most: 900 }
           : { name: "chat", normal: 380, most: 760 })}
-        label="Width of the conversation"
+        label={words.width}
         of="chat"
         side="left"
         least={320}
@@ -44,27 +46,22 @@ export function ChatBox(props: Props) {
           <h2 id="chat-title">{talk.name}</h2>
           <small>{talk.detail}</small>
         </div>
-        <Control label="Make small" title="Make small (Esc)" icon={<Minus />} onPress={onSmall} />
+        <Control label={words.makeSmall} title={words.makeSmallKey} icon={<Minus />} onPress={onSmall} />
         <Control
-          label={isColumn ? "Show as a box" : "Show as a column"}
+          label={isColumn ? words.showAsBox : words.showAsColumn}
           className="to-column"
           icon={isColumn ? <PictureInPicture2 /> : <PanelRight />}
           onPress={() => {
             setColumn(!isColumn);
           }}
         />
-        <Control
-          label="Close this conversation"
-          title="Close. The questions and answers stay stored"
-          icon={<X />}
-          onPress={onClose}
-        />
+        <Control label={words.closeConversation} title={words.closeTitle} icon={<X />} onPress={onClose} />
       </div>
       {!isPageSubject && (
         <p className="chat-elsewhere" role="status">
-          The page shows {page.name}.{" "}
+          {words.thePageShows(page.name)}
           <button className="link" onClick={onAskAboutPage}>
-            Ask about {page.name}
+            {words.askAbout(page.name)}
           </button>
         </p>
       )}

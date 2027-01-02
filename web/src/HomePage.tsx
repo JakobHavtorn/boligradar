@@ -64,23 +64,19 @@ export function HomePage({ search, id, fields, place, picks, onBack, onMove, onL
     <main className="house home-page">
       <div className="row tools">
         <button className="first" onClick={onBack}>
-          <ArrowLeft /> Back
+          <ArrowLeft /> {texts().home.back}
         </button>
         {home && <StarButton home={home} tags={tags} />}
         {home && <PickButton home={home} picks={picks} />}
-        {at >= 0 && (
-          <small>
-            Number {at + 1} of {order.length}
-          </small>
-        )}
+        {at >= 0 && <small>{texts().home.number(at + 1, order.length)}</small>}
         <button disabled={!previous} onClick={previous}>
-          <ChevronLeft /> Previous
+          <ChevronLeft /> {texts().home.previous}
         </button>
         <button disabled={!next} onClick={next}>
-          Next <ChevronRight />
+          {texts().home.next} <ChevronRight />
         </button>
       </div>
-      {error && <p role="alert">Cannot open this home. {error.message}</p>}
+      {error && <p role="alert">{texts().home.cannotOpen(error.message)}</p>}
       {home && (
         <Sections
           key={home.id}
@@ -137,8 +133,9 @@ function Head({ house, fields, tags }: { house: House; fields: Map<string, Field
 /** Who sells the home, with the link to the listing. */
 function Seller({ house }: { house: House }) {
   const { listing, is_read } = house;
+  const words = texts().home.seller;
   const source = sourceName(listing.source);
-  const posted = listing.posted ? `, for sale since ${formatDate(listing.posted)}` : "";
+  const posted = listing.posted ? words.forSaleSince(formatDate(listing.posted)) : "";
   const link = (text: string, url = listing.url) => (
     <a href={url} target="_blank" rel="noreferrer">
       {text}
@@ -147,17 +144,17 @@ function Seller({ house }: { house: House }) {
   if (listing.own) {
     return (
       <p>
-        {source} sells this home{posted}. {!is_read && "We have not read its latest listing. "}
-        {link("See the listing with photos")}
+        {words.sells(source)}
+        {posted}. {!is_read && words.notRead}
+        {link(words.seeListing)}
       </p>
     );
   }
   return (
     <p>
-      {listing.agent ?? "Another agent"} sells this home{posted}. {source} shows only the basic fields. The
-      details and the photos are on that agent&apos;s site, and we have not read them.{" "}
-      {link("Search for the listing", listingSearch(house))} or {link(`try ${source}'s link`)}, which can
-      fail.
+      {words.sells(listing.agent ?? words.anotherAgent)}
+      {posted}. {words.onlyBasic(source)} {link(words.searchListing, listingSearch(house))}
+      {words.or} {link(words.tryLink(source))}, {words.whichCanFail}.
     </p>
   );
 }

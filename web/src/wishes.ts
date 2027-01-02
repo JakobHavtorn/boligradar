@@ -1,13 +1,10 @@
-import type { Field, Group, Search, Wish } from "./api";
+import type { Field, Search, Wish } from "./api";
+import { texts } from "./texts";
 
 export const NORMAL_WEIGHT = 3;
 
-export const GROUP_NAMES: Record<Group, string> = {
-  home: "Home",
-  costs: "Costs",
-  location: "Location",
-  condition: "Condition",
-};
+/** The names of the four groups of wishes and scores, in the language of the page. */
+export const groupNames = () => texts().home.groups;
 
 /**
  * How well a number meets a wish, from 0 to 1. It draws the line in the chart while the user drags.

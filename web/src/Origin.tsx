@@ -2,6 +2,7 @@ import type { Field, House } from "./api";
 import { Help } from "./Help";
 import { formatDate } from "./format";
 import { tellerOf } from "./OtherValues";
+import { texts } from "./texts";
 
 /** Where the value of a field comes from and since when, behind a small sign. */
 export function Origin({ field, house }: { field: Field; house: House }) {
@@ -20,11 +21,12 @@ export function Origin({ field, house }: { field: Field; house: House }) {
 
 function originOf(field: Field, house: House): string {
   const { key } = field;
+  const words = texts().home.origin;
   const stated = house.stated[key]?.[0];
-  if (stated?.source === null) return `You said this on ${formatDate(stated.since)}`;
-  if (stated) return `${tellerOf(stated)}, read ${formatDate(stated.since)}`;
+  if (stated?.source === null) return words.youSaid(formatDate(stated.since));
+  if (stated) return `${tellerOf(stated)}, ${texts().home.registers.read(formatDate(stated.since))}`;
   if ((house.values[key] ?? null) === null) return "";
-  if (house.from_photo.includes(key)) return "A model saw it in a photo. Sources has the photo";
-  if (house.from_model.includes(key)) return "A model read it in the text";
-  return field.is_estimate ? "Our estimate of today" : "Calculated today from the listing";
+  if (house.from_photo.includes(key)) return words.sawInPhoto;
+  if (house.from_model.includes(key)) return texts().home.field.readInText;
+  return field.is_estimate ? words.ourEstimate : words.calculated;
 }

@@ -10,6 +10,7 @@ import { formatDate, formatMoment } from "./format";
 import { Help } from "./Help";
 import { useModel } from "./model";
 import { ReadAloud, SpeechHelp } from "./ReadAloud";
+import { texts } from "./texts";
 
 export interface ConversationProps extends Omit<AnswerTextProps, "exchange"> {
   subject: Subject;
@@ -46,6 +47,7 @@ export function Conversation(props: ConversationProps) {
     showActions,
     onModel,
   } = props;
+  const words = texts().home.chat;
   const { data: model } = useModel();
   const { exchanges: stored, error, ask, stop, forget } = useConversation(subject);
   const exchanges = isReady ? stored : [];
@@ -92,7 +94,7 @@ export function Conversation(props: ConversationProps) {
           <div ref={newest}>
             {answer(last)}
             {last.state === "done" && last.follow_ups.length > 0 && (
-              <div className="follow-ups" role="group" aria-label="Ask next">
+              <div className="follow-ups" role="group" aria-label={words.askNext}>
                 {last.follow_ups.map((question) => (
                   <button
                     key={question}
@@ -112,11 +114,11 @@ export function Conversation(props: ConversationProps) {
                 forget.mutate();
               }}
             >
-              Delete this conversation
+              {words.deleteConversation}
             </button>
           </div>
         ) : (
-          isReady && !error && <small>Such as: {example}</small>
+          isReady && !error && <small>{words.suchAs(example)}</small>
         )}
       </div>
       <form
@@ -136,8 +138,8 @@ export function Conversation(props: ConversationProps) {
         )}
         <div className="chat-field">
           <textarea
-            aria-label="Your question"
-            placeholder={`Ask about ${name}`}
+            aria-label={words.questionLabel}
+            placeholder={words.askAbout(name)}
             rows={1}
             value={text}
             disabled={isOff}
@@ -155,12 +157,12 @@ export function Conversation(props: ConversationProps) {
               <button
                 type="button"
                 className="chat-lock"
-                title={`${isPrivateOpen ? "The model may see" : "The model does not see"} what you entered${subject.search === null ? " in all searches" : ""}: your budget, places, wishes, notes and assessments. Press to change it`}
+                title={words.privacyTitle(isPrivateOpen, subject.search === null)}
                 onClick={() => {
                   setIsPrivateOpen(!isPrivateOpen);
                 }}
               >
-                {isPrivateOpen ? <LockOpen /> : <Lock />} {isPrivateOpen ? "Sees your entries" : "Private"}
+                {isPrivateOpen ? <LockOpen /> : <Lock />} {isPrivateOpen ? words.seesEntries : words.private}
               </button>
             ) : (
               <span />
@@ -169,8 +171,8 @@ export function Conversation(props: ConversationProps) {
               <button
                 type="button"
                 className="chat-send"
-                aria-label="Stop"
-                title="Stop"
+                aria-label={words.stop}
+                title={words.stop}
                 onClick={() => {
                   stop.mutate();
                 }}
@@ -178,7 +180,7 @@ export function Conversation(props: ConversationProps) {
                 <Square />
               </button>
             ) : (
-              <button className="chat-send" aria-label="Ask" title="Ask (Enter)" disabled={!canAsk}>
+              <button className="chat-send" aria-label={words.ask} title={words.askEnter} disabled={!canAsk}>
                 <ArrowUp />
               </button>
             )}
@@ -186,19 +188,17 @@ export function Conversation(props: ConversationProps) {
         </div>
         {isOff && (
           <p className="row model-off">
-            The model is off.
+            {words.modelOff}
             <button type="button" onClick={onModel}>
-              Open Model
+              {words.openModel}
             </button>
           </p>
         )}
         {model?.is_on && model.account && (
           <small>
-            Questions go to {model.account.provider}. The model can be wrong.
-            <Help of="what goes to the model">
-              Your question and the data that it needs go there. With the open lock, that can also be your
-              budget, places, wishes, notes and assessments. Boligradar checks each quote and each number of
-              the answer.
+            {words.goesTo(model.account.provider)}
+            <Help of={words.whatGoes.title}>
+              {words.whatGoes.body}
               <SpeechHelp />
             </Help>
           </small>
@@ -215,6 +215,7 @@ type AnswerProps = Omit<AnswerTextProps, "exchange"> &
 
 function Answer({ exchange, fields, nameOf, showMore, showActions, ...text }: AnswerProps) {
   const { question, state, remarks, problem } = exchange;
+  const words = texts().home.chat;
   const names = exchange.looked_up.map((tool) => nameOf(tool).toLowerCase());
   return (
     <div className="answer">
@@ -223,18 +224,14 @@ function Answer({ exchange, fields, nameOf, showMore, showActions, ...text }: An
       {remarks.map((remark) => (
         <small key={remark}>{remark}</small>
       ))}
-      {exchange.is_old && (
-        <small className="doubt">
-          Answered on {formatDate(exchange.at)}. The data has changed since, so ask again.
-        </small>
-      )}
+      {exchange.is_old && <small className="doubt">{words.answeredOn(formatDate(exchange.at))}</small>}
       {state === "answering" && (
         <p className="chat-waits" role="status">
           <i className="talk-sign answering" />{" "}
-          {names.length > 0 ? `The model looks at: ${names.join(", ")}.` : "The model thinks."}
+          {names.length > 0 ? words.looksAt(`${names.join(", ")}.`) : words.thinks}
         </p>
       )}
-      {state === "stopped" && <p>You stopped the answer.</p>}
+      {state === "stopped" && <p>{words.stopped}</p>}
       {problem && <p role="alert">{problem}</p>}
       {showMore(exchange)}
       {state === "done" && (

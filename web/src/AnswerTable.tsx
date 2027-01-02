@@ -5,9 +5,10 @@ import type { AnswerTable as Table, Comparison, NamedHome } from "./ask";
 import { formatValue } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
 import { streetOf } from "./NamedText";
+import { texts } from "./texts";
 
 const SCORE = "score_of_100";
-const NOT_APPLICABLE = "does not apply";
+const NOT_APPLICABLE = "does not apply"; // the value that the server sends for such a cell
 
 interface Props {
   table: Table;
@@ -17,21 +18,21 @@ interface Props {
 }
 
 export const headingOf = (key: string, field: Field | undefined) =>
-  key === SCORE ? "Score" : (field?.label ?? key);
+  key === SCORE ? texts().home.answerTable.score : (field?.label ?? key);
 
 /** The value in words, for a table without signs. */
 export const shownValue = (value: Value | null, field: Field | undefined) =>
-  value === null ? "unknown" : formatValue(field ?? { unit: "" }, value);
+  value === null ? texts().home.answerTable.unknown : formatValue(field ?? { unit: "" }, value);
 
 /** Homes beside each other. The values come from Boligradar, not from the model. */
 export function AnswerTable({ table, search, fields, onOpen }: Props) {
   const columns = table.fields.map((key) => ({ key, field: fields.get(key) }));
   const isNumber = ({ key, field }: (typeof columns)[number]) => key === SCORE || field?.kind === "number";
   return (
-    <Frame label="Table of homes">
+    <Frame label={texts().home.answerTable.ofHomes}>
       <thead>
         <tr>
-          <th scope="col">Home</th>
+          <th scope="col">{texts().home.answerTable.home}</th>
           {columns.map((column) => (
             <th scope="col" key={column.key} className={isNumber(column) ? "number" : undefined}>
               {headingOf(column.key, column.field)}
@@ -62,7 +63,7 @@ export function ComparisonTable({ comparison: { columns, rows } }: { comparison:
   const classOf = (at: number) =>
     at > 0 && rows.some((row) => /^[-−+]?\d/.test(row[at] ?? "")) ? "number" : undefined;
   return (
-    <Frame label={`Table: ${columns[0]}`}>
+    <Frame label={texts().home.answerTable.tableOf(columns[0] ?? "")}>
       <thead>
         <tr>
           {columns.map((column, at) => (
@@ -105,8 +106,9 @@ const Street = ({ home, search, onOpen }: { home: NamedHome } & Pick<Props, "sea
 );
 
 function Cell({ value, field }: { value: Value | null; field: Field | undefined }) {
-  if (value === null) return <Sign sign="?" says="unknown" className="unknown" />;
-  if (value === NOT_APPLICABLE) return <Sign sign="–" says={NOT_APPLICABLE} className="not-applicable" />;
+  if (value === null) return <Sign sign="?" says={texts().home.answerTable.unknown} className="unknown" />;
+  if (value === NOT_APPLICABLE)
+    return <Sign sign="–" says={texts().home.field.doesNotApply} className="not-applicable" />;
   return shownValue(value, field);
 }
 

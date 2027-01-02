@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { Evaluation, Field, Group, Search } from "../api";
 import { FieldOptions } from "../FieldOptions";
-import { GROUP_NAMES, newWish, NORMAL_WEIGHT, withWishes } from "../wishes";
+import { groupNames, newWish, NORMAL_WEIGHT, withWishes } from "../wishes";
 import { AddMenu } from "./AddMenu";
 import { Section } from "./Section";
 import { WeightDots } from "./WeightDots";
@@ -23,7 +23,7 @@ export function WishSection({ search, fields, evaluation, onChange, onAdd }: Pro
     const field = fields.get(wish.field);
     return field ? [{ wish, field, index }] : [];
   });
-  const groups = (Object.keys(GROUP_NAMES) as Group[])
+  const groups = (Object.keys(groupNames()) as Group[])
     .map((group) => ({ group, own: wishes.filter(({ field }) => field.group === group) }))
     .filter(({ own }) => own.length > 0);
   const wished = new Set(search.wishes.map((wish) => wish.field));
@@ -41,13 +41,13 @@ export function WishSection({ search, fields, evaluation, onChange, onAdd }: Pro
             onChange(withWishes(search, [...search.wishes, newWish(field)]));
           }}
         >
-          {(Object.keys(GROUP_NAMES) as Group[]).map((group) => {
+          {(Object.keys(groupNames()) as Group[]).map((group) => {
             const free = [...fields.values()].filter(
               (field) => field.group === group && !wished.has(field.key),
             );
             return (
               free.length > 0 && (
-                <optgroup key={group} label={GROUP_NAMES[group]}>
+                <optgroup key={group} label={groupNames()[group]}>
                   <FieldOptions fields={free} />
                 </optgroup>
               )
@@ -60,9 +60,9 @@ export function WishSection({ search, fields, evaluation, onChange, onAdd }: Pro
         {groups.map(({ group, own }) => (
           <div className="wish-group" key={group} style={{ "--wishes": own.length } as CSSProperties}>
             <div className="row wish-group-head">
-              <h3>{GROUP_NAMES[group]}</h3>
+              <h3>{groupNames()[group]}</h3>
               <WeightDots
-                of={`the group ${GROUP_NAMES[group]}`}
+                of={`the group ${groupNames()[group]}`}
                 value={search.group_weights[group] ?? NORMAL_WEIGHT}
                 onChange={(weight) => {
                   onChange({ ...search, group_weights: { ...search.group_weights, [group]: weight } });

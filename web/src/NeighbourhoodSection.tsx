@@ -6,9 +6,10 @@ import { formatDate, formatNumber } from "./format";
 import { Help } from "./Help";
 import { HomeMap } from "./map/HomeMap";
 import type { Fit } from "./map/MapCanvas";
-import { FEW_DAYCARES, useRoads } from "./roads";
+import { useRoads } from "./roads";
 import { isDistance, isTravelField, minutesOf, placeOf } from "./travel";
 import { TripSection } from "./TripSection";
+import { texts } from "./texts";
 import { upperFirst, whyUnknown } from "./unknown";
 
 interface Props {
@@ -50,11 +51,8 @@ export function NeighbourhoodSection({ search, house, fields }: Props) {
         {kinds.length > 0 && (
           <section aria-labelledby="nearest">
             <h3 id="nearest">
-              The nearest places
-              <Help of="the nearest places">
-                From OpenStreetMap, which volunteers make. So a place can be missing or closed. A school near
-                the home is not always the school of its district.
-              </Help>
+              {texts().home.neighbourhood.nearest}
+              <Help of="the nearest places">{texts().home.neighbourhood.openStreetMap}</Help>
             </h3>
             <table className="lines nearest">
               <tbody>
@@ -77,7 +75,11 @@ export function NeighbourhoodSection({ search, house, fields }: Props) {
                           <button
                             className="link"
                             aria-pressed={shown === key}
-                            title={shown === key ? "Show the home" : "Show it on the map"}
+                            title={
+                              shown === key
+                                ? texts().home.maps.showHome
+                                : texts().home.neighbourhood.showOnMap
+                            }
                             onClick={() => {
                               setFits(shown === key ? "homes" : { spot: key });
                             }}
@@ -92,8 +94,9 @@ export function NeighbourhoodSection({ search, house, fields }: Props) {
                       <td>
                         {place ? (
                           <>
-                            {formatNumber(place.km)} km<span className="quiet">, {describeWay(place)}</span>
-                            {place.ferry && <small>With a ferry. The wait is not counted.</small>}
+                            {texts().home.neighbourhood.km(formatNumber(place.km))}
+                            <span className="quiet">, {describeWay(place)}</span>
+                            {place.ferry && <small>{texts().home.trips.ferry}</small>}
                           </>
                         ) : (
                           <span className="unknown">{upperFirst(whyUnknown(field, house))}</span>
@@ -105,7 +108,7 @@ export function NeighbourhoodSection({ search, house, fields }: Props) {
               </tbody>
             </table>
             <LacksDaycares />
-            <small>© OpenStreetMap contributors</small>
+            <small>{texts().home.neighbourhood.credit}</small>
           </section>
         )}
         <SchoolDistrictSection house={house} />
@@ -118,37 +121,35 @@ export function NeighbourhoodSection({ search, house, fields }: Props) {
 export function SchoolDistrictSection({ house }: { house: House }) {
   const answer = house.surroundings.school_district;
   const districts = answer?.found?.districts;
+  const words = texts().home.neighbourhood.school;
   return (
     <section aria-labelledby="school-district">
       <h3 id="school-district">
-        School district
-        <Help of="the school district">
-          The municipality decides the districts, and they can change. A child has a right to a place at the
-          school of its district. Private schools have no district.
-        </Help>
+        {words.title}
+        <Help of="the school district">{words.help}</Help>
       </h3>
       {!answer || !districts ? (
-        <p className="unknown">Not checked.</p>
+        <p className="unknown">{words.notChecked}</p>
       ) : districts.length === 0 ? (
-        <p>The home is in no school district in the register of the municipality.</p>
+        <p>{words.none}</p>
       ) : (
         <ul>
           {districts.map(({ school, first_grade, last_grade }) => (
             <li key={`${school} ${first_grade}`}>
-              <b>{school}</b> <span className="quiet">{describeGrades(first_grade, last_grade)}</span>
+              <b>{school}</b> <span className="quiet">{words.grades(first_grade, last_grade)}</span>
             </li>
           ))}
         </ul>
       )}
       {answer && (
         <small>
-          Read {formatDate(answer.looked_up)}. {answer.credit} (
+          {upperFirst(texts().home.registers.read(formatDate(answer.looked_up)))}. {answer.credit} (
           <a
             href="https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/"
             target="_blank"
             rel="noreferrer"
           >
-            terms
+            {words.terms}
           </a>
           ).
         </small>
@@ -157,14 +158,10 @@ export function SchoolDistrictSection({ house }: { house: House }) {
   );
 }
 
-function describeGrades(first: string, last: string): string {
-  return first === last ? first : `${first} to ${last}`;
-}
-
 /** A warning, so it stays in view. */
 function LacksDaycares() {
   const installed = useRoads().state?.installed;
-  return installed && !installed.all_daycares ? <small>{FEW_DAYCARES}</small> : null;
+  return installed && !installed.all_daycares ? <small>{texts().home.fewDaycares}</small> : null;
 }
 
 /** The sums of all trips. */
@@ -195,7 +192,8 @@ function TravelTimes({ house, fields }: Omit<Props, "search">) {
 const nameOfKind = (field: Field | undefined) => (field ? upperFirst(placeOf(field)) : "");
 
 function describeWay({ km, walk, bike }: NearPlace): string {
-  if (walk === null) return km === 0 ? "the home lies in it" : "in a straight line";
-  const byBike = bike === null ? "" : `, ${minutesOf(bike)} by bike`;
-  return `${minutesOf(walk)} on foot${byBike}`;
+  const words = texts().home.neighbourhood;
+  if (walk === null) return km === 0 ? words.liesInIt : words.straightLine;
+  const byBike = bike === null ? "" : words.byBike(minutesOf(bike));
+  return `${words.onFoot(minutesOf(walk))}${byBike}`;
 }

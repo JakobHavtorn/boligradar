@@ -112,6 +112,21 @@ def test_the_page_can_be_opened_and_saved(home, save):
     assert home.get(PATH).json()["is_old"] is True
 
 
+def test_the_page_is_in_the_chosen_language(home, save):
+    home.put("/api/language", json={"code": "da"})
+    home.put("/api/model/consent", json=home.get("/api/model").json()["account"])
+    home.post(PATH, json={"is_private_open": True}).raise_for_status()
+    page = home.get(f"{PATH}/page").text
+    assert '<html lang="da">' in page
+    assert "Spørgsmål til ejendomsmægleren" in page
+    assert "Hvad der taler for den" in page
+    # A question for the agent stays in Danish, with the English beside it.
+    assert "Hvornår er taget skiftet?" in page
+    assert "When was the roof replaced?" in page
+    # Numbers keep the Danish format in both languages.
+    assert "Pris: 3.000.000 kr." in page
+
+
 def test_what_the_registers_say_becomes_sentences():
     main = Building(
         kind=BuildingKind.HOME,

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useCorrection, type Field, type Value } from "./api";
 import { formatValue } from "./format";
+import { texts } from "./texts";
 
 /** The button and the form with which the user corrects or rejects what a model read. */
 export function FactForm({ home, field, value }: { home: number; field: Field; value: Value }) {
   const [isOpen, setIsOpen] = useState(false);
+  const words = texts().home.reading.factForm;
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -28,15 +30,15 @@ export function FactForm({ home, field, value }: { home: number; field: Field; v
       <button
         ref={button}
         aria-expanded={isOpen}
-        aria-label={`Correct ${field.label}`}
+        aria-label={words.correctAria(field.label)}
         onClick={() => {
           setIsOpen(!isOpen);
         }}
       >
-        Correct
+        {words.correct}
       </button>
       {isOpen && (
-        <form className="row" aria-label={`Correct ${field.label}`} onSubmit={onSubmit}>
+        <form className="row" aria-label={words.correctAria(field.label)} onSubmit={onSubmit}>
           {field.kind === "number" ? (
             <>
               <input
@@ -45,9 +47,9 @@ export function FactForm({ home, field, value }: { home: number; field: Field; v
                 min={0}
                 required
                 ref={input}
-                aria-label={`The right value of ${field.label}`}
+                aria-label={words.rightValue(field.label)}
               />
-              <button>Use this</button>
+              <button>{words.useThis}</button>
             </>
           ) : (
             others.map((one) => (
@@ -68,7 +70,7 @@ export function FactForm({ home, field, value }: { home: number; field: Field; v
               say(null);
             }}
           >
-            Not true, and I do not know
+            {words.notTrue}
           </button>
         </form>
       )}

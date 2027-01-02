@@ -1,6 +1,6 @@
 import type { Field, House, Wish } from "./api";
 import { PointsBar } from "./ScoreBar";
-import { GROUP_NAMES } from "./wishes";
+import { texts } from "./texts";
 
 interface Props {
   house: House;
@@ -11,28 +11,22 @@ interface Props {
 /** Where the score of a home comes from: each group, and each wish in it. */
 export function ScoreDetails({ house, fields, wishes }: Props) {
   const { score } = house;
+  const words = texts().home.score;
   const others = wishes.filter((wish) => house.not_applicable.includes(wish.field));
   if (!score) return null;
   return (
     <section>
-      <h3>{score.points === null ? "No score yet" : `Why it scores ${Math.round(score.points)}`}</h3>
-      {score.best - (score.points ?? 0) >= 0.5 && (
-        <p>It can reach {Math.round(score.best)} when the unknown wishes hold.</p>
-      )}
+      <h3>{score.points === null ? words.noneYet : words.why(Math.round(score.points))}</h3>
+      {score.best - (score.points ?? 0) >= 0.5 && <p>{words.canReach(Math.round(score.best))}</p>}
       {others.length > 0 && (
-        <p>
-          Does not apply to this home: {others.map((wish) => fields.get(wish.field)?.label).join("; ")}. The
-          other wishes share those points.
-        </p>
+        <p>{words.doesNotApply(others.map((wish) => fields.get(wish.field)?.label).join("; "))}</p>
       )}
       {house.score_groups.map((group) => (
         <div key={group.group}>
           <div className="group-score">
-            <h4>{GROUP_NAMES[group.group]}</h4>
+            <h4>{texts().home.groups[group.group]}</h4>
             <PointsBar known={group.points} unknown={group.unknown} most={group.most} />
-            <span>
-              {points(group.points)} of {points(group.most)}
-            </span>
+            <span>{words.pointsOf(points(group.points), points(group.most))}</span>
           </div>
           <dl className="facts">
             {group.parts.map((part) => (
@@ -40,9 +34,9 @@ export function ScoreDetails({ house, fields, wishes }: Props) {
                 <dt>{fields.get(part.field)?.label}</dt>
                 <dd>
                   {part.points === null ? (
-                    <span className="unknown">not known, up to {points(part.most)}</span>
+                    <span className="unknown">{words.notKnownUpTo(points(part.most))}</span>
                   ) : (
-                    `${points(part.points)} of ${points(part.most)}`
+                    words.pointsOf(points(part.points), points(part.most))
                   )}
                 </dd>
               </div>

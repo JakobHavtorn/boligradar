@@ -1,4 +1,5 @@
 import type { RedFlag } from "./api";
+import { texts } from "./texts";
 
 /** The warnings about a home as short marks. The reason shows on hover, and the page of the home explains it. */
 export function RedFlagMarks({ flags }: { flags: RedFlag[] }) {
@@ -18,7 +19,7 @@ export function RedFlagMarks({ flags }: { flags: RedFlag[] }) {
 export function RedFlagList({ flags }: { flags: RedFlag[] }) {
   if (flags.length === 0) return null;
   return (
-    <ul className="red-flags" aria-label="Warnings">
+    <ul className="red-flags" aria-label={texts().home.warnings}>
       {flags.map(({ key, label, reason }) => (
         <li key={key}>
           <b>{label.endsWith("?") ? label : `${label}.`}</b> {reason}

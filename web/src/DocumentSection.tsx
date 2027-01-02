@@ -12,21 +12,20 @@ import {
 import { formatDate } from "./format";
 import { mailto } from "./mail";
 import { useModel } from "./model";
-
-const WHY_UNREAD = {
-  no_text: "no text, so only a picture can show it",
-  too_long: "after the longest part that Boligradar reads",
-  bad_reply: "the model gave no answer that we could use",
-};
+import { texts } from "./texts";
 
 type Actions = ReturnType<typeof useDocuments>;
+/** The kinds whose serious remarks the page warns about. */
+type WarnsKind = Extract<(typeof DOCUMENT_KINDS)[number], { warns: true }>;
 
 /** The papers that the user adds to a home, and what a model found in them. */
 export function DocumentSection({ house }: { house: House }) {
   const { data: model } = useModel();
+  const words = texts().home.documents;
   const actions = useDocuments(house.id);
   const hasBuilding = house.home_type !== "plot"; // Nobody reports on the condition of a plot.
-  const states = DOCUMENT_KINDS.filter(({ warns }) => warns && hasBuilding).map((one) => ({
+  const warns = DOCUMENT_KINDS.filter((one): one is WarnsKind => one.warns && hasBuilding);
+  const states = warns.map((one) => ({
     ...one,
     state: stateOf(house.documents.filter(({ kind }) => kind === one.kind)),
   }));
@@ -37,18 +36,14 @@ export function DocumentSection({ house }: { house: House }) {
     <>
       {missing.length > 0 && (
         <p>
-          <span className="unknown">Serious remarks are not checked:</span>{" "}
-          {missing
-            .map(({ name, danish }) => `no model has read the ${name.toLowerCase()} (${danish})`)
-            .join(", and ")}
-          .
+          <span className="unknown">{words.notChecked}</span>{" "}
+          {words.noneRead(missing.map((one) => words.unread[one.kind](one.danish)))}
         </p>
       )}
       {partly.length > 0 && (
         <p>
-          <span className="unknown">Serious remarks are partly checked:</span> the model did not read all of
-          the {partly.map(({ name, danish }) => `${name.toLowerCase()} (${danish})`).join(" and the ")}, or it
-          gave no real quote.
+          <span className="unknown">{words.partlyChecked}</span>{" "}
+          {words.partlyOf(partly.map((one) => words.partlyNames[one.kind](one.danish)))}
         </p>
       )}
       {hasBuilding && <AskForReports house={house} />}
@@ -57,15 +52,10 @@ export function DocumentSection({ house }: { house: House }) {
       ))}
       <AddForm
         actions={actions}
-        provider={model?.account?.provider ?? "the provider of the model"}
+        provider={model?.account?.provider ?? words.providerFallback}
         isModelOn={!!model?.is_on}
       />
-      {advice.size > 0 && (
-        <small>
-          This is no {[...advice].join(" or ")} advice. A model can miss something, so read the document
-          yourself before you buy.
-        </small>
-      )}
+      {advice.size > 0 && <small>{words.notAdvice([...advice].join(" or "))}</small>}
     </>
   );
 }
@@ -73,6 +63,7 @@ export function DocumentSection({ house }: { house: House }) {
 /** The ways to ask the estate agent for the reports. The tool itself sends nothing. */
 function AskForReports({ house }: { house: House }) {
   const { listing, street, postcode, city } = house;
+  const words = texts().home.documents;
   const address = `${street}, ${postcode} ${city}`;
   const subject = `Tilstandsrapport og elinstallationsrapport for ${address}`;
   const body = [
@@ -84,19 +75,16 @@ function AskForReports({ house }: { house: House }) {
     "Venlig hilsen",
   ].join("\n");
   const mail = mailto(listing.email, subject, body);
+  const mailWords = texts().home.agentMail;
   return (
     <p className="row">
       <a href={listing.url} target="_blank" rel="noreferrer">
-        Get the reports
+        {words.getReports}
       </a>
-      <a href={mail}>Write to the agent</a>
+      <a href={mail}>{mailWords.write}</a>
       <small>
-        {listing.email
-          ? "Opens the page of the agent, or an email in Danish in your own mail program. "
-          : "Opens the page of the agent, or an email in Danish with no recipient, because we know no " +
-            "address of the agent. Write the address in your mail program. "}
-        Boligradar sends nothing. Save the reports in the folder under Reports, and Boligradar suggests this
-        home.
+        {listing.email ? mailWords.reportsWithRecipient : mailWords.reportsWithoutRecipient}{" "}
+        {mailWords.sendsNothing} {words.saveUnderReports}
       </small>
     </p>
   );
@@ -117,22 +105,19 @@ function stateOf(documents: HomeDocument[]): "checked" | "partly checked" | "not
 
 function AddForm(props: { actions: Actions; provider: string; isModelOn: boolean }) {
   const { actions, provider, isModelOn } = props;
+  const words = texts().home.documents;
   const [kind, setKind] = useState<string>(DOCUMENT_KINDS[0].kind);
   const { mutate, isPending, error } = actions.add;
   return (
     <>
       <p>
         <small>
-          Such papers can name people, such as the seller, the inspector or a neighbour. The file stays on
-          this computer.{" "}
-          {isModelOn
-            ? `The model is on, so it reads each file that you add, and the text goes to ${provider}.`
-            : `The model is off. When you switch it on, it reads each file here, and the text goes to ${provider}.`}
+          {words.privacyLead} {isModelOn ? words.privacyOn(provider) : words.privacyOff(provider)}
         </small>
       </p>
       <p className="row">
         <select
-          aria-label="Kind of document"
+          aria-label={words.kindOf}
           value={kind}
           onChange={(event) => {
             setKind(event.target.value);
@@ -140,13 +125,13 @@ function AddForm(props: { actions: Actions; provider: string; isModelOn: boolean
         >
           {DOCUMENT_KINDS.map((one) => (
             <option key={one.kind} value={one.kind}>
-              {one.name} ({one.danish})
+              {words.option(words.kinds[one.kind], one.danish)}
             </option>
           ))}
         </select>
         <input
           type="file"
-          aria-label="Add a PDF file"
+          aria-label={words.addPdf}
           accept="application/pdf,.pdf"
           disabled={isPending}
           onChange={({ target }) => {
@@ -171,6 +156,7 @@ function Document({
   isModelOn: boolean;
 }) {
   const { id, label, name, pages, reading } = document;
+  const words = texts().home.documents;
   const [hasPictures, setHasPictures] = useState(reading?.has_pictures ?? false);
   const isUnclear = reading?.findings.some(({ grade }) => !grade) && document.has_grades;
   const isPictureNeeded =
@@ -185,22 +171,20 @@ function Document({
         <a href={fileOf(document)} target="_blank" rel="noreferrer">
           {name}
         </a>
-        , {pages === 1 ? "1 page" : `${pages} pages`}
-        {document.url && `, fetched from Plandata.dk on ${formatDate(document.added)}`}
-        {document.part && `, about ${document.part === "common" ? "the common property" : "the apartment"}`}
+        , {pages === 1 ? words.onePage : words.manyPages(pages)}
+        {document.url && words.fetched(formatDate(document.added))}
+        {document.part && words.aboutPart(document.part)}
       </p>
       {document.period_start && (
         <p>
-          Valid from {formatDate(document.period_start)}
-          {document.period_end && ` to ${formatDate(document.period_end)}`}.
+          {words.valid(
+            formatDate(document.period_start),
+            document.period_end && formatDate(document.period_end),
+          )}
         </p>
       )}
-      {document.is_replaced && (
-        <p className="unknown">A newer report counts instead. The model does not use this one.</p>
-      )}
-      {reading?.findings.length === 0 && countRead(document) > 0 && (
-        <p>The model found nothing in the pages that it read.</p>
-      )}
+      {document.is_replaced && <p className="unknown">{words.replaced}</p>}
+      {reading?.findings.length === 0 && countRead(document) > 0 && <p>{words.foundNothing}</p>}
       {reading && reading.findings.length > 0 && (
         <ul className="findings">
           {reading.findings.map((one, index) => (
@@ -210,24 +194,24 @@ function Document({
       )}
       {reading?.unread.map(({ reason, pages: some }) => (
         <p key={reason}>
-          <span className="unknown">Not read:</span> {inWords(some)} ({WHY_UNREAD[reason]}).
+          <span className="unknown">{words.notRead}</span> {inWords(some)} ({words.whyUnread[reason]}).
         </p>
       ))}
       {reading && reading.unproven.length > 0 && (
         <p>
-          <span className="unknown">Look yourself at {inWords(reading.unproven)}:</span> the model found
-          something there, but gave no real quote.
+          <span className="unknown">{words.lookYourself(inWords(reading.unproven))}</span>{" "}
+          {words.lookYourselfRest}
         </p>
       )}
       {document.is_reading ? (
         <p className="row" role="status">
-          The model reads this document: {document.pages_read} of {pages} pages.
+          {words.reads(document.pages_read, pages)}
           <button
             onClick={() => {
               actions.stop.mutate(id);
             }}
           >
-            Stop
+            {words.stop}
           </button>
         </p>
       ) : (
@@ -238,7 +222,7 @@ function Document({
               actions.read.mutate({ id, hasPictures });
             }}
           >
-            {reading ? "Read it again" : "Let the model read it"}
+            {reading ? words.readAgain : words.letModelRead}
           </button>
           <label>
             <input
@@ -248,35 +232,28 @@ function Document({
                 setHasPictures(event.target.checked);
               }}
             />
-            Also send pictures of pages, where the text is not enough
+            {words.sendPictures}
           </label>
           <button
-            aria-label={`Remove ${name}`}
+            aria-label={words.removeAria(name)}
             onClick={() => {
-              if (window.confirm(`Remove "${name}", and what the model found in it?`))
-                actions.remove.mutate(id);
+              if (window.confirm(words.askRemove(name))) actions.remove.mutate(id);
             }}
           >
-            Remove
+            {words.remove}
           </button>
-          {!isModelOn && <small>The model is off. Switch it on under Model, at the top.</small>}
+          {!isModelOn && <small>{texts().home.modelOff}</small>}
         </p>
       )}
       {isPictureNeeded && !document.is_reading && (
         <p>
-          <small>
-            {isUnclear
-              ? "Some grades are only drawn signs. Allow pictures and read it again to get them."
-              : "Allow pictures and read it again to get the pages without text."}
-          </small>
+          <small>{isUnclear ? words.picturesAdvice.unclear : words.picturesAdvice.noText}</small>
         </p>
       )}
       {problem && <p role="alert">{problem}</p>}
       {reading && countRead(document) > 0 && (
         <p>
-          <small>
-            Read on {formatDate(reading.at)} by {reading.model}.
-          </small>
+          <small>{texts().home.registers.readBy(formatDate(reading.at), reading.model)}</small>
         </p>
       )}
     </article>
@@ -285,22 +262,21 @@ function Document({
 
 function FindingRow({ finding, document }: { finding: Finding; document: HomeDocument }) {
   const { about, quote, page, grade } = finding;
+  const words = texts().home.documents;
   const isLessCertain = finding.is_seen || grade?.is_seen;
   return (
     <li>
       <b>{about}</b>
       {grade && <span className={grade.is_most_serious ? "red-flag" : "tag"}>{grade.label}</span>}
-      {!grade && document.has_grades && <span className="unknown">Grade not clear, see the page</span>}
+      {!grade && document.has_grades && <span className="unknown">{words.gradeUnclear}</span>}
       <a href={fileOf(document, page)} target="_blank" rel="noreferrer">
-        Page {page}
+        {words.pageLink(page)}
       </a>
       <q lang="da">{quote}</q>
       {isLessCertain && (
         <details>
-          <summary>
-            {finding.is_seen ? "Read" : "Grade read"} from a picture of the page, so it is less certain
-          </summary>
-          <img src={pictureOf(document, page)} alt={`Page ${page} of ${document.name}`} loading="lazy" />
+          <summary>{finding.is_seen ? words.fromAPhoto.read : words.fromAPhoto.grade}</summary>
+          <img src={pictureOf(document, page)} alt={words.pageOf(page, document.name)} loading="lazy" />
         </details>
       )}
     </li>
@@ -308,5 +284,6 @@ function FindingRow({ finding, document }: { finding: Finding; document: HomeDoc
 }
 
 function inWords(pages: number[]): string {
-  return pages.length === 1 ? `page ${pages[0]}` : `pages ${pages.join(", ")}`;
+  const words = texts().home.documents;
+  return pages.length === 1 ? words.page(pages[0] ?? 0) : words.pages(pages.join(", "));
 }

@@ -6,6 +6,7 @@ import { FieldValue } from "./FieldValue";
 import { Origin } from "./Origin";
 import { OtherValues } from "./OtherValues";
 import { RegisterDiffers } from "./RegisterDiffers";
+import { texts } from "./texts";
 import { upperFirst } from "./unknown";
 
 /** The facts that a person looks for first. They stand under the photos, and nowhere else on the page. */
@@ -36,7 +37,7 @@ export function KeyFacts({ house, fields }: { house: House; fields: Map<string, 
   return (
     <dl className="key-facts">
       {price && show(price)}
-      <KeyFact name="A month">
+      <KeyFact name={texts().home.keyFacts.aMonth}>
         <a href="#costs">{upperFirst(monthlyTotal(house))}</a>
       </KeyFact>
       {others.map(show)}
