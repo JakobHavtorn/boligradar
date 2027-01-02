@@ -5,6 +5,7 @@ The sitemap has no homes. The link of a page is the case number and the address,
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Callable
 from datetime import date
@@ -19,8 +20,10 @@ from boligradar.model import (
     ListingDetails,
     ListingFields,
     ListingRef,
+    ListingShop,
     ParkingKind,
     Photo,
+    ShopFacts,
 )
 from boligradar.sources.base import PageChanged, PageMissing, TermsCheck, WrongPage
 from boligradar.sources.page_facts import read_facts
@@ -36,6 +39,7 @@ from boligradar.sources.values import (
     link_form,
     linked_data,
     plain_text,
+    shop_facts,
     stated_number,
     stated_whole,
     street_without_village,
@@ -71,6 +75,10 @@ class RealMaeglerne:
             return None
         return parse_listing(page, link, case, ref.address)
 
+    def read_shop(self, link: str) -> ShopFacts:
+        """The name and the address of the shop on its page on the chain's site."""
+        return shop_facts(LexborHTMLParser(self._client.get(link)))
+
 
 def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDetails:
     """The facts on the page of this case, and the parts of the page that look changed."""
@@ -82,12 +90,13 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     if not is_this_home:
         raise WrongPage("RealMæglerne's page shows another home")
     read, problems = read_facts(page, _FACTS)
-    body, pictures = read.pop("text", None), read.pop("photos", ())
+    body, pictures, shop = read.pop("text", None), read.pop("photos", ()), read.pop("shop", None)
     return ListingDetails(
         fields=ListingFields(**read),
         text=body,
         photos=pictures,
         url=url,
+        shop=shop,
         problems=problems,
     )
 
@@ -182,6 +191,21 @@ def _text(page: _Page) -> str | None:
     return plain_text(body.html)
 
 
+def _shop(page: _Page) -> ListingShop:
+    """The shop from the page's own broker data, which also links the shop's page in the header."""
+    number = page.tree.css_first("span.js-butikId")
+    named = page.tree.css_first("input.js-choose-broker-name-val")
+    link = page.tree.css_first(".header__title a")
+    href = (link.attributes.get("href") if link else None) or ""
+    if number is None or named is None or not re.fullmatch(r"/?\w+/", href):
+        raise PageChanged(_LISTING_PAGE, "the shop of the listing")
+    return ListingShop(
+        number=number.text(strip=True),
+        link=href,
+        name=html.unescape(named.attributes.get("value") or "") or None,
+    )
+
+
 # How to read each listing field, the text and the photos. The page states no bathrooms, toilets, coordinates
 # or date, and we have not seen how it marks a home that is sold.
 _FACTS: dict[str, Callable[[_Page], object]] = {
@@ -196,6 +220,7 @@ _FACTS: dict[str, Callable[[_Page], object]] = {
     "rebuilt_year": lambda page: _years(page)[1],
     "energy_label": _energy_label,
     "covered_parking": _covered_parking,
+    "shop": _shop,
     "text": _text,
     "photos": _photos,
 }

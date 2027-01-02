@@ -25,9 +25,11 @@ from boligradar.model import (
     ListingFields,
     ListingId,
     ListingRef,
+    ListingShop,
     ParkingKind,
     Photo,
     Problem,
+    ShopFacts,
     Status,
     UnreadableEntry,
 )
@@ -44,6 +46,7 @@ from boligradar.sources.values import (
     linked_data,
     plain_text,
     positive,
+    shop_facts,
 )
 
 SITE = "https://danbolig.dk"
@@ -123,6 +126,10 @@ class Danbolig:
         # Another index can show the home too. Its number alone does not lead to the page.
         link = ref.url if ref.own else ref.seller_url
         return parse_listing(self._client.get(link), link) if link else None
+
+    def read_shop(self, link: str) -> ShopFacts:
+        """The name and the address of the shop on its page on the chain's site."""
+        return shop_facts(LexborHTMLParser(self._client.get(link)))
 
 
 def parse_search(text: str) -> SearchPage:
@@ -225,12 +232,40 @@ def parse_listing(text: str, url: str) -> ListingDetails:
     if "product" not in page.linked:
         problems.append(Problem(part='"product"', facts=("text",)))
     description = page.linked.get("product", {}).get("description")
+    shop, problems = _read_shop(page, problems)
     return ListingDetails(
         fields=fields,
         text=plain_text(description),
         photos=pictures,
+        shop=shop,
         problems=tuple(problems),
     )
+
+
+def _read_shop(page: _ListingPage, problems: list[Problem]) -> tuple[ListingShop | None, list[Problem]]:
+    """The shop that handles the sale. A broken card costs only this fact."""
+    try:
+        return _shop(page), problems
+    except PageChanged as error:
+        problems.append(Problem(part=error.missing, facts=("shop",)))
+    except UNEXPECTED_FORM:
+        problems.append(Problem(part="the card of the shop", facts=("shop",)))
+    return None, problems
+
+
+def _shop(page: _ListingPage) -> ListingShop:
+    """The shop from the data of the employee card on the page, which also names its number and name."""
+    card = page.tree.css_first("o-employee-card")
+    employee = json.loads(card.attributes.get(":employee") or "null") if card else None
+    if not isinstance(employee, dict):
+        raise PageChanged(_LISTING_PAGE, "the card of the shop")
+    try:
+        number, slug, name = (str(employee[key]) for key in ("brokerId", "url", "brokerName"))
+    except KeyError as error:
+        raise PageChanged(_LISTING_PAGE, f"the data of the shop: {error}") from error
+    if not slug.strip("/"):
+        raise PageChanged(_LISTING_PAGE, "the link of the shop")
+    return ListingShop(number=number, link=f"{SITE}/ejendomsmaegler/{slug.strip('/')}/", name=name or None)
 
 
 def _photos(page: _ListingPage) -> tuple[Photo, ...]:

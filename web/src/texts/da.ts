@@ -903,12 +903,20 @@ export const da: Texts = {
       refused: (problem: string) => `Browseren tillod det ikke. ${problem}`,
       openListing: "Åbn annonsen",
       sendsNothing: "Boligradar sender intet.",
-      reportsWithRecipient: "Åbner ejendomsmæglerens side eller en mail på dansk i dit eget mailprogram.",
+      reportsWithRecipient: (who: string | null) =>
+        who
+          ? `Åbner ejendomsmæglerens side eller en mail på dansk til ${who} i dit eget mailprogram.`
+          : "Åbner ejendomsmæglerens side eller en mail på dansk i dit eget mailprogram.",
       reportsWithoutRecipient:
-        "Åbner ejendomsmæglerens side eller en mail på dansk uden modtager, fordi vi ikke kender ejendomsmæglerens adresse. Skriv adressen i dit mailprogram.",
-      questionsWithRecipient: "Åbner en mail på dansk i dit eget mailprogram.",
+        "Åbner ejendomsmæglerens side eller en mail på dansk uden modtager, fordi vi kender ingen " +
+        "adresse hos den forretning, der sælger boligen. Skriv adressen i dit mailprogram.",
+      questionsWithRecipient: (who: string | null) =>
+        who
+          ? `Åbner en mail på dansk til ${who} i dit eget mailprogram.`
+          : "Åbner en mail på dansk i dit eget mailprogram.",
       questionsWithoutRecipient:
-        "Åbner en mail på dansk uden modtager, fordi vi ikke kender ejendomsmæglerens adresse.",
+        "Åbner en mail på dansk uden modtager, fordi vi kender ingen adresse hos den forretning, der " +
+        "sælger boligen.",
       writeAddress: "og skriv adressen i dit mailprogram.",
     },
     theHome: {

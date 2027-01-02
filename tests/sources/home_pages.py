@@ -100,10 +100,47 @@ def flatten(value):
     return values
 
 
-def listing_page(data=None, name=f"case-{CASE}"):
+# The linked data names the shop that handles the sale, and links the page of the shop.
+SHOP_BRANCH_CODE = "123"  # the branchCode of the invented shop, as on the pages of home
+SHOP_LINK = f"https://home.dk/maegler/praeveby-{SHOP_BRANCH_CODE}/"
+
+
+def shop_data():
+    """The linked data of a listing page, which holds the shop as the seller of the home."""
+    home = {
+        "@type": "RealEstateListing",
+        "offers": {
+            "@type": "Offer",
+            "seller": {
+                "@type": "RealEstateAgent",
+                "branchCode": SHOP_BRANCH_CODE,
+                "name": "home Prøveby",
+                "url": SHOP_LINK,
+            },
+        },
+    }
+    return json.dumps({"@context": "https://schema.org", "@graph": [home]})
+
+
+SHOP = f'<script type="application/ld+json">{shop_data()}</script>'
+
+
+def shop_page(email="praeveby@home.dk"):
+    """The page of the shop, which states its name and its own address."""
+    shop = {
+        "@type": "RealEstateAgent",
+        "branchCode": SHOP_BRANCH_CODE,
+        "name": "home Prøveby",
+        "contactPoint": {"@type": "ContactPoint", "email": email},
+    }
+    data = json.dumps({"@context": "https://schema.org", "@graph": [{"@type": "WebPage"}, shop]})
+    return f'<html><body><script type="application/ld+json">{data}</script></body></html>'
+
+
+def listing_page(data=None, name=f"case-{CASE}", shop=SHOP):
     values = flatten({name: case() if data is None else data, "menu": ["Køb", "Sælg"]})
     script = f'<script type="application/json" id="__NUXT_DATA__">{json.dumps(values)}</script>'
-    return f"<html><body><h1>Hus</h1>{script}</body></html>"
+    return f"<html><body><h1>Hus</h1>{shop}{script}</body></html>"
 
 
 def sitemap(*links):

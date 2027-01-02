@@ -11,6 +11,9 @@ from urllib.parse import unquote
 
 from selectolax.lexbor import LexborHTMLParser
 
+from boligradar.model import ShopFacts
+from boligradar.sources.base import PageChanged
+
 # What Python raises when a value has another form than we expect, such as a text in place of a number.
 UNEXPECTED_FORM = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 _ENERGY_LABEL = re.compile(r"[A-G](\d{4})?")
@@ -154,3 +157,55 @@ def linked_data(tree: LexborHTMLParser) -> dict[str, dict[str, Any]]:
         for kind in [kinds] if isinstance(kinds, str) else kinds:
             found.setdefault(kind, block)
     return found
+
+
+def shop_facts(tree: LexborHTMLParser, email: str = "email") -> ShopFacts:
+    """What the page of a shop states about the shop: its name and its own address.
+
+    The chains hold a "RealEstateAgent" in the linked data of a shop's page, also inside a list or
+    "@graph". `email` names where the address stands in it: "email" for most chains, and
+    "contactPoint.email" for home. Raises `PageChanged` when the page states no shop in a known way.
+    """
+    page = "the page of the shop"
+    try:
+        agent = first_block(tree, "RealEstateAgent")
+        at: Any = agent
+        for part in email.split("."):
+            at = at[part]
+    except LookupError as error:
+        raise PageChanged(page, f"the data of the shop: {error}") from error
+    if not isinstance(at, str) or not at.strip():
+        raise PageChanged(page, "the address of the shop")
+    name = agent.get("name")
+    return ShopFacts(
+        name=name.strip() if isinstance(name, str) and name.strip() else None,
+        email=" ".join(at.split()),
+    )
+
+
+def first_block(tree: LexborHTMLParser, kind: str) -> dict[str, Any]:
+    """The first block of this kind in the linked data, also inside a list or "@graph".
+
+    Raises `LookupError` when no block states the kind.
+    """
+    for script in tree.css('script[type="application/ld+json"]'):
+        try:
+            block = json.loads(script.text())
+        except ValueError as error:
+            raise LookupError("a block is not valid JSON") from error
+        found = _of_kind(block, kind)
+        if found is not None:
+            return found
+    raise LookupError(f'no "{kind}" in the linked data')
+
+
+def _of_kind(block: Any, kind: str) -> dict[str, Any] | None:
+    """The block of this kind, when this block or one inside it states the kind."""
+    if isinstance(block, list):
+        return next((found for one in block if (found := _of_kind(one, kind)) is not None), None)
+    if not isinstance(block, dict):
+        return None
+    kinds = block.get("@type", [])
+    if kind in ([kinds] if isinstance(kinds, str) else kinds):
+        return block
+    return _of_kind(block.get("@graph"), kind)

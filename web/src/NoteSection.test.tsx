@@ -9,6 +9,7 @@ import { useNoteBook } from "./noteBook";
 import { fakeApi, house, row, search } from "./test/fakeApi";
 
 const AGENT = "salg@maegler.example";
+const SHOP = "Nybolig Prøveby";
 const FIRST = "How old is the roof?";
 const SECOND = "Er der fælleslån i foreningen?";
 const QUESTIONS = [
@@ -27,6 +28,7 @@ function home(changes: Partial<House> = {}): House {
       agent: "Nybolig",
       posted: null,
       email: AGENT,
+      shop: SHOP,
       case_number: "n8912340000567",
     },
     ...changes,
@@ -69,6 +71,8 @@ it("opens a Danish email to the agent with the open questions as a numbered list
     ].join("\n"),
   );
   expect(screen.getByText(/Boligradar sends nothing/)).toBeTruthy();
+  // The note names the shop that the email goes to, never the head office of the chain.
+  expect(screen.getByText(/to Nybolig Prøveby/)).toBeTruthy();
 });
 
 it("answers the questions by keyboard, and the email follows at once", async () => {
@@ -97,7 +101,7 @@ it("opens the email without a recipient, says why, and links to the listing", ()
   show(home({ listing: { ...home().listing, email: null } }));
   const mail = new URL(screen.getByRole("link", { name: "Write to the agent" }).getAttribute("href") ?? "");
   expect(mail.pathname).toBe("");
-  expect(screen.getByText(/we know no address of the agent/)).toBeTruthy();
+  expect(screen.getByText(/we know no address of the shop that sells this home/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Open the listing" }).getAttribute("href")).toBe(
     "https://listing.example/1",
   );

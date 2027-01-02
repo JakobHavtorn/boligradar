@@ -5,10 +5,11 @@ from decimal import Decimal
 
 import pytest
 from tests.sources.danbolig_pages import entry, results
-from tests.sources.estate_pages import CASE, HOME, LINK, MAP, listing_page
+from tests.sources.estate_pages import CASE, HOME, LINK, MAP, SHOP_LINK, listing_page, shop_page
 from tests.sources.home_pages import sitemap
+from tests.sources.nybolig_pages import BROKER_ID
 
-from boligradar.model import Address, HomeType, ListingFields, ListingId
+from boligradar.model import Address, HomeType, ListingFields, ListingId, ListingShop, ShopFacts
 from boligradar.sources.base import WrongPage
 from boligradar.sources.danbolig import parse_search
 from boligradar.sources.estate import Estate
@@ -127,3 +128,21 @@ def test_only_the_sitemap_of_the_home_type_is_read(home_type):
     assert details is not None
     assert details.fields.owner_cost == Decimal(2841)
     assert client.asked == [SITEMAPS[home_type], LINK]
+
+
+def test_the_page_names_the_shop_that_handles_the_sale():
+    assert read(listing_page()).shop == ListingShop(number=BROKER_ID, link=SHOP_LINK, name="Estate Prøveby")
+
+
+def test_a_page_without_the_shop_costs_only_the_shop():
+    details = read(listing_page(broker=""))
+    assert details.shop is None
+    assert details.unreadable == {"shop"}
+
+
+def test_the_page_of_the_shop_states_its_name_and_address():
+    class Client:
+        def get(self, path):
+            return shop_page()
+
+    assert Estate(Client()).read_shop(SHOP_LINK) == ShopFacts(name="Estate Prøveby", email="8000@estate.dk")

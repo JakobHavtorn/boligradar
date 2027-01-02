@@ -19,9 +19,11 @@ from boligradar.model import (
     ListingDetails,
     ListingFields,
     ListingRef,
+    ListingShop,
     ParkingKind,
     Photo,
     Problem,
+    ShopFacts,
 )
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.nextjs import NextData, next_data
@@ -38,6 +40,7 @@ from boligradar.sources.values import (
     json_number,
     json_whole,
     plain_text,
+    shop_facts,
 )
 
 SITE = "https://www.lokalbolig.dk"
@@ -80,6 +83,10 @@ class LokalBolig:
         link = self._sitemap.find(case)
         return parse_listing(self._client.get(link), link, case, ref.address) if link else None
 
+    def read_shop(self, link: str) -> ShopFacts:
+        """The name and the address of the shop on its page on the chain's site."""
+        return shop_facts(LexborHTMLParser(self._client.get(link)))
+
     def cases_at(self, address: Address) -> list[str]:
         return self._sitemap.cases_at(address)
 
@@ -99,14 +106,52 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
         is_sold = _is_sold(page)
     except (PageChanged, *UNEXPECTED_FORM):
         problems += (Problem(part='"caseStatus.state"', facts=()),)
+    shop, problems = _read_shop(text, case, problems)
     return ListingDetails(
         fields=ListingFields(**read),
         text=body,
         photos=pictures,
         url=url,
         is_sold=is_sold,
+        shop=shop,
         problems=problems,
     )
+
+
+def _read_shop(
+    text: str, case: str, problems: tuple[Problem, ...]
+) -> tuple[ListingShop | None, tuple[Problem, ...]]:
+    """The shop that handles the sale. A broken part costs only this fact."""
+    try:
+        return _shop(text, case), problems
+    except (PageChanged, *UNEXPECTED_FORM):
+        return None, (*problems, Problem(part="the shop of the listing", facts=("shop",)))
+
+
+def _shop(text: str, case: str) -> ListingShop:
+    """The shop from the contact button of the page, and the office in the case number."""
+    button = next(
+        (
+            one
+            for one in LexborHTMLParser(text).css('a[href^="/ejendomsmaegler/"]')
+            if "gtm-footer-shop-link" not in (one.attributes.get("class") or "")
+        ),
+        None,
+    )
+    link = (button.attributes.get("href") if button else None) or ""
+    number, separator, _ = case.partition("-")
+    if not link.startswith("/ejendomsmaegler/") or not separator or not number.isdigit():
+        raise PageChanged(_LISTING_PAGE, "the shop of the listing")
+    return ListingShop(
+        number=number,
+        link=link,
+        name=_shop_name(button.text(strip=True) if button else None),
+    )
+
+
+def _shop_name(text: str | None) -> str | None:
+    """The name of the shop after the word that asks the reader to contact it."""
+    return text.removeprefix("Kontakt ").strip() or None if text else None
 
 
 class _Case(NamedTuple):

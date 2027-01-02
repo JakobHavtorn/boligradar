@@ -847,6 +847,7 @@ export interface components {
             agent: string | null;
             posted: string | null;
             email: string | null;
+            shop: string | null;
             case_number: string | null;
         };
         /**

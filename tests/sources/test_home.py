@@ -4,9 +4,20 @@ from decimal import Decimal
 import pytest
 from tests.homes import carport, garage
 from tests.sources.danbolig_pages import entry, results
-from tests.sources.home_pages import CASE, LINK, MISSING, case, listing_page, money, sitemap
+from tests.sources.home_pages import (
+    CASE,
+    LINK,
+    MISSING,
+    SHOP_BRANCH_CODE,
+    SHOP_LINK,
+    case,
+    listing_page,
+    money,
+    shop_page,
+    sitemap,
+)
 
-from boligradar.model import Address, ListingFields, ListingId
+from boligradar.model import Address, ListingFields, ListingId, ListingShop, ShopFacts
 from boligradar.sources.base import WrongPage
 from boligradar.sources.danbolig import parse_search
 from boligradar.sources.home import HomeAgent, parse_listing
@@ -190,3 +201,21 @@ def test_a_home_of_another_agent_is_never_opened():
     with pytest.raises(ValueError, match="its own homes"):
         HomeAgent(client).read(home)
     assert client.asked == []
+
+
+def test_the_page_names_the_shop_that_handles_the_sale():
+    assert read(listing_page()).shop == ListingShop(
+        number=SHOP_BRANCH_CODE, link=SHOP_LINK, name="home Prøveby"
+    )
+
+
+def test_a_page_without_the_shop_costs_only_the_shop():
+    details = read(listing_page(shop=""))
+    assert details.shop is None
+    assert details.unreadable == {"shop"}
+
+
+def test_the_page_of_the_shop_states_its_name_and_address():
+    client = FakeClient()
+    client.pages[SHOP_LINK] = shop_page()
+    assert HomeAgent(client).read_shop(SHOP_LINK) == ShopFacts(name="home Prøveby", email="praeveby@home.dk")

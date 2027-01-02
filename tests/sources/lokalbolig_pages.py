@@ -9,6 +9,25 @@ CASE = "12-X0003456"
 LINK = f"https://www.lokalbolig.dk/bolig/villa/aarhus-c/8000/pr%C3%B8vevej-7a/{CASE}"
 LONG_TEXT = "Et dejligt hus.\n1:Med æbletræer i haven."
 
+# The page names the shop that handles the sale: its contact button links the shop's page. The office in
+# the case number is "12".
+SHOP_LINK = "/ejendomsmaegler/praeveby"
+SHOP_BUTTON = f'<a href="{SHOP_LINK}" class="btn">Kontakt LokalBolig Prøveby</a>'
+
+
+def shop_page(name="LokalBolig Prøveby", email="praeveby@lokalbolig.dk"):
+    """The page of one of the shops, which holds the shop in its linked data."""
+    shop = {
+        "@type": "RealEstateAgent",
+        "name": name,
+        "url": f"https://www.lokalbolig.dk{SHOP_LINK}",
+        "email": email,
+    }
+    return (
+        '<html><body><script id="shop-schema-jsonld" type="application/ld+json">'
+        f"{json.dumps(shop)}</script></body></html>"
+    )
+
 
 def _picture(name, order, title, **parts):
     url = f"https://lokalbolig.io/e/1200w/https://photos.example/{name}.jpg"
@@ -67,7 +86,7 @@ def case(**parts):
     return replaced(data, parts)
 
 
-def listing_page(data=None, long_text=LONG_TEXT):
+def listing_page(data=None, long_text=LONG_TEXT, shop=SHOP_BUTTON):
     """The site sends the data in pieces. A piece can end anywhere, also inside a value."""
     others = [{"caseNumber": "12-x0003457", "cashPrice": 1}]
     shown = {"case": case() if data is None else data, "caseProperties": {"relatedCases": others}}
@@ -80,4 +99,6 @@ def listing_page(data=None, long_text=LONG_TEXT):
     calls = ["(self.__next_f=self.__next_f||[]).push([0])"]
     calls += [f"self.__next_f.push({json.dumps([1, piece])})" for piece in (rows[:middle], rows[middle:])]
     scripts = "".join(f"<script>{call}</script>" for call in calls)
-    return f"<html><body><h1>Hus</h1><img alt='Carport'>{scripts}</body></html>"
+    # The page links the page of the shop that handles the sale, and the footer lists all the shops.
+    footer = '<footer><a href="/ejendomsmaegler/aarhus" class="gtm-footer-shop-link"> Aarhus</a></footer>'
+    return f"<html><body><h1>Hus</h1><img alt='Carport'>{shop}{scripts}{footer}</body></html>"

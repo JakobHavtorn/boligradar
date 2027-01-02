@@ -16,6 +16,7 @@ from boligradar.app.collecting.source_list import Sources
 from boligradar.app.storage.database import AlreadyCollecting, Database
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.run_store import RunStore, Wanted
+from boligradar.app.storage.shop_store import ShopStore
 from boligradar.app.storage.site_store import Checking, look_up_sites
 from boligradar.app.work import Worker, in_words
 from boligradar.model import Area, HomeType, Sentence, TextKey, unkeyed
@@ -74,7 +75,7 @@ def collect_round(
             name: index for name, index in indexes.items() if isinstance(index, PageReader)
         }
         readers |= {name: create() for name, create in sources.readers.items()}
-        pages = PageReading(readers, stopped)
+        pages = PageReading(readers, stopped, ShopStore(database))
         for area, home_types, asked in visits:
             for name, index in indexes.items():
                 if name in stopped or name not in asked:
@@ -94,6 +95,7 @@ def collect_round(
                     result = error
                 combine_homes(database, clock)
                 yield Finished(name, area, result)
+        pages.read_shops_due(clock())
 
 
 class Collector:

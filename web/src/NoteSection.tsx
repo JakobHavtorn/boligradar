@@ -122,7 +122,7 @@ function WriteToAgent({ house, open }: { house: House; open: string[] }) {
       <small>
         {listing.email ? (
           <>
-            {words.questionsWithRecipient} {words.sendsNothing}
+            {words.questionsWithRecipient(listing.shop ?? listing.agent)} {words.sendsNothing}
           </>
         ) : (
           <>

@@ -1,9 +1,18 @@
+import json
 from decimal import Decimal
 
 import pytest
 from tests.app.fake_source import listing
 
-from boligradar.model import Address, CoveredParking, ListingFields, ListingId, ParkingKind
+from boligradar.model import (
+    Address,
+    CoveredParking,
+    ListingFields,
+    ListingId,
+    ListingShop,
+    ParkingKind,
+    ShopFacts,
+)
 from boligradar.sources.base import PageMissing, WrongPage
 from boligradar.sources.realmaeglerne import RealMaeglerne, parse_listing
 
@@ -30,11 +39,33 @@ def rows(values):
     )
 
 
-def page(street="Prøvevej 7, ", postcode="8000", owner_cost="Ejerudgift", text="<p>Et hus.</p>", **facts):
+# The page names the shop that handles the sale: its own data states the number of the shop and its name,
+# and the header links the page of the shop.
+SHOP_NUMBER = "123"
+SHOP_NAME = "RealMæglerne Prøveby"
+SHOP = (
+    '<div class="header__title"><span>RealMæglerne</span><span>'
+    f'<a href="/{SHOP_NUMBER}/">Prøveby</a></span></div>'
+    f'<span class="js-butikId d-none">R{SHOP_NUMBER}</span>'
+    '<input type="hidden" class="js-choose-broker-name-val js-maegler-name-val" '
+    f'value="{SHOP_NAME}">'
+)
+
+
+def shop_page(name=SHOP_NAME, email="123@mailreal.dk"):
+    """The page of the shop, which holds the shop in its linked data."""
+    shop = {"@type": "RealEstateAgent", "name": name, "email": email}
+    data = json.dumps(shop)
+    return f'<html><body><script type="application/ld+json">{data}</script></body></html>'
+
+
+def page(
+    street="Prøvevej 7, ", postcode="8000", owner_cost="Ejerudgift", text="<p>Et hus.</p>", shop=SHOP, **facts
+):
     """An invented page, with the structure of 27 December 2026. `facts` replaces rows of the first table."""
     costs = {"Kontantpris": "2.195.000 kr.", owner_cost: "2.841 kr."}
     return f"""<html><script type="application/ld+json">{{"@type": "Residence", "address":
-        {{"postalCode": "{postcode}", "streetAddress": "{street}"}}}}</script>
+        {{"postalCode": "{postcode}", "streetAddress": "{street}"}}}}</script>{shop}
         <div class="table-wrapper js-table-wrapper">{rows(FACTS | facts)}
         <div class="table-item"><div>Energimærke</div><div data-energylabel="D"></div></div>
         </div><div class="table-wrapper">{rows(costs)}</div>
@@ -140,3 +171,27 @@ def test_the_link_keeps_the_hyphen_of_the_case_number():
     )
     assert reader.read(home) is None
     assert client.asked == ["https://www.realmaeglerne.dk/bolig/123-4567-proevevej-7"]
+
+
+def test_the_page_names_the_shop_that_handles_the_sale():
+    assert read(page()).shop == ListingShop(number=f"R{SHOP_NUMBER}", link=f"/{SHOP_NUMBER}/", name=SHOP_NAME)
+
+
+def test_a_page_without_the_shop_costs_only_the_shop():
+    details = read(page(shop=""))
+    assert details.shop is None
+    assert details.unreadable == {"shop"}
+
+
+def test_the_page_of_the_shop_states_its_name_and_address():
+    class Client:
+        def __init__(self):
+            self.pages = {f"/{SHOP_NUMBER}/": shop_page()}
+            self.asked = []
+
+        def get(self, path):
+            self.asked.append(path)
+            return self.pages[path]
+
+    agent = RealMaeglerne(Client())
+    assert agent.read_shop(f"/{SHOP_NUMBER}/") == ShopFacts(name=SHOP_NAME, email="123@mailreal.dk")

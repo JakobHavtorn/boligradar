@@ -877,12 +877,20 @@ export const en = {
       refused: (problem: string) => `The browser did not allow it. ${problem}`,
       openListing: "Open the listing",
       sendsNothing: "Boligradar sends nothing.",
-      reportsWithRecipient: "Opens the page of the agent, or an email in Danish in your own mail program.",
+      reportsWithRecipient: (who: string | null) =>
+        who
+          ? `Opens the page of the agent, or an email in Danish to ${who} in your own mail program.`
+          : "Opens the page of the agent, or an email in Danish in your own mail program.",
       reportsWithoutRecipient:
-        "Opens the page of the agent, or an email in Danish with no recipient, because we know no address of the agent. Write the address in your mail program.",
-      questionsWithRecipient: "Opens an email in Danish in your own mail program.",
+        "Opens the page of the agent, or an email in Danish with no recipient, because we know no " +
+        "address of the shop that sells this home. Write the address in your mail program.",
+      questionsWithRecipient: (who: string | null) =>
+        who
+          ? `Opens an email in Danish to ${who} in your own mail program.`
+          : "Opens an email in Danish in your own mail program.",
       questionsWithoutRecipient:
-        "Opens an email in Danish with no recipient, because we know no address of the agent.",
+        "Opens an email in Danish with no recipient, because we know no address of the shop that sells " +
+        "this home.",
       writeAddress: "and write the address in your mail program.",
     },
     theHome: {

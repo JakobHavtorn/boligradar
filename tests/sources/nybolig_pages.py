@@ -27,6 +27,29 @@ TEXT = (
 )
 MAP = '<div class="map-thumb-wrap" data-long="10.2" data-lat="56.15"></div>'
 
+# The page names the shop that handles the sale in a tracking script, and links the shop's page.
+BROKER_ID = "891234"
+BROKER = (
+    "<script>var vt = {tracking: {}};"
+    f"vt.tracking.brokerId = '{BROKER_ID}';"
+    "vt.tracking.brokerName = 'Nybolig Pr&oslash;veby';</script>"
+    '<div class="broker-details__contact"><a href="/ejendomsmaeglere/midtjylland/nybolig-proeveby" '
+    'class="broker-details__contact-businessname">Nybolig Prøveby</a></div>'
+)
+SHOP_LINK = "/ejendomsmaeglere/midtjylland/nybolig-proeveby"
+
+
+def shop_page(name="Nybolig Prøveby", email="8000@nybolig.dk"):
+    """The page of the shop, which holds the shop in its linked data, beside a page block."""
+    agent = {
+        "@type": "RealEstateAgent",
+        "name": name,
+        "email": email,
+        "address": {"@type": "PostalAddress", "streetAddress": "Prøvevej 1"},
+    }
+    data = json.dumps([{"@type": "WebPage", "name": name}, agent])
+    return f'<html><body><script type="application/ld+json">{data}</script></body></html>'
+
 
 MEDIA = "https://nybolig.mindworking.eu/api/mediaData"
 PHOTOS = (
@@ -56,7 +79,7 @@ def _rows(kind, rows):
     )
 
 
-def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, link=LINK):
+def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, link=LINK, broker=BROKER):
     facts = _rows("case-facts__box-inner-wrap", {f"{label}: ": value for label, value in home.items()})
     # The site shows a help link among the facts, and an empty line below the economy.
     facts += '<div class="case-facts__box-inner-wrap"><span>Energiforbedring: </span><a>Lær mere</a></div>'
@@ -64,4 +87,4 @@ def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, li
     script = f'<script type="application/ld+json">{json.dumps(linked() if data is None else data)}</script>'
     photos = PHOTOS + '<img alt="Garage"><p>Carport</p>'
     head = f'<head><link rel="canonical" href="{link}"></head>'
-    return f"<html>{head}<body>{facts}{money}{script}{photos}{text}{place}</body></html>"
+    return f"<html>{head}<body>{broker}{facts}{money}{script}{photos}{text}{place}</body></html>"

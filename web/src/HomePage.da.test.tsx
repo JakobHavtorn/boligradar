@@ -93,6 +93,7 @@ it("shows what the seller says about the home in Danish", async () => {
       agent: null,
       posted: "2026-06-02",
       email: null,
+      shop: null,
       case_number: null,
     },
   });

@@ -2,7 +2,7 @@
 
 import json
 
-from tests.sources.nybolig_pages import ECONOMY, TEXT, linked
+from tests.sources.nybolig_pages import BROKER_ID, ECONOMY, TEXT, linked
 
 CASE = "n8912340000567"
 LINK = f"https://www.estate.dk/villa/8000/proevevej/n891234/{CASE}"
@@ -24,8 +24,30 @@ MAP = "".join(
     for kind in ("school", "transport")
 )
 
+# The page names the shop that handles the sale in a tracking script, and links the shop's page.
+BROKER = (
+    "<script>var vt = {tracking: {}};"
+    f"vt.tracking.brokerId = '{BROKER_ID}';"
+    "vt.tracking.brokerName = 'Estate Pr&oslash;veby';</script>"
+    '<div class="broker-details__contact"><a href="/ejendomsmaeglere/midtjylland/estate-proeveby" '
+    'class="broker-details__contact-businessname">Estate Prøveby</a></div>'
+)
+SHOP_LINK = "/ejendomsmaeglere/midtjylland/estate-proeveby"
 
-def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, link=LINK):
+
+def shop_page(name="Estate Prøveby", email="8000@estate.dk"):
+    """The page of the shop, which holds the shop in its linked data, beside a page block."""
+    agent = {
+        "@type": "RealEstateAgent",
+        "name": name,
+        "email": email,
+        "address": {"@type": "PostalAddress", "streetAddress": "Prøvevej 1"},
+    }
+    data = json.dumps([{"@type": "WebPage", "name": name}, agent])
+    return f'<html><body><script type="application/ld+json">{data}</script></body></html>'
+
+
+def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, link=LINK, broker=BROKER):
     row = "case-info__property__info__main__facts__item"
     facts = "".join(
         f'<div class="{row}"><dt>\n{label}\n</dt><dd>{value}</dd></div>' for label, value in home.items()
@@ -37,4 +59,4 @@ def listing_page(home=HOME, economy=ECONOMY, data=None, text=TEXT, place=MAP, li
     money += '<div class="financial-detail__line-wrap"><a>Tjek boligl&#229;n</a></div>'
     script = f'<script type="application/ld+json">{json.dumps(linked() if data is None else data)}</script>'
     head = f'<head><link rel="canonical" href="{link}"></head>'
-    return f"<html>{head}<body><dl>{facts}</dl>{money}{script}{text}{place}</body></html>"
+    return f"<html>{head}<body>{broker}<dl>{facts}</dl>{money}{script}{text}{place}</body></html>"

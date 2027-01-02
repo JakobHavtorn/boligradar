@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from collections import Counter
@@ -35,6 +36,7 @@ from boligradar.model import (
     PhotoReading,
     Problem,
     RegisteredAddress,
+    Shop,
     Status,
     Surroundings,
 )
@@ -73,8 +75,11 @@ _SELECT = """
                 'part', part, 'reading',
                 json((SELECT result FROM document_readings WHERE document_id = home_documents.id
                       ORDER BY id DESC LIMIT 1))))
-            FROM home_documents WHERE home_id = homes.id) AS documents,
-           lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
+             FROM home_documents WHERE home_id = homes.id) AS documents,
+            (SELECT json_object('agent', agent, 'number', number, 'link', link, 'name', name,
+                                'email', email, 'read', read_at)
+             FROM shops WHERE shops.id = listings.shop_id) AS shop,
+            lookup.looked_up, lookup.register_id, lookup.municipality, lookup.latitude, lookup.longitude,
            lookup.is_house_number,
            -- An answer about another address or point of the home does not count either.
            (SELECT json_group_object(register,
@@ -251,7 +256,7 @@ class HomeStore:
                 known = _find(db, ref.seller_listing)
                 assert known is not None
             earlier = ListingFields.model_validate_json(known["fields"])
-            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text", "photos"}}
+            kept = {name: getattr(earlier, name) for name in details.unreadable - {"text", "photos", "shop"}}
             in_list = ListingFields.model_validate_json(known["list_fields"])
             fields = details.fields.completed_by(in_list).completed_by(ListingFields(**kept))
             text = known["text"] if "text" in details.unreadable else details.text
@@ -571,4 +576,20 @@ def _listing(row: sqlite3.Row) -> Listing:
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
         case_number=row["case_number"],
+        shop=_shop(row),
+    )
+
+
+def _shop(row: sqlite3.Row) -> Shop | None:
+    """The shop that the listing names, when we know one."""
+    if row["shop"] is None:
+        return None
+    values = json.loads(row["shop"])
+    return Shop(
+        agent=values["agent"],
+        number=values["number"],
+        link=values["link"],
+        name=values["name"],
+        email=values["email"],
+        read=datetime.fromisoformat(values["read"]) if values["read"] else None,
     )

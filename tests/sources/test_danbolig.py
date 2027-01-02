@@ -9,11 +9,16 @@ from tests.sources.danbolig_pages import (
     GALLERY,
     GALLERY_PHOTOS,
     PROMOTION,
+    SHOP_LINK,
+    SHOP_NAME,
+    SHOP_NUMBER,
     URL,
+    employee_card,
     entry,
     foreign_entry,
     listing_page,
     results,
+    shop_page,
 )
 
 from boligradar.model import (
@@ -24,6 +29,8 @@ from boligradar.model import (
     ListingFields,
     ListingId,
     ListingRef,
+    ListingShop,
+    ShopFacts,
     Status,
     UnreadableEntry,
 )
@@ -240,7 +247,7 @@ def test_each_fact_of_a_part_is_a_listing_field():
     details = read(f'<link rel="canonical" href="{URL}"><p>Ejerudgift</p>')
     # The page never states the fee to an association, who owns the plot or what it is for.
     never = {"association_fee", "is_plot_shared", "is_for_all_year"}
-    assert details.unreadable == {*ListingFields.model_fields, "text", "photos"} - never
+    assert details.unreadable == {*ListingFields.model_fields, "text", "photos", "shop"} - never
 
 
 @pytest.mark.parametrize(
@@ -351,3 +358,18 @@ def test_a_page_without_a_photo_has_changed_where_it_keeps_them():
     assert [one.is_floor_plan for one in details.photos] == [True]
     assert [(one.part, one.facts) for one in details.problems] == [("the photos", ("photos",))]
     assert read(listing_page(photos=GALLERY_PHOTOS, gallery=GALLERY)).problems == ()
+
+
+def test_the_page_names_the_shop_that_handles_the_sale():
+    assert read(listing_page()).shop == ListingShop(number=SHOP_NUMBER, link=SHOP_LINK, name=SHOP_NAME)
+
+
+def test_a_broken_shop_part_costs_only_the_shop():
+    details = read(listing_page(shop=employee_card(slug="")))
+    assert details.shop is None
+    assert details.unreadable == {"shop"}
+
+
+def test_the_page_of_the_shop_states_its_name_and_address():
+    agent = Danbolig(FakeClient(shop_page()))
+    assert agent.read_shop(SHOP_LINK) == ShopFacts(name=SHOP_NAME, email="praeveby@danbolig.dk")

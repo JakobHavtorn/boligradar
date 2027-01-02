@@ -5,6 +5,7 @@ The parsers take text and return typed values, without network access.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -13,7 +14,16 @@ from typing import Any, NamedTuple
 
 from selectolax.lexbor import LexborHTMLParser
 
-from boligradar.model import Address, ListingDetails, ListingFields, ListingRef, Photo, Problem
+from boligradar.model import (
+    Address,
+    ListingDetails,
+    ListingFields,
+    ListingRef,
+    ListingShop,
+    Photo,
+    Problem,
+    ShopFacts,
+)
 from boligradar.sources.base import PageChanged, TermsCheck, WrongPage
 from boligradar.sources.nextjs import NextData, next_data, objects_in
 from boligradar.sources.page_facts import read_facts
@@ -23,6 +33,7 @@ from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
     UNEXPECTED_FORM,
     energy_label,
+    first_block,
     floor_in,
     is_same_address,
     json_number,
@@ -65,6 +76,10 @@ class Edc:
             return None
         return parse_listing(self._client.get(link), link, case, ref.address, self._today())
 
+    def read_shop(self, link: str) -> ShopFacts:
+        """The name and the address of the shop on its page on the chain's site."""
+        return shop_page_facts(self._client.get(link))
+
 
 def parse_listing(text: str, url: str, case: str, address: Address, read_on: date) -> ListingDetails:
     """The facts on the page of this case, and the parts of the page that look changed.
@@ -81,13 +96,64 @@ def parse_listing(text: str, url: str, case: str, address: Address, read_on: dat
         is_sold = yes_or_no(page.value("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
         problems += (Problem(part='"isSold"', facts=()),)
+    shop, problems = _read_shop(text, problems)
     return ListingDetails(
         fields=ListingFields(**read),
         text=body,
         photos=pictures,
         url=url,
         is_sold=is_sold,
+        shop=shop,
         problems=problems,
+    )
+
+
+def _read_shop(text: str, problems: tuple[Problem, ...]) -> tuple[ListingShop | None, tuple[Problem, ...]]:
+    """The shop that handles the sale. A broken part costs only this fact."""
+    try:
+        return _shop(text), problems
+    except (PageChanged, *UNEXPECTED_FORM):
+        return None, (*problems, Problem(part="the shop of the listing", facts=("shop",)))
+
+
+def _shop(text: str) -> ListingShop:
+    """The shop from the seller in the linked data of the page, which links the shop's page."""
+    seller = first_block(LexborHTMLParser(text), "Offer")["seller"]
+    if not isinstance(seller, dict) or seller.get("@type") != "RealEstateAgent":
+        raise LookupError("the seller is no shop")
+    link = seller["url"]
+    if not isinstance(link, str) or not link.startswith(f"{SITE}/ejendomsmaegler/"):
+        raise LookupError("the link of the shop")
+    return ListingShop(link=link, name=seller.get("name") or None)
+
+
+def shop_page_facts(text: str) -> ShopFacts:
+    """What a page of one of EDC's shops states about the shop.
+
+    The page keeps the shop in a data block that names its module, not in the linked data.
+    """
+    page = "the page of the shop"
+    blocks = []
+    for script in LexborHTMLParser(text).css('script[type="application/json"]'):
+        try:
+            block = json.loads(script.text())
+        except ValueError:
+            continue
+        if isinstance(block, dict) and block.get("moduleName") == "ContactInformation":
+            blocks.append(block)
+            break
+    if not blocks:
+        raise PageChanged(page, "the data of the shop")
+    [block] = blocks
+    try:
+        email, name = block["email"], block["name"]
+    except KeyError as error:
+        raise PageChanged(page, f"the data of the shop: {error}") from error
+    if not isinstance(email, str) or not email.strip():
+        raise PageChanged(page, "the address of the shop")
+    return ShopFacts(
+        name=name.strip() if isinstance(name, str) and name.strip() else None,
+        email=" ".join(email.split()),
     )
 
 

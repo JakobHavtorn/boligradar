@@ -7,11 +7,13 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 
 from boligradar.app.storage.home_store import HomeStore
+from boligradar.app.storage.shop_store import ShopStore
 from boligradar.model import ListingDetails, ListingId, ListingRef, Sentence, Status, TextKey, sentence
 from boligradar.sources.base import (
     AddressFinder,
     PageMissing,
     PageReader,
+    ShopReader,
     SourceBlocked,
     SourceError,
     WrongPage,
@@ -23,10 +25,19 @@ _PAGES_THAT_MAY_FAIL_IN_A_ROW = 3
 class PageReading:
     """The readers of one round of collecting. A changed part of a page costs only its own facts."""
 
-    def __init__(self, readers: Mapping[str, PageReader], stopped: dict[str, SourceError]) -> None:
-        """`stopped` has the sources that failed, with the reason. They get no requests. This adds to it."""
+    def __init__(
+        self,
+        readers: Mapping[str, PageReader],
+        stopped: dict[str, SourceError],
+        shops: ShopStore | None = None,
+    ) -> None:
+        """`stopped` has the sources that failed, with the reason. They get no requests. This adds to it.
+
+        `shops` stores the shops that the pages name. None only in tests that read no shop.
+        """
         self._readers = readers
         self.stopped = stopped
+        self._shops = shops
 
     def read(
         self,
@@ -97,10 +108,59 @@ class PageReading:
                         continue
                     if details and _is_same_offer(ref, details):
                         homes.save_details(sold_there, details, reader.reader_version, at)
+                        self._save_shop(sold_there.seller_listing, details, name, reader, at)
                         return seller
             except SourceError as error:
                 self.stopped[name] = error
         return None
+
+    def read_shops_due(self, at: datetime) -> None:
+        """Read the pages of the shops that are due, once per round, also when no listing changed.
+
+        A shop whose page cannot be read waits `FRESH_FOR` for the next try, like a page that states no
+        address.
+        """
+        if self._shops is None:
+            return
+        for name, reader in self._readers.items():
+            if name in self.stopped or not isinstance(reader, ShopReader):
+                continue
+            for stored in self._shops.due([name], at):
+                try:
+                    facts = reader.read_shop(stored.shop.link or "")
+                except SourceBlocked as error:
+                    self.stopped[name] = error
+                    facts = None
+                except SourceError:
+                    facts = None
+                self._shops.read_page(stored.id, facts, at)
+
+    def _save_shop(
+        self,
+        listing: ListingId | None,
+        details: ListingDetails,
+        name: str,
+        reader: PageReader,
+        at: datetime,
+    ) -> None:
+        """Store the shop that the page names, and read the page of the shop when it is due.
+
+        A part of the page that we could not read keeps the shop that the page named before, like any
+        other fact. A page that fails to load counts as a read, so the next try comes after 90 days.
+        """
+        if self._shops is None or listing is None or "shop" in details.unreadable:
+            return
+        stored = self._shops.named_by(listing, details.shop, at)
+        if stored is None or not isinstance(reader, ShopReader):
+            return
+        try:
+            facts = reader.read_shop(stored.shop.link or "")
+        except SourceBlocked as error:
+            self.stopped[name] = error
+            facts = None
+        except SourceError:
+            facts = None
+        self._shops.read_page(stored.id, facts, at)
 
     def _read_site(
         self,
@@ -130,6 +190,7 @@ class PageReading:
                     missing += 1
                 else:
                     homes.save_details(ref, details, reader.reader_version, at)
+                    self._save_shop(ref.seller_listing, details, name, reader, at)
                     in_a_row = 0
                     read += 1
             report(number)

@@ -473,7 +473,7 @@ describe("a home", () => {
     const since = "2026-06-02T12:00:00Z";
     const listing = {
       ...{ source: "home", url: "https://home.example/1", own: true, agent: "home", posted: null },
-      ...{ email: null, case_number: null },
+      ...{ email: null, shop: null, case_number: null },
     };
     fakeApi([search()], undefined, {
       listing,
@@ -1156,6 +1156,7 @@ describe("a home", () => {
       own: false,
       agent: "Opdigtet Bolig",
       email: null,
+      shop: null,
       case_number: null,
     };
     fakeApi([search()], undefined, {

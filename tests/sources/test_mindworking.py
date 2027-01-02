@@ -6,11 +6,18 @@ from tests.sources.danbolig_pages import entry, results
 from tests.sources.home_pages import MISSING, sitemap
 from tests.sources.mindworking_pages import CASE, link, listing_page
 
-from boligradar.model import Address, CoveredParking, ListingFields, ListingId, ParkingKind
+from boligradar.model import (
+    Address,
+    CoveredParking,
+    ListingFields,
+    ListingId,
+    ListingShop,
+    ParkingKind,
+)
 from boligradar.sources.all_sources import READERS
 from boligradar.sources.base import WrongPage
 from boligradar.sources.danbolig import parse_search
-from boligradar.sources.mindworking import MindworkingAgent, parse_listing
+from boligradar.sources.mindworking import Gravelstone, LokaltLiebhaveri, MindworkingAgent, parse_listing
 
 ADDRESS = Address(street="Prøvevej 7A", postcode="8000", city="Aarhus C")
 AGENTS = [one for one in READERS.values() if issubclass(one, MindworkingAgent)]
@@ -136,3 +143,21 @@ def test_each_agent_reads_its_own_homes_on_its_own_site(agent):
         reader.read(sold_by("home"))
     assert reader.cases_at(ADDRESS) == [CASE]
     assert client.asked == ["/sitemap.xml", link(agent.site)]
+
+
+def test_the_page_names_the_department_that_handles_the_sale():
+    assert read().shop == ListingShop(number="1234")
+
+
+def test_a_changed_department_costs_only_the_shop():
+    details = read(departmentId=MISSING)
+    assert details.shop is None
+    assert details.unreadable == {"shop"}
+
+
+def test_an_agent_with_a_single_office_is_its_own_shop():
+    """Its pages name no shop, so the general address of the agent counts as the shop's."""
+    for agent in (LokaltLiebhaveri, Gravelstone):
+        assert agent.is_single_office
+        details = parse_listing(listing_page(), URL, CASE, ADDRESS, agent)
+        assert (details.shop, details.unreadable) == (None, frozenset())

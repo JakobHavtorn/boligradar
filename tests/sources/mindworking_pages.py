@@ -36,6 +36,7 @@ def listing_page(**parts):
         "priceHousingSubsidy": 9999.5,
         "ownerSpendingPerMonth": 2841.52,
         "isSold": False,
+        "departmentId": 1234,
         "latitude": 56.15,
         "longitude": 10.2,
         "firstListingDate": "2026-12-08",
