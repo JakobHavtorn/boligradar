@@ -1,13 +1,16 @@
 import { useId, useState } from "react";
 import { write } from "./texts";
 
-import { Dialog } from "./Dialog";
+import { Sheet } from "./Dialog";
+import { NumberField } from "./editor/NumberField";
 import {
   useAccounts,
   useAtOnce,
   useDayOfReading,
   useModel,
   useModelSwitch,
+  usePerDay,
+  useSetPerDay,
   type DayOfReading,
   type ModelState,
   type Offer,
@@ -22,14 +25,10 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
   const { data: model, error } = useModel();
   const said = texts().windows.model;
   return (
-    <Dialog onClose={onClose} aria-labelledby="model-title" className="model">
-      <h2 id="model-title">{said.title}</h2>
+    <Sheet title={said.title} className="model" onClose={onClose}>
       {error && <p role="alert">{error.message}</p>}
       {model && <Switch model={model} />}
-      <form method="dialog">
-        <button>{texts().windows.close}</button>
-      </form>
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -37,6 +36,7 @@ function Switch({ model }: { model: ModelState }) {
   const change = useModelSwitch();
   const { data: found, error, isPending } = useAccounts();
   const [picked, setPicked] = useState<Offer>();
+  const models = useId();
   const { sign_in, harness, account, reading, assistant } = model;
   const present = account && { sign_in, harness, account, reading, assistant, models: [] };
   const offers = found ?? (present ? [present] : []);
@@ -64,6 +64,7 @@ function Switch({ model }: { model: ModelState }) {
         )}
       </div>
       {model.problem && <p role="alert">{write(model.problem)}</p>}
+      <EachDay />
       {model.is_on && <Today model={model} />}
       {isPending && <p role="status">{said.looking}</p>}
       {error && <p role="alert">{error.message}</p>}
@@ -91,7 +92,8 @@ function Switch({ model }: { model: ModelState }) {
       )}
       {offer && (
         <>
-          <section className="model-choices" aria-label={said.models}>
+          <section className="model-choices" aria-labelledby={models}>
+            <h3 id={models}>{said.models}</h3>
             <ModelChoice
               label={said.reads}
               models={offer.models}
@@ -130,6 +132,34 @@ function Switch({ model }: { model: ModelState }) {
       )}
       {change.error && <p role="alert">{change.error.message}</p>}
     </>
+  );
+}
+
+/** How many homes the model may read by itself each day. The page shows a new number at once. */
+function EachDay() {
+  const { data } = usePerDay();
+  const change = useSetPerDay();
+  const title = useId();
+  const said = texts().windows.model;
+  return (
+    <section aria-labelledby={title}>
+      <h3 id={title}>{said.eachDay}</h3>
+      <div className="row">
+        <span>{said.homesADay}</span>
+        <NumberField
+          label={said.homesADay}
+          value={data?.per_day ?? null}
+          unit=""
+          step={1}
+          most={2_000}
+          onChange={(value) => {
+            if (value !== null) change.mutate(value);
+          }}
+        />
+      </div>
+      <small>{said.homesADayNote}</small>
+      {change.error && <p role="alert">{change.error.message}</p>}
+    </section>
   );
 }
 

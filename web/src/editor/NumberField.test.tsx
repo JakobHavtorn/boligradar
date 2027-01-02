@@ -66,3 +66,20 @@ it("takes the typed value back on Escape", async () => {
   expect(field.value).toBe("1.000.000");
   expect(changed).not.toHaveBeenCalled();
 });
+
+it("stops at the highest number that makes sense", async () => {
+  changed.mockClear();
+  render(
+    <NumberField label="Homes a day" value={50} unit="" step={10} most={60} least={0} onChange={changed} />,
+  );
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Homes a day" });
+  field.focus();
+  const user = userEvent.setup();
+  await user.keyboard("{ArrowUp}{ArrowUp}");
+  expect(changed).toHaveBeenLastCalledWith(60);
+  await user.keyboard("999");
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  await user.keyboard("{Enter}");
+  expect(field.value).toBe("50"); // The old value stays.
+  expect(changed).toHaveBeenLastCalledWith(60);
+});

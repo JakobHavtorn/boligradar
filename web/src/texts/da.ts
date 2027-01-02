@@ -2045,8 +2045,8 @@ export const da: Texts = {
         homes: ["bolig venter", "boliger venter"],
         documents: ["dokument venter", "dokumenter venter"],
       },
-      pages: (done: number, total: number) => `: ${done} af ${total} sider`,
-      looking: ": leder efter boliger",
+      pages: (done: number, total: number) => `${done} af ${total} sider`,
+      looking: "Leder efter boliger",
       answers: (done: string, total: string) => `${done} af ${total} svar`,
       megabytes: (done: string, total: string) => `${done} af ${total} MB`,
       starting: "Begynder",
@@ -2143,6 +2143,10 @@ export const da: Texts = {
         "Hvor mange boliger modellen må læse på samme tid. Deres fotos hentes, mens den læser en anden bolig. Hver kilde ser stadig én bolig ad gangen, én forespørgsel efter den anden.",
       calls: (calls: number, dollars: string) =>
         `${calls} kald til en værdi af ${dollars} dollars til listepris. Med et abonnement tæller de i stedet mod dets grænse.`,
+      eachDay: "Hver dag",
+      homesADay: "Boliger om dagen",
+      homesADayNote:
+        "Når modellen er slået til, læser den selv boligerne med de bedste score, indtil den når dette tal på en dag. 0 betyder, at den ikke læser nogen af sig selv.",
       whatGoes: {
         homes: "Boliger",
         homesText:
@@ -2160,7 +2164,8 @@ export const da: Texts = {
     reports: {
       title: "Rapporter",
       intro:
-        "Gem de rapporter, som ejendomsmægleren sender dig, i én mappe. Boligradar læser side 1 af hver ny PDF-fil dér, med kode og på denne computer, og foreslår boligen. Den ændrer eller sletter aldrig en fil i mappen. Ingen fil går til en model, før du føjer den til en bolig.",
+        "Gem de rapporter, som ejendomsmægleren sender dig, i én mappe. Boligradar holder øje med mappen efter nye PDF-filer.",
+      note: "Boligradar læser side 1 af hver ny PDF-fil dér, med kode og på denne computer, og foreslår boligen. Den ændrer eller sletter aldrig en fil i mappen. Ingen fil går til en model, før du føjer den til en bolig.",
       none: "Ingen ny rapport venter.",
       folder: "Mappe, der overvåges",
       placeholder: "~/Downloads/boligradar-rapporter",

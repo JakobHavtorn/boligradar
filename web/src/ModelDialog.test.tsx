@@ -83,3 +83,20 @@ it("offers how many homes the model reads at once, by keyboard", async () => {
   await user.tab(); // leaving the field sends the number
   await waitFor(() => expect(autoReading.at_once).toBe(7));
 });
+
+it("changes how many homes the model reads each day by keyboard, and says the new cap at once", async () => {
+  const { model, autoReading } = fakeApi([search()]);
+  model.is_on = true;
+  Object.assign(autoReading, { waiting: 6, read_today: 50, limit: 50, per_day: 50 });
+  const user = show();
+  await user.click(await screen.findByRole("button", { name: "Model" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const field = await dialog.findByRole("textbox", { name: "Homes a day" });
+  field.focus();
+  await user.keyboard("{ArrowUp}");
+  expect((field as HTMLInputElement).value).toBe("51");
+  expect(await dialog.findByText("50 of 51 homes read, 6 wait")).toBeTruthy();
+  await user.keyboard("{ArrowDown}");
+  expect(await dialog.findByText("50 of 50 homes read, 6 wait")).toBeTruthy();
+  expect(autoReading.per_day).toBe(50);
+});

@@ -2040,8 +2040,8 @@ export const en = {
         homes: ["home waits", "homes wait"],
         documents: ["document waits", "documents wait"],
       },
-      pages: (done: number, total: number) => `: ${done} of ${total} pages`,
-      looking: ": looking for homes",
+      pages: (done: number, total: number) => `${done} of ${total} pages`,
+      looking: "Looking for homes",
       answers: (done: string, total: string) => `${done} of ${total} answers`,
       megabytes: (done: string, total: string) => `${done} of ${total} MB`,
       starting: "Starting",
@@ -2138,6 +2138,10 @@ export const en = {
         "How many homes the model may read at the same time. Their photos download while it reads another home. Each source still sees one home at a time, one request after the other.",
       calls: (calls: number, dollars: string) =>
         `${calls} ${calls === 1 ? "call" : "calls"}, worth ${dollars} dollars at list price. With a subscription they count towards its limit instead.`,
+      eachDay: "Each day",
+      homesADay: "Homes a day",
+      homesADayNote:
+        "While the model is on, it reads the homes with the best scores by itself, until it reaches this number in a day. 0 means that it reads none by itself.",
       whatGoes: {
         homes: "Homes",
         homesText:
@@ -2155,7 +2159,8 @@ export const en = {
     reports: {
       title: "Reports",
       intro:
-        "Save the reports that the estate agent sends you in one folder. Boligradar reads page 1 of each new PDF file there, with code and on this computer, and suggests the home. It never changes or deletes a file in the folder. No file goes to a model before you add it to a home.",
+        "Save the reports that the estate agent sends you in one folder. Boligradar watches that folder for new PDF files.",
+      note: "Boligradar reads page 1 of each new PDF file there, with code and on this computer, and suggests the home. It never changes or deletes a file in the folder. No file goes to a model before you add it to a home.",
       none: "No new report waits.",
       folder: "Folder to watch",
       placeholder: "~/Downloads/boligradar-reports",

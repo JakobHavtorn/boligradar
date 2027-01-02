@@ -49,11 +49,12 @@ it("shows what runs and what waits, and stops one thing", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Activity: 2 running" }));
   const list = within(screen.getByRole("dialog", { name: "Activity" }));
   const part = (name: RegExp) => within(list.getByRole("region", { name }));
-  expect(part(/Collecting/).getByText("danbolig, Aarhus: 3 of 10 pages")).toBeDefined();
+  expect(part(/Collecting/).getByText("danbolig, Aarhus")).toBeDefined();
+  expect(part(/Collecting/).getByText("3 of 10 pages")).toBeDefined();
   expect(part(/Collecting/).getByText("4 regions wait.")).toBeDefined();
   expect(part(/Collecting/).queryByRole("button", { name: "Stop" })).toBeNull();
-  expect(part(/Reading listings/).getByText("1 home waits.")).toBeDefined();
-  expect(part(/Reading listings/).getByText("It continues after the collection.")).toBeDefined();
+  expect(part(/Reading listings/).getByText(/1 home waits\./)).toBeDefined();
+  expect(part(/Reading listings/).getByText(/It continues after the collection\./)).toBeDefined();
   await userEvent.click(part(/Reading documents/).getByRole("button", { name: "Stop" }));
   expect(stopped).toContain("/api/documents/7/reading");
   await userEvent.click(part(/Reading documents/).getByRole("button", { name: "Prøvevej 1" }));

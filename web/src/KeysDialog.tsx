@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Dialog } from "./Dialog";
+import { Sheet } from "./Dialog";
 import { formatDate, formatMoment } from "./format";
 import { useKeyChange, useKeys, type Key, type KeyState } from "./keys";
 import { texts } from "./texts";
@@ -20,17 +20,12 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
   const { data: keys, error } = useKeys();
   const said = texts().windows.keys;
   return (
-    <Dialog onClose={onClose} aria-labelledby="keys-title" className="keys">
-      <h2 id="keys-title">{said.title}</h2>
-      <p>{said.intro}</p>
+    <Sheet title={said.title} intro={said.intro} className="keys" onClose={onClose}>
       {error && <p role="alert">{error.message}</p>}
       {keys?.map((key) => (
         <OneKey key={key.id} one={key} />
       ))}
-      <form method="dialog">
-        <button>{texts().windows.close}</button>
-      </form>
-    </Dialog>
+    </Sheet>
   );
 }
 

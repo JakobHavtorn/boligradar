@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { Sentence } from "./server";
-import { Dialog } from "./Dialog";
+import { Sheet } from "./Dialog";
 import { formatDate } from "./format";
 import {
   useReportChanges,
@@ -18,24 +18,21 @@ export function ReportsDialog({ onClose }: { onClose: () => void }) {
   const { data: waiting, error } = useWaitingReports();
   const said = texts().windows.reports;
   return (
-    <Dialog onClose={onClose} aria-labelledby="reports-title" className="reports">
-      <h2 id="reports-title">{said.title}</h2>
-      <p>{said.intro}</p>
+    <Sheet title={said.title} intro={said.intro} className="reports" onClose={onClose}>
+      {error && <p role="alert">{error.message}</p>}
+      {waiting?.problem && <p role="alert">{waiting.problem}</p>}
       <FolderForm
         path={folder?.path ?? null}
         canChoose={folder?.can_choose ?? false}
         note={folder?.note ?? null}
       />
-      {error && <p role="alert">{error.message}</p>}
-      {waiting?.problem && <p role="alert">{waiting.problem}</p>}
-      {folder?.path && waiting?.files.length === 0 && !waiting.problem && <p>{said.none}</p>}
+      {folder?.path && waiting?.files.length === 0 && !waiting.problem && (
+        <p className="intro">{said.none}</p>
+      )}
       {waiting?.files.map((file) => (
         <WaitingReport key={file.id} file={file} homes={waiting.homes} />
       ))}
-      <form method="dialog">
-        <button>{texts().windows.close}</button>
-      </form>
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -55,58 +52,61 @@ function FolderForm({
   const setFolder = (chosen: string) => {
     setTyped(chosen);
   };
+  const title = useId();
   return (
-    <>
+    <section aria-labelledby={title}>
+      <h3 id={title}>{said.folder}</h3>
       <form
-        className="row"
+        className="rows"
         onSubmit={(event) => {
           event.preventDefault();
           watch.mutate(folder.trim() || null);
         }}
       >
-        <label>
-          {said.folder}{" "}
-          <input
-            value={folder}
-            placeholder={said.placeholder}
-            onChange={(event) => {
-              setFolder(event.target.value);
-            }}
-          />
-        </label>
-        {canChoose && (
-          <button
-            type="button"
-            disabled={choose.isPending}
-            onClick={() => {
-              choose.mutate(undefined, {
-                onSuccess: (chosen) => {
-                  if (chosen.path) setFolder(chosen.path);
-                },
-              });
-            }}
-          >
-            {choose.isPending ? said.choosing : said.select}
-          </button>
-        )}
-        <button disabled={watch.isPending}>{path ? said.change : said.watch}</button>
-        {path && (
-          <button
-            type="button"
-            onClick={() => {
-              setTyped(null);
-              watch.mutate(null);
-            }}
-          >
-            {said.stopWatch}
-          </button>
-        )}
-        {!path && <small>{said.off}</small>}
-        {watch.error && <span role="alert">{watch.error.message}</span>}
-        {choose.error && <span role="alert">{choose.error.message}</span>}
+        <input
+          aria-label={said.folder}
+          value={folder}
+          placeholder={said.placeholder}
+          onChange={(event) => {
+            setFolder(event.target.value);
+          }}
+        />
+        <div className="row">
+          {canChoose && (
+            <button
+              type="button"
+              disabled={choose.isPending}
+              onClick={() => {
+                choose.mutate(undefined, {
+                  onSuccess: (chosen) => {
+                    if (chosen.path) setFolder(chosen.path);
+                  },
+                });
+              }}
+            >
+              {choose.isPending ? said.choosing : said.select}
+            </button>
+          )}
+          <button disabled={watch.isPending}>{path ? said.change : said.watch}</button>
+          {path && (
+            <button
+              type="button"
+              onClick={() => {
+                setTyped(null);
+                watch.mutate(null);
+              }}
+            >
+              {said.stopWatch}
+            </button>
+          )}
+        </div>
       </form>
+      <small>{said.note}</small>
+      {!path && <small>{said.off}</small>}
+      {watch.error && <p role="alert">{watch.error.message}</p>}
+      {choose.error && <p role="alert">{choose.error.message}</p>}
       {note && <p role="status">{write(note)}</p>}
-    </>
+    </section>
   );
 }
 

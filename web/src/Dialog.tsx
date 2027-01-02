@@ -1,4 +1,6 @@
-import { useEffect, useRef, type ComponentProps } from "react";
+import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from "react";
+
+import { texts } from "./texts";
 
 type Props = Omit<ComponentProps<"dialog">, "ref" | "open"> & { onClose: () => void };
 
@@ -17,6 +19,42 @@ export function Dialog({ children, ...rest }: Props) {
     <dialog {...rest} ref={dialog}>
       {children}
     </dialog>
+  );
+}
+
+/** A window of the sidebar. Its title comes first, then a text that says what the window is for, then its parts, and
+ * Close comes last, on the right. */
+export function Sheet({
+  title,
+  intro,
+  className = "",
+  onClose,
+  children,
+}: {
+  title: string;
+  /** What the window is for, in a sentence or two. */
+  intro?: ReactNode;
+  className?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <Dialog onClose={onClose} aria-labelledby={id} className={`sheet ${className}`.trim()}>
+      <h2 id={id}>{title}</h2>
+      {intro && <p className="intro">{intro}</p>}
+      {children}
+      <Close />
+    </Dialog>
+  );
+}
+
+/** The way out of a window of the sidebar. Escape and a click outside it close the window too. */
+export function Close() {
+  return (
+    <form method="dialog">
+      <button>{texts().windows.close}</button>
+    </form>
   );
 }
 

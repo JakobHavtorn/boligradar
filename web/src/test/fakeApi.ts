@@ -665,6 +665,14 @@ export function fakeApi(
     }
     if (path === "/api/work") return [200, work];
     if (path === "/api/backup") return [200, backup];
+    if (path === "/api/readings/per-day") {
+      if (method === "PUT") {
+        const { per_day: chosen } = body as unknown as { per_day: number };
+        autoReading.limit += chosen - autoReading.per_day; // The limit of the day follows the cap, as on the server.
+        autoReading.per_day = chosen;
+      }
+      return [200, { per_day: autoReading.per_day }];
+    }
     if (path === "/api/readings/more") {
       autoReading.limit += autoReading.per_day;
       return [204, null];

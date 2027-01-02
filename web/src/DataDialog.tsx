@@ -1,4 +1,4 @@
-import { Dialog } from "./Dialog";
+import { Sheet } from "./Dialog";
 import { texts } from "./texts";
 import { MapFileBar } from "./map/MapFileBar";
 import { useMapFile } from "./map/api";
@@ -10,9 +10,7 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
   const map = useMapFile();
   const said = texts().windows.data;
   return (
-    <Dialog onClose={onClose} aria-labelledby="data-title" className="data">
-      <h2 id="data-title">{said.title}</h2>
-      <p>{said.text}</p>
+    <Sheet title={said.title} intro={said.text} className="data" onClose={onClose}>
       <section aria-label={said.map}>
         <h3>{said.map}</h3>
         <MapFileBar file={map} />
@@ -25,9 +23,6 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
         <h3>{said.timetables}</h3>
         <TimetableBar />
       </section>
-      <form method="dialog">
-        <button className="primary">{texts().windows.close}</button>
-      </form>
-    </Dialog>
+    </Sheet>
   );
 }

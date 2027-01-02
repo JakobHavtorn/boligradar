@@ -1,4 +1,4 @@
-import { Dialog } from "./Dialog";
+import { Sheet } from "./Dialog";
 import type { Area } from "./collection";
 import { formatMoment, formatNumber, sourceName } from "./format";
 import { useDayOfReading, useModel } from "./model";
@@ -20,8 +20,8 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
   const said = texts().windows.activity;
   const nameOf = ({ kind, code }: Area) => (kind === "postcode" ? code : (municipalities[code] ?? code));
   return (
-    <Dialog onClose={onClose} aria-labelledby="activity-title" className="activity">
-      <h2 id="activity-title">{said.title}</h2>
+    <Sheet title={said.title} className="activity" onClose={onClose}>
+      {jobs?.length === 0 && <p className="intro">{said.none}</p>}
       {[error, stopError].map(
         (one, at) =>
           one && (
@@ -30,13 +30,13 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
             </p>
           ),
       )}
-      {jobs?.length === 0 && <p>{said.none}</p>}
       {jobs?.map((job) => (
         <section key={job.kind} aria-labelledby={`activity-${job.kind}`}>
           <h3 id={`activity-${job.kind}`}>{said.jobs[job.kind]}</h3>
           {job.items.map((item, at) => {
             const path = stopPath(job, item);
             const { home } = item;
+            const value = describe(job.kind, item);
             return (
               <div className="row" key={at}>
                 <span>
@@ -57,8 +57,8 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
                   {item.source && `${sourceName(item.source)}, `}
                   {item.area && nameOf(item.area)}
                   {job.kind === "questions" && home === null && said.aboutAll}
-                  {describe(job.kind, item)}
                 </span>
+                {value && <span className="how">{value}</span>}
                 {item.total > 0 && (
                   <progress value={item.done} max={item.total} aria-label={said.jobs[job.kind]} />
                 )}
@@ -75,14 +75,13 @@ export function ActivityDialog({ municipalities, onOpen, onClose }: Props) {
               </div>
             );
           })}
-          <Waits job={job} />
-          {job.kind === "homes" && <MoreToday />}
+          <div className="row">
+            <Waits job={job} />
+            {job.kind === "homes" && <MoreToday />}
+          </div>
         </section>
       ))}
-      <form method="dialog">
-        <button className="primary">{texts().windows.close}</button>
-      </form>
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -96,20 +95,11 @@ function MoreToday() {
 function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
   const said = texts().windows.activity;
   const [one, many] = said.waiting[kind as keyof typeof said.waiting] ?? ["waits", "wait"];
-  return (
-    <>
-      {waiting > 0 && (
-        <small>
-          {formatNumber(waiting)} {waiting === 1 ? one : many}.
-        </small>
-      )}
-      {reason && (
-        <p className="reason">
-          {write(reason).replace(/\.$/, "")}.{until && said.continues(formatMoment(until))}
-        </p>
-      )}
-    </>
-  );
+  const count = waiting > 0 && `${formatNumber(waiting)} ${waiting === 1 ? one : many}.`;
+  const why =
+    reason && `${write(reason).replace(/\.$/, "")}.${until ? said.continues(formatMoment(until)) : ""}`;
+  if (!count && !why) return null;
+  return <small>{[count, why].filter(Boolean).join(" ")}</small>;
 }
 
 const megabytes = (bytes: number) => formatNumber(Math.round(bytes / 1_000_000));
