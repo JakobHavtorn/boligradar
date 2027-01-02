@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Why
 
@@ -121,24 +121,26 @@ The reports are the input of the new task, so the way to add them gets easier to
 
 ## Acceptance criteria
 
-- [ ] One task reads the texts and up to 40 photos of a home, with the findings of its documents as evidence. It replaces `read_text` and `look_at_photos`
-- [ ] Each fact has a list of evidence: text quotes, photo numbers and finding ids, in any mix
-- [ ] Code checks each piece of evidence, drops what fails, and keeps a fact only with evidence that passes. Rejected facts get at most two more tries
-- [ ] The answer lists conflicts between sources, and the page shows them in place of "does not fit"
-- [ ] A reading goes old when its fingerprint changes. A new report makes the home be read again, without reading the report again
-- [ ] The reading of documents does not change
-- [ ] `photos_per_home` defaults to 40 and allows at most 40
-- [ ] The page shows the evidence of each fact
-- [ ] The label page has one part per home with all sources, and its instruction matches the rules of the model
-- [ ] `measure` compares one label per fact, and counts by the kind of evidence
-- [ ] The orders test (`extraction/orders.py`) runs on the new task, with orders in the text and in a photo caption
-- [ ] Each fact is judged without a report too. A fact with `in_reports` also gets the findings of those reports as evidence, and a graded remark outweighs praise in a text
-- [ ] Overall condition and the other facts with `in_reports` have new definitions that name the reports
-- [ ] The page says when a report supports a fact, with its page. `measure` counts such facts apart
-- [ ] `electrical_state` comes from the graded findings of a read electrical report, set by code. It stays unknown without that report, and when a page of it was not read
-- [ ] The new task never cites a finding of a local plan. Until it lands, `known_for_photos` leaves plans out, and names each finding by its kind
-- [ ] The "Reports" page has `~/Downloads/boligradar-reports` in the box by default. "Watch" works without a change, and makes that folder when it is not there
-- [ ] "Select" opens the folder window of the system on macOS and on Linux, and puts the chosen path in the box. Cancel changes nothing. Without a picker program, the button is not there
+- [x] One task reads the texts and up to 40 photos of a home, with the findings of its documents as evidence. It replaces `read_text` and `look_at_photos`
+- [x] Each fact has a list of evidence: text quotes, photo numbers and finding ids, in any mix
+- [x] Code checks each piece of evidence, drops what fails, and keeps a fact only with evidence that passes. Rejected facts get at most two more tries
+- [x] The answer lists conflicts between sources, and the page shows them in place of "does not fit"
+- [x] A reading goes old when its fingerprint changes. A new report makes the home be read again, without reading the report again
+- [x] The reading of documents does not change
+- [x] `photos_per_home` defaults to 40 and allows at most 40
+- [x] The page shows the evidence of each fact
+- [x] The label page has one part per home with all sources, and its instruction matches the rules of the model
+- [x] `measure` compares one label per fact, and counts by the kind of evidence
+- [x] The orders test (`extraction/orders.py`) runs on the new task, with orders in the text and in a photo caption
+- [x] Each fact is judged without a report too. A fact with `in_reports` also gets the findings of those reports as evidence, and a graded remark outweighs praise in a text
+- [x] Overall condition and the other facts with `in_reports` have new definitions that name the reports
+- [x] The page says when a report supports a fact, with its page. `measure` counts such facts apart
+- [x] `electrical_state` comes from the graded findings of a read electrical report, set by code. It stays unknown without that report, and when a page of it was not read
+- [x] The new task never cites a finding of a local plan. Until it lands, `known_for_photos` leaves plans out, and names each finding by its kind
+- [x] The "Reports" page has `~/Downloads/boligradar-reports` in the box by default. "Watch" works without a change, and makes that folder when it is not there
+- [x] "Select" opens the folder window of the system on macOS and on Linux, and puts the chosen path in the box. Cancel changes nothing. Without a picker program, the button is not there
 - [ ] The folder window comes to the front, also when Boligradar runs under `autostart`
-- [ ] The spec describes the new task, and the glossary its terms. The model still never supplies price, area, build year, distance, travel time or cost
-- [ ] Tests use invented homes, texts, photos and reports
+  - The picker asks "System Events" to activate, which brings its window to the front, but
+    checking that under a real LaunchAgent needs a person at the screen; no invented test can see it.
+- [x] The spec describes the new task, and the glossary its terms. The model still never supplies price, area, build year, distance, travel time or cost
+- [x] Tests use invented homes, texts, photos and reports

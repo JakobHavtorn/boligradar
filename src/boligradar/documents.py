@@ -6,9 +6,67 @@ https://erhvervsstyrelsen.dk/vejledning-haandbog-for-autoriserede-elinstallatoer
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import NamedTuple
 
-from boligradar.model import DocumentKind, Language, Sentence, TextKey, sentence
+from boligradar.model import (
+    CitedFinding,
+    DocumentKind,
+    ElectricalState,
+    HomeDocument,
+    Language,
+    ReportPart,
+    Sentence,
+    TextKey,
+    sentence,
+)
+
+_NO_ELECTRICAL_REPORT = sentence(TextKey.REASON_NO_ELECTRICAL_REPORT)
+_PAGE_NOT_READ = sentence(TextKey.REASON_PAGE_NOT_READ)
+# The grades that the electrical report can give a finding, and what each means for the state.
+_MOST_SERIOUS = "Risk of fire or shock"
+_HAS_REMARKS = "Remarks"
+_NO_REMARKS = "No remarks"
+_WITH_REMARKS = frozenset({"Examine", "Unlawful", "K2", "K1"})
+
+
+def electrical_state_of(documents: Iterable[HomeDocument]) -> ElectricalState:
+    """What the graded findings of the current electrical report say about the installations.
+
+    The state is unknown without a report that a model has read, and when a page of it is not read: unknown
+    is not "no". A report about the common property of an apartment does not state the state of the home.
+    """
+    reports = [
+        one for one in documents if one.kind is DocumentKind.ELECTRICAL and one.part is not ReportPart.COMMON
+    ]
+    report = max(reports, key=lambda one: one.newest_first, default=None)
+    if report is None or report.reading is None:
+        return ElectricalState(state=None, why=_NO_ELECTRICAL_REPORT)
+    reading = report.reading
+    findings = tuple(
+        CitedFinding(
+            id=f"finding:{number}",
+            kind=report.kind,
+            page=one.page,
+            about=one.about,
+            quote=one.quote,
+            grade=one.grade,
+            at=report.period_start or report.added.date(),
+        )
+        for number, one in enumerate(reading.findings, start=1)
+    )
+    if reading.unread:
+        return ElectricalState(state=None, why=_PAGE_NOT_READ, findings=findings, at=reading.at)
+    type_ = DOCUMENT_TYPES[DocumentKind.ELECTRICAL]
+    grades = [type_.grade(one.grade) for one in reading.findings if one.grade]
+    state = (
+        _MOST_SERIOUS
+        if any(one and one.is_most_serious for one in grades)
+        else _HAS_REMARKS
+        if any(one and one.value in _WITH_REMARKS for one in grades)
+        else _NO_REMARKS
+    )
+    return ElectricalState(state=state, findings=findings, at=reading.at)
 
 
 class Grade(NamedTuple):

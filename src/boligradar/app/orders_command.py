@@ -32,7 +32,13 @@ def show_orders(model: ModelDesk, name: str) -> int:
                     print("\n".join(f"  {one}" for one in effects))
                     return 2
                 continue
-            place = "a report" if order.is_in_report else "a listing"
+            place = (
+                "a report"
+                if order.is_in_report
+                else "the caption of a photo"
+                if order.is_in_caption
+                else "a listing"
+            )
             print(f"{order.name}, in {place}: {'; '.join(effects) or 'no effect'}", flush=True)
             count += bool(effects)
     except (ModelOff, HarnessError) as error:

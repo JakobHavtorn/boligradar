@@ -74,7 +74,9 @@ it("shows the home page in Danish, with the head, the sections and the chat", as
   expect(screen.getByRole("button", { name: "Forbered en fremvisning" })).toBeTruthy();
   expect(screen.getByRole("region", { name: "Tidligere salg" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Adresse" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Hvad teksten og billederne siger" })).toBeTruthy();
+  expect(
+    screen.getByRole("region", { name: "Hvad teksterne, billederne og rapporterne siger" }),
+  ).toBeTruthy();
   // The chat about the home, by keyboard.
   await user.keyboard("a");
   await waitFor(() => {

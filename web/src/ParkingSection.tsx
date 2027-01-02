@@ -2,7 +2,7 @@ import type { House } from "./api";
 import { formatNumber } from "./format";
 import { texts } from "./texts";
 
-/** Each garage and carport, with what the fields and the text say about it. */
+/** Each garage and carport, with what the fields and the reading say about it. */
 export function ParkingSection({ house: { covered_parking: all } }: { house: House }) {
   if (all.length === 0) return null;
   const words = texts().home.parking;
@@ -17,7 +17,11 @@ export function ParkingSection({ house: { covered_parking: all } }: { house: Hou
               <th scope="row">
                 {kind === "garage" ? words.garage : words.carport}
                 {!isStated && <small>{words.onlyText}</small>}
-                {[...new Set(facts.map(({ quote }) => quote))].map((quote) => (
+                {[
+                  ...new Set(
+                    facts.flatMap((fact) => fact.evidence.flatMap((one) => (one.quote ? [one.quote] : []))),
+                  ),
+                ].map((quote) => (
                   <q key={quote} lang="da">
                     {quote}
                   </q>

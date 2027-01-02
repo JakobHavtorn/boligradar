@@ -11,6 +11,7 @@ from boligradar.app.home_page.house_view import ListingView
 from boligradar.app.reading import report_inbox
 from boligradar.app.storage.document_files import first_page_text
 from boligradar.app.storage.home_store import HomeStore, now
+from boligradar.app.web import report_api
 from boligradar.model import HomeType, ListingDetails, ListingFields
 from boligradar.sources.contacts import contact_email
 
@@ -32,17 +33,65 @@ def folder(client, save, tmp_path):
     client.post("/api/searches", json=SEARCH)
     place = tmp_path / "Downloads"
     place.mkdir()
-    assert client.put("/api/reports/folder", json={"path": str(place)}).json() == {
-        "path": str(place.resolve())
-    }
+    answer = client.put("/api/reports/folder", json={"path": str(place)}).json()
+    assert answer["path"] == str(place.resolve())
+    assert (answer["default"], answer["note"]) == ("~/Downloads/boligradar-reports", None)
     return place
 
 
+def folder_view(path, **more):
+    return {
+        "path": path,
+        "default": "~/Downloads/boligradar-reports",
+        "can_choose": True,
+        "note": None,
+    } | more
+
+
 def test_the_tool_watches_no_folder_until_the_user_chooses_one(client, tmp_path):
-    assert client.get("/api/reports/folder").json() == {"path": None}
+    assert client.get("/api/reports/folder").json() == folder_view(None)
     assert client.get("/api/reports/waiting").json() == {"files": [], "homes": [], "problem": None}
     refused = client.put("/api/reports/folder", json={"path": str(tmp_path / "missing")})
     assert refused.status_code == 422
+
+
+def test_watch_makes_the_default_folder_and_says_so(client, tmp_path, monkeypatch):
+    """The server makes no folder other than the default."""
+    default = tmp_path / "Downloads" / "boligradar-reports"
+    monkeypatch.setattr(report_inbox, "DEFAULT_FOLDER", str(default))
+    monkeypatch.setattr(report_api, "DEFAULT_FOLDER", str(default))
+    answer = client.put("/api/reports/folder", json={"path": str(default)})
+    assert answer.json()["note"]["key"] == "reports.folder_made"
+    assert default.is_dir()
+
+
+def test_select_opens_the_folder_window_of_the_system(client, tmp_path, monkeypatch):
+    chosen = tmp_path / "Rapporter"
+
+    def window():
+        return chosen
+
+    monkeypatch.setattr(report_api, "choose_folder", window)
+    answer = client.post("/api/reports/folder/choose").json()
+    assert answer == folder_view(str(chosen))
+
+
+def test_select_changes_nothing_when_the_user_cancels(client, tmp_path, monkeypatch):
+    place = tmp_path / "Downloads"
+    place.mkdir()
+    client.put("/api/reports/folder", json={"path": str(place)})
+
+    def window():
+        return None
+
+    monkeypatch.setattr(report_api, "choose_folder", window)
+    answer = client.post("/api/reports/folder/choose").json()
+    assert answer == folder_view(str(place.resolve()))
+
+
+def test_the_select_button_is_not_there_without_a_picker_program(client, monkeypatch):
+    monkeypatch.setattr(report_api, "can_choose_folder", lambda: False)
+    assert client.get("/api/reports/folder").json()["can_choose"] is False
 
 
 def test_a_new_report_is_suggested_for_the_home_that_page_1_names(client, folder):

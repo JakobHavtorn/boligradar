@@ -1,4 +1,8 @@
-"""Stores what a person says about a text or some photos, and what a model says about the same."""
+"""Stores what a person says about the inputs of a reading, and what a model says about the same.
+
+One material holds all that one reading of a home rests on: the texts, the photos and the findings. Labels
+of the old text and photo parts no longer count, but stay in the database.
+"""
 
 from __future__ import annotations
 
@@ -9,31 +13,54 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import NamedTuple
 
-from pydantic import TypeAdapter
+from pydantic import Field, TypeAdapter
 
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.reading_store import Versions
-from boligradar.model import FactValue, Frozen, Photo
+from boligradar.model import CitedFinding, FactValue, Frozen, Photo
 
 _FACTS = TypeAdapter(dict[str, FactValue | None])
 _PHOTOS = TypeAdapter(tuple[Photo, ...])
+_FINDINGS = TypeAdapter(tuple[CitedFinding, ...])
 
 
 class Medium(StrEnum):
-    TEXT = "text"
-    PHOTOS = "photos"
+    TEXT = "text"  # what a label of the old text task was about
+    PHOTOS = "photos"  # the same, for the old photo task
+    HOME = "home"  # all the inputs of one reading: the texts, the photos and the findings
 
 
 class Material(NamedTuple):
-    """What a person and a model judge: one text, or some photos."""
+    """What a person and a model judge: all the inputs of one reading of a home."""
 
     listing_id: int
     medium: Medium
-    content: str  # the text, or the photos as JSON
+    content: str
 
     @classmethod
-    def of_photos(cls, listing_id: int, photos: tuple[Photo, ...]) -> Material:
-        return cls(listing_id, Medium.PHOTOS, _PHOTOS.dump_json(photos).decode())
+    def of_home(
+        cls,
+        listing_id: int,
+        texts: Mapping[str, str],
+        photos: tuple[Photo, ...],
+        findings: tuple[CitedFinding, ...],
+    ) -> Material:
+        parts = {
+            "texts": dict(texts),
+            "photos": _PHOTOS.dump_json(photos).decode(),
+            "findings": _FINDINGS.dump_json(findings).decode(),
+        }
+        return cls(listing_id, Medium.HOME, json.dumps(parts))
+
+    @property
+    def home(self) -> tuple[dict[str, str], tuple[Photo, ...], tuple[CitedFinding, ...]]:
+        """The texts by their id, the photos that the model got, and the findings that it could cite."""
+        parts = json.loads(self.content)
+        return (
+            parts["texts"],
+            _PHOTOS.validate_json(parts["photos"]),
+            _FINDINGS.validate_json(parts["findings"]),
+        )
 
     @property
     def photos(self) -> tuple[Photo, ...]:
@@ -52,9 +79,10 @@ class Trial(Frozen):
     facts: dict[str, FactValue]
     asked: tuple[str, ...]
     is_answered: bool = True  # False when nobody could use the answer. Then it states no fact.
-    after_retry: tuple[str, ...] = ()  # the facts whose first quote we rejected
-    claims: int = 0  # how many claims with a quote the model made, also in later tries
+    after_retry: tuple[str, ...] = ()  # the facts whose first evidence we rejected
+    claims: int = 0  # how many claims the model made, also in later tries
     rejected: int = 0  # how many of those we rejected
+    evidence: dict[str, str] = Field(default_factory=dict)  # the kind of evidence behind each stated fact
     seconds: float
     cost: Decimal | None  # at list price, in dollars
 
@@ -117,5 +145,6 @@ class LabelStore:
         return {
             Material(row["listing_id"], medium, row["material"]): Trial.model_validate_json(row["result"])
             for row in rows
-            if versions[medium := Medium(row["medium"])] == (row["prompt_version"], row["schema_version"])
+            if (medium := Medium(row["medium"])) in versions
+            and versions[medium] == (row["prompt_version"], row["schema_version"])
         }

@@ -76,3 +76,11 @@ _Avoid_: grace period
 **Model** (_model_): The language model that reads texts and answers questions.
 
 **Harness** (_harness_): The program that runs the model.
+
+**Reading of a home** (_læsning_): One model task that reads all the texts and the photos of a home together, with the findings of its reports as evidence. What it found holds until its fingerprint changes.
+
+**Evidence** (_bevis_): What a fact rests on: a quote of a text, a photo, or a finding of a report. A fact can rest on several, in any mix.
+
+**Conflict** (_uenighed_): A fact whose sources disagree, such as a state that a photo shows and a year that a text states. The model states the conflict with the evidence on each side; code chooses none.
+
+**Finding** (_fund_): What a model read in a report: a page, a topic, a grade and a quote. A local plan gives no findings; its rules say what may be built, not what the home is.

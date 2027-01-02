@@ -41,10 +41,12 @@ from boligradar.app.storage.database import Database
 from boligradar.app.storage.document_files import DOCUMENTS_FOLDER, DocumentFiles
 from boligradar.app.storage.document_store import DocumentStore
 from boligradar.app.storage.exchange_store import ExchangeStore
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.label_store import LabelStore
 from boligradar.app.storage.language_store import LanguageStore
 from boligradar.app.storage.map_store import MapStore
 from boligradar.app.storage.photo_files import PhotoClient
+from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.road_store import Roads
 from boligradar.app.storage.run_store import RunStore
 from boligradar.app.storage.settings import Settings
@@ -162,11 +164,16 @@ def create_api(
 ) -> FastAPI:
     """`is_demo` gives the tools of the model the invented roads too."""
     desk = HomeDesk.of(database, settings, roads, services.photo_client)
-    searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
+    searches, homes, home_readings, assessor = (
+        desk.searches,
+        desk.homes,
+        desk.readings,
+        desk.assessor,
+    )
     news = NewsDesk(database, homes, assessor)
     languages = LanguageStore(database)
     model = ModelDesk(database, sign_ins)
-    reader = ReadingDesk(homes, readings, desk.questions, model, desk.photos)
+    reader = ReadingDesk(homes, home_readings, desk.questions, model, desk.photos)
     documents = DocumentDesk(
         homes,
         DocumentStore(database),
@@ -174,12 +181,20 @@ def create_api(
         model,
         language=languages.get,
     )
-    measuring = MeasureDesk(LabelStore(database), homes, desk.questions, desk.photos, model)
+    measuring = MeasureDesk(
+        LabelStore(database),
+        homes,
+        desk.questions,
+        desk.photos,
+        HomeReadingStore(database),
+        model,
+    )
     auto = AutoReader(
         homes,
         searches,
         assessor,
-        readings,
+        ReadingStore(database),
+        home_readings,
         desk.photos,
         desk.questions,
         model,
@@ -283,7 +298,7 @@ def create_api(
     api.include_router(local_plan_routes(plans))
     api.include_router(auto_reading_routes(searches, auto, reader))
     api.include_router(day_of_reading_routes(auto))
-    api.include_router(own_question_routes(desk.questions, searches, homes, readings, desk.photos, auto))
+    api.include_router(own_question_routes(desk.questions, searches, homes, auto))
     api.include_router(suggestion_routes(desk.questions, model, languages))
     api.include_router(fact_routes(homes, CorrectionStore(database), desk.questions))
     api.include_router(

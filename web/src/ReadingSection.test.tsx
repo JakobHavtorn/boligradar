@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { words } from "./test/fakeApi";
 
-import type { Field, House, ReadText } from "./api";
+import type { Evidence, Field, House } from "./api";
 import { ReadingSection } from "./ReadingSection";
 import { fakeApi, house, row, search } from "./test/fakeApi";
 
@@ -24,30 +24,71 @@ const FIELDS = new Map(
       unit: "",
       options: [],
     },
+    {
+      key: "kitchen_state",
+      label: { key: "raw", values: ["State of the kitchen"] },
+      kind: "category",
+      unit: "",
+      options: [],
+    },
   ].map((field) => [field.key, field as unknown as Field]),
 );
 
-const text: ReadText = {
-  listing_id: 1,
-  source: "danbolig",
-  text: "Haven er stor.",
+const said = (source: string, quote: string): Evidence => ({
+  source,
+  quote,
+  photo: null,
+  caption: null,
+  finding: null,
+});
+const seen = (photo: string | null, caption: string | null): Evidence => ({
+  source: null,
+  quote: null,
+  photo,
+  caption,
+  finding: null,
+});
+
+const READING: House["reading"] = {
+  state: "idle",
+  problem: null,
   read: "2026-01-02T10:00:00+00:00",
   model: "small",
-  is_old: true,
+  is_old: false,
+  news: [],
+  photos_shown: 12,
+  photos_offered: 31,
+  photos_missed: 2,
   facts: [
     {
       key: "bedrooms",
       label: words("Bedrooms"),
       value: 4,
-      quote: "fire soveværelser",
       confidence: "high",
+      evidence: [said("danbolig", "fire soveværelser")],
     },
-    { key: "has_lift", label: words("Lift"), value: false, quote: "ingen elevator", confidence: "low" },
+    {
+      key: "has_lift",
+      label: words("Lift"),
+      value: false,
+      confidence: "low",
+      evidence: [said("danbolig", "ingen elevator")],
+    },
   ],
   not_stated: [words("Home office")],
   unverified: [words("Roof replaced")],
-  changes: [
-    { since: "2026-01-02T10:00:00+00:00", removed: ["Taget er fra 1960."], added: ["Haven er stor."] },
+  conflicts: [],
+  questions: [],
+  corrections: [],
+  texts: [
+    {
+      id: "text:danbolig",
+      source: "danbolig",
+      text: "Haven er stor.",
+      changes: [
+        { since: "2026-01-02T10:00:00+00:00", removed: ["Taget er fra 1960."], added: ["Haven er stor."] },
+      ],
+    },
   ],
 };
 
@@ -61,7 +102,7 @@ function show(reading: Partial<House["reading"]>, isOn = true) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ReadingSection
-        house={{ ...home, reading: { ...home.reading, ...reading } }}
+        house={{ ...home, reading: { ...home.reading, ...READING, ...reading } }}
         fields={FIELDS}
         onLabel={vi.fn()}
       />
@@ -71,36 +112,94 @@ function show(reading: Partial<House["reading"]>, isOn = true) {
 }
 
 it("shows each fact with the words that prove it", () => {
-  show({ texts: [text] });
+  show({});
   const facts = within(screen.getByRole("table"));
-  expect(facts.getByRole("row", { name: /Bedrooms\s*fire soveværelser\s*4/ })).toBeTruthy();
-  expect(facts.getByRole("row", { name: /Lift\s*ingen elevator\s*No\s*The model is not sure/ })).toBeTruthy();
+  expect(facts.getByRole("row", { name: /Bedrooms\s*danbolig says.*4/ })).toBeTruthy();
+  expect(facts.getByRole("row", { name: /Lift\s*danbolig says.*No\s*The model is not sure/ })).toBeTruthy();
   expect(screen.getByText(/home office\./)).toBeTruthy();
   expect(screen.getByText(/roof replaced\./)).toBeTruthy();
-  expect(screen.getByText(/The text has changed since/)).toBeTruthy();
+  expect(screen.getByText(/The agent has changed the text since/)).toBeTruthy();
   expect(screen.getByText("Taget er fra 1960.").tagName).toBe("DEL");
 });
 
+it("shows how many photos the model got, and that missing photos say nothing", () => {
+  show({});
+  expect(screen.getByText(/The model got 12 of 31 photos/)).toBeTruthy();
+  expect(screen.getByText(/2 of the photos could not be got/)).toBeTruthy();
+});
+
+it("shows a fact that a photo proves, beside its picture", () => {
+  show({
+    facts: [
+      ...READING.facts,
+      {
+        key: "kitchen_state",
+        label: words("State of the kitchen"),
+        value: "Good",
+        confidence: "medium",
+        evidence: [seen("/api/photos/a.jpg", "Køkken")],
+      },
+    ],
+  });
+  const picture = screen.getByRole("img", { name: "A photo shows it" });
+  expect(picture.getAttribute("src")).toBe("/api/photos/a.jpg");
+});
+
+it("says that a photo is gone, when the file is", () => {
+  show({
+    facts: [
+      {
+        key: "kitchen_state",
+        label: words("State of the kitchen"),
+        value: "Good",
+        confidence: "medium",
+        evidence: [seen(null, "Køkken")],
+      },
+    ],
+  });
+  expect(screen.getByText("The photo is gone")).toBeTruthy();
+});
+
+it("shows each side of a conflict, and chooses none", () => {
+  show({
+    conflicts: [
+      {
+        key: "kitchen_state",
+        label: words("State of the kitchen"),
+        sides: [
+          { value: "New", evidence: [said("danbolig", "køkkenet er fra 2021")] },
+          { value: "Dated", evidence: [seen("/api/photos/a.jpg", "Køkken")] },
+        ],
+      },
+    ],
+  });
+  const conflict = screen.getByText(/State of the kitchen: The sources disagree:/).closest("p");
+  if (!conflict) throw new Error("no conflict");
+  expect(conflict.textContent).toContain("New");
+  expect(conflict.textContent).toContain("danbolig says køkkenet er fra 2021");
+  expect(conflict.textContent).toContain("Dated");
+});
+
 it("reads a home only when the model is on", async () => {
-  show({ texts: [{ ...text, read: null }], has_new_text: true }, false);
+  show({ read: null, texts: [], news: ["texts"] }, false);
   expect(await screen.findByText(/The model is off/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Read this home" })).toHaveProperty("disabled", true);
 });
 
-it("says that there is no text, and offers nothing", () => {
-  show({});
-  expect(screen.getByText(/No listing of this home has a text/)).toBeTruthy();
+it("says that there is nothing to read, and offers nothing", () => {
+  show({ read: null, texts: [], facts: [], not_stated: [], unverified: [], photos_offered: 0 });
+  expect(screen.getByText(/has no text and no photos/)).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("can stop, and says why a reading failed", () => {
-  show({ texts: [text], state: "reading", problem: words("The limit is reached.") });
+  show({ state: "reading", problem: words("The limit is reached.") });
   expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toBe("The limit is reached.");
 });
 
 it("corrects a fact with the keyboard, and gives the focus back", async () => {
-  const user = show({ texts: [text] });
+  const user = show({});
   const button = screen.getByRole("button", { name: "Correct Bedrooms" });
   button.focus();
   await user.keyboard("{Enter}");
@@ -113,64 +212,14 @@ it("corrects a fact with the keyboard, and gives the focus back", async () => {
 });
 
 it("marks the quotes in the text", () => {
-  show({ texts: [{ ...text, text: "Der er fire soveværelser og en have." }] });
+  const [first] = READING.texts;
+  if (!first) throw new Error("the home has no text");
+  show({ texts: [{ ...first, text: "Der er fire soveværelser og en have." }] });
   expect(screen.getByText("fire soveværelser", { selector: "mark" })).toBeTruthy();
 });
 
-const photos: House["reading"]["photos"] = {
-  offered: 31,
-  shown: 12,
-  looked: "2026-01-02T10:00:00+00:00",
-  model: "small",
-  seen: [
-    {
-      key: "has_lift",
-      label: words("Lift"),
-      value: true,
-      confidence: "low",
-      photo: "/api/photos/a.jpg",
-      caption: "Trappe",
-      counts: true,
-      quote: null,
-    },
-    {
-      key: "bedrooms",
-      label: words("Bedrooms"),
-      value: 4,
-      confidence: "medium",
-      photo: null,
-      caption: null,
-      counts: false,
-      quote: null,
-    },
-  ],
-  not_seen: [words("Daylight")],
-  has_new: false,
-};
-
-it("shows each fact from a photo beside its photo, as less certain", () => {
-  show({ photos });
-  const [lift, bedrooms] = screen.getAllByRole("listitem");
-  if (!lift || !bedrooms) throw new Error("a fact is missing");
-  const picture = within(lift).getByRole("img", { name: "What shows lift: Trappe" });
-  expect(picture.getAttribute("src")).toBe("/api/photos/a.jpg");
-  expect(lift.textContent).toContain("The model is not sure");
-  within(lift).getByRole("button", { name: "Correct Lift" });
-  expect(bedrooms.textContent).toContain("The photo is gone");
-  expect(bedrooms.textContent).toContain("Something better states this fact");
-  screen.getByText(/^Less certain than the text/);
-  screen.getByText(/by small, in 12 of 31 photos/);
-  expect(screen.getByText("Not in the photos:").parentElement?.textContent).toContain("daylight");
-});
-
-it("offers to read a home that has only new photos", () => {
-  show({ photos: { ...photos, has_new: true } });
-  screen.getByRole("button", { name: "Read this home again" });
-  screen.getByText(/There is more to see in the photos\. The model reads only what is new/);
-});
-
 it("always offers to read again, and says what is new or that nothing is", async () => {
-  const user = show({ texts: [{ ...text, is_old: false }], photos });
+  const user = show({});
   screen.getByText(/^Nothing is new since 2 Jan/);
   const again = screen.getByRole("button", { name: "Read this home again" });
   await waitFor(() => {
@@ -179,17 +228,9 @@ it("always offers to read again, and says what is new or that nothing is", async
   await user.click(again);
   expect(screen.queryByRole("alert")).toBeNull();
   cleanup();
-  show({ texts: [text], has_new_text: true });
-  screen.getByText(/A text is new or has changed/);
+  show({ news: ["texts", "photos"] });
+  screen.getByText(/a text is new or has changed, and new photos/);
   cleanup();
-  show({ texts: [{ ...text, is_old: false }], has_new_text: true });
-  screen.getByText(/Boligradar looks for more in the texts now/);
-});
-
-it("shows the words of the text that a fact from a photo also rests on", () => {
-  const [lift, ...rest] = photos.seen;
-  if (!lift) throw new Error("a fact is missing");
-  show({ photos: { ...photos, seen: [{ ...lift, quote: "elevatoren er fra 2020" }, ...rest] } });
-  const [shown] = screen.getAllByRole("listitem");
-  expect(shown?.querySelector("q")?.textContent).toBe("elevatoren er fra 2020");
+  show({ news: ["findings", "questions"] });
+  screen.getByText(/a report has new findings, and the household asks a new question/);
 });

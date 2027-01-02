@@ -73,7 +73,9 @@ describe("reports in a watched folder", () => {
     await user.click(await screen.findByRole("button", { name: "Reports" }));
     const dialog = within(screen.getByRole("dialog", { name: "Reports" }));
     expect(dialog.getByText("Off until you choose a folder.")).toBeTruthy();
-    await user.type(dialog.getByRole("textbox", { name: "Folder to watch" }), "~/Rapporter");
+    const box = dialog.getByRole("textbox", { name: "Folder to watch" });
+    await user.clear(box); // The box holds the default folder until the user chooses another.
+    await user.type(box, "~/Rapporter");
     await user.click(dialog.getByRole("button", { name: "Watch" }));
     await waitFor(() => {
       expect(reports.folder).toBe("~/Rapporter");

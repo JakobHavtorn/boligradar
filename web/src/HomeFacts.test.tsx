@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import type { Field } from "./api";
+import type { Field, House } from "./api";
 import { HomeFacts } from "./HomeFacts";
 import { CATALOGUE, house, row, words } from "./test/fakeApi";
 
@@ -16,9 +16,9 @@ const FIELDS = new Map(
   ].map((field) => [field.key, field]),
 );
 
-function show(notFitting: Record<string, string>) {
+function show(conflicts: House["conflicts"]) {
   const values = { bathroom_state: "Dated", bathroom_year: 2016 };
-  const home = house(row(1, { values: { ...row(1).values, ...values } }), { not_fitting: notFitting });
+  const home = house(row(1, { values: { ...row(1).values, ...values } }), { conflicts });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <HomeFacts house={home} fields={FIELDS} />
@@ -26,13 +26,43 @@ function show(notFitting: Record<string, string>) {
   );
 }
 
-it("names the year of renewal beside a state from the photos that does not fit it", () => {
-  show({ bathroom_state: "bathroom_year" });
-  const state = screen.getByRole("rowheader", { name: /State of the bathroom/ }).closest("tr");
-  expect(state?.textContent).toContain("Bathroom renewed: 2016. That does not fit the photos");
+/** The model states the conflict; code checks the evidence on each side and chooses none. */
+it("shows each side of a fact whose sources disagree", () => {
+  show([
+    {
+      key: "bathroom_state",
+      label: words("State of the bathroom"),
+      sides: [
+        {
+          value: "Dated",
+          evidence: [
+            {
+              source: "danbolig",
+              quote: "badeværelset er fra 1960",
+              photo: null,
+              caption: null,
+              finding: null,
+            },
+          ],
+        },
+        {
+          value: "New",
+          evidence: [
+            { source: null, quote: null, photo: "/api/photos/b.jpg", caption: "Bad", finding: null },
+          ],
+        },
+      ],
+    },
+  ]);
+  const conflict = screen.getByText(/State of the bathroom: The sources disagree:/).closest("p");
+  if (!conflict) throw new Error("no conflict");
+  expect(conflict.textContent).toContain("Dated");
+  expect(conflict.textContent).toContain("danbolig says badeværelset er fra 1960");
+  expect(conflict.textContent).toContain("New");
+  expect(conflict.querySelector("img")?.getAttribute("src")).toBe("/api/photos/b.jpg");
 });
 
-it("says nothing when the state fits the year", () => {
-  show({});
-  expect(screen.queryByText(/does not fit/)).toBeNull();
+it("says nothing when the sources agree", () => {
+  show([]);
+  expect(screen.queryByText(/sources disagree/)).toBeNull();
 });

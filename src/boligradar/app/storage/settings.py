@@ -244,7 +244,7 @@ class ModelSettings(BaseModel):
     assistant: str = "claude-opus-5-5"
     readings_per_day: Annotated[int, Field(ge=0, le=2_000)] = 50
     plans_per_day: Annotated[int, Field(ge=0, le=500)] = 50
-    photos_per_home: Annotated[int, Field(ge=0, le=30)] = 12
+    photos_per_home: Annotated[int, Field(ge=0, le=40)] = 40
 
     @model_validator(mode="after")
     def _names_one_provider(self) -> Self:

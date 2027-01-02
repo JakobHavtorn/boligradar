@@ -46,7 +46,15 @@ def test_an_answer_becomes_a_field(reader, client):
         {"key": "reason.text_not_read", "values": []},
     )
 
-    reader.answers({KEY: {"value": True, "quote": "stor cykelkælder", "confidence": "high"}})
+    reader.answers(
+        {
+            KEY: {
+                "value": True,
+                "confidence": "high",
+                "evidence": [{"text": "text:fake", "quote": "stor cykelkælder"}],
+            }
+        }
+    )
     reader.read()
     [asked] = reader.harness.questions
     assert BIKE["text"] in asked.schema["properties"][KEY]["description"]
@@ -54,8 +62,8 @@ def test_an_answer_becomes_a_field(reader, client):
     house = client.get("/api/searches/1/homes/1").json()
     assert house["values"][KEY] is True
     assert KEY in house["from_model"]
-    fact = next(one for one in house["reading"]["texts"][0]["facts"] if one["key"] == KEY)
-    assert (fact["label"], fact["quote"]) == (
+    [fact] = [one for one in house["reading"]["facts"] if one["key"] == KEY]
+    assert (fact["label"], fact["evidence"][0]["quote"]) == (
         {"key": "raw", "values": ["Cargo bike"]},
         "stor cykelkælder",
     )
@@ -85,12 +93,12 @@ def test_a_text_that_says_nothing_is_not_a_no(reader, client):
 
 
 def test_a_question_that_came_after_the_reading_waits(reader, client):
-    reader.answers({}, {})
+    reader.answers({})
     reader.read()
-    assert not reader.view().has_new_text
+    assert not reader.view().is_old
     client.post("/api/own-questions", json=BIKE)
-    assert reader.view().has_new_text
-    assert "Cargo bike" not in [in_english(one) for one in reader.view().texts[0].not_stated]
+    assert reader.view().is_old
+    assert "Cargo bike" not in [in_english(one) for one in reader.view().not_stated]
     house = client.get("/api/searches/1/homes/1").json()
     assert house["reasons"][KEY] == {"key": "reason.text_not_read", "values": []}
 

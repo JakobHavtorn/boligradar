@@ -85,6 +85,89 @@ def test_a_report_gives_a_warning_only_after_a_model_has_read_it(setup):
     assert document_texts(setup.home) == {"Condition report": "Der er huller i undertaget"}
 
 
+ELECTRICAL = pdf(
+    "Elinstallation. Karakter: risiko for brand. Der er risiko for brand i tavlen.",
+    "Stikkontakter. Karakter: ulovlig. Installationen er ulovlig.",
+)
+ELECTRICAL_FOUND = {
+    "findings": [
+        {
+            "about": "Elinstallation",
+            "quote": "Der er risiko for brand i tavlen",
+            "page": 1,
+            "grade": "Fire",
+            "grade_quote": "risiko for brand",
+        },
+        {
+            "about": "Stikkontakter",
+            "quote": "Installationen er ulovlig",
+            "page": 2,
+            "grade": "Unlawful",
+            "grade_quote": "ulovlig",
+        },
+    ]
+}
+
+
+def test_the_state_of_the_electrical_installations_comes_from_the_report(setup):
+    """Code sets it from the graded findings, and a page that was not read keeps it unknown."""
+    electrical = setup.home.electrical
+    assert electrical is not None
+    assert electrical.state is None  # No report yet.
+    assert in_english(setup.home.why_no_fact("electrical_state")) == (
+        "no electrical report that we have read. Add the electrical report to the home"
+    )
+    document = setup.add(ELECTRICAL, kind=DocumentKind.ELECTRICAL)
+    assert setup.home.electrical is not None
+    assert setup.home.electrical.state is None
+    setup.harness.answers = [ELECTRICAL_FOUND]
+    setup.read(document)
+    home = setup.home
+    assert (home.electrical.state, [one.about for one in home.electrical.findings]) == (
+        "Risk of fire or shock",
+        ["Elinstallation", "Stikkontakter"],
+    )
+    assert home.facts["electrical_state"].value == "Risk of fire or shock"
+
+
+def test_the_electrical_state_stays_unknown_while_a_page_is_not_read(setup):
+    """Unknown is not "no": a page without text, which nobody read, keeps the fact unknown."""
+    document = setup.add(kind=DocumentKind.ELECTRICAL)
+    setup.harness.answers = [ELECTRICAL_FOUND]
+    setup.read(document)
+    home = setup.home
+    reading = home.documents[0].reading
+    assert reading is not None  # A page of the report has no text that we read.
+    assert reading.unread
+    assert home.electrical is not None
+    assert (home.electrical.state, in_english(home.electrical.why)) == (
+        None,
+        "a page of the electrical report is not read",
+    )
+    assert "electrical_state" not in home.facts
+
+
+def test_only_remarks_of_the_electrical_report_give_remarks(setup):
+    """A finding to examine, or an unlawful one, gives "Remarks"; none gives "No remarks"."""
+    document = setup.add(ELECTRICAL, kind=DocumentKind.ELECTRICAL)
+    setup.harness.answers = [
+        {
+            "findings": [
+                {
+                    "about": "Stikkontakter",
+                    "quote": "Installationen er ulovlig",
+                    "page": 2,
+                    "grade": "Unlawful",
+                    "grade_quote": "ulovlig",
+                }
+            ]
+        }
+    ]
+    setup.read(document)
+    assert setup.home.electrical is not None
+    assert setup.home.electrical.state == "Remarks"
+
+
 def test_a_report_that_a_newer_one_replaces_gives_no_warning(setup):
     setup.harness.answers = [FOUND, {"findings": []}]
     setup.read(setup.add())

@@ -9,18 +9,20 @@ import type { Labels } from "./labels";
 
 const question = { ask: "What it asks.", options: [], can_be_no: true };
 
-function show() {
-  const labels: Labels = {
+function labels(): Labels {
+  return {
     home: 1,
     street: "Prøvevej 1",
     labelled: 4,
     next: 9,
+    has_old_label: false,
     parts: [
       {
-        medium: "text",
+        medium: "home",
         version: "v1",
-        text: "Der er tre soveværelser.",
+        texts: [{ id: "text:danbolig", source: "danbolig", text: "Der er tre soveværelser." }],
         photos: [],
+        findings: [{ id: "finding:1", kind: "condition", page: 3, about: "Tag", grade: "K2" }],
         questions: [
           { ...question, key: "bedrooms", label: words("Bedrooms"), kind: "count" },
           { ...question, key: "guest_room", label: words("Guest room"), kind: "yes_no" },
@@ -31,16 +33,20 @@ function show() {
       },
     ],
   };
+}
+
+function show() {
   const stored: unknown[] = [];
+  const given = labels();
   vi.stubGlobal("fetch", (path: string, options: RequestInit = {}) => {
     if (options.method === "PUT") {
       const body = JSON.parse(String(options.body)) as { facts: Record<string, never> };
       stored.push([path, body]);
-      const [part] = labels.parts;
-      labels.parts = part ? [{ ...part, label: body.facts, model: { bedrooms: 4 } }] : [];
+      const [part] = given.parts;
+      given.parts = part ? [{ ...part, label: body.facts, model: { bedrooms: 4 } }] : [];
       return Promise.resolve(new Response(null, { status: 204 }));
     }
-    return Promise.resolve(new Response(JSON.stringify(labels)));
+    return Promise.resolve(new Response(JSON.stringify(given)));
   });
   const onNext = vi.fn();
   render(
@@ -61,13 +67,20 @@ it("stores what the person says, and shows the model only then", async () => {
   const table = within(await screen.findByRole("table"));
   expect(stored).toEqual([
     [
-      "/api/homes/1/labels/text",
+      "/api/homes/1/labels/home",
       { version: "v1", facts: { bedrooms: 3, guest_room: false, roof_year: null } },
     ],
   ]);
   expect(table.getByRole("row", { name: /Bedrooms 3 4\s*Different/ })).toBeTruthy();
   expect(table.getByRole("row", { name: /Guest room No not stated\s*Different/ })).toBeTruthy();
   screen.getByText(/roof replaced\./);
+});
+
+it("shows the findings beside the questions", async () => {
+  show();
+  const part = await screen.findByRole("region", { name: /The texts, the photos and the findings/ });
+  within(part).getByText("Der er tre soveværelser.");
+  within(part).getByText(/Tag/);
 });
 
 it("continues to the next home", async () => {

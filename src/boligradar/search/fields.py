@@ -494,6 +494,7 @@ _PHOTO_NOTES = {
     "roof_state": TextKey.NOTE_ROOF_STATE,
     "daylight": TextKey.NOTE_DAYLIGHT,
     "bedroom_layout": TextKey.NOTE_BEDROOM_LAYOUT,
+    "electrical_state": TextKey.NOTE_ELECTRICAL_STATE,
 }
 # What each fact measures, so that the user can choose it before adding it.
 _HELP_OF_FACT = {
@@ -527,6 +528,7 @@ _HELP_OF_FACT = {
     "roof_state": TextKey.HELP_ROOF_STATE,
     "daylight": TextKey.HELP_DAYLIGHT,
     "bedroom_layout": TextKey.HELP_BEDROOM_LAYOUT,
+    "electrical_state": TextKey.HELP_ELECTRICAL_STATE,
 }
 _FACTS_ABOUT_CONDITION = {
     "condition",
@@ -540,6 +542,7 @@ _FACTS_ABOUT_CONDITION = {
     "kitchen_year",
     "bathroom_year",
     "without_liability",
+    "electrical_state",
 }
 _KIND_OF_FACT = {
     FactKind.YES_NO: Kind.YES_NO,

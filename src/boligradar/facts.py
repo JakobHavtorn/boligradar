@@ -12,12 +12,19 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from boligradar.model import FactValue, HomeType, Sentence, TextKey, sentence, unkeyed
+from boligradar.model import (
+    ELECTRICAL_STATE,
+    DocumentKind,
+    HomeType,
+    Sentence,
+    TextKey,
+    sentence,
+    unkeyed,
+)
 
-# Change the first with each change to what we look for in a text or to the form of the answer, and the second
-# with each change about photos, so that results stay comparable. The model then reads every home again.
-SCHEMA_VERSION = "2"
-PHOTO_SCHEMA_VERSION = "3"
+# Change it with each change to what we look for or to the form of the answer, so that results stay
+# comparable. The model then reads every home again.
+SCHEMA_VERSION = "3"
 
 
 class FactKind(StrEnum):
@@ -67,6 +74,7 @@ class FactType:
     home_types: frozenset[HomeType] = field(default_factory=lambda: _WITH_BUILDING)
     in_photos: Sight | None = None  # None when no photo can show it
     in_text: bool = True  # whether we look for it in a text
+    in_reports: tuple[DocumentKind, ...] = ()  # the kinds of report whose findings can support it
     is_own: bool = False  # whether the household asks it. Then `ask` is its question.
 
 
@@ -83,8 +91,6 @@ _DIRECTIONS = (
 NEW_FOR = 5  # years. A room that is older is not "New".
 # years. A room that was renewed more recently is rarely "Dated".
 DATED_AFTER = 15
-# Each state that a photo judges, and the year in which a text says that the room was renewed.
-RENEWED_IN = {"kitchen_state": "kitchen_year", "bathroom_state": "bathroom_year"}
 _STATES = (
     Option("New", f"looks as if it is at most {NEW_FOR} years old"),
     Option("Good", "older, but modern and well kept"),
@@ -93,15 +99,6 @@ _STATES = (
 )
 _GARDEN = r"have|grund|\bdam|\bsø|bæk|luftfoto|drone|terrasse"
 _OUTSIDE = r"facade|ejendom|luftfoto|drone|udvendig|udefra|indkørsel|forside"
-
-
-def does_not_fit(state: FactValue, renewed: FactValue, this_year: int) -> bool:
-    """Whether the state that a photo shows disagrees with the year in which a text says that the room was
-    renewed."""
-    if not isinstance(renewed, int) or isinstance(renewed, bool):
-        return False
-    age = this_year - renewed
-    return (state == "New" and age > NEW_FOR) or (state == "Dated" and age < DATED_AFTER)
 
 
 def _year(key: str, label: TextKey, part: str, words: str) -> FactType:
@@ -123,6 +120,7 @@ def _seen(
     home_types: frozenset[HomeType] = _WITH_BUILDING,
     *,
     needs_floor_plan: bool = False,
+    reports: tuple[DocumentKind, ...] = (),
 ) -> FactType:
     """A fact that we look for in the photos only."""
     sight = Sight(ask, captions, needs_floor_plan)
@@ -135,6 +133,7 @@ def _seen(
         home_types=home_types,
         in_photos=sight,
         in_text=False,
+        in_reports=reports,
     )
 
 
@@ -145,8 +144,8 @@ FACTS: Mapping[str, FactType] = {
             "condition",
             sentence(TextKey.FIELD_CONDITION),
             FactKind.CATEGORY,
-            "The condition of the whole home, as the text describes it. Praise alone, such as 'lovely', "
-            "says nothing.",
+            "The condition of the whole home, as the text, the photos and the reports show it. Praise "
+            "alone, such as 'lovely', says nothing.",
             options=(
                 Option(
                     "New",
@@ -181,6 +180,7 @@ FACTS: Mapping[str, FactType] = {
                 r"køkken|bad|stue|alrum",
                 can_show_no=True,
             ),
+            in_reports=(DocumentKind.CONDITION, DocumentKind.ELECTRICAL),
         ),
         _year("roof_year", TextKey.FIELD_ROOF_YEAR, "the roof was", r"\btag|roof"),
         _year("windows_year", TextKey.FIELD_WINDOWS_YEAR, "the windows were", r"vindue|ruder|window"),
@@ -409,14 +409,21 @@ FACTS: Mapping[str, FactType] = {
             _HOUSES,
         ),
         _seen(
-            "kitchen_state", TextKey.FIELD_KITCHEN_STATE, "How the kitchen looks.", _STATES, r"køkken|alrum"
+            "kitchen_state",
+            TextKey.FIELD_KITCHEN_STATE,
+            "How the kitchen looks, as the text, the photos and the reports show it.",
+            _STATES,
+            r"køkken|alrum",
+            reports=(DocumentKind.CONDITION,),
         ),
         _seen(
             "bathroom_state",
             TextKey.FIELD_BATHROOM_STATE,
-            "How the bathroom looks. With several, the worst one.",
+            "How the bathroom looks, as the text, the photos and the reports show it. With several, the "
+            "worst one.",
             _STATES,
             r"\bbad|toilet",
+            reports=(DocumentKind.CONDITION,),
         ),
         _seen(
             "floor_covering",
@@ -447,13 +454,15 @@ FACTS: Mapping[str, FactType] = {
         _seen(
             "roof_state",
             TextKey.FIELD_ROOF_STATE,
-            "How the covering of the roof looks. Null unless a photo shows it from near.",
+            "How the covering of the roof looks, as the text, the photos and the reports show it. Null "
+            "unless a photo shows it from near.",
             (
                 Option("Good", "even, and without moss or repairs"),
                 Option("Worn", "moss, broken tiles, repairs or an uneven surface"),
             ),
             rf"\btag|{_OUTSIDE}",
             _HOUSES,
+            reports=(DocumentKind.CONDITION,),
         ),
         _seen(
             "daylight",
@@ -477,6 +486,20 @@ FACTS: Mapping[str, FactType] = {
                 Option("On several floors"),
             ),
             needs_floor_plan=True,
+        ),
+        FactType(
+            ELECTRICAL_STATE,
+            sentence(TextKey.FIELD_ELECTRICAL_STATE),
+            FactKind.CATEGORY,
+            "The state of the electrical installations, which only the electrical report states. Code sets "
+            "it from the graded findings of the report, not the model.",
+            options=(
+                Option("Risk of fire or shock", "a finding with one of the most serious grades"),
+                Option("Remarks", "findings to examine, unlawful ones, or of the old serious scale"),
+                Option("No remarks", "the report states none, and every page of it is read"),
+            ),
+            home_types=_WITH_BUILDING,
+            in_text=False,
         ),
     ]
 }
@@ -503,6 +526,16 @@ def photo_facts(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> d
         key: one.in_photos
         for key, one in facts.items()
         if home_type in one.home_types and one.in_photos is not None
+    }
+
+
+def home_facts(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> dict[str, FactType]:
+    """What one reading of a home of this type asks: every fact that a text, a photo or the household can
+    answer. A fact that only a report states, such as the electrical state, is set by code instead."""
+    return {
+        key: one
+        for key, one in facts.items()
+        if home_type in one.home_types and (one.in_text or one.in_photos is not None)
     }
 
 

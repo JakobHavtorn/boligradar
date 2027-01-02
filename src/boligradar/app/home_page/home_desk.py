@@ -7,7 +7,6 @@ from dataclasses import dataclass
 
 from boligradar.app.home_page.document_view import DocumentView
 from boligradar.app.home_page.house_view import HouseView, NearPlaceView, RelatedView
-from boligradar.app.home_page.photo_view import PhotosView
 from boligradar.app.home_page.reading_view import ReadingView
 from boligradar.app.home_page.travel_view import TravelView
 from boligradar.app.judging.assess import Assessor
@@ -19,12 +18,12 @@ from boligradar.app.storage.assessment_store import AssessmentStore
 from boligradar.app.storage.choice_store import ChoiceStore
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.history import Change
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.note_store import Notes, NoteStore
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.photo_files import PHOTOS_FOLDER, PhotoClient, PhotoFiles
 from boligradar.app.storage.photo_store import PhotoStore
-from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.road_store import Roads
 from boligradar.app.storage.sale_store import SaleStore
 from boligradar.app.storage.search_store import SearchStore
@@ -45,7 +44,7 @@ class HomeDesk:
     notes: NoteStore
     sales: SaleStore
     choices: ChoiceStore
-    readings: ReadingStore
+    readings: HomeReadingStore
     travel: TravelDesk
     assessor: Assessor
     questions: OwnQuestionStore
@@ -70,7 +69,7 @@ class HomeDesk:
             NoteStore(database),
             SaleStore(database),
             choices,
-            ReadingStore(database),
+            HomeReadingStore(database),
             travel,
             Assessor(settings, assessments, homes, searches, travel, choices, questions),
             questions,
@@ -104,8 +103,17 @@ class HomeDesk:
         explained = self.travel.explain(home, search.travel, choice)
         near = journeys.near
         [subject] = self.assessor.assess([home], search, search_id)
-        read = self.readings.of_listings(one.id for one in home.listings)
+        readings = self.readings.all_of(home.id)
         facts = self.questions.facts()
+        _, offered = self.photos.of_home(home)
+        urls = {one.url for one in offered}
+        if readings:
+            urls |= set(readings[-1].reading.photos) | set(readings[-1].reading.missed)
+        captions = {
+            one.url: one.caption
+            for some in self.photos.store.of_listings(one.id for one in home.listings).values()
+            for one in some
+        }
         return HouseView.build(
             search,
             subject,
@@ -121,7 +129,15 @@ class HomeDesk:
             else NearPlaceView.all_of(near, self.travel.by_bike(home, near, search.travel)),
             explained and TravelView.of(search.travel, explained, choice),
             self.photos.store.of_home(home),
-            ReadingView.of(home, read, progress, facts, PhotosView.of(home, self.photos, facts)),
+            ReadingView.of(
+                home,
+                readings,
+                progress,
+                facts,
+                offered,
+                self.photos.files.paths_of(urls),
+                captions,
+            ),
             DocumentView.all_of(home, document_progress),
             is_calculating=journeys.follows,
         )

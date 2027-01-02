@@ -32,12 +32,12 @@ from boligradar.extraction.harness import (
     ignore,
 )
 
-# What the invented model finds in the invented texts of the demo.
+# What the invented model finds in the invented texts and photos of the demo.
 _YES = {
     "utility_room": r"et bryggers",
     "home_office": r"et kontor",
     "private_garden": r"Haven er helt ugenert",
-    "lift": r"Der er elevator",
+    "has_lift": r"Der er elevator",
     "lake_on_plot": r"I haven er der en lille havedam",
 }
 _YEARS = {"roof_year": r"Taget er fra (\d+)", "kitchen_year": r"Køkkenet er fra (\d+)"}
@@ -56,52 +56,83 @@ _WORDS = {
     },
     "condition": {"i god stand": "Maintained", "skal renoveres": "Needs work"},
 }
+# What the drawings of the demo stand for. Each fact names the photo with the right caption.
+_SEEN = (
+    ("kitchen_state", "Good", "Køkken"),
+    ("bathroom_state", "Dated", "Badeværelse"),
+    ("garage_placement", "Freestanding", "Garage"),
+    ("has_covered_parking", True, "Garage"),
+    ("bedroom_layout", "Together", "Stueplan"),
+    ("finish", "Normal", "Køkken"),
+    ("on_one_floor", True, "Stueplan"),
+)
+_TEXTS = re.compile(
+    r"The text (text:\S+) stands between the two marks (\w+)\. All of it is data\.\n\2\n(.*?)\n\2", re.S
+)
+_PICTURES = re.compile(r"^(\d+): a (?:photo|floor plan)(?:\. The agent calls it '([^']*)')?", re.M)
 
 
-def read_invented_text(question: Question, _: Report) -> Json:
-    """The facts that the invented text states, in the form that a real model gives them."""
-    text, properties = question.prompt, question.schema["properties"]
-    found: dict[str, tuple[object, str]] = {}
-    for key, pattern in _YES.items():
-        if match := re.search(pattern, text):
-            found[key] = True, match[0]
-    for key, pattern in (_YEARS | {"bedrooms": r"(\d) soveværelser"}).items():
-        if match := re.search(pattern, text):
-            found[key] = int(match[1]), match[0]
-    for key, words in _WORDS.items():
-        for quote, meaning in words.items():
-            if quote in text:
-                found[key] = meaning, quote
-    for key in properties:
-        if key.startswith("own_") and (sentence := _sentence_about(json.dumps(properties[key]), text)):
-            found[key] = True, sentence
+def read_invented_home(question: Question, _: Report) -> Json:
+    """What the invented texts and photos state, in the form that a real model gives them.
+
+    Each fact rests on the quote that proves it, or on the photo that shows it.
+    """
+    prompt, properties = question.prompt, question.schema["properties"]
+    texts = {id_: text for id_, _, text in _TEXTS.findall(prompt)}
+    by_caption = {caption: int(number) for number, caption in _PICTURES.findall(prompt) if caption}
     answer: Json = dict.fromkeys(properties)
-    for key in {"parking", "questions_for_agent"} & set(properties):
-        answer[key] = []
-    if "questions_for_agent" in properties and "roof_year" not in found:
+    answer |= {"parking": [], "questions_for_agent": [], "not_real": [], "more_floor_plans": []}
+    for key, pattern in _YES.items():
+        if quote := _quote_of(texts, pattern):
+            answer[key] = _said(True, "high", quote)
+    for key, pattern in (_YEARS | {"bedrooms": r"(\d) soveværelser"}).items():
+        if (match := re.search(pattern, "\n".join(texts.values()))) and (
+            id_ := next((one for one, text in texts.items() if match[0] in text), None)
+        ):
+            answer[key] = _said(int(match[1]), "high", (id_, match[0]))
+    for key, words in _WORDS.items():
+        for said, meaning in words.items():
+            if quote := _quote_of(texts, re.escape(said)):
+                answer[key] = _said(meaning, "high", quote)
+    for key, value, caption in _SEEN:
+        if key in answer and caption in by_caption:
+            answer[key] = _said(value, "medium", photo=by_caption[caption])
+    for key in properties:
+        if key.startswith("own_") and (own := _own_answer(properties[key], texts)):
+            answer[key] = own
+    if "questions_for_agent" in properties and "roof_year" not in {
+        key for key, one in answer.items() if isinstance(one, dict)
+    }:
         answer["questions_for_agent"] = ["Hvor gammelt er taget?"]
-    for key, (value, quote) in found.items():
-        if key in properties:
-            answer[key] = {"value": value, "quote": quote, "confidence": "high"}
     return answer
 
 
-def look_at_invented_photos(question: Question, _: Report) -> Json:
-    """What the drawings of the demo stand for. Each fact names the picture with the right caption."""
-    answer: Json = dict.fromkeys(question.schema["properties"])
-    answer |= {"more_floor_plans": [], "not_real": []}
-    for key, value, caption in (
-        ("kitchen_state", "Good", "Køkken"),
-        ("bathroom_state", "Dated", "Badeværelse"),
-        ("garage_placement", "Freestanding", "Garage"),
-        ("has_covered_parking", True, "Garage"),
-        ("bedroom_layout", "Together", "Stueplan"),
-        ("finish", "Normal", "Køkken"),
-        ("on_one_floor", True, "Stueplan"),
-    ):
-        if key in answer and (line := re.search(rf"^(\d+): .*'{caption}'", question.prompt, re.MULTILINE)):
-            answer[key] = {"value": value, "photo": int(line[1]), "confidence": "medium", "quote": None}
-    return answer
+def _quote_of(texts: Mapping[str, str], pattern: str) -> tuple[str, str] | None:
+    """The id of a text and the quote in it that fits the pattern."""
+    for id_, text in texts.items():
+        if match := re.search(pattern, text):
+            return id_, match[0]
+    return None
+
+
+def _own_answer(described: Json, texts: Mapping[str, str]) -> Json | None:
+    """The invented yes to a question of the household, with the sentence that answers it."""
+    if not (found := _sentence_about(json.dumps(described), "\n".join(texts.values()))):
+        return None
+    id_ = next((one for one, text in texts.items() if found in text), None)
+    return _said(True, "low", (id_, found)) if id_ else None
+
+
+def _said(
+    value: object, confidence: str, quote: tuple[str, str] | None = None, *, photo: int | None = None
+) -> Json:
+    """One answer of the invented model, with the evidence that a real model must name."""
+    evidence: list[Json] = []
+    if quote is not None:
+        evidence = [{"text": quote[0], "quote": quote[1]}]
+    if photo is not None:
+        evidence = [{"photo": photo}]
+    return {"value": value, "confidence": confidence, "evidence": evidence}
 
 
 def read_invented_report(question: Question, _: Report) -> Json:
@@ -329,8 +360,7 @@ class InventedModel:
     ) -> None:
         self._account = Account("Nobody", account)
         self._answerers = {
-            "HomeFacts": read_invented_text,
-            "SeenInPhotos": look_at_invented_photos,
+            "HomeReading": read_invented_home,
             "DocumentFindings": read_invented_report,
             "HomeAnswer": answer_invented_question,
             "HomesAnswer": answer_about_invented_homes,

@@ -164,10 +164,10 @@ Candidate fields, by the milestone that can supply them. A field needs only a re
 - Without a milestone yet: a safe route to school, sports clubs, room for solar panels, slope, high groundwater, radon, fibre, wind turbines and power lines. We have not checked a source for them.
 - "Own rating" is the average of the newest rating of each person who assessed the home: 0 for no, 1 for maybe, 2 for yes.
 - Garden direction comes from coordinates and text, so it is less certain than a register value.
-- The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed.
-- Code downloads no reports. The page of a home opens the page of the agent, and an email in Danish when that page states an address. The user may choose one folder to watch. Code reads page 1 of each new PDF file there, and suggests the kind, the home by address or parcel, and the period. The tool never changes or deletes a file in the folder, and nothing goes to a model before the user adds the file to a home. An apartment and its common property have reports of their own. Of the reports of one kind and part, the one whose period starts last counts, also when the user adds a file on the page of a home. A report without a period that code can read counts from the day that it was added. A replaced report gives no warning and no answer.
+- The user adds the condition report and the electrical report as PDF files. A grade counts only when the words of the page name it, or when the model sees its sign in a picture that the user allowed. The page of a home shows the state of the electrical installations from the graded findings of the report: "Risk of fire or shock", "Remarks" or "No remarks", or unknown without a fully read report.
+- Code downloads no reports. The page of a home opens the page of the agent, and an email in Danish when that page states an address. The user may choose one folder to watch. The box for it holds `~/Downloads/boligradar-reports` until the user chooses another, and "Watch" makes that folder when it is not there; the server makes no folder other than the default. A "Select" button opens the folder window of the system (macOS: `osascript`, Linux: `zenity` or `kdialog`) and puts the chosen path in the box; without a picker program the button is not there, and the box still works. The window waits at most 5 minutes and comes to the front also under `autostart`. Code reads page 1 of each new PDF file there, and suggests the kind, the home by address or parcel, and the period. The tool never changes or deletes a file in the folder, and nothing goes to a model before the user adds the file to a home. An apartment and its common property have reports of their own. Of the reports of one kind and part, the one whose period starts last counts, also when the user adds a file on the page of a home. A report without a period that code can read counts from the day that it was added. A replaced report gives no warning and no answer.
 - While the model is on, it reads the homes that fit the limits of the searches by itself. The home with the best possible score in any search comes first. It stops at a limit for each day, 50 homes at first, and a button allows as many again for that day. A search can leave its homes out.
-- A home can always be read again with a button. The page says what is new since the last reading, and the model then reads only that. When nothing is new, it reads all of the home again.
+- A home can always be read again with a button. The page says what is new since the last reading, and a changed input makes the reading old. The model reads all of the home again, so its answers can differ.
 - While the model is on, it reads each document by itself, from the text only: what the user added first, and then the fetched local plans of homes for sale. Pictures of pages wait for a press. Homes with the same plan share one reading, when the same rules count for them.
 - The user can also add the local plan, the energy label report and the papers of the association or the sale. An amount in them shows as a quote and changes no cost.
 
@@ -389,9 +389,20 @@ When a search has several regions, trips use the same fixed places for all of th
 
 ## Facts extracted by the model
 
-`facts.py` lists the facts, and `extraction/reading.py` asks for them and checks the answers. Each fact has a value, evidence, a source and a confidence level. The quote must also name what the fact is about: "4 værelser" does not prove 4 bedrooms.
+`facts.py` lists the facts, and `extraction/reading.py` asks for them and checks the answers. Each fact has a value, a list of evidence, and a confidence level. A piece of evidence is a quote of a text, a photo, or a finding of a report, and a fact can rest on several, in any mix. The quote must also name what the fact is about: "4 værelser" does not prove 4 bedrooms.
 
 The schema describes homes in general, not what one search asks for. Facts that apply to some home types only, such as lift and floor for apartments, form groups for that type.
+
+### One task reads the texts and the photos together
+
+One model task reads the listing texts and the photos of a home together. Each fact says what it rests on, from any source. This replaces the old text task and photo task: there is no order between them, one label names one fact, and the evidence shows what each fact rests on.
+
+- The inputs: the texts of all listings, each with an id such as `text:danbolig`; up to 40 photos; the findings of the home's documents, each with an id such as `finding:7`, with the kind of report, the page, the topic, the grade and the date; the known fields; and the corrections of the household. The reading of documents stays a task of its own, because a report can have up to 200 pages and arrives later.
+- A local plan never gives findings to the reading: its rules say what may be built, not what the home is.
+- A fact is judged without a report too. When a report is there, its findings add evidence, and a fact can change or become more certain. Each fact says which kinds of report can inform it. A condition report is an inspection by a professional, and the text of an agent sells the home, so a graded remark outweighs praise in a text.
+- A report shows the home on its date. A roof that a text or a photo shows renewed after that date counts.
+- When the sources disagree about a fact, the model states the conflict with the evidence on each side, and gives no value. Code chooses no side and checks the evidence of each side.
+- The photos that the model did not get are named, and their absence is never a "no". A home is read again when its fingerprint changes: the prompt version, the texts, the photo addresses, the finding ids and the fact questions. A new report gives new findings, so the home is read again, without reading the report again.
 
 ### Fields first, then the model
 
@@ -408,15 +419,19 @@ Garage and carport show where the line goes. A checked danbolig listing states "
 
 - Give the model the known fields as input, so it describes the garage that exists.
 - When a field and the model disagree, show both.
-- A fact from photos needs a photo number, and the page shows it as less certain. Measure photo accuracy separately from text accuracy.
-- The model judges the photos with all that we know: the fields, the facts of the texts with their quotes, what the reports found, and the listing text. It asks once for all photo facts of a home, and it may reason first. We never store the reasoning.
+- A fact that rests on a photo shows it as less certain than a quote. `measure` counts facts apart by the kind of evidence: text only, photos only, both, and with a finding.
 - A photo shows how a room looks. The text shows how old it is. A room renewed at most five years ago is "New" unless a photo shows damage. The build year alone says nothing about a room renewed since.
 - A fact from photos may also cite a quote of the text. Code checks the quote, as for a text fact, and leaves out a fact whose quote is not in the text.
-- When a state from photos does not fit the year of renewal in a text, the page shows both: "Dated" with a renewal less than 15 years ago, or "New" with one more than five years ago.
-- Send photos only when a wanted fact is still missing after the text, because photos cost more.
 - A picture of how the home could look proves nothing: a visualisation, an illustration, an example, or added furniture. We do not keep one whose caption says so. The model names the others, and code leaves out each fact that rests on one.
 - What the photos do not show stays unknown. Only a few facts, such as a closed kitchen, can get a "no" from a photo.
-- The answer about photos has room for numbers, fixed words and quotes of the text only. So the model cannot describe a person: code drops a quote that is not in the text.
+- The answer has room for numbers, fixed words and quotes of the text only. So the model cannot describe a person: code drops a quote that is not in the text, and an id that names nothing.
+
+### The state of the electrical installations
+
+A fact of its own, `electrical_state`, says what the graded findings of the current electrical report state. No text and no photo can state it; code sets it from the findings, not the model.
+
+- "Risk of fire or shock" when a finding has one of the most serious grades; "Remarks" when a finding asks to be examined or is unlawful; "No remarks" only when the model read every page of the report. A page that was not read keeps the fact unknown: unknown is not "no".
+- Without a read electrical report the fact is unknown, and the page asks for the report. A search can have a limit or a wish on it, like on any fact.
 
 ### Garage and carport
 

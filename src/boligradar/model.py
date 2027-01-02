@@ -125,6 +125,7 @@ class TextKey(StrEnum):
     FIELD_ROOF_STATE = "field.roof_state", "State of the roof"
     FIELD_DAYLIGHT = "field.daylight", "Daylight"
     FIELD_BEDROOM_LAYOUT = "field.bedroom_layout", "Bedrooms are"
+    FIELD_ELECTRICAL_STATE = "field.electrical_state", "State of the electrical installations"
 
     # What each field measures, with its unit, so that the user can choose it before adding it.
     HELP_PRICE = "help.price", "The price that the seller asks for, in kroner."
@@ -251,6 +252,10 @@ class TextKey(StrEnum):
     HELP_ROOF_STATE = "help.roof_state", "How the covering of the roof looks."
     HELP_DAYLIGHT = "help.daylight", "How much daylight the living rooms get."
     HELP_BEDROOM_LAYOUT = "help.bedroom_layout", "Where the bedrooms are."
+    HELP_ELECTRICAL_STATE = (
+        "help.electrical_state",
+        "What the electrical report says about the installations: a risk of fire or shock, remarks, or none.",
+    )
 
     # The rest of what the page shows about a field: its source, and whether it is an estimate.
     HELP_SOURCE_LISTING = "help.source_listing", "The listing states it."
@@ -379,25 +384,25 @@ class TextKey(StrEnum):
         "Where the bedrooms are. A model sees this in the photos of the listing. That is less certain "
         "than a text.",
     )
+    NOTE_ELECTRICAL_STATE = (
+        "note.electrical_state",
+        "Only the electrical report can state it. Add the electrical report to the home.",
+    )
 
     # How often a model is right about a fact.
     ACCURACY_NOT_MEASURED = "accuracy.not_measured", "not measured"
-    ACCURACY_TEXT = (
-        "accuracy.text",
-        "right in {} of {} homes where the text states it, invented in {}",
+    ACCURACY_HOME = (
+        "accuracy.home",
+        "right in {} of {} homes where the sources state it, invented in {}",
     )
-    ACCURACY_PHOTOS = (
-        "accuracy.photos",
-        "right in {} of {} homes where the photos show it, invented in {}",
+    ACCURACY_HOME_TOO_FEW = (
+        "accuracy.home_too_few",
+        "too few to tell: right in {} of {} homes where the sources state it, invented in {}",
     )
-    ACCURACY_TEXT_TOO_FEW = (
-        "accuracy.text_too_few",
-        "too few to tell: right in {} of {} homes where the text states it, invented in {}",
-    )
-    ACCURACY_PHOTOS_TOO_FEW = (
-        "accuracy.photos_too_few",
-        "too few to tell: right in {} of {} homes where the photos show it, invented in {}",
-    )
+
+    # What a fact rests on, and when the sources disagree.
+    EVIDENCE_IN_REPORT = "evidence.in_report", "Also in the {} report, page {}"
+    READING_SOURCES_DISAGREE = "reading.sources_disagree", "the sources disagree"
 
     # Why a value is unknown. It claims no more than we know.
     REASON_NOT_RATED = "reason.not_rated", "not rated"
@@ -451,56 +456,26 @@ class TextKey(StrEnum):
     )
     REASON_TOO_FEW_HOMES = "reason.too_few_homes", "too few homes in {} to compare ({})"
 
-    # Why we do not know a fact that only a text or a photo can state.
+    # Why we do not know a fact that only a text, a photo or a report can state.
     REASON_REJECTED = "reason.rejected", "you rejected what the model read"
     REASON_NONE_OF_THE_PHOTOS = (
         "reason.none_of_the_photos",
         "none of the photos that we could get shows it",
     )
     REASON_NO_PHOTO_SHOWS = "reason.no_photo_shows", "no photo shows it"
-    REASON_PHOTOS_NOT_LOOKED = "reason.photos_not_looked", "no model has looked at the photos"
     REASON_NO_REAL_QUOTE = "reason.no_real_quote", "the model gave no real quote"
-    REASON_TEXT_CHANGED = "reason.text_changed", "the text has changed since the model read it"
-    REASON_NOT_IN_TEXT = "reason.not_in_text", "not in the text"
-    REASON_TEXT_NOT_READ = "reason.text_not_read", "the text is not read yet"
-    REASON_NO_TEXT = "reason.no_text", "no text to read"
-    REASON_NO_REAL_QUOTE_AND_NONE = (
-        "reason.no_real_quote_and_none",
-        "the model gave no real quote, and none of the photos that we could get shows it",
+    REASON_TEXT_CHANGED = (
+        "reason.text_changed",
+        "the texts or the photos have changed since the model read them",
     )
-    REASON_NO_REAL_QUOTE_AND_NO = (
-        "reason.no_real_quote_and_no",
-        "the model gave no real quote, and no photo shows it",
+    REASON_NOT_IN_TEXT = "reason.not_in_text", "not in the texts or the photos"
+    REASON_TEXT_NOT_READ = "reason.text_not_read", "the home is not read yet"
+    REASON_NO_TEXT = "reason.no_text", "no text and no photo to read"
+    REASON_NO_ELECTRICAL_REPORT = (
+        "reason.no_electrical_report",
+        "no electrical report that we have read. Add the electrical report to the home",
     )
-    REASON_TEXT_CHANGED_AND_NONE = (
-        "reason.text_changed_and_none",
-        "the text has changed since the model read it, and none of the photos that we could get shows it",
-    )
-    REASON_TEXT_CHANGED_AND_NO = (
-        "reason.text_changed_and_no",
-        "the text has changed since the model read it, and no photo shows it",
-    )
-    REASON_NOT_IN_TEXT_AND_NONE = (
-        "reason.not_in_text_and_none",
-        "not in the text, and none of the photos that we could get shows it",
-    )
-    REASON_NOT_IN_TEXT_AND_NO = (
-        "reason.not_in_text_and_no",
-        "not in the text, and no photo shows it",
-    )
-    REASON_TEXT_NOT_READ_AND_NONE = (
-        "reason.text_not_read_and_none",
-        "the text is not read yet, and none of the photos that we could get shows it",
-    )
-    REASON_TEXT_NOT_READ_AND_NO = (
-        "reason.text_not_read_and_no",
-        "the text is not read yet, and no photo shows it",
-    )
-    REASON_NO_TEXT_AND_NONE = (
-        "reason.no_text_and_none",
-        "no text to read, and none of the photos that we could get shows it",
-    )
-    REASON_NO_TEXT_AND_NO = "reason.no_text_and_no", "no text to read, and no photo shows it"
+    REASON_PAGE_NOT_READ = "reason.page_not_read", "a page of the electrical report is not read"
 
     # Red flags: warnings that good points elsewhere must not hide.
     FLAG_REMARKS = "flag.remarks", "Serious remarks"
@@ -752,6 +727,13 @@ class TextKey(StrEnum):
     GRADE_ELECTRICAL_K3 = "grade.electrical_k3", "K3: critical"
     GRADE_ELECTRICAL_K2 = "grade.electrical_k2", "K2: serious"
     GRADE_ELECTRICAL_K1 = "grade.electrical_k1", "K1: less serious"
+
+    # The folder of reports, and the window that chooses it.
+    REPORTS_FOLDER_MADE = (
+        "reports.folder_made",
+        "The folder was not there, so Boligradar made it",
+    )
+    REPORTS_PICKER_FAILED = "reports.picker_failed", "the folder window failed: {}"
 
     # What the text of a listing says about one garage or carport.
     PARKING_NAMED = "parking.named", "Named"
@@ -1046,21 +1028,6 @@ class SourceWarning(Frozen):
 def danish(number: Decimal | int) -> str:
     """A number as Danes write it, such as 1.200,5. Both languages of the page keep this format."""
     return f"{number:,}".translate(str.maketrans(",.", ".,"))
-
-
-# A fact that a model looked for in the text and in the photos, and neither stated it.
-_AND_NOT_SEEN = {
-    (TextKey.REASON_NO_REAL_QUOTE, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_NO_REAL_QUOTE_AND_NONE,
-    (TextKey.REASON_NO_REAL_QUOTE, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_NO_REAL_QUOTE_AND_NO,
-    (TextKey.REASON_TEXT_CHANGED, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_TEXT_CHANGED_AND_NONE,
-    (TextKey.REASON_TEXT_CHANGED, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_TEXT_CHANGED_AND_NO,
-    (TextKey.REASON_NOT_IN_TEXT, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_NOT_IN_TEXT_AND_NONE,
-    (TextKey.REASON_NOT_IN_TEXT, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_NOT_IN_TEXT_AND_NO,
-    (TextKey.REASON_TEXT_NOT_READ, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_TEXT_NOT_READ_AND_NONE,
-    (TextKey.REASON_TEXT_NOT_READ, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_TEXT_NOT_READ_AND_NO,
-    (TextKey.REASON_NO_TEXT, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_NO_TEXT_AND_NONE,
-    (TextKey.REASON_NO_TEXT, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_NO_TEXT_AND_NO,
-}
 
 
 class AreaKind(StrEnum):
@@ -1613,6 +1580,10 @@ type FactValue = bool | int | str
 type Parking = Literal["closed", "open"]  # a garage or a carport
 type ParkingPlacement = Literal["integrated", "attached", "freestanding"]
 
+# The fact of the state of the electrical installations, which only a report can state.
+ELECTRICAL_STATE = "electrical_state"
+_NO_ELECTRICAL_REPORT = sentence(TextKey.REASON_NO_ELECTRICAL_REPORT)
+
 
 class Quoted(Frozen):
     """What a model read in a text, with the passage that proves it."""
@@ -1623,13 +1594,55 @@ class Quoted(Frozen):
     tries: int = 1  # how often the model had to answer until the quote held
 
 
-class ReadParking(Frozen):
-    """A garage or carport, as a text describes it."""
+class Evidence(Frozen):
+    """One thing that a fact rests on: a passage of a text, a photo, or a finding of a report.
 
-    kind: Quoted
-    cars: Quoted | None = None
-    placement: Quoted | None = None
-    ev_charger: Quoted | None = None
+    A fact can rest on several of them, in any mix.
+    """
+
+    text: str | None = None  # the id of the text, such as "text:danbolig"
+    quote: str | None = None  # exactly as the text has it
+    photo: int | None = None  # the number of the photo, from 1, among those that the model got
+    finding: str | None = None  # the id of a finding, such as "finding:7"
+
+    @model_validator(mode="after")
+    def is_one_thing(self) -> Evidence:
+        kinds = (self.text is not None, self.photo is not None, self.finding is not None)
+        if sum(kinds) != 1 or (self.text is not None) != (self.quote is not None):
+            raise ValueError("evidence must be one of: a text with a quote, a photo, or a finding")
+        return self
+
+
+class FoundFact(Frozen):
+    """A fact that one reading of a home found, with all that it rests on."""
+
+    value: FactValue
+    confidence: Confidence
+    evidence: tuple[Evidence, ...] = ()
+    tries: int = 1  # how often the model had to answer until evidence held
+
+
+class ConflictSide(Frozen):
+    """One answer of a fact whose sources disagree, with its evidence."""
+
+    value: FactValue
+    evidence: tuple[Evidence, ...] = ()
+
+
+class Conflict(Frozen):
+    """A fact whose sources disagree, such as a state that a photo shows and a year that a text states."""
+
+    key: str
+    sides: tuple[ConflictSide, ...]  # the answers that disagree, each with its evidence
+
+
+class ReadParking(Frozen):
+    """A garage or carport, as the texts and the photos of a home describe it."""
+
+    kind: FoundFact
+    cars: FoundFact | None = None
+    placement: FoundFact | None = None
+    ev_charger: FoundFact | None = None
 
 
 class TextFacts(Frozen):
@@ -1674,6 +1687,55 @@ class PhotoReading(Frozen):
     model: str
     shown: int  # how many photos it got
     found: PhotoFacts
+
+
+class CitedFinding(Frozen):
+    """A finding of a report, as one reading of a home cites it."""
+
+    id: str  # such as "finding:7"
+    kind: DocumentKind  # never a local plan
+    page: int  # from 1
+    about: str
+    quote: str
+    grade: str | None = None
+    at: date | None = None  # the date of the report: when its period starts, or the day it was added
+
+
+class HomeFacts(Frozen):
+    """What one reading of all the texts and the photos of a home found."""
+
+    facts: dict[str, FoundFact]  # by the keys of `FACTS` in `facts.py`
+    parking: tuple[ReadParking, ...]
+    conflicts: tuple[Conflict, ...] = ()
+    unverified: tuple[str, ...] = ()  # what the model claimed without evidence that holds
+    questions: tuple[str, ...] = ()  # for the agent
+    own_questions: tuple[str, ...] = ()  # the keys of those of the household that it answers
+    not_real: tuple[int, ...] = ()  # the photos that show how the home could look, not how it is
+
+
+class HomeReading(Frozen):
+    """One reading of all the texts and the photos of a home, and what each fact rests on."""
+
+    at: datetime
+    model: str
+    fingerprint: str  # of all its inputs, so that a change makes the reading old
+    found: HomeFacts
+    texts: dict[str, str] = {}  # the texts that it read, by their id, such as "text:danbolig"
+    sources: dict[str, str] = {}  # the id of each text -> the source of its listing
+    photos: tuple[str, ...] = ()  # the addresses of the photos that it got, by their number
+    missed: tuple[str, ...] = ()  # the addresses of the photos that we could not get
+    photo_source: str = ""  # the source of the listing whose photos it got
+    findings: tuple[CitedFinding, ...] = ()  # those that it could cite, by their id
+    is_old: bool = False  # whether the texts have changed since this reading
+
+
+class ElectricalState(Frozen):
+    """What the graded findings of the electrical report say about the installations."""
+
+    state: FactValue | None  # None when we cannot know it
+    why: Sentence | None = None  # why the state is unknown
+    findings: tuple[CitedFinding, ...] = ()  # the findings that it rests on, with their pages
+    at: datetime | None = None  # when the report was read
 
 
 class Fact(Frozen):
@@ -1965,8 +2027,6 @@ class Listing(Frozen):
     # Whether we have read the seller's page since the home's entry in a result list last changed.
     is_read: bool
     unreadable: frozenset[str] = frozenset()  # the facts in changed parts of that page
-    reading: ListingReading | None = None  # what a model read in the text. None until one has.
-    photo_reading: PhotoReading | None = None  # what a model saw in the photos. None until one has looked.
     first_seen: datetime
     updated: datetime  # when a stored value last changed
     case_number: str | None = None  # of the selling agent, as the index shows it
@@ -2011,6 +2071,8 @@ class Home(Frozen):
     surroundings: Surroundings = Surroundings()
     corrections: Mapping[str, Correction] = {}  # what the user says about the facts, by their keys
     documents: tuple[HomeDocument, ...] = ()  # those that the user added come first
+    reading: HomeReading | None = None  # the last one, of the texts and the photos together
+    electrical: ElectricalState | None = None  # what the electrical report says about the installations
     possible_duplicates: tuple[int, ...] = ()  # other homes for sale that may be this one
     kept_apart: tuple[int, ...] = ()  # homes that the user says are not this one
 
@@ -2074,46 +2136,65 @@ class Home(Frozen):
 
     @cached_property
     def facts(self) -> dict[str, Fact]:
-        """Each fact from the user, or else from the first text that states it, or else from a photo."""
-        found = {
-            key: Fact(value=seen.value, source=listing.source, at=look.at, photo=seen.photo)
-            for listing, look in self._look
-            for key, seen in look.found.facts.items()
-        }
-        for listing in reversed(self.ranked):
-            if listing.reading:
-                read = {key: quoted.value for key, quoted in listing.reading.found.facts.items()}
-                for one in reversed(listing.reading.found.parking):
-                    if one.placement:
-                        read["garage_placement"] = str(one.placement.value).capitalize()
-                for key, value in read.items():
-                    found[key] = Fact(value=value, source=listing.source, at=listing.reading.at)
+        """Each fact from the user, or else from the reading of the texts and the photos."""
+        found: dict[str, Fact] = {}
+        if self.reading is not None:
+            for key, one in self.reading.found.facts.items():
+                found[key] = self._fact_of(one)
+            for garage in reversed(self.reading.found.parking):
+                if garage.placement:
+                    found["garage_placement"] = Fact(
+                        value=str(garage.placement.value).capitalize(),
+                        source=self._fact_of(garage.placement).source,
+                        at=self.reading.at,
+                    )
+            if self.reading.found.parking:
+                # A garage that a text names proves more than a claim that there is none.
+                found.setdefault(
+                    "has_covered_parking",
+                    Fact(
+                        value=True,
+                        source=self._fact_of(self.reading.found.parking[0].kind).source,
+                        at=self.reading.at,
+                    ),
+                )
+        if self.electrical and self.electrical.state is not None:
+            at = self.electrical.at or (self.reading.at if self.reading else None)
+            if at is not None:
+                found["electrical_state"] = Fact(value=self.electrical.state, source=None, at=at)
         for key, correction in self.corrections.items():
             found.pop(key, None)
             if correction.value is not None:
                 found[key] = Fact(value=correction.value, source=None, at=correction.at)
         return found
 
-    @property
-    def photo_look(self) -> PhotoReading | None:
-        """The look at the photos that counts. That of an earlier agent can show the home as it was."""
-        return next((look for _, look in self._look), None)
-
-    @property
-    def _look(self) -> list[tuple[Listing, PhotoReading]]:
-        return [(one, one.photo_reading) for one in self.ranked if one.photo_reading][:1]
-
-    def is_looked_for(self, key: str) -> bool:
-        """Whether a model has looked for this fact in the photos."""
-        return self.photo_look is not None and key in self.photo_look.found.asked
+    def _fact_of(self, one: FoundFact) -> Fact:
+        """A fact of the reading, named by the source of the first thing that it rests on."""
+        reading = self.reading
+        if reading is None:
+            raise ValueError("a fact of a home without a reading")
+        text_id = next((piece.text for piece in one.evidence if piece.text is not None), None)
+        number = next((piece.photo for piece in one.evidence if piece.photo is not None), None)
+        finding_id = next((piece.finding for piece in one.evidence if piece.finding is not None), None)
+        source = reading.sources.get(text_id, "") if text_id is not None else ""
+        if not source and number is not None and 1 <= number <= len(reading.photos):
+            source = reading.photo_source
+        if not source and finding_id is not None:
+            cited = next((one for one in reading.findings if one.id == finding_id), None)
+            source = f"{cited.kind.value} report" if cited else ""
+        url = (
+            reading.photos[number - 1] if number is not None and 1 <= number <= len(reading.photos) else None
+        )
+        return Fact(value=one.value, source=source or None, at=reading.at, photo=url)
 
     def is_read_for(self, key: str, *, is_own: bool = False, in_text: bool = True) -> bool:
-        """Whether a model has looked for this fact. The household can add a question later.
+        """Whether the model has looked for this fact. The household can add a question later.
 
         `in_text` is False for a fact that only a photo shows.
         """
-        readings = [listing.reading.found for listing in self.listings if listing.reading and in_text]
-        return self.is_looked_for(key) or any(not is_own or key in found.own_questions for found in readings)
+        if self.reading is None:
+            return False
+        return not is_own or key in self.reading.found.own_questions
 
     def why_no_fact(self, key: str, *, is_own: bool = False, in_text: bool = True) -> Sentence:
         """Why we do not know a fact, for the user.
@@ -2122,40 +2203,28 @@ class Home(Frozen):
         """
         if key in self.corrections:
             return sentence(TextKey.REASON_REJECTED)
-        look = self.photo_look
-        not_seen = (
-            TextKey.REASON_NONE_OF_THE_PHOTOS if look and look.found.missed else TextKey.REASON_NO_PHOTO_SHOWS
-        )
+        if key == ELECTRICAL_STATE:
+            return self.electrical.why if self.electrical and self.electrical.why else _NO_ELECTRICAL_REPORT
+        reading = self.reading
+        if reading is None or (is_own and key not in reading.found.own_questions):
+            has_text = any(listing.text for listing in self.listings)
+            return sentence(TextKey.REASON_TEXT_NOT_READ if has_text else TextKey.REASON_NO_TEXT)
+        if key in reading.found.unverified:
+            return sentence(TextKey.REASON_NO_REAL_QUOTE)
+        if reading.is_old:
+            return sentence(TextKey.REASON_TEXT_CHANGED)
         if not in_text:
-            if self.is_looked_for(key):
-                return sentence(not_seen)
-            return sentence(TextKey.REASON_PHOTOS_NOT_LOOKED)
-        reason = self._why_not_in_text(key, is_own=is_own)
-        if self.is_looked_for(key):
-            return sentence(_AND_NOT_SEEN[reason, not_seen])
-        return sentence(reason)
-
-    def _why_not_in_text(self, key: str, *, is_own: bool) -> TextKey:
-        readings = [listing.reading for listing in self.listings if listing.reading]
-        if is_own:
-            readings = [one for one in readings if key in one.found.own_questions]
-        if any(key in one.found.unverified for one in readings):
-            return TextKey.REASON_NO_REAL_QUOTE
-        if any(one.is_old for one in readings):
-            return TextKey.REASON_TEXT_CHANGED
-        if readings:
-            return TextKey.REASON_NOT_IN_TEXT
-        has_text = any(listing.text for listing in self.listings)
-        return TextKey.REASON_TEXT_NOT_READ if has_text else TextKey.REASON_NO_TEXT
+            is_missed = bool(reading.missed)
+            return sentence(TextKey.REASON_NONE_OF_THE_PHOTOS if is_missed else TextKey.REASON_NO_PHOTO_SHOWS)
+        return sentence(TextKey.REASON_NOT_IN_TEXT)
 
     @cached_property
     def read_parking(self) -> tuple[ReadParking, ...]:
-        """The garages and carports of the first text that names any."""
+        """The garages and carports that the reading of the home names."""
         correction = self.corrections.get("has_covered_parking")
         if correction and correction.value is not True:
             return ()
-        readings = [listing.reading.found for listing in self.ranked if listing.reading]
-        return next((found.parking for found in readings if found.parking), ())
+        return self.reading.found.parking if self.reading else ()
 
     def stated_by(self, read: Callable[[ListingFields], object]) -> Listing | None:
         """The listing whose value counts. `read` takes the value from the fields of a listing."""

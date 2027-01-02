@@ -47,6 +47,7 @@ from boligradar.app.running import LOG_FILE, STARTS_FILE, Owner, log_to, owner_o
 from boligradar.app.storage.backup import RUNNING_LOCK, BackupError, held
 from boligradar.app.storage.database import AlreadyCollecting, Database, DatabaseTooNew
 from boligradar.app.storage.exchange_store import About
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.label_store import LabelStore
 from boligradar.app.storage.map_store import MapStore
@@ -291,7 +292,14 @@ def _measure(models: list[str], database: Database, settings: Settings) -> int:
     """Ask each model about each label that it has not seen, and print the counts."""
     model = ModelDesk(database, LocalSignIns(settings.model))
     desk = HomeDesk.of(database, settings, RoadStore(database.folder / ROADS_FOLDER))
-    measuring = MeasureDesk(LabelStore(database), desk.homes, desk.questions, desk.photos, model)
+    measuring = MeasureDesk(
+        LabelStore(database),
+        desk.homes,
+        desk.questions,
+        desk.photos,
+        HomeReadingStore(database),
+        model,
+    )
     return measure_models(measuring, models or [model.reading_model], desk.questions.facts())
 
 

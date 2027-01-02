@@ -8,11 +8,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, StringConstraints
 
 from boligradar.app.reading.auto_reader import AutoReader
-from boligradar.app.reading.photo_desk import PhotoDesk
-from boligradar.app.reading.reading_desk import texts_of, to_read
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
-from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.facts import own_fact
 from boligradar.model import Sentence, Status, TextKey, in_english, sentence
@@ -47,8 +44,6 @@ def own_question_routes(
     questions: OwnQuestionStore,
     searches: SearchStore,
     homes: HomeStore,
-    readings: ReadingStore,
-    photos: PhotoDesk,
     auto: AutoReader,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api/own-questions")
@@ -59,18 +54,11 @@ def own_question_routes(
         if not own:
             return []
         followed = searches.followed(home for home in homes.all() if home.status is Status.FOR_SALE)
-        read = readings.of_listings(listing.id for home in followed for listing in home.listings)
         views = []
         for key, question in own.items():
             answers = [home.facts[key].value for home in followed if key in home.facts]
             unknown = [home for home in followed if key not in home.facts]
-            unseen = photos.unseen(unknown, {key: question})
-            unanswered = [
-                home for home in unknown if home.id in unseen or home.is_looked_for(key) or texts_of(home)
-            ]
-            waiting = sum(
-                home.id in unseen or bool(to_read(home, read, {key: question})) for home in unanswered
-            )
+            waiting = sum(not home.is_read_for(key, is_own=True) for home in unknown)
             views.append(
                 OwnQuestionView(
                     key=key,
@@ -78,7 +66,7 @@ def own_question_routes(
                     text=question.ask,
                     yes=answers.count(True),
                     no=answers.count(False),
-                    not_stated=len(unanswered) - waiting,
+                    not_stated=len(unknown) - waiting,
                     waiting=waiting,
                 )
             )

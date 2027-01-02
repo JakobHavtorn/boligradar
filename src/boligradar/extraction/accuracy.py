@@ -50,19 +50,16 @@ class Accuracy(NamedTuple):
         return self.is_enough and self.right >= _GOOD * (self.stated + self.invented)
 
     def in_words(self, states: TextKey) -> Sentence:
-        """`states` is the key that says who states the fact, such as the text or the photos."""
+        """`states` is the key that says who states the fact, such as the texts and the photos."""
         if not any(self):
             return sentence(TextKey.ACCURACY_NOT_MEASURED)
-        key = (
-            states
-            if self.is_enough
-            else (
-                TextKey.ACCURACY_TEXT_TOO_FEW
-                if states is TextKey.ACCURACY_TEXT
-                else TextKey.ACCURACY_PHOTOS_TOO_FEW
-            )
-        )
+        key = states if self.is_enough else _TOO_FEW[states]
         return sentence(key, str(self.right), str(self.stated), str(self.invented))
+
+
+_TOO_FEW = {
+    TextKey.ACCURACY_HOME: TextKey.ACCURACY_HOME_TOO_FEW,
+}
 
 
 def _is_same(one: FactValue, other: FactValue) -> bool:

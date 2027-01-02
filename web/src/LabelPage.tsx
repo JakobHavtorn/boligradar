@@ -14,7 +14,7 @@ interface Props {
   onNext: (home: number) => void;
 }
 
-/** A person says what the text and the photos state, to measure how often the model is right. */
+/** A person says what the texts, the photos and the findings together state, to measure how often the model is right. */
 export function LabelPage({ home, onBack, onNext }: Props) {
   const { data, error } = useLabels(home);
   useShortcuts({ Escape: onBack });
@@ -41,6 +41,7 @@ export function LabelPage({ home, onBack, onNext }: Props) {
         <>
           <h1>{said.title(data.street)}</h1>
           <p>{said.text}</p>
+          {data.has_old_label && <p role="note">{said.oldLabel}</p>}
           {data.parts.length === 0 && <p>{said.noParts}</p>}
           {data.parts.map((part) => (
             <Part key={`${home} ${part.medium} ${part.version}`} home={home} part={part} />
@@ -52,11 +53,10 @@ export function LabelPage({ home, onBack, onNext }: Props) {
 }
 
 function Part({ home, part }: { home: number; part: LabelPart }) {
-  const { medium, version, text, photos, questions, label } = part;
+  const { medium, version, texts: homeTexts, photos, findings, questions, label } = part;
   const { mutate, isPending, error } = useLabelling(home);
   const [isEditing, setIsEditing] = useState(label === null);
   const said = texts().label;
-  const title = medium === "text" ? said.textTitle : said.photosTitle;
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const typed = new FormData(event.currentTarget);
@@ -73,14 +73,14 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
     );
   };
   return (
-    <section aria-label={title} className="label-part">
+    <section aria-label={said.partTitle} className="label-part">
       <div>
-        <h2>{title}</h2>
-        {text !== null && (
-          <p className="note-text" lang="da">
-            {text}
+        <h2>{said.partTitle}</h2>
+        {homeTexts.map((one) => (
+          <p key={one.id} className="note-text" lang="da">
+            {one.text}
           </p>
-        )}
+        ))}
         <ul className="label-photos">
           {photos.map(({ path, caption }, index) => (
             <li key={index}>
@@ -95,12 +95,24 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
             </li>
           ))}
         </ul>
+        {findings.length > 0 && (
+          <details>
+            <summary>{said.findingsTitle}</summary>
+            <ul className="label-findings">
+              {findings.map((one) => (
+                <li key={one.id} lang="da">
+                  <b>{one.about}</b> ({one.grade ?? "—"}, {said.page(one.page)})
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
       {isEditing ? (
         <form onSubmit={onSubmit}>
-          <h2>{medium === "text" ? said.whatText : said.whatPhotos}</h2>
+          <h2>{said.whatPart}</h2>
           {questions.map((one) => (
-            <Question key={one.key} question={one} medium={medium} value={label?.[one.key] ?? null} />
+            <Question key={one.key} question={one} value={label?.[one.key] ?? null} />
           ))}
           <button disabled={isPending}>{said.save}</button>
           {error && <p role="alert">{error.message}</p>}
@@ -117,10 +129,10 @@ function Part({ home, part }: { home: number; part: LabelPart }) {
   );
 }
 
-const nothing = () => ({ text: texts().label.notSayText, photos: texts().label.notSayPhotos });
+const notSay = () => texts().label.notSay;
 
-function Question(props: { question: LabelQuestion; medium: LabelPart["medium"]; value: Value | null }) {
-  const { question, medium, value } = props;
+function Question(props: { question: LabelQuestion; value: Value | null }) {
+  const { question, value } = props;
   const { key, label, ask, kind, options, can_be_no: canBeNo } = question;
   const help = useId();
   const said = texts();
@@ -132,7 +144,6 @@ function Question(props: { question: LabelQuestion; medium: LabelPart["medium"];
           name: one.meaning ? `${one.value}: ${one.meaning}` : one.value,
         }));
   const known = value === true ? "yes" : value === false ? "no" : String(value ?? "");
-  const notSay = nothing()[medium];
   return (
     <div className="label-question">
       <label>
@@ -143,12 +154,12 @@ function Question(props: { question: LabelQuestion; medium: LabelPart["medium"];
             type="number"
             min={0}
             defaultValue={known}
-            placeholder={notSay}
+            placeholder={notSay()}
             aria-describedby={help}
           />
         ) : (
           <select name={key} defaultValue={known} aria-describedby={help}>
-            <option value="">{notSay}</option>
+            <option value="">{notSay()}</option>
             {choices.map((one) => (
               <option key={one.value} value={one.value}>
                 {one.name}
@@ -170,7 +181,7 @@ function valueOf({ kind }: LabelQuestion, typed: string): Value | null {
 
 /** What the person says beside what the model says, for each fact that one of them states. */
 function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
-  const { questions, medium } = part;
+  const { questions } = part;
   const [label, model] = [part.label ?? {}, part.model ?? {}];
   const said = texts().label;
   const show = (kind: LabelQuestion["kind"], value: Value | null | undefined) =>
@@ -208,10 +219,7 @@ function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
       {others.length > 0 && (
         <p>
           <span className="unknown">
-            {said.agrees(
-              nothing()[medium],
-              others.map(({ label: name }) => lowerFirst(write(name))).join(", "),
-            )}
+            {said.agrees(notSay(), others.map(({ label: name }) => lowerFirst(write(name))).join(", "))}
           </span>
         </p>
       )}

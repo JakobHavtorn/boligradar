@@ -63,7 +63,7 @@ def test_the_points_come_from_the_search(desk, database):
         "Price: 3,000,000 kr., and the limit is at most 2,345,678 kr."
     ]
     # A house has no lift, so nobody asks for it.
-    assert made.unknown == ("Home office is unknown: the text is not read yet",)
+    assert made.unknown == ("Home office is unknown: the home is not read yet",)
 
 
 def test_without_private_data_the_model_gets_no_limits(desk, database):

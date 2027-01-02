@@ -5,7 +5,14 @@ from __future__ import annotations
 import sys
 from collections.abc import Mapping, Sequence
 
-from boligradar.app.reading.measure_desk import Measured, MeasureDesk
+from boligradar.app.reading.measure_desk import (
+    BOTH,
+    PHOTOS_ONLY,
+    TEXT_ONLY,
+    WITH_FINDING,
+    Measured,
+    MeasureDesk,
+)
 from boligradar.app.reading.model_desk import ModelOff
 from boligradar.app.storage.label_store import Medium
 from boligradar.app.storage.photo_files import PhotosUnavailable
@@ -13,9 +20,12 @@ from boligradar.extraction.harness import HarnessError
 from boligradar.facts import FactType
 from boligradar.model import TextKey, in_english
 
-_TITLES = {
-    Medium.TEXT: ("text", "texts", TextKey.ACCURACY_TEXT),
-    Medium.PHOTOS: ("set of photos", "sets of photos", TextKey.ACCURACY_PHOTOS),
+_TITLES = {Medium.HOME: ("home", "homes", TextKey.ACCURACY_HOME)}
+_KINDS = {
+    TEXT_ONLY: "facts that rest on a text only",
+    PHOTOS_ONLY: "facts that rest on photos only",
+    BOTH: "facts that rest on both",
+    WITH_FINDING: "facts that also cite a finding",
 }
 
 
@@ -59,8 +69,11 @@ def _show(model: str, medium: Medium, measured: Measured, facts: Mapping[str, Fa
     for key, accuracy in measured.facts.items():
         print(f"  {in_english(facts[key].label):<{width}}  {accuracy.in_words(states)}")
     print(f"  {'All facts':<{width}}  {measured.together.in_words(states)}")
+    for kind, accuracy in measured.evidence.items():
+        if any(accuracy):
+            print(f"  {_KINDS[kind]}: {accuracy.in_words(states)}")
     if measured.claims:
         share = measured.rejected / measured.claims
-        print(f"  We rejected {measured.rejected} of {measured.claims} quotes ({share:.0%}).")
+        print(f"  We rejected {measured.rejected} of {measured.claims} claims ({share:.0%}).")
         if any(measured.after_retry):
             print(f"  Facts that passed after a retry: {measured.after_retry.in_words(states)}")

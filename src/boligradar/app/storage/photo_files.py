@@ -80,6 +80,11 @@ class PhotoFiles:
         name = self.name(url)
         return f"/api/photos/{name}" if self.find(name) else None
 
+    def paths_of(self, urls: Collection[str]) -> dict[str, str]:
+        """Where the page finds each of these photos. Photos that we lack are left out."""
+        files = {one.name for one in self._files()}
+        return {url: f"/api/photos/{name}" for url in urls if (name := self.name(url)) in files}
+
     def find(self, name: str) -> Path | None:
         """The file with this name, if we have it. The name can come from anywhere."""
         return next((one for one in self._files() if one.name == name), None)

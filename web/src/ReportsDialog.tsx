@@ -1,8 +1,8 @@
 import { useState } from "react";
 
+import type { Sentence } from "./server";
 import { Dialog } from "./Dialog";
 import { formatDate } from "./format";
-import { write } from "./texts";
 import {
   useReportChanges,
   useReportFolder,
@@ -10,7 +10,7 @@ import {
   type HomeChoice,
   type WaitingFile,
 } from "./reports";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 /** The folder that Boligradar watches for reports, and the files in it that wait for a home. */
 export function ReportsDialog({ onClose }: { onClose: () => void }) {
@@ -21,7 +21,11 @@ export function ReportsDialog({ onClose }: { onClose: () => void }) {
     <Dialog onClose={onClose} aria-labelledby="reports-title" className="reports">
       <h2 id="reports-title">{said.title}</h2>
       <p>{said.intro}</p>
-      <FolderForm path={folder?.path ?? null} />
+      <FolderForm
+        path={folder?.path ?? null}
+        canChoose={folder?.can_choose ?? false}
+        note={folder?.note ?? null}
+      />
       {error && <p role="alert">{error.message}</p>}
       {waiting?.problem && <p role="alert">{waiting.problem}</p>}
       {folder?.path && waiting?.files.length === 0 && !waiting.problem && <p>{said.none}</p>}
@@ -35,43 +39,74 @@ export function ReportsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function FolderForm({ path }: { path: string | null }) {
-  const { watch } = useReportChanges();
-  const [typed, setTyped] = useState(path ?? "");
+function FolderForm({
+  path,
+  canChoose,
+  note,
+}: {
+  path: string | null;
+  canChoose: boolean;
+  note: Sentence | null;
+}) {
+  const { watch, choose } = useReportChanges();
   const said = texts().windows.reports;
+  const [typed, setTyped] = useState<string | null>(null);
+  const folder = typed ?? path ?? said.placeholder;
+  const setFolder = (chosen: string) => {
+    setTyped(chosen);
+  };
   return (
-    <form
-      className="row"
-      onSubmit={(event) => {
-        event.preventDefault();
-        watch.mutate(typed.trim() || null);
-      }}
-    >
-      <label>
-        {said.folder}{" "}
-        <input
-          value={typed}
-          placeholder={said.placeholder}
-          onChange={(event) => {
-            setTyped(event.target.value);
-          }}
-        />
-      </label>
-      <button disabled={watch.isPending}>{path ? said.change : said.watch}</button>
-      {path && (
-        <button
-          type="button"
-          onClick={() => {
-            setTyped("");
-            watch.mutate(null);
-          }}
-        >
-          {said.stopWatch}
-        </button>
-      )}
-      {!path && <small>{said.off}</small>}
-      {watch.error && <span role="alert">{watch.error.message}</span>}
-    </form>
+    <>
+      <form
+        className="row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          watch.mutate(folder.trim() || null);
+        }}
+      >
+        <label>
+          {said.folder}{" "}
+          <input
+            value={folder}
+            placeholder={said.placeholder}
+            onChange={(event) => {
+              setFolder(event.target.value);
+            }}
+          />
+        </label>
+        {canChoose && (
+          <button
+            type="button"
+            disabled={choose.isPending}
+            onClick={() => {
+              choose.mutate(undefined, {
+                onSuccess: (chosen) => {
+                  if (chosen.path) setFolder(chosen.path);
+                },
+              });
+            }}
+          >
+            {choose.isPending ? said.choosing : said.select}
+          </button>
+        )}
+        <button disabled={watch.isPending}>{path ? said.change : said.watch}</button>
+        {path && (
+          <button
+            type="button"
+            onClick={() => {
+              setTyped(null);
+              watch.mutate(null);
+            }}
+          >
+            {said.stopWatch}
+          </button>
+        )}
+        {!path && <small>{said.off}</small>}
+        {watch.error && <span role="alert">{watch.error.message}</span>}
+        {choose.error && <span role="alert">{choose.error.message}</span>}
+      </form>
+      {note && <p role="status">{write(note)}</p>}
+    </>
   );
 }
 

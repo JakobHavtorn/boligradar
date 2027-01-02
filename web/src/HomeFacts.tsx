@@ -1,6 +1,7 @@
 import type { Building, Field, Group, House, Surroundings } from "./api";
+import { Evidence } from "./Evidence";
 import { FieldValue } from "./FieldValue";
-import { formatDate, formatNumber, formatValue } from "./format";
+import { formatDate, formatNumber } from "./format";
 import { Help } from "./Help";
 import { KEY_FACTS } from "./KeyFacts";
 import { Origin } from "./Origin";
@@ -48,7 +49,6 @@ export function HomeFacts({ house, fields }: Props) {
                       <FieldValue field={field} home={house} isInWords />
                       <OtherValues field={field} house={house} />
                       <RegisterDiffers field={field} house={house} />
-                      <NotFitting field={field} house={house} fields={fields} />
                     </td>
                   </tr>
                 ))}
@@ -67,6 +67,9 @@ export function HomeFacts({ house, fields }: Props) {
         })}
       </div>
       <ParkingSection house={house} />
+      {house.conflicts.map((one) => (
+        <Conflict key={one.key} conflict={one} fields={fields} />
+      ))}
       {[...unknownByReason(unknown, house, fields)].map(([reason, labels]) => (
         <p key={reason}>
           <span className="unknown">{upperFirst(reason)}:</span> {labels.join(", ")}.
@@ -153,14 +156,26 @@ function describe({ kind, footprint, area, build_year }: Building): string {
     .join(", ");
 }
 
-/** A state that a photo shows, beside the year of renewal that a text gives and that does not fit it. */
-function NotFitting({ field, house, fields }: { field: Field; house: House; fields: Map<string, Field> }) {
-  const year = fields.get(house.not_fitting[field.key] ?? "");
-  const renewed = year && house.values[year.key];
-  if (!year || renewed === null || renewed === undefined) return null;
+/** A fact whose sources disagree, with each answer and its evidence. The model states it; code does not guess. */
+function Conflict({
+  conflict,
+  fields,
+}: {
+  conflict: House["conflicts"][number];
+  fields: Map<string, Field>;
+}) {
+  const words = texts().home.theHome;
+  const field = fields.get(conflict.key);
   return (
-    <small className="other-value">
-      {texts().home.theHome.notFitting(write(year.label), formatValue(year, renewed))}
-    </small>
+    <p className="other-value">
+      <span className="unknown">{`${write(field?.label ?? conflict.label)}: ${words.conflict}`}</span>{" "}
+      {conflict.sides.map((side, at) => (
+        <span key={at}>
+          {at > 0 && " / "}
+          <b>{side.value}</b>
+          <Evidence pieces={side.evidence} />
+        </span>
+      ))}
+    </p>
   );
 }

@@ -1,45 +1,67 @@
-"""What the page shows of the readings of a home."""
+"""What the page shows of the reading of a home: each fact with the evidence that it rests on."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from difflib import SequenceMatcher
 from itertools import pairwise
+from typing import Literal
 
 from pydantic import BaseModel
 
-from boligradar.app.home_page.photo_view import PhotosView
-from boligradar.app.reading.reading_desk import Progress, ReadingState, texts_of, to_read
-from boligradar.app.storage.reading_store import Reading
-from boligradar.facts import FactType, text_facts
-from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking, Sentence, TextKey, sentence
+from boligradar.app.reading.reading_desk import Inputs, Progress, ReadingState, inputs_of
+from boligradar.app.storage.home_reading_store import StoredReading
+from boligradar.extraction.reading import texts_of
+from boligradar.facts import FactType, home_facts
+from boligradar.model import (
+    CitedFinding,
+    Confidence,
+    Conflict,
+    Evidence,
+    FactValue,
+    FoundFact,
+    Home,
+    HomeReading,
+    Photo,
+    ReadParking,
+    Sentence,
+    TextKey,
+    in_english,
+    sentence,
+)
+
+
+class EvidenceView(BaseModel):
+    """One thing that a fact rests on, as the page shows it."""
+
+    source: str | None = None  # the source of the text, when a quote proves the fact
+    quote: str | None = None
+    photo: str | None = None  # the path of the file. None when we no longer have it.
+    caption: str | None = None
+    finding: Sentence | None = None  # such as "Also in the condition report, page 12"
 
 
 class FactView(BaseModel):
     key: str
     label: Sentence
     value: FactValue
-    quote: str
     confidence: Confidence
-
-    @classmethod
-    def of(cls, key: str, label: Sentence, fact: Quoted) -> FactView:
-        return cls(key=key, label=label, value=fact.value, quote=fact.quote, confidence=fact.confidence)
+    evidence: list[EvidenceView] = []
 
 
-def parking_facts(one: ReadParking) -> list[FactView]:
-    """What the text says about one garage or carport. The first fact proves that it is there."""
-    parts = [
-        ("cars", sentence(TextKey.PARKING_CARS), one.cars),
-        ("placement", sentence(TextKey.PARKING_PLACE), one.placement),
-    ]
-    parts.append(("ev_charger", sentence(TextKey.PARKING_CHARGER), one.ev_charger))
-    return [
-        FactView.of("kind", sentence(TextKey.PARKING_NAMED), one.kind),
-        *(FactView.of(key, label, fact) for key, label, fact in parts if fact),
-    ]
+class ConflictSideView(BaseModel):
+    value: FactValue
+    evidence: list[EvidenceView] = []
+
+
+class ConflictView(BaseModel):
+    """A fact whose sources disagree, with each answer and its evidence."""
+
+    key: str
+    label: Sentence
+    sides: list[ConflictSideView]
 
 
 class CorrectionView(BaseModel):
@@ -48,8 +70,25 @@ class CorrectionView(BaseModel):
     value: FactValue | None  # None when the user only rejects what the model read
 
 
+_PARKING_LABELS = {
+    "kind": TextKey.PARKING_NAMED,
+    "cars": TextKey.PARKING_CARS,
+    "placement": TextKey.PARKING_PLACE,
+    "ev_charger": TextKey.PARKING_CHARGER,
+}
+
+
+def parking_facts(one: ReadParking, reading: HomeReading | None = None) -> list[FactView]:
+    """What the reading says about one garage or carport. The first fact proves that it is there."""
+    return [
+        _fact(part, sentence(_PARKING_LABELS[part]), found, reading, {}, {})
+        for part in ("kind", "cars", "placement", "ev_charger")
+        if (found := getattr(one, part)) is not None
+    ]
+
+
 class ChangeOfText(BaseModel):
-    """What an agent changed in a text, by sentence."""
+    """What an agent changed in one text, by sentence."""
 
     since: datetime  # when we read the text before the change
     removed: list[str]
@@ -57,88 +96,191 @@ class ChangeOfText(BaseModel):
 
 
 class ReadTextView(BaseModel):
-    """One text of the home, with what the model read in it."""
+    """One text of the home, as it is now."""
 
-    listing_id: int
+    id: str  # such as "text:danbolig"
     source: str
-    text: str  # as it is now
-    read: datetime | None  # None when nobody has read it
-    model: str | None
-    is_old: bool  # whether the text has changed since
-    facts: list[FactView]
-    not_stated: list[Sentence]  # the labels of what the text does not say
-    unverified: list[Sentence]  # the labels of what the model claimed without a proof
-    changes: list[ChangeOfText]  # what the agent changed in the text, by sentence, with the newest first
+    text: str
+    changes: list[ChangeOfText]  # what the agent changed, with the newest first
+
+
+type News = Literal["texts", "photos", "findings", "questions"]
 
 
 class ReadingView(BaseModel):
     state: ReadingState
     problem: Sentence | None
-    has_new_text: bool  # whether the model has not read a text as it is now
-    photos: PhotosView
-    texts: list[ReadTextView]
-    # What the user says about the facts. The value None only rejects what the model read.
-    corrections: list[CorrectionView]
+    read: datetime | None  # when the model last read the home
+    model: str | None
+    is_old: bool  # whether an input changed since the reading
+    news: list[News]  # what changed: the texts, the photos, the findings, the questions
+    photos_shown: int  # how many photos the model got
+    photos_offered: int  # how many photos the home has
+    photos_missed: int  # how many we could not get
+    facts: list[FactView]  # each with the evidence that it rests on
+    not_stated: list[Sentence]  # the labels of what no source states
+    unverified: list[Sentence]  # the labels of what the model claimed without evidence that holds
+    conflicts: list[ConflictView]
     questions: list[str]  # that the model suggests for the agent
+    corrections: list[CorrectionView]  # what the user says about the facts
+    texts: list[ReadTextView]
 
     @classmethod
     def of(
         cls,
         home: Home,
-        readings: Mapping[int, Sequence[Reading]],
+        readings: Sequence[StoredReading],
         progress: Progress,
         catalogue: Mapping[str, FactType],
-        photos: PhotosView,
+        photos: Sequence[Photo],  # the photos of the listing whose photos count
+        path_of: Mapping[str, str],  # the address of a photo -> where the page finds it
+        captions: Mapping[str, str | None],  # the address of a photo -> what the agent calls it
     ) -> ReadingView:
-        def labels(keys: Set[str]) -> list[Sentence]:
-            return [fact.label for key, fact in catalogue.items() if key in keys]
-
-        facts_of_text = text_facts(home.home_type, catalogue)
-        texts, questions = [], dict[str, None]()
-        for listing, text in texts_of(home):
-            own = readings.get(listing.id, ())
-            last = own[-1] if own else None
-            facts = last.found.facts if last else {}
-            asked = set(last.found.own_questions) if last else set()
-            known = {key: fact for key, fact in facts_of_text.items() if not fact.is_own or key in asked}
-            unverified = set(last.found.unverified) & set(known) if last else set()
-            texts.append(
-                ReadTextView(
-                    listing_id=listing.id,
-                    source=listing.source,
-                    text=text,
-                    read=last and last.at,
-                    model=last and last.model,
-                    is_old=last is not None and last.text != text,
-                    facts=[
-                        FactView.of(key, known[key].label, fact)
-                        for key, fact in facts.items()
-                        if key in known
-                    ],
-                    not_stated=labels(set(known) - set(facts) - unverified) if last else [],
-                    unverified=labels(unverified),
-                    changes=_changes(own, text),
-                )
-            )
-            questions |= dict.fromkeys(last.found.questions if last else ())
+        facts = home_facts(home.home_type, catalogue)
+        stored = readings[-1] if readings else None
+        reading = stored.reading if stored else None
+        asked = set(reading.found.own_questions) if reading else set()
+        known = {key: fact for key, fact in facts.items() if not fact.is_own or key in asked}
+        stated: Mapping[str, FoundFact] = reading.found.facts if reading else {}
+        unverified = set(reading.found.unverified) & set(known) if reading else set()
+        listings = texts_of(home)
+        sources = {id_: listing.source for listing, id_, _ in listings}
+        current = inputs_of(home, facts, photos)
+        news = _news(current, reading)
         return cls(
             state=progress.state,
             problem=progress.problem,
-            has_new_text=bool(to_read(home, readings, facts_of_text)),
-            photos=photos,
-            texts=texts,
+            read=reading and reading.at,
+            model=reading and reading.model,
+            is_old=bool(news),
+            news=news,
+            photos_shown=len(reading.photos) if reading else 0,
+            photos_offered=len(photos),
+            photos_missed=len(reading.missed) if reading else 0,
+            facts=[
+                _fact(key, known[key].label, one, reading, path_of, captions)
+                for key, one in stated.items()
+                if key in known
+            ],
+            not_stated=[known[key].label for key in known if key not in stated and key not in unverified]
+            if reading
+            else [],
+            unverified=[known[key].label for key in known if key in unverified],
+            conflicts=[
+                _conflict(one, known[one.key], reading, path_of, captions)
+                for one in (reading.found.conflicts if reading else ())
+                if one.key in known
+            ],
+            questions=list(reading.found.questions) if reading else [],
             corrections=[
                 CorrectionView(key=key, label=catalogue[key].label, value=one.value)
                 for key, one in home.corrections.items()
                 if key in catalogue
             ],
-            questions=list(questions),
+            texts=[
+                ReadTextView(
+                    id=id_,
+                    source=sources[id_],
+                    text=text,
+                    changes=_changes(id_, text, readings),
+                )
+                for _, id_, text in listings
+            ],
         )
 
 
-def _changes(readings: Sequence[Reading], now: str) -> list[ChangeOfText]:
-    """The newest change first."""
-    versions = [(one.at, one.text) for one in readings]
+def _fact(
+    key: str,
+    label: Sentence,
+    one: FoundFact,
+    reading: HomeReading | None,
+    path_of: Mapping[str, str],
+    captions: Mapping[str, str | None],
+) -> FactView:
+    return FactView(
+        key=key,
+        label=label,
+        value=one.value,
+        confidence=one.confidence,
+        evidence=[
+            _evidence(piece, reading, path_of, captions) for piece in one.evidence if piece is not None
+        ],
+    )
+
+
+def _evidence(
+    piece: Evidence,
+    reading: HomeReading | None,
+    path_of: Mapping[str, str],
+    captions: Mapping[str, str | None],
+) -> EvidenceView:
+    if piece.text is not None:
+        return EvidenceView(
+            source=reading.sources.get(piece.text) if reading else None,
+            quote=piece.quote,
+        )
+    if piece.photo is not None and reading is not None and 1 <= piece.photo <= len(reading.photos):
+        url = reading.photos[piece.photo - 1]
+        return EvidenceView(photo=path_of.get(url), caption=captions.get(url))
+    if piece.finding is not None and reading is not None:
+        cited = next((one for one in reading.findings if one.id == piece.finding), None)
+        return EvidenceView(finding=_of_finding(cited) if cited else None)
+    return EvidenceView()
+
+
+def _of_finding(cited: CitedFinding) -> Sentence:
+    label = in_english(cited_label(cited))
+    return sentence(TextKey.EVIDENCE_IN_REPORT, label, str(cited.page))
+
+
+def cited_label(cited: CitedFinding) -> Sentence:
+    """The name of the report that a finding cites, in the chosen language."""
+    from boligradar.documents import DOCUMENT_TYPES
+
+    return DOCUMENT_TYPES[cited.kind].label
+
+
+def _conflict(
+    one: Conflict,
+    fact: FactType,
+    reading: HomeReading | None,
+    path_of: Mapping[str, str],
+    captions: Mapping[str, str | None],
+) -> ConflictView:
+    return ConflictView(
+        key=one.key,
+        label=fact.label,
+        sides=[
+            ConflictSideView(
+                value=side.value,
+                evidence=[
+                    _evidence(piece, reading, path_of, captions)
+                    for piece in side.evidence
+                    if piece is not None
+                ],
+            )
+            for side in one.sides
+        ],
+    )
+
+
+def _news(inputs: Inputs, reading: HomeReading | None) -> list[News]:
+    """What changed since the reading. Empty when the reading is current."""
+    if reading is None or inputs.fingerprint == reading.fingerprint:
+        return []
+    news: list[News] = []
+    if inputs.texts != reading.texts:
+        news.append("texts")
+    if inputs.photos != reading.photos:
+        news.append("photos")
+    if [one.id for one in inputs.findings] != [one.id for one in reading.findings]:
+        news.append("findings")
+    return news or ["questions"]
+
+
+def _changes(id_: str, now: str, readings: Sequence[StoredReading]) -> list[ChangeOfText]:
+    """What changed in one text, by sentence, with the newest change first."""
+    versions = [(one.reading.at, one.reading.texts.get(id_, "")) for one in readings]
     if not versions:
         return []
     changes = []
