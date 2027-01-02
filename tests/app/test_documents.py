@@ -8,13 +8,21 @@ from tests.app.fake_source import FakeAgent, FakeSource, listing
 
 from boligradar.app.assistant.home_tools import document_texts
 from boligradar.app.demo.demo_pdf import pdf
-from boligradar.app.reading.document_desk import DocumentDesk, _asked
+from boligradar.app.reading.document_desk import DocumentDesk, _asked, context_of
 from boligradar.app.reading.model_desk import ModelDesk
 from boligradar.app.storage.document_files import DocumentFiles, NotReadable
 from boligradar.app.storage.document_store import DocumentStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.extraction.harness import Fault, HarnessError
-from boligradar.model import Checked, DocumentKind, LocalPlan, PlanRules, Plans, Surroundings
+from boligradar.model import (
+    Checked,
+    DocumentKind,
+    Language,
+    LocalPlan,
+    PlanRules,
+    Plans,
+    Surroundings,
+)
 from boligradar.search.red_flags import red_flags
 
 ROOF = "Tagdækning. K3. Der er huller i undertaget mod syd."
@@ -33,12 +41,14 @@ FOUND = {
 
 
 class Setup:
-    def __init__(self, database, harness):
+    def __init__(self, database, harness, language=lambda: None):
         self.homes, self.harness = HomeStore(database), harness
         self.folder = database.folder / "documents"
         model = ModelDesk(database, FakeSignIns(harness))
         model.switch_on(model.account())
-        self.desk = DocumentDesk(self.homes, DocumentStore(database), DocumentFiles(self.folder), model)
+        self.desk = DocumentDesk(
+            self.homes, DocumentStore(database), DocumentFiles(self.folder), model, language=language
+        )
 
     @property
     def home(self):
@@ -209,3 +219,32 @@ def test_an_amount_in_a_document_changes_no_cost(setup, client):
     [shown] = after["documents"]
     assert (shown["advice"], shown["reading"]["findings"][0]["quote"]) == ("legal", quote)
     assert after["red_flags"] == []
+
+
+def test_a_reading_follows_the_chosen_language(database, save):
+    save(1)
+    setup = Setup(database, FakeHarness(), language=lambda: Language.DANISH)
+    document = setup.add()
+    setup.harness.answers = [FOUND]
+    setup.read(document)
+    [question] = setup.harness.questions
+    assert "Write `about` in Danish" in question.system
+    assert "'Tag' or 'Kælder, ydervæg'" in question.system
+
+
+def test_the_context_of_a_reading_counts_the_language(setup):
+    home = setup.home
+    danish = context_of(home, DocumentKind.CONDITION, Language.DANISH)
+    assert danish != context_of(home, DocumentKind.CONDITION)
+    assert danish != context_of(home, DocumentKind.CONDITION, Language.ENGLISH)
+
+
+def test_a_remark_from_before_keeps_its_language(setup, client):
+    """A reading from before the change wrote its remark in another language, and keeps it."""
+    search = client.post("/api/searches", json={"name": "One"}).json()["id"]
+    document = setup.add()
+    setup.harness.answers = [FOUND]  # about "Tagdækning", in Danish
+    setup.read(document)
+    client.put("/api/language", json={"code": "en"})
+    [shown] = client.get(f"/api/searches/{search}/homes/1").json()["documents"]
+    assert shown["reading"]["findings"][0]["about"] == "Tagdækning"

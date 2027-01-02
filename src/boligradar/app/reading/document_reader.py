@@ -11,7 +11,7 @@ from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.work import Queue, Worker, in_words
 from boligradar.extraction.harness import Fault, HarnessError
-from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, Status
+from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, Language, Status
 
 _LOOK_EVERY = 3.0  # seconds, for a document that is new or a model that is on now
 _PAUSE = timedelta(hours=1)  # when we do not know when the model answers again
@@ -34,6 +34,7 @@ class DocumentReader:
         model: ModelDesk,
         limit: int,  # fetched documents each day. Those of the user have none.
         clock: Callable[[], datetime] = now,
+        language: Callable[[], Language | None] = lambda: None,
     ) -> None:
         self._watch = database.watch()
         self._homes = homes
@@ -41,6 +42,7 @@ class DocumentReader:
         self._model = model
         self._limit = limit
         self._clock = clock
+        self._language = language  # the chosen one, read for each look at what needs reading
         self._skipped: set[int] = (
             set()
         )  # Their reading failed, or the user stopped it. The button still works.
@@ -93,7 +95,7 @@ class DocumentReader:
         waiting = [pair for pair in (*added, *fetched) if self._must_read(*pair)]
         self._is_waiting = bool(waiting)
         for home, one in waiting:
-            if known := _known(fetched, one, context_of(home, one.kind)):
+            if known := _known(fetched, one, context_of(home, one.kind, self._language())):
                 self._desk.take_over(one.id, known)
                 return True
         self._waiting = len(waiting)
@@ -117,7 +119,7 @@ class DocumentReader:
         # The rules that count for a home can change. A reading with pictures has more, so it stays.
         if document.kind is not DocumentKind.PLAN or document.reading.has_pictures:
             return False
-        return not _is_read(document, context_of(home, document.kind))
+        return not _is_read(document, context_of(home, document.kind, self._language()))
 
     def _goes_on_after(self, document_id: int, error: Exception | None) -> bool:
         if error is None:

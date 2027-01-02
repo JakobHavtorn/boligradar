@@ -103,7 +103,10 @@ class DocumentView(BaseModel):
 
 def _findings(document: HomeDocument) -> list[FindingView]:
     type_ = DOCUMENT_TYPES[document.kind]
-    names = [one.value for one in type_.grades] or [one.label for one in type_.topics]
+    # A remark can be in either language: one from before keeps the language of its reading.
+    names = [one.value for one in type_.grades] or [
+        label for one in type_.topics for label in (one.label, one.danish)
+    ]
     found = document.reading.findings if document.reading else ()
 
     def place(one: Finding) -> tuple[int, int]:

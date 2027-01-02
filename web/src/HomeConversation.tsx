@@ -4,7 +4,9 @@ import { LOOKED_UP, type AnswerPart } from "./ask";
 import { Conversation, type ConversationProps } from "./Conversation";
 import { formatValue, sourceName } from "./format";
 import { HomeLink, type OpenHome } from "./HomeLink";
+import { useLanguage } from "./language";
 import { useNoteBook } from "./noteBook";
+import type { QuestionForAgent } from "./server";
 import type { Source } from "./Sources";
 
 type Props = Pick<ConversationProps, "name" | "onModel"> & {
@@ -55,20 +57,26 @@ export function HomeConversation({ search, home, name, fields, onModel, onOpen }
   );
 }
 
-/** What nobody states, so that the household can ask the agent. */
-function ForAgent({ question, house }: { question: string; house: House }) {
+/** What nobody states, so that the household can ask the agent.
+ *
+ * The question stays in Danish, because the agent reads it. On an English page, the English stands beside
+ * it, as in a viewing.
+ */
+function ForAgent({ question, house }: { question: QuestionForAgent; house: House }) {
   const { notes, addQuestions, error } = useNoteBook(house);
+  const language = useLanguage();
   return (
     <div className="row">
       <span>
-        Ask the agent: <span lang="da">{question}</span>
+        Ask the agent: <span lang="da">{question.danish}</span>
+        {question.english && language === "en" && <small>{question.english}</small>}
       </span>
-      {notes.questions.some((one) => one.text === question) ? (
+      {notes.questions.some((one) => one.text === question.danish) ? (
         <small>It is on your list.</small>
       ) : (
         <button
           onClick={() => {
-            addQuestions([question]);
+            addQuestions([question.danish]);
           }}
         >
           Add to your questions

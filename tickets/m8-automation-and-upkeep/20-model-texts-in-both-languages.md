@@ -4,11 +4,11 @@
 
 **Blocked by:** m8-09
 
-**Status:** ready-for-agent
+**Status:** done
 
 m8-09 did answers, viewings and suggestions. The readings in `extraction/reading.py` and `extraction/documents.py` still write their remarks in English.
 
-- [ ] New remarks of a reading are in the chosen language. A remark from before keeps its language
-- [ ] A quote carries `lang="da"` on the page, also inside an English answer
-- [ ] The check of the quotes and of the numbers passes for a Danish answer and an English one, with invented homes
-- [ ] The question for the estate agent of an answer stays in Danish. On an English page, the English stands beside it, as in a viewing
+- [x] New remarks of a reading are in the chosen language. A remark from before keeps its language
+- [x] A quote carries `lang="da"` on the page, also inside an English answer
+- [x] The check of the quotes and of the numbers passes for a Danish answer and an English one, with invented homes
+- [x] The question for the estate agent of an answer stays in Danish. On an English page, the English stands beside it, as in a viewing

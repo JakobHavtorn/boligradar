@@ -13,6 +13,7 @@ from mcp import Client, StdioServerParameters
 from mcp.types import TextContent
 
 from boligradar.app.reading.sign_ins import SignIn
+from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.answering import SCORE
 from boligradar.extraction.harness import (
     Account,
@@ -115,10 +116,24 @@ def read_invented_report(question: Question, _: Report) -> Json:
         elif (
             page
             and (rule := re.match(r"([A-Z][\w ,']+): (.+)", line))
-            and f"- {rule[1]}: " in question.system
+            and (about := _topic_label(question, rule[1]))
         ):
-            findings.append({"about": rule[1], "quote": rule[2], "page": page})
+            findings.append({"about": about, "quote": rule[2], "page": page})
     return {"findings": findings}
+
+
+def _topic_label(question: Question, name: str) -> str | None:
+    """The topic that `name` stands for, as this question names it. None when the line is no topic.
+
+    A reading names each topic in its chosen language, so the invented report can hold either one. A topic
+    that this question leaves out gives no finding.
+    """
+    for type_ in DOCUMENT_TYPES.values():
+        for topic in type_.topics:
+            if name in (topic.label, topic.danish):
+                labels = (topic.label, topic.danish)
+                return next((one for one in labels if f"- {one}: " in question.system), None)
+    return None
 
 
 def _sentence_about(question: str, text: str) -> str | None:
@@ -175,7 +190,10 @@ def answer_invented_question(question: Question, report: Report) -> Json:
         parts.insert(1, dict.fromkeys(given) | said)
     answer: Json = {
         "parts": parts,
-        "question_for_agent": "Hvor gammelt er vandrøret?",
+        "question_for_agent": {
+            "danish": "Hvor gammelt er vandrøret?",
+            "english": "How old is the water pipe?",
+        },
         "follow_ups": ["How old is the kitchen?"],
     }
     draft = json.dumps(answer, ensure_ascii=False)

@@ -461,7 +461,7 @@ export interface components {
             looked_up: string[];
             parts: components["schemas"]["Part"][];
             remarks: string[];
-            question_for_agent: string | null;
+            question_for_agent: components["schemas"]["QuestionForAgent"] | null;
             follow_ups: string[];
             model: string | null;
             is_old: boolean;
@@ -1405,6 +1405,16 @@ export interface components {
             text: string;
             is_private_open: boolean;
         };
+        /**
+         * QuestionForAgent
+         * @description A question for the estate agent, who speaks Danish. The English stands beside it on an English page.
+         *
+         *     An answer from before this form holds only the Danish one.
+         */
+        QuestionForAgent: {
+            danish: string;
+            english: string | null;
+        };
         /** QuestionView */
         QuestionView: {
             key: string;
@@ -2202,6 +2212,7 @@ export type Property = components['schemas']['Property'];
 export type ProvenFact = components['schemas']['ProvenFact'];
 export type Question = components['schemas']['Question'];
 export type QuestionBody = components['schemas']['QuestionBody'];
+export type QuestionForAgent = components['schemas']['QuestionForAgent'];
 export type QuestionView = components['schemas']['QuestionView'];
 export type RateView = components['schemas']['RateView'];
 export type Rating = components['schemas']['Rating'];
