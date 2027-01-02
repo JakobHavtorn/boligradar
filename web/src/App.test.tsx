@@ -290,14 +290,15 @@ describe("collecting", () => {
   const region = { name: "North", postcodes: ["8000"], municipalities: ["615"], drawing: null };
   const area = { kind: "postcode", code: "8000" } as const;
   const other = { kind: "municipality", code: "615" } as const;
-  const state = { source: "danbolig", last_complete: "2026-06-01T12:00:00Z", failed: false, message: null };
+  const state = { source: "danbolig", last_complete: "2026-06-01T12:00:00Z", failed: false, message: [] };
+  const raw = (text: string): { key: "raw"; values: string[] }[] => [{ key: "raw", values: [text] }];
 
   it("names the source and the age, and shows the errors of this search only", async () => {
     const { collection } = fakeApi([search({ regions: [region] })]);
     collection.areas = [
       { ...state, area },
-      { ...state, area: other, last_complete: null, failed: true, message: "answered 403" },
-      { ...state, area: { ...area, code: "9999" }, failed: true, message: "not mine" },
+      { ...state, area: other, last_complete: null, failed: true, message: raw("answered 403") },
+      { ...state, area: { ...area, code: "9999" }, failed: true, message: raw("not mine") },
     ];
     show();
     expect(
@@ -341,10 +342,10 @@ describe("collecting", () => {
       source: "home",
       area: { ...area, code },
       failed: true,
-      message,
+      message: raw(message),
     }));
     show();
-    const warning = await screen.findByText(/has no page for this postcode/);
+    const warning = await screen.findByRole("alert");
     expect(warning.textContent).toBe(`home: ${message}. This holds for 9 regions${codes.join(", ")}`);
   });
 

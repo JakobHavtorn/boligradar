@@ -7,11 +7,20 @@ from collections.abc import Callable, Collection
 from datetime import datetime
 from typing import NamedTuple
 
-from boligradar.app.collecting.read_pages import PageReading, count_homes, counted
+from boligradar.app.collecting.read_pages import PageReading, counted
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.run_store import RunStore
-from boligradar.model import Area, HomeType, ListingRef, UnreadableEntry
+from boligradar.model import (
+    Area,
+    HomeType,
+    ListingRef,
+    Sentence,
+    TextKey,
+    UnreadableEntry,
+    sentence,
+    unkeyed,
+)
 from boligradar.sources.base import AreaNotCovered, ListingIndex, SourceError
 
 
@@ -26,7 +35,7 @@ class Progress(NamedTuple):
 class Outcome(NamedTuple):
     found: int  # how many homes the result list has, also those that we could not read
     gone: int  # how many homes no index shows any more
-    warning: str | None = None
+    warning: tuple[Sentence, ...] = ()
 
 
 def collect(
@@ -74,32 +83,27 @@ def collect(
             raise pages.stopped[index.name]
         gone = 0
         if any(entry.external_id is None for entry in skipped):
-            warnings.append(
-                "No home is marked as gone, because we cannot tell which homes we could not read."
-            )
+            warnings.append(sentence(TextKey.RUN_GONE_UNKNOWN))
         elif before is not None and _is_far_fewer(found, before):
-            warnings.append(
-                f"{index.name} showed {found} homes in {area}, and {before} last time. "
-                "No home is marked as gone, unless the next run shows the same."
-            )
+            warnings.append(sentence(TextKey.RUN_FAR_FEWER, index.name, str(found), str(area), str(before)))
         else:
             seen = {entry.external_id for entry in skipped if entry.external_id} | set(refs)
             gone = homes.mark_gone(index.name, area, home_types, seen, started, {index.name, *switched_on})
-        warning = " ".join(warnings) or None
+        warning = tuple(warnings)
     except BaseException as error:
-        message = str(error) or type(error).__name__
+        messages = (unkeyed(str(error) or type(error).__name__),)
         covered = not isinstance(error, AreaNotCovered)
-        runs.finish(run_id, clock(), found, message, complete=False, covered=covered)
+        runs.finish(run_id, clock(), found, messages, complete=False, covered=covered)
         raise
     runs.finish(run_id, clock(), found, warning, complete=True)
     return Outcome(found, gone, warning)
 
 
-def _skipped(entries: list[UnreadableEntry]) -> list[str]:
+def _skipped(entries: list[UnreadableEntry]) -> list[Sentence]:
     if not entries:
         return []
     reasons = counted(Counter(entry.reason for entry in entries))
-    return [f"The result list has {count_homes(len(entries))} that we could not read: {reasons}."]
+    return [sentence(TextKey.RUN_COULD_NOT_READ, str(len(entries)), reasons)]
 
 
 def _is_far_fewer(found: int, before: int) -> bool:

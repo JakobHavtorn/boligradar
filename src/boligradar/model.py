@@ -707,6 +707,41 @@ class TextKey(StrEnum):
     ERROR_DOWNLOAD_FAULT = "error.download_fault", "The download stopped because of a fault: {}"
     ERROR_BACKUP_FAULT = "error.backup_fault", "The backup stopped because of a fault: {}"
 
+    # The warning of a run that collected homes, or why it ended early. The values are numbers, names and
+    # error texts, so both languages write them the same.
+    RUN_STOPPED = "run.stopped", "Boligradar stopped before this run was complete."
+    RUN_COULD_NOT_READ = (
+        "run.could_not_read",
+        "We could not read {} of the homes in the result list: {}.",
+    )
+    RUN_GONE_UNKNOWN = (
+        "run.gone_unknown",
+        "No home is marked as gone, because we cannot tell which homes we could not read.",
+    )
+    RUN_FAR_FEWER = (
+        "run.far_fewer",
+        "{} showed {} of its homes in {}, and {} last time. "
+        "No home is marked as gone, unless the next run shows the same.",
+    )
+    RUN_NO_PAGE = "run.no_page", "The site of {} has no page for {} of the homes."
+    RUN_NO_ANSWER = (
+        "run.no_answer",
+        "The site of {} gave no usable answer: {}. We could not read {} of the homes.",
+    )
+    RUN_MAY_LACK = (
+        "run.may_lack",
+        "{} of the {} homes from {} may lack details, because their own page could not be "
+        "read: {}. The first error: {}.",
+    )
+    RUN_NOT_BY_ADDRESS = (
+        "run.not_by_address",
+        "We could not look for homes by address on the site of {}: {}.",
+    )
+    RUN_CHANGED_PARTS = (
+        "run.changed_parts",
+        "Parts of listing pages look changed, so their facts can be missing: {}.",
+    )
+
     # Why work in the background waits.
     REASON_AFTER_COLLECTING = "reason.after_collecting", "It continues after the collection"
     REASON_STOPPED = "reason.stopped", "You stopped it"

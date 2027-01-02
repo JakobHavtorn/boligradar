@@ -438,6 +438,21 @@ const server: Texts["server"] = {
   "reason.stopped": "I stoppede den",
   "reason.day_limit_homes": (v0) => `Grænsen på ${v0} boliger for i dag er nået`,
   "reason.day_limit_documents": (v0) => `Grænsen på ${v0} dokumenter for i dag er nået`,
+  "run.stopped": "Boligradar standsede, før denne kørsel var færdig.",
+  "run.could_not_read": (v0, v1) => `Vi kunne ikke læse ${v0} af boligerne i resultatlisten: ${v1}.`,
+  "run.gone_unknown":
+    "Ingen bolig er markeret som væk, fordi vi ikke kan se, hvilke boliger vi ikke kunne læse.",
+  "run.far_fewer": (v0, v1, v2, v3) =>
+    `${v0} viste ${v1} af sine boliger i ${v2}, og ${v3} sidste gang. ` +
+    "Ingen bolig er markeret som væk, med mindre den næste kørsel viser det samme.",
+  "run.no_page": (v0, v1) => `${v0} har ingen side for ${v1} af boligerne.`,
+  "run.no_answer": (v0, v1, v2) =>
+    `${v0} gav intet brugbart svar: ${v1}. Vi kunne ikke læse ${v2} af boligerne.`,
+  "run.may_lack": (v0, v1, v2, v3, v4) =>
+    `${v0} af de ${v1} boliger fra ${v2} mangler muligvis detaljer, fordi deres egen side ikke ` +
+    `kunne læses: ${v3}. Den første fejl: ${v4}.`,
+  "run.not_by_address": (v0, v1) => `Vi kunne ikke søge boliger efter adressen hos ${v0}: ${v1}.`,
+  "run.changed_parts": (v0) => `Dele af annoncerne ser ændrede ud, så deres fakta kan mangle: ${v0}.`,
 };
 
 export const da: Texts = {

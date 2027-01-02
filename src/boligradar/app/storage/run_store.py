@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import NamedTuple
 
+from boligradar.app.storage import sentences
 from boligradar.app.storage.database import Database
-from boligradar.model import Area, HomeType
+from boligradar.model import Area, HomeType, Sentence, TextKey, sentence
 
 # What the searches need: the home types to collect in each area.
 type Wanted = Mapping[Area, frozenset[HomeType]]
@@ -16,7 +17,7 @@ type Wanted = Mapping[Area, frozenset[HomeType]]
 class RunResult(NamedTuple):
     home_types: frozenset[HomeType]  # what the run asked for
     complete: bool
-    message: str | None  # the error, or a warning about a complete run
+    message: tuple[Sentence, ...]  # the error, or the warnings of a complete run
     # The end of the last complete run for the same home types, which can be an earlier one.
     last_complete: datetime | None
     finished: datetime  # the end of this run
@@ -41,29 +42,37 @@ class RunStore:
         run_id: int,
         at: datetime,
         found: int | None,
-        message: str | None,
+        message: Sequence[Sentence] | None,
         *,
         complete: bool,
         covered: bool = True,
     ) -> None:
         """`found` is None when the run did not reach the end of the result list.
 
-        `message` is the error, or a warning about a complete run. `covered` is False when the index cannot
-        ask about the area.
+        `message` is the error, or the warnings of a complete run. `covered` is False when the index
+        cannot ask about the area.
         """
         with self._database.connect() as db:
             db.execute(
                 """UPDATE runs SET finished = ?, found = ?, message = ?, complete = ?, covered = ?
                     WHERE id = ?""",
-                (at.isoformat(), found, message, complete, covered, run_id),
+                (
+                    at.isoformat(),
+                    found,
+                    None if message is None else sentences.write(message),
+                    complete,
+                    covered,
+                    run_id,
+                ),
             )
 
     def close_interrupted(self, at: datetime) -> None:
         """Close the runs that stopped with the program. Call it only while no other run can be active."""
+        stopped = sentences.write((sentence(TextKey.RUN_STOPPED),))
         with self._database.connect() as db:
             db.execute(
                 "UPDATE runs SET finished = ?, message = ? WHERE finished IS NULL",
-                (at.isoformat(), "Boligradar stopped before this run was complete."),
+                (at.isoformat(), stopped),
             )
 
     def results(self) -> dict[tuple[str, Area], RunResult]:
@@ -83,7 +92,7 @@ class RunStore:
             (row["source"], Area.parse(row["area"])): RunResult(
                 frozenset(HomeType(name) for name in row["home_types"].split(",")),
                 bool(row["complete"]),
-                row["message"],
+                sentences.many(row["message"]) if row["message"] else (),
                 datetime.fromisoformat(row["last_complete"]) if row["last_complete"] else None,
                 datetime.fromisoformat(row["finished"]),
                 bool(row["covered"]),

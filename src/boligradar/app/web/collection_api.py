@@ -34,7 +34,7 @@ class AreaView(BaseModel):
     area: Area
     last_complete: datetime | None
     failed: bool
-    message: str | None
+    message: list[Sentence]
 
 
 class CheckingView(BaseModel):
@@ -82,7 +82,7 @@ def collection_routes(
                         area=area,
                         last_complete=result.last_complete if result else None,
                         failed=result is not None and not result.complete,
-                        message=result.message if result else None,
+                        message=list(result.message) if result else [],
                     )
                 )
         return CollectionView(

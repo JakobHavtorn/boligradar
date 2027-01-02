@@ -286,7 +286,10 @@ def test_a_source_that_blocks_gets_no_more_requests_until_the_user_asks(client, 
     collector.wait(5)
     assert len(source.areas) == tried
     [first, _] = client.get("/api/collection").json()["areas"]
-    assert (first["failed"], first["message"]) == (True, "answered 403")
+    assert (first["failed"], first["message"]) == (
+        True,
+        [{"key": "raw", "values": ["answered 403"]}],
+    )
     assert first["last_complete"] is not None
     assert {home.status for home in HomeStore(database).all()} == {Status.FOR_SALE}
     client.post("/api/collection")
@@ -354,7 +357,9 @@ def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database
     for area in (FIRST, SECOND):
         result = results[("fake", area)]
         assert result.complete
-        assert "answered 403" in result.message
+        assert "The site of chain gave no usable answer: answered 403" in " ".join(
+            in_english(one) for one in result.message
+        )
     assert len(agent.asked) == 1
     collector.collect_all({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)

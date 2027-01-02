@@ -1,5 +1,4 @@
 import { RefreshCw } from "lucide-react";
-import { write } from "./texts";
 
 import type { Search } from "./api";
 import { areasOf, useCollection, type Area, type AreaState, type Collection } from "./collection";
@@ -8,8 +7,10 @@ import { formatList, formatMoment, sourceName } from "./format";
 import { LongList } from "./LongList";
 import { useKeys } from "./keys";
 import { PlanProgress } from "./LocalPlans";
+import { Said, Sentences } from "./Said";
 import { useShortcuts } from "./shortcuts";
 import { texts } from "./texts";
+import type { Sentence } from "./server";
 
 interface Props {
   id: number;
@@ -58,11 +59,12 @@ export function CollectionBar({ id, search, municipalities }: Props) {
           </button>
         )}
       </div>
-      {[state.problem && write(state.problem), error?.message].filter(Boolean).map((text) => (
-        <p role="alert" key={text}>
-          {text}
+      {state.problem && (
+        <p role="alert">
+          <Said sentence={state.problem} />
         </p>
-      ))}
+      )}
+      {error && <p role="alert">{error.message}</p>}
       <details className="source-notes">
         <summary>
           {said.notes}
@@ -71,20 +73,26 @@ export function CollectionBar({ id, search, municipalities }: Props) {
         {state.checking && <p role="status">{said.checks(state.checking.done, state.checking.all)}</p>}
         <PlanProgress />
         <Coverage search={id} />
-        {notes.map(({ source, message, failed: hasFailed, areas: same }) => (
-          <div role={hasFailed ? "alert" : "status"} key={`${source} ${message}`}>
+        {notes.map(({ source, messages, failed: hasFailed, areas: same }) => (
+          <div role={hasFailed ? "alert" : "status"} key={`${source} ${JSON.stringify(messages)}`}>
             {sourceName(source)}
             {same.length === 1 ? (
-              `, ${same.map(nameOf).join()}: ${message}`
+              <>
+                {", "}
+                {same.map(nameOf).join()}: <Sentences list={messages} />
+              </>
             ) : (
               <>
-                : {message}. {said.holdsFor} <LongList names={same.map(nameOf)} many={said.regionsWord} />
+                : <Sentences list={messages} />. {said.holdsFor}{" "}
+                <LongList names={same.map(nameOf)} many={said.regionsWord} />
               </>
             )}
           </div>
         ))}
         {state.register_problem && !state.is_running && !isKeyFault && (
-          <p role="status">{write(state.register_problem)}</p>
+          <p role="status">
+            <Said sentence={state.register_problem} />
+          </p>
         )}
       </details>
     </div>
@@ -93,11 +101,11 @@ export function CollectionBar({ id, search, municipalities }: Props) {
 
 /** One entry for each message of a source, with all the areas that have it. */
 function byMessage(states: AreaState[]) {
-  const found = new Map<string, { source: string; message: string; failed: boolean; areas: Area[] }>();
+  const found = new Map<string, { source: string; messages: Sentence[]; failed: boolean; areas: Area[] }>();
   for (const { source, area, message, failed } of states) {
-    if (message === null) continue;
-    const key = `${source} ${String(failed)} ${message}`;
-    const same = found.get(key) ?? { source, message, failed, areas: [] };
+    if (message.length === 0) continue;
+    const key = `${source} ${String(failed)} ${JSON.stringify(message)}`;
+    const same = found.get(key) ?? { source, messages: message, failed, areas: [] };
     same.areas.push(area);
     found.set(key, same);
   }

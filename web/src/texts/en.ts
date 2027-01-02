@@ -404,6 +404,20 @@ const server: Record<TextKey, ServerText> = {
   "reason.stopped": "You stopped it",
   "reason.day_limit_homes": (v0) => `The limit of ${v0} homes for today is reached`,
   "reason.day_limit_documents": (v0) => `The limit of ${v0} documents for today is reached`,
+  "run.stopped": "Boligradar stopped before this run was complete.",
+  "run.could_not_read": (v0, v1) => `We could not read ${v0} of the homes in the result list: ${v1}.`,
+  "run.gone_unknown": "No home is marked as gone, because we cannot tell which homes we could not read.",
+  "run.far_fewer": (v0, v1, v2, v3) =>
+    `${v0} showed ${v1} of its homes in ${v2}, and ${v3} last time. ` +
+    "No home is marked as gone, unless the next run shows the same.",
+  "run.no_page": (v0, v1) => `The site of ${v0} has no page for ${v1} of the homes.`,
+  "run.no_answer": (v0, v1, v2) =>
+    `The site of ${v0} gave no usable answer: ${v1}. We could not read ${v2} of the homes.`,
+  "run.may_lack": (v0, v1, v2, v3, v4) =>
+    `${v0} of the ${v1} homes from ${v2} may lack details, because their own page could not be ` +
+    `read: ${v3}. The first error: ${v4}.`,
+  "run.not_by_address": (v0, v1) => `We could not look for homes by address on the site of ${v0}: ${v1}.`,
+  "run.changed_parts": (v0) => `Parts of listing pages look changed, so their facts can be missing: ${v0}.`,
 };
 
 export const en = {

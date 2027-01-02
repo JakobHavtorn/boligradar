@@ -47,7 +47,7 @@ class ReportSuggestion(BaseModel):
     homes: list[int]  # the homes whose address or parcel page 1 names, the best first
     period_start: date | None
     period_end: date | None
-    problem: str | None = None  # why code could not read the file, such as a password
+    problem: Sentence | None = None  # why code could not read the file, such as a password
 
 
 class WaitingFile(BaseModel):
@@ -225,14 +225,14 @@ class ReportInbox:
 def _suggest(path: Path, size: int, homes: list[Home]) -> ReportSuggestion:
     empty = ReportSuggestion(kind=None, homes=[], period_start=None, period_end=None)
     if size > _LARGEST:
-        return empty.model_copy(update={"problem": "The file is larger than 60 MB."})
+        return empty.model_copy(update={"problem": sentence(TextKey.ERROR_FILE_TOO_LARGE)})
     try:
         text = first_page_text(path.read_bytes())
     except (OSError, NotReadable) as error:
         logging.getLogger(__name__).info(
             "cannot read page 1 of a file in the folder: %s", type(error).__name__
         )
-        return empty.model_copy(update={"problem": str(error) if isinstance(error, NotReadable) else None})
+        return empty.model_copy(update={"problem": error.why if isinstance(error, NotReadable) else None})
     page = read_first_page(text)
     by_address = [home.id for home in homes if names_address(text, home.address)]
     by_parcel = [

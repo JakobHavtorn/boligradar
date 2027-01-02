@@ -22,7 +22,7 @@ from boligradar.app.storage.backup import (
     held,
     put_back,
 )
-from boligradar.app.storage.database import Database, migrations
+from boligradar.app.storage.database import Database, migrations, newest
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.note_store import Notes, NoteStore
 from boligradar.app.storage.search_store import SearchStore
@@ -32,7 +32,7 @@ from boligradar.model import in_english, unkeyed
 from boligradar.search.search import Search
 
 NOW = datetime(2026, 6, 1, 12, tzinfo=UTC)
-KNOWN = len(migrations())
+KNOWN = newest()
 
 
 @pytest.fixture
@@ -136,7 +136,7 @@ def test_the_way_back_gives_all_again_and_keeps_what_was_there(file):
 def old_database(file, version):
     file.parent.mkdir(parents=True)
     with sqlite3.connect(file) as db:
-        for number, sql in migrations()[:version]:
+        for number, sql in (one for one in migrations() if one[0] <= version):
             db.executescript(f"{sql}; PRAGMA user_version = {number};")
         db.execute("INSERT INTO homes VALUES (1, 'Prøvevej 1', '8000', 'Aarhus C', 'house')")
     db.close()
