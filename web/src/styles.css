@@ -2520,68 +2520,71 @@ dialog dl > div {
   gap: 16px;
 }
 
-dialog.activity {
-  width: 620px;
-}
-
-dialog.activity section {
-  display: grid;
-  gap: 4px;
-  margin: 14px 0;
-}
-
-dialog.activity .row {
-  justify-content: space-between;
-}
-
-dialog.activity .row > span {
-  flex: 1;
-}
-
-.reason {
-  margin: 0;
-}
-
-dialog.keys,
-dialog.data {
+/* A window of the sidebar: a title, a text that says what the window is for, parts with a heading each, and
+ * Close at the end, on the right. */
+dialog.sheet {
   width: 680px;
 }
 
-dialog.keys section,
-dialog.data section {
-  margin-block: 14px;
-  padding-block-start: 10px;
-  border-block-start: 1px solid var(--line);
+dialog.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-/* Each file: its name, its date with the download, and then the notes on its source. */
-dialog.data section {
-  display: grid;
-  gap: 6px;
-  padding-block-start: 14px;
+dialog.sheet > h2 {
+  margin-block-end: 0;
 }
 
-dialog.data h2 {
-  margin-block-end: 4px;
-}
-
-dialog.data h3,
-dialog.data section p {
-  margin: 0;
-}
-
-dialog.data > p,
-dialog.data section small {
+dialog.sheet > .intro,
+dialog.sheet :is(section, article) > small {
   color: var(--mute);
   line-height: 1.45;
 }
 
-dialog.data > p {
-  margin-block: 0 18px;
+dialog.sheet > section,
+dialog.sheet > article,
+dialog.sheet > fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
 }
 
-dialog.data form {
-  margin-block-start: 20px;
+dialog.sheet > fieldset {
+  padding-inline: 0;
+}
+
+dialog.sheet legend {
+  padding: 0;
+  font-weight: 620;
+}
+
+dialog.sheet .rows {
+  display: grid;
+  gap: 6px;
+}
+
+dialog.sheet > form[method="dialog"] {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 0 0;
+}
+
+dialog.sheet .how {
+  min-width: 10ch;
+  text-align: end;
+}
+
+dialog.sheet progress {
+  width: 120px;
+  accent-color: var(--deep);
+}
+
+dialog.activity .row > :first-child {
+  flex: 1;
 }
 
 dialog.keys dl > div {
@@ -2815,24 +2818,9 @@ kbd {
   }
 }
 
-dialog.model {
-  width: 540px;
-  padding: 22px 26px;
-}
-
-dialog.model[open] {
-  display: grid;
-  gap: 18px;
-}
-
 .model p,
 .model dl {
   margin: 0;
-}
-
-.model section {
-  display: grid;
-  gap: 6px;
 }
 
 .model-state {
@@ -2847,17 +2835,11 @@ dialog.model[open] {
 }
 
 .model fieldset {
-  display: grid;
   gap: 10px;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 .model legend {
   margin-bottom: 8px;
-  padding: 0;
-  font-weight: 600;
 }
 
 .model-account {
@@ -2886,11 +2868,7 @@ dialog.model[open] {
 }
 
 .model > .primary {
-  justify-self: start;
-}
-
-.model form {
-  justify-self: end;
+  align-self: start;
 }
 
 /* A model read this. It looks different from a known value, as an estimate does. */

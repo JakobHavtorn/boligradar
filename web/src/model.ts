@@ -70,9 +70,12 @@ export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean
 /** What the model read today, for all searches together, and how many homes it reads at once. */
 export type DayOfReading = DayOfReadingView;
 
+const DAY = [...READINGS, "today"];
+const PER_DAY = [...READINGS, "per-day"];
+
 export const useDayOfReading = (isModelOn: boolean) =>
   useQuery({
-    queryKey: [...READINGS, "today"],
+    queryKey: DAY,
     queryFn: () => send<DayOfReading>("/api/readings"),
     enabled: isModelOn,
     refetchInterval: READS_EVERY,
@@ -84,6 +87,26 @@ export function useAtOnce() {
   return useMutation({
     mutationFn: (homes: number) => send("/api/readings/at-once", "PUT", { homes }),
     onSettled: () => client.invalidateQueries({ queryKey: READINGS }),
+  });
+}
+
+/** How many homes the model may read by itself each day: what the page chose, or else the setting. */
+export interface PerDay {
+  per_day: number;
+}
+
+export const usePerDay = () =>
+  useQuery({ queryKey: PER_DAY, queryFn: () => send<PerDay>("/api/readings/per-day") });
+
+/** Chooses how many homes the model reads by itself each day. The page shows the new cap at once. */
+export function useSetPerDay() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (perDay: number) => send<PerDay>("/api/readings/per-day", "PUT", { per_day: perDay }),
+    onSuccess: (view) => {
+      client.setQueryData(PER_DAY, view);
+      void client.invalidateQueries({ queryKey: DAY });
+    },
   });
 }
 

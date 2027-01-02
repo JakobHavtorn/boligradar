@@ -202,7 +202,8 @@ config_folder = "{model.config_folder}"
 reading = "{model.reading}"
 assistant = "{model.assistant}"
 # How many homes the model may read by itself each day, while it is on: the best scores of all searches first.
-# When it reaches that, a button on the page allows as many again for the day.
+# When it reaches that, a button on the page allows as many again for the day. A number that you choose on the
+# page, under "Model", counts in place of this one.
 readings_per_day = {model.readings_per_day}
 # How many homes the model may read at the same time, while it is on: their photos download while it
 # reads another home. Each source still sees one home at a time, one request after the other, with the
@@ -243,6 +244,11 @@ class SurroundingsSettings(BaseModel):
 AT_ONCE = Annotated[int, Field(ge=1, le=10)]
 
 
+# Homes that a model may read by itself in a day. The same bounds stand in the SQL of the table
+# `readings_per_day`.
+ReadingsPerDay = Annotated[int, Field(ge=0, le=2_000)]
+
+
 class ModelSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -250,7 +256,7 @@ class ModelSettings(BaseModel):
     config_folder: str = ""
     reading: str = "claude-haiku-5-5"
     assistant: str = "claude-opus-5-5"
-    readings_per_day: Annotated[int, Field(ge=0, le=2_000)] = 50
+    readings_per_day: ReadingsPerDay = 50
     readings_at_once: AT_ONCE = 3
     plans_per_day: Annotated[int, Field(ge=0, le=500)] = 50
     photos_per_home: Annotated[int, Field(ge=0, le=40)] = 40

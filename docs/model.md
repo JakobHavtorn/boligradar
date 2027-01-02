@@ -12,7 +12,7 @@ It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.a
 
 ## What it reads
 
-While the model is on, it reads the homes of your searches by itself, in one reading per home: the texts of all the listings and up to 40 photos together, with the findings of its documents as evidence. The best scores of all searches come first. It stops after 50 homes a day, and then a button lets it read 50 more. `readings_per_day` in `settings.toml` changes that number, and each search has a switch, under "Reading" in its editor.
+While the model is on, it reads the homes of your searches by itself, in one reading per home: the texts of all the listings and up to 40 photos together, with the findings of its documents as evidence. The best scores of all searches come first. It stops after 50 homes a day, and then a button lets it read 50 more. Under "Model", the field "Homes a day" changes that number, and the page uses the new number at once. `readings_per_day` in `settings.toml` sets the number until you change the field. Each search has a switch, under "Reading" in its editor.
 
 It reads several homes at the same time: while the model reads one, the photos of another download. Each source still sees one home at a time, one request after the other, with the pause. `readings_at_once` in `settings.toml` says how many (3 at first), and the page under "Model" can change it.
 

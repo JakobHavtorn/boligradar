@@ -67,3 +67,16 @@ class ReadingStore:
                 ON CONFLICT (id) DO UPDATE SET homes = excluded.homes""",
                 (homes,),
             )
+
+    def chosen_per_day(self) -> int | None:
+        """How many homes the model may read by itself each day, as the user chose on the page.
+
+        None until the page chose one."""
+        with self._database.connect() as db:
+            row = db.execute("SELECT homes FROM readings_per_day").fetchone()
+        return int(row["homes"]) if row else None
+
+    def choose_per_day(self, homes: int) -> None:
+        """What the user chose on the page. It counts in place of the setting, until another choice."""
+        with self._database.connect() as db:
+            db.execute("INSERT OR REPLACE INTO readings_per_day (id, homes) VALUES (1, ?)", (homes,))
