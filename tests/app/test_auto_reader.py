@@ -1,9 +1,13 @@
+import threading
+import time
+from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
-from tests.app.fake_photos import photo_desk
+from tests.app.fake_photos import PhotoSite, image, photo_desk
 
 from boligradar.app.demo.demo import InventedRoads
 from boligradar.app.demo.demo_model import read_invented_home
@@ -17,29 +21,37 @@ from boligradar.app.storage.choice_store import ChoiceStore
 from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
+from boligradar.app.storage.photo_store import save_photos
 from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.app.work import AFTER_COLLECTING, Queue
-from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.extraction.harness import Fault, HarnessError, Question, Report
 from boligradar.facts import own_fact
-from boligradar.model import TextKey, sentence, unkeyed
+from boligradar.model import Photo, TextKey, sentence, unkeyed
 from boligradar.search.search import Limit, Op, Search, Wish
 
 CHEAP = Limit(field="price", op=Op.AT_MOST, value=Decimal(2_500_000))
 
 
 class Setup:
-    def __init__(self, database, save, limit=50):
+    def __init__(self, database, save, limit=50, at_once=1, site=None):
         self.database, self.time = database, now()
         self.homes, self.searches, self.harness = HomeStore(database), SearchStore(database), FakeHarness()
         self.readings, self.home_readings = ReadingStore(database), HomeReadingStore(database)
         self.model = ModelDesk(database, FakeSignIns(self.harness), self.clock)
         self.model.switch_on(self.model.account())
         self.questions = OwnQuestionStore(database)
-        photos = photo_desk(database, clock=self.clock)
+        self.site = site or PhotoSite()
+        photos = photo_desk(database, self.site, clock=self.clock)
         self.desk = ReadingDesk(
-            self.homes, self.home_readings, self.questions, self.model, photos, self.clock
+            self.homes,
+            self.home_readings,
+            self.questions,
+            self.model,
+            photos,
+            self.clock,
+            at_once=at_once,
         )
         assessor = Assessor(
             Settings(),
@@ -211,7 +223,8 @@ def test_the_page_sees_how_many_homes_wait(client, save, database):
     assert (view["waiting"], view["read_today"], view["limit"], view["problem"]) == (1, 0, 50, None)
     assert client.get("/api/searches/9/readings").status_code == 404
     # The model is off, so no home waits for it.
-    assert client.get("/api/readings").json() == {"waiting": 0, "read_today": 0, "limit": 50, "per_day": 50}
+    expected = {"waiting": 0, "read_today": 0, "limit": 50, "per_day": 50, "at_once": 3}
+    assert client.get("/api/readings").json() == expected
 
 
 def test_a_new_question_of_the_household_reads_the_homes_again(database, save):
@@ -233,3 +246,187 @@ def test_the_waiting_homes_count_once_and_have_a_reason(setup):
     assert setup.auto.queue() == Queue(2, AFTER_COLLECTING)
     setup.model.switch_off()
     assert setup.auto.queue() == Queue()
+
+
+def photo(site: str, name: str) -> Photo:
+    """A photo of an invented site, which the agent's page shows."""
+    return Photo(url=f"https://{site}/{name}", caption=f"Foto {name}")
+
+
+def give(database, home_id: int, *photos: Photo) -> None:
+    """The agent's page of this home shows these photos, in this order."""
+    with database.connect() as db:
+        listing = db.execute("SELECT id FROM listings WHERE home_id = ?", (home_id,)).fetchone()
+        save_photos(db, listing["id"], photos)
+
+
+type Answer = Callable[[Question, Report], object]
+
+
+def answer_of(number: int, behaviour: Answer) -> Answer:
+    """An answer of the invented model that serves one home, whichever worker asks for it.
+
+    The pool asks about several homes at the same time, so the order of the answers says nothing about
+    the home. The text of the home does.
+    """
+
+    def answer(question: Question, report: Report) -> object:
+        assert f"Hjem {number}." in question.prompt
+        return behaviour(question, report)
+
+    return answer
+
+
+class CountingSite:
+    """Serves every site and counts the downloads of each site that run at the same time.
+
+    Each download takes a moment, so a download of a second home of the same site would have to run
+    beside the first one. `made` names the client that the tool asked for, once per site per day.
+    """
+
+    def __init__(self, hold: float) -> None:
+        self.hold = hold
+        self.guard: threading.Lock = threading.Lock()
+        self.made: list[str] = []
+        self.running: dict[str, int] = {}
+        self.most: dict[str, int] = {}
+
+    def __call__(self, site: str) -> "CountingSite":
+        with self.guard:
+            self.made.append(site)
+        return self
+
+    def download(self, url: str) -> bytes:
+        site = urlsplit(url).netloc
+        with self.guard:
+            now = self.running.get(site, 0) + 1
+            self.running[site] = now
+            self.most[site] = max(self.most.get(site, 0), now)
+        time.sleep(self.hold)
+        with self.guard:
+            self.running[site] -= 1
+        return image()
+
+
+class MeetingSites:
+    """Serves two invented sites. A download of one waits until a download of the other runs beside it.
+
+    `met` says for each site whether the two downloads really ran at the same time.
+    """
+
+    def __init__(self, sites: tuple[str, str]) -> None:
+        self.started = {site: threading.Event() for site in sites}
+        self.met: dict[str, bool] = {}
+
+    def __call__(self, _: str) -> "MeetingSites":
+        return self
+
+    def download(self, url: str) -> bytes:
+        site = urlsplit(url).netloc
+        self.started[site].set()
+        other = next(one for one in self.started if one != site)
+        self.met[site] = self.started[other].wait(5)
+        return image()
+
+
+def test_two_homes_of_one_source_never_fetch_photos_at_the_same_time(database, save):
+    setup = Setup(database, save, at_once=2, site=CountingSite(0.1))
+    give(setup.database, 1, *(photo("one.example", str(number)) for number in (1, 2, 3)))
+    give(setup.database, 2, *(photo("one.example", str(number)) for number in (4, 5, 6)))
+    setup.search()
+    assert sorted(setup.work()) == [1, 2]
+    # The site served one home after the other: no two downloads of the same site ran at once.
+    assert setup.site.most == {"one.example": 1}
+
+
+def test_two_homes_of_two_sources_fetch_photos_at_the_same_time(database, save):
+    setup = Setup(database, save, at_once=2, site=MeetingSites(("one.example", "two.example")))
+    give(setup.database, 1, photo("one.example", "1"))
+    give(setup.database, 2, photo("two.example", "2"))
+    setup.search()
+    assert sorted(setup.work()) == [1, 2]
+    assert setup.site.met == {"one.example": True, "two.example": True}
+
+
+def test_the_photos_of_one_home_download_while_the_model_reads_another(database, save):
+    model_runs, photos_came = threading.Event(), threading.Event()
+
+    class Site:
+        """Serves one site. The photo of home 1 waits until the model reads home 2."""
+
+        def __call__(self, _: str) -> "Site":
+            return self
+
+        def download(self, url: str) -> bytes:
+            if url.endswith("of-home-1"):
+                assert model_runs.wait(5)
+                photos_came.set()
+            return image()
+
+    setup = Setup(database, save, at_once=2, site=Site())
+    give(setup.database, 1, photo("one.example", "of-home-1"))
+    give(setup.database, 2, photo("one.example", "of-home-2"))
+
+    def waits_for_photos(question: Question, report: Report) -> object:
+        model_runs.set()
+        assert photos_came.wait(5)  # The photos of the other home download during this model call.
+        return read_invented_home(question, report)
+
+    setup.harness.answers = [answer_of(2, waits_for_photos), answer_of(1, read_invented_home)]
+    setup.search()
+    setup.auto.wake()
+    assert model_runs.wait(5)
+    assert photos_came.wait(5)
+    setup.desk.wait(10)
+    assert setup.read == [2, 1]
+    assert [setup.home_readings.last(number) is not None for number in (1, 2)] == [True, True]
+
+
+def test_a_home_that_fails_does_not_block_the_others_that_read_beside_it(database, save):
+    met: dict[str, bool] = {}
+    failing_runs, other_read = threading.Event(), threading.Event()
+
+    def fails_beside(question: Question, report: Report) -> object:
+        failing_runs.set()
+        met["failing"] = other_read.wait(5)  # The other home read beside this one.
+        raise HarnessError(Fault.BAD_REPLY, "Bad.")
+
+    def reads_beside(question: Question, report: Report) -> object:
+        met["reading"] = failing_runs.wait(5)  # The failing home ran beside this one.
+        other_read.set()
+        return read_invented_home(question, report)
+
+    setup = Setup(database, save, at_once=2)
+    setup.harness.answers = [
+        answer_of(2, fails_beside),
+        answer_of(1, reads_beside),
+        answer_of(3, read_invented_home),
+    ]
+    setup.search(must=())
+    assert sorted(setup.work()) == [1, 2, 3]
+    assert met == {"failing": True, "reading": True}
+    assert setup.desk.progress(2).problem is not None
+    assert setup.desk.progress(1).problem is None
+    assert setup.desk.progress(3).problem is None
+
+
+def test_a_source_keeps_its_client_across_homes_so_its_pause_counts(database, save):
+    setup = Setup(database, save, site=CountingSite(0))  # one home at a time
+    give(setup.database, 1, photo("one.example", "1"))
+    give(setup.database, 2, photo("one.example", "2"))
+    setup.search()
+    assert setup.work() == [2, 1]
+    # One client for both homes, so its count of requests, and so the pause, spans both.
+    assert setup.site.made == ["https://one.example"]
+
+
+def test_the_page_chooses_how_many_homes_the_model_reads_at_the_same_time(client, database, save):
+    save(1)
+    view = client.get("/api/readings").json()
+    assert view["at_once"] == 3  # the number of the settings
+    assert client.put("/api/readings/at-once", json={"homes": 0}).status_code == 422
+    assert client.put("/api/readings/at-once", json={"homes": 11}).status_code == 422
+    assert client.put("/api/readings/at-once", json={"homes": 2}).status_code == 204
+    assert client.get("/api/readings").json()["at_once"] == 2
+    assert client.put("/api/readings/at-once", json={"homes": 5}).status_code == 204
+    assert client.get("/api/readings").json()["at_once"] == 5

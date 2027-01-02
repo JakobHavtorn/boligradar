@@ -2,7 +2,16 @@ import { useId, useState } from "react";
 import { write } from "./texts";
 
 import { Dialog } from "./Dialog";
-import { useAccounts, useDayOfReading, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
+import {
+  useAccounts,
+  useAtOnce,
+  useDayOfReading,
+  useModel,
+  useModelSwitch,
+  type DayOfReading,
+  type ModelState,
+  type Offer,
+} from "./model";
 import { ReadMore } from "./ReadMore";
 import { texts } from "./texts";
 
@@ -142,7 +151,41 @@ function Today({ model: { is_on: isOn, calls_today: calls, cost_today: cost } }:
           <ReadMore day={day} />
         </div>
       )}
+      {day && <AtOnce day={day} />}
       {calls > 0 && <small>{said.calls(calls, dollars)}</small>}
+    </section>
+  );
+}
+
+/** How many homes the model reads at the same time, beside each other. */
+function AtOnce({ day }: { day: DayOfReading }) {
+  const said = texts().windows.model;
+  const { mutate, isPending, error } = useAtOnce();
+  return (
+    <section className="model-choices" aria-label={said.atOnce}>
+      <label>
+        <span>{said.atOnce}</span>
+        <input
+          type="number"
+          min={1}
+          max={10}
+          key={day.at_once}
+          defaultValue={day.at_once}
+          disabled={isPending}
+          onBlur={(event) => {
+            const homes = Number(event.currentTarget.value);
+            if (Number.isInteger(homes) && homes !== day.at_once && 1 <= homes && homes <= 10) {
+              mutate(homes);
+            }
+          }}
+        />
+      </label>
+      <small>{said.atOnceText}</small>
+      {error && (
+        <p role="alert" className="reason">
+          {error.message}
+        </p>
+      )}
     </section>
   );
 }

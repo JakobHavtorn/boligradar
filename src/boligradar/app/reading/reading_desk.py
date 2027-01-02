@@ -1,10 +1,10 @@
-"""Reads homes with the model, one after the other, in the background."""
+"""Reads homes with the model in the background: several homes at the same time, in a pool."""
 
 from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple, Protocol
@@ -53,7 +53,10 @@ class Progress(NamedTuple):
 class Supply(Protocol):
     """Gives homes to read when the user asked for none."""
 
-    def next(self) -> int | None: ...
+    def next(self, busy: Collection[int]) -> int | None:
+        """The home to read now. None while nothing is left. The homes that the desk reads now, or that
+        the user asked for, come as `busy` and stay out, so that no home is read twice."""
+        ...
 
     def done(self, home_id: int, error: Exception | None) -> None: ...
 
@@ -129,6 +132,12 @@ def corrections_of(home: Home) -> dict[str, FactValue]:
 
 
 class ReadingDesk:
+    """Reads homes in a pool: up to `at_once` homes move through the pipeline at the same time.
+
+    While the model reads one home, the photos of another download. A failure of one home ends its own
+    reading and frees its place, and the others keep going.
+    """
+
     def __init__(
         self,
         homes: HomeStore,
@@ -137,6 +146,7 @@ class ReadingDesk:
         model: ModelDesk,
         photos: PhotoDesk,
         clock: Callable[[], datetime] = now,
+        at_once: int = 1,  # homes at the same time. The page and the settings choose it.
     ) -> None:
         self.supply: Supply | None = None
         self._homes = homes
@@ -146,11 +156,12 @@ class ReadingDesk:
         self._photos = photos
         self._clock = clock
         self._lock = threading.Lock()
-        self._waiting: list[int] = []
-        self._current: int | None = None
-        self._stop = threading.Event()
+        self._waiting: list[int] = []  # the homes that the user asked for, the newest first
+        self._reading: dict[int, threading.Event] = {}  # each home that runs now, with its stop signal
         self._problems: dict[int, Sentence] = {}
-        self._worker = Worker("readings", self._step)
+        self._workers: list[Worker] = [
+            Worker(f"readings-{number}", self._step) for number in range(1, at_once + 1)
+        ]
 
     def read(self, home_id: int) -> None:
         """Read this home next: what is new, or all of it again when nothing is new.
@@ -160,77 +171,125 @@ class ReadingDesk:
         if not self._model.is_on():
             raise ModelOff
         with self._lock:
-            if home_id != self._current:
+            if home_id not in self._reading:
                 self._waiting = [home_id, *(one for one in self._waiting if one != home_id)]
             self._problems.pop(home_id, None)
         self.wake()
 
     def wake(self) -> None:
         """Start to work, if there can be a home to read."""
-        self._worker.wake()
+        for one in self._workers:
+            one.wake()
 
     def stop(self, home_id: int) -> None:
         with self._lock:
             self._waiting = [one for one in self._waiting if one != home_id]
-            if home_id == self._current:
-                self._stop.set()
+            if stop := self._reading.get(home_id):
+                stop.set()
 
     def progress(self, home_id: int) -> Progress:
         with self._lock:
-            if home_id == self._current:
+            if home_id in self._reading:
                 state = ReadingState.READING
             else:
                 state = ReadingState.WAITING if home_id in self._waiting else ReadingState.IDLE
             return Progress(state, self._problems.get(home_id))
 
     @property
-    def current(self) -> int | None:
-        """The home that the model reads now."""
-        return self._current
+    def reading(self) -> tuple[int, ...]:
+        """The homes that the model reads now."""
+        with self._lock:
+            return tuple(self._reading)
 
     @property
     def is_reading(self) -> bool:
-        return self._current is not None
+        return bool(self._reading)
+
+    @property
+    def at_once(self) -> int:
+        """How many homes the desk reads at the same time."""
+        return len(self._workers)
+
+    def set_at_once(self, homes: int) -> None:
+        """Read this many homes at the same time, from now on. Homes that run end first."""
+        with self._lock:
+            if homes == len(self._workers):
+                return
+            if homes < len(self._workers):
+                for one in self._workers[homes:]:
+                    one.close()
+                self._workers = self._workers[:homes]
+            else:
+                self._workers = [
+                    *self._workers,
+                    *(
+                        Worker(f"readings-{number}", self._step)
+                        for number in range(len(self._workers) + 1, homes + 1)
+                    ),
+                ]
+        self.wake()
 
     def wait(self, seconds: float) -> None:
         """Wait until all is read. For tests."""
-        self._worker.wait(seconds)
+        for one in [*self._workers]:
+            one.wait(seconds)
 
     def _step(self) -> bool:
         """Read one home. False when there is none."""
+        stop = threading.Event()
         with self._lock:
             asked = self._waiting.pop(0) if self._waiting else None
-            self._current = asked
-            self._stop.clear()
-        supplied = self._supplied() if asked is None else None
-        home_id = supplied if asked is None else asked
+            busy = (*self._reading, *self._waiting)
+            if asked is not None:
+                if asked in self._reading:
+                    return True  # Another task reads it; the ask came twice.
+                self._reading[asked] = stop
+        if asked is not None:
+            return self._finish(asked, is_asked=True, stop=stop)
+        home_id = self._supplied(busy)
         if home_id is None:
             return False
         with self._lock:
-            self._current = home_id
-        error = self._read(home_id, is_asked=asked is not None)
+            if home_id in self._reading or home_id in self._waiting:
+                taken = True  # The user asked for it while we chose it; the ask reads it.
+            else:
+                self._reading[home_id] = stop
+                taken = False
+        if taken:
+            if self.supply:
+                self.supply.done(home_id, None)
+            return True  # Take the next home.
+        return self._finish(home_id, is_asked=False, stop=stop)
+
+    def _finish(self, home_id: int, *, is_asked: bool, stop: threading.Event) -> bool:
+        error = self._read(home_id, is_asked=is_asked, stop=stop)
         with self._lock:
-            self._current = None
+            del self._reading[home_id]
             if error and not isinstance(error, Stopped):
                 self._problems[home_id] = _problem_of(error)
-        if supplied is not None and self.supply:
+        if not is_asked and self.supply:
             self.supply.done(home_id, error)
         return True
 
-    def _supplied(self) -> int | None:
+    def _supplied(self, busy: Collection[int]) -> int | None:
         try:
-            return self.supply.next() if self.supply else None
+            return self.supply.next(busy) if self.supply else None
         except Exception:
             # The homes that the user asked for do not need the supply.
             logging.getLogger(__name__).exception("cannot choose a home to read")
             return None
 
-    def _read(self, home_id: int, *, is_asked: bool) -> Exception | None:
+    def _read(self, home_id: int, *, is_asked: bool, stop: threading.Event) -> Exception | None:
         """Read all the texts and the photos of one home together. Gives why it ended early.
 
         When the user asked and nothing needs it, the model reads all of the home again. Photos that we
         could not get stay out, and the reading names them, so that their absence is never "no".
         """
+
+        def look(_: Event) -> None:
+            if stop.is_set():
+                raise Stopped
+
         try:
             home = self._homes.get(home_id)
             if home is None:
@@ -246,7 +305,7 @@ class ReadingDesk:
                 return None
             sights = photo_facts(home.home_type, facts)
             try:
-                shown, missed = self._photos.shown(offered, sights, lambda: self._look(StillWorking()))
+                shown, missed = self._photos.shown(offered, sights, lambda: look(StillWorking()))
             except PhotosUnavailable:
                 # The texts and the findings still say something; the photos wait for another reading.
                 if not texts:
@@ -255,7 +314,7 @@ class ReadingDesk:
             models: list[str] = []
 
             def ask(question: Question, models: list[str] = models) -> Reply:
-                reply = self._model.ask(Purpose.READING, question, READER_VERSIONS, report=self._look)
+                reply = self._model.ask(Purpose.READING, question, READER_VERSIONS, report=look)
                 models.append(reply.model)
                 return reply
 
@@ -296,10 +355,6 @@ class ReadingDesk:
             logging.getLogger(__name__).exception("cannot read a home")
             return error
         return None
-
-    def _look(self, _: Event) -> None:
-        if self._stop.is_set():
-            raise Stopped
 
 
 def _problem_of(error: Exception) -> Sentence:

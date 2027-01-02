@@ -2138,6 +2138,9 @@ export const da: Texts = {
       today: "I dag",
       read: (read: number, limit: number) => `${read} af ${limit} boliger læst`,
       waits: (count: number) => `, ${count} venter`,
+      atOnce: "boliger på én gang",
+      atOnceText:
+        "Hvor mange boliger modellen må læse på samme tid. Deres fotos hentes, mens den læser en anden bolig. Hver kilde ser stadig én bolig ad gangen, én forespørgsel efter den anden.",
       calls: (calls: number, dollars: string) =>
         `${calls} kald til en værdi af ${dollars} dollars til listepris. Med et abonnement tæller de i stedet mod dets grænse.`,
       whatGoes: {

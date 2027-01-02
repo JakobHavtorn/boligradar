@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
@@ -68,4 +68,18 @@ it("lets the model read more homes once the limit of today is reached", async ()
   await user.click(await dialog.findByRole("button", { name: "Read 50 more today" }));
   expect(await dialog.findByText("50 of 100 homes read, 6 wait")).toBeTruthy();
   expect(dialog.queryByRole("button", { name: "Read 50 more today" })).toBeNull();
+});
+
+it("offers how many homes the model reads at once, by keyboard", async () => {
+  const { model, autoReading } = fakeApi([search()]);
+  model.is_on = true;
+  const user = show();
+  await user.click(await screen.findByRole("button", { name: "Model" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const field = dialog.getByRole("spinbutton", { name: "homes at once" });
+  expect(field).toHaveProperty("value", "3");
+  await user.clear(field);
+  await user.keyboard("7");
+  await user.tab(); // leaving the field sends the number
+  await waitFor(() => expect(autoReading.at_once).toBe(7));
 });

@@ -75,11 +75,13 @@ def work_routes(
         return JobView(kind="registers", items=items, reason=collector.register_problem)
 
     def reading_homes() -> JobView:
-        current, queue = reader.current, auto.queue()
-        if current is None:
-            return _job("homes", [], queue)
-        # The home that the model reads now still counts as unread.
-        return _job("homes", [about(current)], Queue(max(queue.waiting - 1, 0)))
+        reading, queue = reader.reading, auto.queue()
+        # The homes that the model reads now still count as unread.
+        return _job(
+            "homes",
+            [about(one) for one in reading],
+            Queue(max(queue.waiting - len(reading), 0)),
+        )
 
     def reading_documents() -> Iterator[ItemView]:
         for document_id, pages in documents.reading().items():

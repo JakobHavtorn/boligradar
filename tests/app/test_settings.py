@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from boligradar.app.collecting.source_list import enabled_sources
 from boligradar.app.reading.sign_ins import LocalSignIns
@@ -35,6 +36,18 @@ def test_the_file_and_the_program_have_the_same_defaults(tmp_path):
     loan = load_settings(tmp_path).loan
     assert loan == LoanSettings()
     assert {one.source for one in loan.rates.values()} == {EXAMPLE}  # Nobody has entered a rate yet.
+
+
+def test_the_settings_say_how_many_homes_the_model_reads_at_once(tmp_path):
+    settings = load_settings(tmp_path)
+    assert settings.model.readings_at_once == 3
+    text = (tmp_path / SETTINGS_FILE).read_text(encoding="utf-8")
+    assert "# How many homes the model may read at the same time, while it is on" in text
+    assert "readings_at_once = 3" in text
+    with pytest.raises(ValidationError):
+        ModelSettings(readings_at_once=0)
+    with pytest.raises(ValidationError):
+        ModelSettings(readings_at_once=11)
 
 
 def test_an_edited_rate_counts(tmp_path):

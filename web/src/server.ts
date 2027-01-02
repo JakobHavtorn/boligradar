@@ -97,6 +97,10 @@ export interface components {
             written: string | null;
             changed: string | null;
         };
+        /** AtOnceBody */
+        AtOnceBody: {
+            homes: number;
+        };
         /**
          * AutoReadingView
          * @description How far the readings without a press are, for one search.
@@ -353,6 +357,7 @@ export interface components {
             read_today: number;
             limit: number;
             per_day: number;
+            at_once: number;
         };
         /**
          * Description
@@ -2173,6 +2178,7 @@ export type Area = components['schemas']['Area'];
 export type AreaKind = components['schemas']['AreaKind'];
 export type AreaView = components['schemas']['AreaView'];
 export type Assessment = components['schemas']['Assessment'];
+export type AtOnceBody = components['schemas']['AtOnceBody'];
 export type AutoReadingView = components['schemas']['AutoReadingView'];
 export type BackupView = components['schemas']['BackupView'];
 export type Basis = components['schemas']['Basis'];

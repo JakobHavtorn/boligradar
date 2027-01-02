@@ -49,3 +49,21 @@ class ReadingStore:
                 ON CONFLICT (day) DO UPDATE SET homes = homes + excluded.homes""",
                 (day.isoformat(), homes),
             )
+
+    def at_once(self) -> int | None:
+        """How many homes the model reads at the same time, as the page chose it.
+
+        None when the page has not chosen, so the settings file counts.
+        """
+        with self._database.connect() as db:
+            row = db.execute("SELECT homes FROM reading_at_once WHERE id = 1").fetchone()
+        return int(row["homes"]) if row else None
+
+    def set_at_once(self, homes: int) -> None:
+        """Store the choice of the page: how many homes the model reads at the same time."""
+        with self._database.connect() as db:
+            db.execute(
+                """INSERT INTO reading_at_once VALUES (1, ?)
+                ON CONFLICT (id) DO UPDATE SET homes = excluded.homes""",
+                (homes,),
+            )
