@@ -3,9 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Building, House } from "./api";
+import type { Building, House, Sentence } from "./api";
 import { App } from "./App";
-import { fakeApi, group, house, region, row, search } from "./test/fakeApi";
+import { fakeApi, group, house, region, row, search, words } from "./test/fakeApi";
 
 function show(path = "/", view = "table") {
   localStorage.setItem("boligradar:view", view);
@@ -22,7 +22,7 @@ const box = (name: string) => within(screen.getByRole("group", { name }));
 
 describe("the list of homes", () => {
   it("shows the fields in Danish number format, and says what is unknown", async () => {
-    fakeApi([search()], [row(1, { unknown: ["Rooms"] })]);
+    fakeApi([search()], [row(1, { unknown: [words("Rooms")] })]);
     show();
     const home = (await screen.findByText("Prøvevej 1")).closest("tr");
     expect(home?.textContent).toContain("3.250.000 kr.");
@@ -41,11 +41,15 @@ describe("the list of homes", () => {
   });
 
   it.each(["table", "map"])("marks a warning beside the home in the %s", async (view) => {
-    const flag = { key: "flood", label: "Flood risk", reason: "The municipality has marked it." };
+    const flag = {
+      key: "flood",
+      label: words("Flood risk"),
+      reason: [words("The municipality has marked it.")],
+    };
     fakeApi([search()], [row(1, { red_flags: [flag] }), row(2)]);
     show("/", view);
     const marks = await screen.findAllByText("Flood risk");
-    expect(marks.map((mark) => mark.title)).toEqual([flag.reason]);
+    expect(marks.map((mark) => mark.title)).toEqual(["The municipality has marked it."]);
   });
 
   it("works by keyboard, and comes back to the same home", async () => {
@@ -551,7 +555,11 @@ describe("a home", () => {
   });
 
   it("joins what the listing and the text say about a garage", async () => {
-    const fact = { label: "", quote: "integreret garage til 2 biler", confidence: "high" } as const;
+    const fact = {
+      label: words(""),
+      quote: "integreret garage til 2 biler",
+      confidence: "high",
+    } as const;
     const facts = [
       { ...fact, key: "kind", value: "closed" },
       { ...fact, key: "placement", value: "integrated" },
@@ -597,7 +605,12 @@ describe("a home", () => {
 
   it("says what the costs of an apartment leave open, in the words of the listing", async () => {
     const remarks = [
-      { label: "Loan", text: "Not counted here.", quotes: ["Der er et fælleslån."], is_known: false },
+      {
+        label: words("Loan"),
+        text: words("Not counted here."),
+        quotes: ["Der er et fælleslån."],
+        is_known: false,
+      },
     ];
     fakeApi([search()], undefined, { costs: { ...house(row(1)).costs, remarks } });
     show("/searches/1/homes/1");
@@ -611,18 +624,22 @@ describe("a home", () => {
       values: { price: 500_000, plot_size: 800 },
       not_applicable: ["living_area", "maintenance", "heating_cost"],
     });
-    const part = { needs: null, why_unknown: "", is_estimate: false };
+    const part = {
+      needs: null,
+      why_unknown: { key: "empty", values: [] } as Sentence,
+      is_estimate: false,
+    };
     const house_to_build = {
       ...part,
-      label: "The house to build",
+      label: words("The house to build"),
       amount: null,
-      why_unknown: "no house yet",
+      why_unknown: { key: "reason.no_house_yet", values: [] } as Sentence,
     };
     const costs = {
       ...house(plot).costs,
-      monthly: [{ ...part, needs: "price", label: "Loan after tax", amount: 2_000 }, house_to_build],
+      monthly: [{ ...part, needs: "price", label: words("Loan after tax"), amount: 2_000 }, house_to_build],
       monthly_known: 2_000,
-      monthly_missing: ["The house to build"],
+      monthly_missing: [words("The house to build")],
       loan: 400_000,
       mortgage: 200_000,
       mortgage_share: 0.4,
@@ -631,7 +648,9 @@ describe("a home", () => {
     fakeApi([search({ home_types: ["plot"] })], [plot], { costs, surroundings });
     show("/searches/1/homes/1");
     expect(await screen.findByRole("heading", { name: "At least 2.000 kr. a month" })).toBeTruthy();
-    expect(screen.getByText("The house to build").nextElementSibling?.textContent).toBe("no house yet");
+    expect(screen.getByText("The house to build").nextElementSibling?.textContent).toBe(
+      "the plot has no house yet",
+    );
     expect(screen.queryByText(/estimate per year/)).toBeNull();
     expect(
       screen.getByRole("row", { name: /^Mortgage, at most 40% of the price/, hidden: true }),
@@ -643,9 +662,9 @@ describe("a home", () => {
   it("shows the payment during and after the interest-only years, and where the rate comes from", async () => {
     const part = {
       needs: "price",
-      why_unknown: "",
+      why_unknown: { key: "empty", values: [] } as Sentence,
       is_estimate: false,
-      label: "Loan after tax",
+      label: words("Loan after tax"),
       amount: 9_000,
     };
     const plain = house(row(1)).costs;
@@ -909,7 +928,7 @@ describe("a home", () => {
   });
 
   it("names the nearest places, and says why one is unknown", async () => {
-    const home = row(1, { reasons: { park_distance: "being calculated" } });
+    const home = row(1, { reasons: { park_distance: { key: "reason.being_calculated", values: [] } } });
     const shop = {
       field: "shop_distance",
       name: "Prøvekøb",
@@ -1019,7 +1038,9 @@ describe("a home", () => {
       differs_by_use: true,
     };
     fakeApi([search()], undefined, {
-      red_flags: [{ key: "hollow", label: "Rain can collect", reason: "40 mm of rain fills it." }],
+      red_flags: [
+        { key: "hollow", label: words("Rain can collect"), reason: [words("40 mm of rain fills it.")] },
+      ],
       surroundings: {
         can_check: true,
         has_building: true,

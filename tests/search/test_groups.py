@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from tests.homes import subject
 
-from boligradar.model import HOME, HomeType, StopPlace, Travel, Trip
+from boligradar.model import HOME, HomeType, StopPlace, Travel, Trip, unkeyed
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import FIELDS, Field, Group, Kind
 from boligradar.search.groups import REGION, group_homes, problem_with, round_borders
@@ -78,7 +78,9 @@ def test_a_category_and_a_yes_no_field_have_a_group_for_each_value_that_occurs()
     homes = [subject(1, energy_label="G"), subject(2, energy_label="A"), subject(3)]
     result = grouped(homes, "energy_label")
     assert [group.value for group in result.groups] == ["A", "G", None]
-    garden = Field("garden", "Garden", Kind.YES_NO, Group.HOME, lambda one: one.calculated.get("garden"))
+    garden = Field(
+        "garden", unkeyed("Garden"), Kind.YES_NO, Group.HOME, lambda one: one.calculated.get("garden")
+    )
     homes = [subject(number, calculated={"garden": one}) for number, one in enumerate([False, True, None])]
     result = grouped(homes, "garden", fields={**FIELDS, "garden": garden})
     assert [group.value for group in result.groups] == [True, False, None]

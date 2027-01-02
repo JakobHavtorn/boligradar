@@ -10,7 +10,18 @@ from datetime import date, datetime, time, timedelta
 from functools import cache
 from typing import NamedTuple
 
-from boligradar.model import HOME, Point, StopPlace, Travel, TravelMode, Trip
+from boligradar.model import (
+    HOME,
+    Point,
+    Sentence,
+    StopPlace,
+    TextKey,
+    Travel,
+    TravelMode,
+    Trip,
+    in_english,
+    sentence,
+)
 from boligradar.travel.distance import distance_km
 from boligradar.travel.nearest import Nearest
 from boligradar.travel.places import Place, Places
@@ -61,10 +72,10 @@ class Week(NamedTuple):
     chosen: dict[str, Place]  # the automatic places, by name
 
     @property
-    def problem(self) -> str | None:
+    def problem(self) -> Sentence | None:
         """Why the time is unknown."""
         lost = [journey.trip.name for journey in self.journeys if journey.way is None]
-        return f"there is no route for {lost[0]}" if lost else None
+        return sentence(TextKey.REASON_NO_ROUTE, lost[0]) if lost else None
 
     @property
     def minutes(self) -> float | None:
@@ -77,7 +88,11 @@ class Week(NamedTuple):
 
 
 class CannotPlan(Exception):
-    """The trips cannot be planned, such as when a place is missing. The message is for the user."""
+    """The trips cannot be planned, such as when a place is missing. `why` is for the user."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class _Missing(Exception):
@@ -106,7 +121,7 @@ class Planner:
         """`choice` has the automatic places that the user chose for this home. Without `timetables`, a trip
         by public transport cannot be planned."""
         if not timetables and any(trip.mode is TravelMode.TRANSIT for trip in travel.trips):
-            raise CannotPlan("public transport needs the timetables, which are not on this computer")
+            raise CannotPlan(sentence(TextKey.REASON_NO_TIMETABLES))
         self._places = places
         self._travel = travel
         self._points = {HOME: home}
@@ -124,13 +139,13 @@ class Planner:
                 self._points[place.name] = place.point
             elif place.in_district:
                 # The caller puts the school of the district in `choice`, when it finds it on the map.
-                raise CannotPlan(f"we could not find the school of the district on the map, for {place.name}")
+                raise CannotPlan(sentence(TextKey.REASON_NO_SCHOOL_ON_MAP, place.name))
             elif place.on_the_way:
                 on_the_way.append(place)
             elif place.kind:
                 found = near[place.kind]
                 if found is None or found.point is None:
-                    raise CannotPlan(f"we found no way to {place.name}")
+                    raise CannotPlan(sentence(TextKey.REASON_NO_WAY_TO, place.name))
                 self._settled[place.name] = Place(place.kind, found.name, found.point)
                 self._points[place.name] = found.point
         self._groups = [
@@ -144,7 +159,7 @@ class Planner:
         for place in on_the_way:
             found = self.candidates(place, _NEAR, trips)
             if not found:
-                raise CannotPlan(f"we found no way to {place.name}")
+                raise CannotPlan(sentence(TextKey.REASON_NO_WAY_TO, place.name))
             lists.append([(place.name, one) for one in found])
         choices = [dict(choice) for choice in itertools.product(*lists)]
         if len(on_the_way) < 2:

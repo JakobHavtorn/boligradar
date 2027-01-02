@@ -7,7 +7,7 @@ import { Origin } from "./Origin";
 import { OtherValues } from "./OtherValues";
 import { ParkingSection } from "./ParkingSection";
 import { RegisterDiffers } from "./RegisterDiffers";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 import { isFactOfHome, isShared, notFoundInRegister, unknownByReason, upperFirst } from "./unknown";
 
 interface Props {
@@ -41,7 +41,7 @@ export function HomeFacts({ house, fields }: Props) {
                 {known.map((field) => (
                   <tr key={field.key}>
                     <th scope="row">
-                      {field.label}
+                      {write(field.label)}
                       <Origin field={field} house={house} />
                     </th>
                     <td>
@@ -74,7 +74,7 @@ export function HomeFacts({ house, fields }: Props) {
       ))}
       {worthNaming.length > 0 && (
         <p>
-          <small>{words.doesNotApply(worthNaming.map(({ label }) => label).join("; "))}</small>
+          <small>{words.doesNotApply(worthNaming.map(({ label }) => write(label)).join("; "))}</small>
         </p>
       )}
       <BuildingRegister house={house} />
@@ -160,7 +160,7 @@ function NotFitting({ field, house, fields }: { field: Field; house: House; fiel
   if (!year || renewed === null || renewed === undefined) return null;
   return (
     <small className="other-value">
-      {texts().home.theHome.notFitting(year.label, formatValue(year, renewed))}
+      {texts().home.theHome.notFitting(write(year.label), formatValue(year, renewed))}
     </small>
   );
 }

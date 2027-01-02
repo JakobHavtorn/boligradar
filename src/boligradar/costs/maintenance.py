@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from decimal import Decimal
 from typing import NamedTuple
 
-from boligradar.model import Frozen, Home, HomeType
+from boligradar.model import Frozen, Home, HomeType, Sentence, TextKey, danish, sentence
 
 
 class MaintenanceRates(Frozen):
@@ -25,9 +25,9 @@ class MaintenanceRates(Frozen):
 
 
 class Line(NamedTuple):
-    label: str
+    label: Sentence
     yearly: Decimal
-    reason: str
+    reason: Sentence
     missing: str | None = (
         None  # the listing field that we did not know, when the amount rests on an assumption
     )
@@ -55,23 +55,22 @@ class Maintenance(NamedTuple):
         return None if self.yearly is None else self.yearly / 12
 
 
-def danish(number: Decimal) -> str:
-    """A number as Danes write it, such as 1.200,5, for the reason of a line."""
-    return f"{number:,}".translate(str.maketrans(",.", ".,"))
-
-
 def base_rate(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing:
     area = home.fields.living_area
     if area is None:
         return Missing("living_area")
     rate, kind = {
-        HomeType.HOUSE: (rates.house_per_m2, "a house"),
-        HomeType.TERRACED_HOUSE: (rates.terraced_house_per_m2, "a terraced house"),
-        HomeType.APARTMENT: (rates.apartment_per_m2, "the inside of an apartment"),
-        HomeType.HOLIDAY_HOME: (rates.house_per_m2, "a house"),
-        HomeType.COOPERATIVE_HOME: (rates.apartment_per_m2, "the inside of a cooperative home"),
+        HomeType.HOUSE: (rates.house_per_m2, TextKey.LINE_UPKEEP_HOUSE),
+        HomeType.TERRACED_HOUSE: (rates.terraced_house_per_m2, TextKey.LINE_UPKEEP_TERRACED),
+        HomeType.APARTMENT: (rates.apartment_per_m2, TextKey.LINE_UPKEEP_APARTMENT),
+        HomeType.HOLIDAY_HOME: (rates.house_per_m2, TextKey.LINE_UPKEEP_HOUSE),
+        HomeType.COOPERATIVE_HOME: (rates.apartment_per_m2, TextKey.LINE_UPKEEP_COOPERATIVE),
     }[home.home_type]
-    return Line("Upkeep", rate * area, f"{danish(rate)} kr. per m² for {kind} of {danish(area)} m²")
+    return Line(
+        sentence(TextKey.LINE_UPKEEP),
+        rate * area,
+        sentence(kind, danish(rate), danish(area)),
+    )
 
 
 def age(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing | None:
@@ -86,9 +85,17 @@ def age(home: Home, rates: MaintenanceRates, year: int) -> Line | Missing | None
     if rate == 0:
         return None
     if built is None:
-        reason = f"{rate} kr. per m². The build year is unknown, so we assume {years} years"
-        return Line("Age", rate * area, reason, missing="build_year")
-    return Line("Age", rate * area, f"{rate} kr. per m² for a home from {built}")
+        return Line(
+            sentence(TextKey.LINE_AGE),
+            rate * area,
+            sentence(TextKey.LINE_AGE_ASSUMED, danish(rate), danish(years)),
+            missing="build_year",
+        )
+    return Line(
+        sentence(TextKey.LINE_AGE),
+        rate * area,
+        sentence(TextKey.LINE_AGE_FOR, danish(rate), str(built)),
+    )
 
 
 COMPONENTS: tuple[Component, ...] = (base_rate, age)

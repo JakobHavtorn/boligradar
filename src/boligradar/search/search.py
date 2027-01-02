@@ -21,6 +21,7 @@ from boligradar.model import (
     IfUnknown,
     Number,
     Travel,
+    in_english,
 )
 from boligradar.search.drawing import MOST_CORNERS, Shape, crosses_itself, is_inside
 from boligradar.search.fields import Field, Group, Kind
@@ -242,7 +243,7 @@ def _limit_problems(limit: Limit, fields: Mapping[str, Field]) -> list[str]:
     if field is None:
         return [f"there is no field {limit.field}"]
     if limit.op not in OPERATORS[field.kind]:
-        return [f"{field.label} does not support {limit.op}"]
+        return [f"{in_english(field.label)} does not support {limit.op}"]
     if limit.value is None:
         return []
     fits = {
@@ -250,7 +251,7 @@ def _limit_problems(limit: Limit, fields: Mapping[str, Field]) -> list[str]:
         Kind.CATEGORY: lambda value: isinstance(value, tuple) and set(value) <= set(field.options),
         Kind.YES_NO: lambda value: isinstance(value, bool),
     }
-    return [] if fits[field.kind](limit.value) else [f"{field.label} cannot be {limit.value}"]
+    return [] if fits[field.kind](limit.value) else [f"{in_english(field.label)} cannot be {limit.value}"]
 
 
 def _wish_problems(wish: Wish, fields: Mapping[str, Field]) -> list[str]:
@@ -266,4 +267,4 @@ def _wish_problems(wish: Wish, fields: Mapping[str, Field]) -> list[str]:
         and wish.op in OPERATORS[Kind.CATEGORY],
         Kind.YES_NO: isinstance(wish.value, bool) and not wish.partly,
     }
-    return [] if fits[field.kind] else [f"the wish for {field.label} does not fit its field"]
+    return [] if fits[field.kind] else [f"the wish for {in_english(field.label)} does not fit its field"]

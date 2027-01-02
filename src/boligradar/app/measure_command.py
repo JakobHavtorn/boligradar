@@ -11,10 +11,11 @@ from boligradar.app.storage.label_store import Medium
 from boligradar.app.storage.photo_files import PhotosUnavailable
 from boligradar.extraction.harness import HarnessError
 from boligradar.facts import FactType
+from boligradar.model import TextKey, in_english
 
 _TITLES = {
-    Medium.TEXT: ("text", "texts", "the text states"),
-    Medium.PHOTOS: ("set of photos", "sets of photos", "the photos show"),
+    Medium.TEXT: ("text", "texts", TextKey.ACCURACY_TEXT),
+    Medium.PHOTOS: ("set of photos", "sets of photos", TextKey.ACCURACY_PHOTOS),
 }
 
 
@@ -54,9 +55,9 @@ def _show(model: str, medium: Medium, measured: Measured, facts: Mapping[str, Fa
     print(f"\n{model}, {count} {one if count == 1 else more}, {measured.seconds / count:.1f} s each, {cost}")
     if measured.unanswered:
         print(f"  No usable answer for {measured.unanswered} of {count}. Each stated fact in them is missed.")
-    width = max((len(facts[key].label) for key in measured.facts), default=0)
+    width = max((len(in_english(facts[key].label)) for key in measured.facts), default=0)
     for key, accuracy in measured.facts.items():
-        print(f"  {facts[key].label:<{width}}  {accuracy.in_words(states)}")
+        print(f"  {in_english(facts[key].label):<{width}}  {accuracy.in_words(states)}")
     print(f"  {'All facts':<{width}}  {measured.together.in_words(states)}")
     if measured.claims:
         share = measured.rejected / measured.claims

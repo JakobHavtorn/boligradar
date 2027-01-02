@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
 import { App } from "./App";
-import { fakeApi, row, search } from "./test/fakeApi";
+import { fakeApi, row, search, words } from "./test/fakeApi";
 import type { Job, WorkItem } from "./work";
 
 const show = () =>
@@ -40,7 +40,7 @@ it("shows what runs and what waits, and stops one thing", async () => {
       items: [item({ source: "danbolig", area: { kind: "municipality", code: "751" }, done: 3, total: 10 })],
       waiting: 4,
     }),
-    job("homes", { waiting: 1, reason: "It continues after the collection" }),
+    job("homes", { waiting: 1, reason: words("It continues after the collection") }),
     job("documents", {
       items: [item({ home: 1, street: "Prøvevej 1", document: 7, name: "Lokalplan 1", done: 12, total: 40 })],
     }),
@@ -71,7 +71,7 @@ it("lets the model read more homes today when the limit of today stops it", asyn
   const { work, model, autoReading } = fakeApi([search()]);
   model.is_on = true;
   Object.assign(autoReading, { waiting: 46, read_today: 50 });
-  work.push(job("homes", { waiting: 46, reason: "The limit of 50 homes for today is reached" }));
+  work.push(job("homes", { waiting: 46, reason: words("The limit of 50 homes for today is reached") }));
   show();
   await userEvent.click(await screen.findByRole("button", { name: /^Activity/ }));
   const reading = within(await screen.findByRole("region", { name: /Reading listings/ }));

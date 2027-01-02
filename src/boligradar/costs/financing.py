@@ -29,7 +29,7 @@ from boligregner.models import (
 )
 from pydantic import model_validator
 
-from boligradar.model import Frozen, HomeType, LoanChoice, LoanType
+from boligradar.model import Frozen, HomeType, LoanChoice, LoanType, Sentence, TextKey, sentence
 
 _ZERO = Decimal(0)
 _SHORT_RATES = frozenset(
@@ -192,7 +192,7 @@ class LoanSettings(Frozen):
 
 
 class Cost(NamedTuple):
-    label: str
+    label: Sentence
     amount: Decimal
 
 
@@ -215,12 +215,12 @@ def finance(
 ) -> Financing:
     """The loan is price plus purchase costs minus cash. Some costs depend on the loan, so we solve for it."""
     share = MORTGAGE_SHARES[home_type]
-    costs = [Cost("Lawyer", rates.lawyer)]
+    costs = [Cost(sentence(TextKey.PART_LAWYER), rates.lawyer)]
     if home_type is not HomeType.COOPERATIVE_HOME:  # The buyer of a share gets no deed.
         deed_tax = rates.deed_tax_fixed + price * rates.deed_tax_rate / _HUNDRED
-        costs.insert(0, Cost("Registration of the deed", deed_tax))
+        costs.insert(0, Cost(sentence(TextKey.PART_DEED), deed_tax))
     if home_type.has_building:
-        costs.append(Cost("Survey", rates.survey))
+        costs.append(Cost(sentence(TextKey.PART_SURVEY), rates.survey))
     needed = price + _total(costs) - cash
     if needed <= 0:
         return Financing(costs, _ZERO, _ZERO, _ZERO, share)
@@ -243,13 +243,13 @@ def finance(
         ) - mortgage
     costs += [
         Cost(
-            "Registration of the loans",
+            sentence(TextKey.PART_LOANS),
             registrations * rates.mortgage_tax_fixed + (mortgage + bank_loan) * tax,
         ),
-        Cost("Loan fees", fees),
+        Cost(sentence(TextKey.PART_LOAN_FEES), fees),
     ]
     if mortgage:
-        costs.append(Cost("Trading of the bonds", mortgage * trading))
+        costs.append(Cost(sentence(TextKey.PART_TRADING), mortgage * trading))
     per_krone = _payment_per_krone(terms)
     is_interest_only = terms.interest_only_years > 0
     bank = bank_loan * per_krone.bank_loan

@@ -9,7 +9,7 @@ import { OptionShares } from "./OptionShares";
 import { RemoveButton } from "./RemoveButton";
 import { WeightDots } from "./WeightDots";
 import { YesNoButtons } from "./YesNoButtons";
-import { texts } from "../texts";
+import { texts, write } from "../texts";
 
 interface Props {
   field: Field;
@@ -22,9 +22,9 @@ interface Props {
 export function WishBox({ field, wish, distribution, onChange, onRemove }: Props) {
   const said = texts().editor.wishes;
   return (
-    <div className="box" role="group" aria-label={said.wish(field.label)}>
+    <div className="box" role="group" aria-label={said.wish(write(field.label))}>
       <div className="row">
-        <b>{field.label}</b>
+        <b>{write(field.label)}</b>
         <small>
           {[distribution?.unknown && said.notKnown(distribution.unknown), doesNotApply(distribution)]
             .filter(Boolean)
@@ -32,13 +32,13 @@ export function WishBox({ field, wish, distribution, onChange, onRemove }: Props
         </small>
         <span className="end">
           <WeightDots
-            of={field.label}
+            of={write(field.label)}
             value={wish.weight}
             onChange={(weight) => {
               onChange({ ...wish, weight });
             }}
           />
-          <RemoveButton label={said.remove(field.label)} onRemove={onRemove} />
+          <RemoveButton label={said.remove(write(field.label))} onRemove={onRemove} />
         </span>
       </div>
       <FieldNote field={field} />
@@ -87,7 +87,7 @@ function NumberWish({ field, wish, distribution, onChange }: Omit<Props, "onRemo
             <i className={isHollow ? "mark hollow" : "mark"} />
             {name}
             <NumberField
-              label={texts().editor.wishes.endLabel(field.label, name)}
+              label={texts().editor.wishes.endLabel(write(field.label), name)}
               value={value}
               unit={field.unit}
               step={field.step}

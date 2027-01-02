@@ -7,6 +7,7 @@ import type { Picks } from "./picks";
 import type { ListPlace } from "./place";
 import { texts } from "./texts";
 import { useDebounced } from "./useDebounced";
+import { write } from "./texts";
 
 /** How many homes a group shows while other groups are in the table too. */
 const FIRST = 10;
@@ -40,7 +41,7 @@ export function TableView(props: Props) {
     const canShowMore = group.rows.length < group.count;
     return {
       key: group.key,
-      name: `${field ? `${field.label}: ` : ""}${groupName(group, field, groupBy?.by)}`,
+      name: `${field ? `${write(field.label)}: ` : ""}${groupName(group, field, groupBy?.by)}`,
       text: countText(group, place.show),
       rows: group.rows,
       more: canShowMore && (

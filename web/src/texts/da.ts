@@ -2,7 +2,447 @@ import type { Group, Show } from "../api";
 import type { Texts } from "./en";
 
 /** The texts of the page in Danish. The terms follow `GLOSSARY.md`. */
+/** Hver sætning fra serveren, under den nøgle, den sendes med. */
+const server: Texts["server"] = {
+  raw: (v0) => `${v0}`,
+  empty: "",
+  "field.price": "Pris",
+  "field.technical_price": "Teknisk pris for andelsboligen",
+  "field.price_per_m2": "Pris pr. m²",
+  "field.plot_price_per_m2": "Pris pr. m² for grund",
+  "field.price_vs_similar": "Pris ved siden af lignende boliger",
+  "field.price_vs_postcode": "Pris ved siden af postnummeret",
+  "field.owner_cost": "Ejerudgift",
+  "field.association_fee": "Foreningsbidrag, i ejerudgiften",
+  "field.monthly_cost": "Månedlig udgift",
+  "field.loan": "Lån",
+  "field.maintenance": "Vedligehold",
+  "field.heating_cost": "Varmeudgift",
+  "field.days_on_market": "Dage til salg",
+  "field.living_area": "Boligareal",
+  "field.plot_size": "Grund",
+  "field.is_for_all_year": "Grund til helårsbolig",
+  "field.rooms": "Værelser",
+  "field.bathrooms": "Badeværelser",
+  "field.toilets": "Toiletter",
+  "field.floors": "Antal etager",
+  "field.floor": "Etage (stueetagen er 0)",
+  "field.has_lift": "Elevator",
+  "field.has_covered_parking": "Garage eller carport",
+  "field.own_rating": "Vores egen vurdering",
+  "field.garage_area": "Garage",
+  "field.carport_area": "Carport",
+  "field.covered_parking_area": "Garage og carport sammen",
+  "field.build_year": "Byggeår",
+  "field.rebuilt_year": "Om- eller tilbygget",
+  "field.energy_label": "Energimærke",
+  "field.heating": "Varmeanlæg",
+  "field.roof": "Tag",
+  "field.basement_area": "Kælder",
+  "field.road_noise": "Vejstøj",
+  "field.lake_on_plot": "Sø eller dam på grunden",
+  "field.lake_nearby": "Sø eller dam inden for 100 m",
+  "field.stream_on_plot": "Vandløb på grunden",
+  "field.stream_nearby": "Vandløb inden for 100 m",
+  "field.nature_share": "Beskyttet natur, en del af grunden",
+  "field.nature_nearby": "Beskyttet natur inden for 100 m",
+  "field.weekly_travel": "Ugentlig rejsetid",
+  "field.longest_trip": "Længste tur",
+  "field.shop_distance": "Afstand til supermarked",
+  "field.school_distance": "Afstand til skole",
+  "field.daycare_distance": "Afstand til daginstitution",
+  "field.station_distance": "Afstand til station",
+  "field.park_distance": "Afstand til park",
+  "field.forest_distance": "Afstand til skov",
+  "field.coast_distance": "Afstand til kyst",
+  "field.lake_distance": "Afstand til sø",
+  "field.condition": "Overordnet stand",
+  "field.roof_year": "Tag udskiftet",
+  "field.windows_year": "Vinduer udskiftet",
+  "field.kitchen_year": "Køkken fornyet",
+  "field.bathroom_year": "Badeværelse fornyet",
+  "field.bedrooms": "Soveværelser",
+  "field.home_office": "Hjemmearbejdsplads",
+  "field.guest_room": "Gæsteværelse",
+  "field.open_kitchen": "Åbent køkken",
+  "field.utility_room": "Bryggers",
+  "field.on_one_floor": "Alt på én etage",
+  "field.garden_direction": "Haven vender mod",
+  "field.private_garden": "Afskilt have",
+  "field.unused_attic": "Uudnyttet loft",
+  "field.view": "Udsigt",
+  "field.balcony": "Balkon",
+  "field.balcony_direction": "Balkonen vender mod",
+  "field.without_liability": "Sælger frasiger sig ansvar",
+  "field.garage_placement": "Garage eller carport står",
+  "field.kitchen_state": "Stand på køkkenet",
+  "field.bathroom_state": "Stand på badeværelset",
+  "field.floor_covering": "Gulve i rummene",
+  "field.finish": "Kvalitet",
+  "field.roof_state": "Stand på taget",
+  "field.daylight": "Dagslys",
+  "field.bedroom_layout": "Soveværelserne ligger",
+  "note.is_for_all_year": "Nej betyder en grund til fritidsbolig.",
+  "note.road_noise":
+    "Støjkortet har trin på 5 dB, og tallet er der, hvor et trin begynder. 50 betyder under 55.",
+  "note.nature_share":
+    "Søer, moser, enge, heder og græsland. For at ændre dem skal man have en tilladelse. Fra " +
+    "registeret over beskyttet natur (§ 3), hvor en lille dam eller en grøft kan mangle.",
+  "note.nature_nearby":
+    "En sø, et vandløb, en mose, en eng, en hede eller græsland på grunden eller inden for 100 m af " +
+    "den. Fra registeret over beskyttet natur (§ 3), hvor en lille dam eller en grøft kan mangle.",
+  "note.lake_on_plot":
+    "Beskyttet eller ej. En lille havedam står ofte ikke på kortet. En model leder også efter den i " +
+    "teksten og billederne, hvilket er mindre sikkert.",
+  "note.lake_nearby": "Beskyttet eller ej. En lille havedam står ofte ikke på kortet.",
+  "note.stream_on_plot":
+    "Beskyttet eller ej, og ikke i et rør. En helt ude ved grænsen regnes med på grunden. En model " +
+    "leder også efter den i teksten og billederne, hvilket er mindre sikkert.",
+  "note.stream_nearby":
+    "Beskyttet eller ej, og ikke i et rør. En helt ude ved grænsen regnes med på grunden.",
+  "note.price_vs_similar": (v0, v1) =>
+    `Prisen pr. m² ved siden af boliger af samme type, med en størrelse inden for ${v0}, og inden for ${v1} km.`,
+  "note.price_vs_postcode":
+    "Prisen pr. m² ved siden af alle boliger af samme type i postnummeret. Huse og rækkehuse " +
+    "sammenlignes med hinanden.",
+  "note.weekly_travel":
+    "Alle ture i søgningen, for alle personer sammen. To voksne i én bil tæller dobbelt. Køretider " +
+    "med bil er uden køer.",
+  "note.longest_trip": "Den længste tur i søgningen, én gang.",
+  "note.distance_walk":
+    "Gåvejen til den nærmeste, fra OpenStreetMap. Frivillige laver det, så et sted kan mangle " +
+    "eller være lukket.",
+  "note.distance_straight":
+    "I lige linje til kanten af det, fra OpenStreetMap. Frivillige laver det, så et sted kan mangle " +
+    "eller være lukket.",
+  "note.distance_lake":
+    "I lige linje til kanten af det, fra OpenStreetMap. En sø tæller fra 1 hektar. Frivillige laver " +
+    "det, så et sted kan mangle eller være lukket.",
+  "note.from_text": "En model læser dette i boligens tekst, så den kan tage fejl.",
+  "note.from_photos": "En model ser dette på boligens billeder. Det er mindre sikkert end en tekst.",
+  "note.own_question": (v0) => `${v0} En model læser dette i boligens tekst, så den kan tage fejl.`,
+  "note.garage_placement":
+    "Hvor garage eller carporten står. En model ser dette på boligens billeder. Det er mindre " +
+    "sikkert end en tekst.",
+  "note.kitchen_state":
+    "Hvordan køkkenet ser ud. En model ser dette på boligens billeder. Det er mindre sikkert end " +
+    "en tekst.",
+  "note.bathroom_state":
+    "Hvordan badeværelset ser ud. Ved flere er det dårligste. En model ser dette på boligens " +
+    "billeder. Det er mindre sikkert end en tekst.",
+  "note.floor_covering":
+    "Hvad der dækker de fleste gulve i stuer og soveværelser. Køkkener, badeværelser, kældre og " +
+    "løse tæpper tæller ikke med. En model ser dette på boligens billeder. Det er mindre sikkert " +
+    "end en tekst.",
+  "note.finish":
+    "Kvaliteten af materialerne og arbejdet i køkkenet, badeværelserne og rummene samlet. En " +
+    "model ser dette på boligens billeder. Det er mindre sikkert end en tekst.",
+  "note.roof_state":
+    "Hvordan tagdækningen ser ud. En model ser dette på boligens billeder. Det er mindre sikkert " +
+    "end en tekst.",
+  "note.daylight":
+    "Hvor meget dagslys stuerne får. En model ser dette på boligens billeder. Det er mindre sikkert " +
+    "end en tekst.",
+  "note.bedroom_layout":
+    "Hvor soveværelserne ligger. En model ser dette på boligens billeder. Det er mindre sikkert end " +
+    "en tekst.",
+  "accuracy.not_measured": "ikke målt",
+  "accuracy.text": (right, stated, invented) =>
+    `rigtig i ${right} af
+      ${stated === "0" ? "0 boliger" : `${stated} ${Number(stated) === 1 ? "bolig" : "boliger"}`},
+      hvor teksten angiver det; opfundet i ${invented}`,
+  "accuracy.photos": (right, stated, invented) =>
+    `rigtig i ${right} af
+      ${stated === "0" ? "0 boliger" : `${stated} ${Number(stated) === 1 ? "bolig" : "boliger"}`},
+      hvor billederne viser det; opfundet i ${invented}`,
+  "accuracy.text_too_few": (right, stated, invented) =>
+    `for få til at kunne sige det: rigtig i ${right} af
+      ${stated === "0" ? "0 boliger" : `${stated} ${Number(stated) === 1 ? "bolig" : "boliger"}`},
+      hvor teksten angiver det; opfundet i ${invented}`,
+  "accuracy.photos_too_few": (right, stated, invented) =>
+    `for få til at kunne sige det: rigtig i ${right} af
+      ${stated === "0" ? "0 boliger" : `${stated} ${Number(stated) === 1 ? "bolig" : "boliger"}`},
+      hvor billederne viser det; opfundet i ${invented}`,
+  "reason.not_rated": "ikke vurderet",
+  "reason.needs": (v0) => `behøver ${v0}`,
+  "reason.cannot_estimate": "vi kan ikke estimere det",
+  "reason.not_read_yet": "ikke læst endnu",
+  "reason.not_found": "ikke fundet",
+  "reason.could_not_be_read": "kunne ikke læses",
+  "reason.not_checked_yet": "ikke tjekket endnu",
+  "reason.not_in_register": "ikke i registeret",
+  "reason.not_mapped_here": "ikke kortlagt her",
+  "reason.plot_not_in_register": "grunden er ikke i registeret",
+  "reason.no_house_yet": "grunden har ikke noget hus endnu",
+  "reason.heating_use": "det afhænger af, hvor meget I bruger boligen",
+  "reason.monthly_heating_use": "varme: det afhænger af, hvor meget I bruger boligen",
+  "reason.plot_use_unknown": "vi ved ikke, om grunden er til en helårsbolig",
+  "reason.not_on_map": 'jeres kopi af vejene har dem ikke. Hent dem igen under "Steder og ture" i søgningen',
+  "reason.no_way": "vi fandt ingen vej til en",
+  "reason.no_network": "vejnettet er ikke på denne computer",
+  "reason.no_position": "vi ved ikke, hvor boligen er",
+  "reason.being_calculated": "bliver beregnet",
+  "reason.calculation_failed": "det kunne ikke beregnes",
+  "reason.no_timetables": "offentlig transport kræver køreplanerne, som ikke er på denne computer",
+  "reason.no_school_on_map": (v0) => `vi kunne ikke finde distriktets skole på kortet, til ${v0}`,
+  "reason.no_way_to": (v0) => `vi fandt ingen vej til ${v0}`,
+  "reason.no_route": (v0) => `der er ingen rute til ${v0}`,
+  "reason.too_few_similar": (v0) => `for få lignende boliger i nærheden til at sammenligne (${v0})`,
+  "reason.too_few_apartments": (v0, v1) => `for få lejligheder i ${v0} til at sammenligne (${v1})`,
+  "reason.too_few_homes": (v0, v1) => `for få boliger i ${v0} til at sammenligne (${v1})`,
+  "reason.rejected": "I afviste det, som modellen læste",
+  "reason.none_of_the_photos": "ingen af de billeder, vi kunne hente, viser det",
+  "reason.no_photo_shows": "intet billede viser det",
+  "reason.photos_not_looked": "ingen model har kigget på billederne",
+  "reason.no_real_quote": "modellen gav ikke et rigtigt citat",
+  "reason.text_changed": "teksten er ændret, siden modellen læste den",
+  "reason.not_in_text": "står ikke i teksten",
+  "reason.text_not_read": "teksten er ikke læst endnu",
+  "reason.no_text": "ingen tekst at læse",
+  "reason.no_real_quote_and_none":
+    "modellen gav ikke et rigtigt citat, og ingen af de billeder, vi kunne hente, viser det",
+  "reason.no_real_quote_and_no": "modellen gav ikke et rigtigt citat, og intet billede viser det",
+  "reason.text_changed_and_none":
+    "teksten er ændret, siden modellen læste den, og ingen af de billeder, vi kunne hente, viser det",
+  "reason.text_changed_and_no": "teksten er ændret, siden modellen læste den, og intet billede viser det",
+  "reason.not_in_text_and_none": "står ikke i teksten, og ingen af de billeder, vi kunne hente, viser det",
+  "reason.not_in_text_and_no": "står ikke i teksten, og intet billede viser det",
+  "reason.text_not_read_and_none":
+    "teksten er ikke læst endnu, og ingen af de billeder, vi kunne hente, viser det",
+  "reason.text_not_read_and_no": "teksten er ikke læst endnu, og intet billede viser det",
+  "reason.no_text_and_none": "ingen tekst at læse, og ingen af de billeder, vi kunne hente, viser det",
+  "reason.no_text_and_no": "ingen tekst at læse, og intet billede viser det",
+  "flag.remarks": "Alvorlige anmærkninger",
+  "flag.remarks_condition": (count, names) => `Tilstandsrapporten har
+      ${count === "1" ? "1 anmærkning" : `${count} anmærkninger`} af den alvorligste grad: ${names}.`,
+  "flag.remarks_electrical": (count, names) => `Elrapporten har
+      ${count === "1" ? "1 anmærkning" : `${count} anmærkninger`} af den alvorligste grad: ${names}.`,
+  "flag.asbestos": "Asbest i taget?",
+  "flag.asbestos_reason":
+    "Bygningsregisteret giver taget et materiale, der kan indeholde asbest. Et sådant tag er " +
+    "dyrt at udskifte.",
+  "flag.flood": "Risiko for oversvømmelse",
+  "flag.flood_reason": "Kommunen har markeret dette sted, fordi det kan blive oversvømmet.",
+  "flag.erosion": "Risiko for erosion",
+  "flag.erosion_reason": "Kommunen har markeret dette sted, fordi havet kan tage land.",
+  "flag.hollow": "Regn kan samle sig",
+  "flag.hollow_reason": (v0, v1) =>
+    `Boligen ligger i eller ved en fordybning på op til ${v0} cm dyb. ${v1} mm regn fylder den.`,
+  "flag.soil_documented": "Forurenet jord",
+  "flag.soil_documented_reason": "Regionen har dokumenteret forurening på denne grund (V2).",
+  "flag.soil_suspected": "Forurenet jord?",
+  "flag.soil_suspected_reason": "Regionen har grund til at formode forurening på denne grund (V1).",
+  "flag.noise": "Kraftig støj",
+  "flag.noise_roads": (v0, v1) =>
+    `Støjen fra veje er mindst ${v0} dB over et døgn. Grænsen for boliger er ${v1} dB.`,
+  "flag.noise_railways": (v0, v1) =>
+    `Støjen fra jernbaner er mindst ${v0} dB over et døgn. Grænsen for boliger er ${v1} dB.`,
+  "flag.noise_airport": (v0, v1) =>
+    `Støjen fra en lufthavn er mindst ${v0} dB over et døgn. Grænsen for boliger er ${v1} dB.`,
+  "remark.fee": "Bidrag til foreningen (fællesudgifter)",
+  "remark.fee_not_stated":
+    "Efter loven er det en del af ejerudgiften, uden varme, vand og andet forbrug. Annoncen " +
+    "angiver ikke bidraget for sig, så vi kan ikke tjekke det.",
+  "remark.fee_higher":
+    "Efter loven er det en del af ejerudgiften, uden varme, vand og andet forbrug. Men bidraget " +
+    "er højere end ejerudgiften, så den rigtige udgift er nok højere.",
+  "remark.fee_counted":
+    "Efter loven er det en del af ejerudgiften, uden varme, vand og andet forbrug. Vi lægger ikke " +
+    "bidraget oven i igen.",
+  "remark.loan": "Foreningens lån (fælleslån)",
+  "remark.loan_not_counted":
+    "Tæller ikke her, fordi annoncen kun skriver om det. Betalingerne kan være en del af " +
+    "ejerudgiften. Jeres del af gælden kan komme oven i prisen. Spørg mægleren.",
+  "remark.loan_not_known":
+    "Ikke kendt. Vi fandt intet om et lån, og det betyder ikke, at der ikke er noget. " +
+    "Betalingerne kan være en del af ejerudgiften. Jeres del af gælden kan komme oven i " +
+    "prisen. Spørg mægleren.",
+  "remark.holiday_use": "Brug af fritidsboligen",
+  "remark.holiday_use_text":
+    "I må bo der fra marts til oktober, og om vinteren kun i weekender og kortere ophold. En " +
+    "pensionist, der har ejet den i et år, må normalt bo der hele året. Spørg kommunen om " +
+    "andre tilfælde.",
+  "remark.holiday_heating": "Varme i fritidsboligen",
+  "remark.holiday_heating_text":
+    "Tæller ikke her, fordi det afhænger af, hvor meget I bruger boligen. Bed om at se sælgers " +
+    "regninger.",
+  "remark.share_loan": "Lån til andelen",
+  "remark.share_loan_text":
+    "I køber en andel i en forening og kan ikke realkreditlåne den. Så hele lånet er et banklån, " +
+    "til bankrenten i indstillingerne. Renterne kan variere meget fra forening til forening. " +
+    "Spørg banken.",
+  "remark.share_questions": "Spørg om andelen",
+  "remark.share_questions_text":
+    "Loven sætter en højestepris for den, og I kan hæfte for en del af foreningens gæld. Bed " +
+    "mægleren om begge dele skriftligt. Spørg banken, om der kommer afgifter oven i købet.",
+  "remark.no_building": "En grund uden bygning",
+  "remark.no_building_text":
+    "Prisen og den månedlige udgift indeholder ikke noget hus, ikke noget jordprøve, og ikke noget " +
+    "stik til vand, kloak og strøm. Spørg mægleren, hvad sælgeren har betalt for.",
+  "remark.debt": "Foreningens nettogæld",
+  "remark.debt_not_known":
+    "Ikke kendt, fordi annoncen ikke angiver den tekniske pris. Boligydelsen betaler for den, så " +
+    "vi lægger den ikke oven i jeres lån.",
+  "remark.debt_lower":
+    "Ikke kendt, fordi den tekniske pris er lavere end prisen. Spørg mægleren. Boligydelsen betaler " +
+    "for den, så vi lægger den ikke oven i jeres lån.",
+  "remark.debt_part": (
+    v0,
+  ) => `Jeres del af den er ${v0} kr. Det er gælden uden foreningens kontanter og andet, der "
+        + "kan omsættes. Den tekniske pris er prisen og denne del sammen. Boligydelsen betaler for "
+        + "den, så vi lægger den ikke oven i jeres lån. Bed om regnskaberne, og om renten på "
+        + "foreningens lån kan stige.`,
+  "remark.build": "Hvad I må bygge",
+  "remark.build_all_year":
+    "Grunden er til en bolig at bo i hele året. Lokalplanen og kommunen beslutter resten.",
+  "remark.build_holiday":
+    "Grunden er til en fritidsbolig, så I må ikke bo der hele året. Lokalplanen og kommunen " +
+    "beslutter resten.",
+  "remark.build_unknown":
+    "Annoncen siger ikke, om grunden er til en fritidsbolig eller en helårsbolig. Lokalplanen og " +
+    "kommunen beslutter resten.",
+  "remark.owner_cost_beside": "Ejerudgift ved siden af vores estimat",
+  "remark.gap_less": (v0) =>
+    `Annoncen angiver omkring ${v0} kr. om måneden mindre end vores estimat. Ejeren kan have en skatterabat, der ender med salget. Spørg mægleren, om skatterne er dem, en ny ejer betaler.`,
+  "remark.gap_more": (v0) =>
+    `Annoncen angiver omkring ${v0} kr. om måneden mere end vores estimat. Der kan være et bidrag til en ejerforening, eller et lån i den. Spørg mægleren.`,
+  "part.loan_after_tax": "Lån efter skat",
+  "part.owner_cost": "Ejerudgift",
+  "part.fee": "Boligydelse til foreningen",
+  "part.maintenance": "Vedligehold",
+  "part.heating": "Varme",
+  "part.house_to_build": "Huset, der skal bygges",
+  "part.lawyer": "Advokat",
+  "part.deed": "Tinglysning af skødet",
+  "part.survey": "Købers tilstandsrapport",
+  "part.loans": "Tinglysning af lånene",
+  "part.loan_fees": "Låneomkostninger",
+  "part.trading": "Handel med obligationerne",
+  "line.upkeep": "Vedligehold",
+  "line.upkeep_house": (v0, v1) => `${v0} kr. pr. m² for et hus på ${v1} m²`,
+  "line.upkeep_terraced": (v0, v1) => `${v0} kr. pr. m² for et rækkehus på ${v1} m²`,
+  "line.upkeep_apartment": (v0, v1) => `${v0} kr. pr. m² for indersiden af en lejlighed på ${v1} m²`,
+  "line.upkeep_cooperative": (v0, v1) => `${v0} kr. pr. m² for indersiden af en andelsbolig på ${v1} m²`,
+  "line.age": "Alder",
+  "line.age_for": (v0, v1) => `${v0} kr. pr. m² for en bolig fra ${v1}`,
+  "line.age_assumed": (v0, v1) => `${v0} kr. pr. m². Byggeåret er ukendt, så vi regner med ${v1} år`,
+  "line.fixed_fee": "Fast gebyr",
+  "line.fixed_fee_reason": "Landsgennemsnittet",
+  "line.service": "Service",
+  "line.service_reason": "En typisk pris",
+  "line.heating_label": (v0, v1, v2, v3) =>
+    `${v0} kWh pr. m² i boliger med energimærke ${v1}, for ${v2} m², til ${v3} kr. pr. kWh`,
+  "line.heating_year": (v0, v1, v2, v3) =>
+    `${v0} kWh pr. m² i boliger fra omkring ${v1}, fordi energimærket er ukendt, for ${v2} m², til ${v3} kr. pr. kWh`,
+  "line.heating_typical": (v0, v1, v2) =>
+    `${v0} kWh pr. m² i en typisk bolig, fordi energimærket og byggeåret er ukendt, for ${v1} m², til ${v2} kr. pr. kWh`,
+  "line.value_tax": "Ejendomsværdiskat",
+  "line.value_tax_reason": (v0, v1) => `${v0} promille af 80% af ejendomsværdien på ${v1} kr.`,
+  "line.value_tax_above": (v0, v1, v2, v3) =>
+    `${v0} promille af 80% af ejendomsværdien på ${v1} kr. ${v2} promille af delen over ${v3} kr.`,
+  "line.land_tax": "Grundskyld",
+  "line.land_tax_reason": (v0, v1, v2) =>
+    `${v0} promille af 80% af grundværdien på ${v1} kr. Det er kommunesatsen for ${v2}.`,
+  "line.insurance": "Bygningsforsikring",
+  "line.insurance_reason": "En typisk pris, fra indstillingerne",
+  "line.other_fixed": "Renovation og andre faste udgifter",
+  "line.other_fixed_reason": "Et typisk beløb, fra indstillingerne",
+  "doc.condition": "Tilstandsrapport",
+  "doc.electrical": "Elinstallationsrapport",
+  "doc.plan": "Lokalplan",
+  "doc.association": "Foreningens eller salgets papirer",
+  "doc.energy": "Energimærkningsrapport",
+  "doc.advice_technical": "teknisk",
+  "doc.advice_legal": "juridisk",
+  "grade.condition_red": "Rød: kritisk",
+  "grade.condition_yellow": "Gul: alvorlig",
+  "grade.condition_black": "Sort: mulig skade",
+  "grade.condition_grey": "Grå: mindre alvorlig",
+  "grade.condition_k3": "K3: kritisk",
+  "grade.condition_k2": "K2: alvorlig",
+  "grade.condition_un": "UN: undersøges nærmere",
+  "grade.condition_k1": "K1: mindre alvorlig",
+  "grade.condition_k0": "K0: kun udseendet",
+  "grade.electrical_fire": "Rød: risiko for brand",
+  "grade.electrical_shock": "Gul: risiko for stød",
+  "grade.electrical_examine": "Sort: undersøges nærmere",
+  "grade.electrical_unlawful": "Sort: ulovlig",
+  "grade.electrical_k3": "K3: kritisk",
+  "grade.electrical_k2": "K2: alvorlig",
+  "grade.electrical_k1": "K1: mindre alvorlig",
+  "parking.named": "Navngivet",
+  "parking.cars": "Biler",
+  "parking.place": "Placering",
+  "parking.charger": "Lader til en bil",
+  "mark.place": "Sted",
+  "error.no_such_home": "Der er ikke nogen sådan bolig.",
+  "error.no_such_search": "Der er ikke nogen sådan søgning.",
+  "error.no_such_tag": "Der er ikke noget sådan mærke.",
+  "error.no_such_home_or_tag": "Der er ikke nogen sådan bolig eller sådan mærke.",
+  "error.no_such_home_or_place": "Der er ikke nogen sådan bolig eller sådan et sted.",
+  "error.no_such_assessment": "Der er ikke nogen sådan vurdering.",
+  "error.no_such_document": "Der er ikke noget sådant dokument.",
+  "error.no_such_home_or_fact": "Der er ikke nogen sådan bolig eller sådant faktum.",
+  "error.no_such_photo": "Der er ikke noget sådant billede.",
+  "error.no_such_key": "Der er ikke nogen sådan nøgle.",
+  "error.no_such_endpoint": "Der findes ikke en sådan adresse.",
+  "error.no_such_viewing": "Ingen har forberedt en fremvisning af denne bolig.",
+  "error.search_cannot_be_used": (v0) => `Denne søgning kan ikke bruges: ${v0}.`,
+  "error.cannot_group": (v0) => `Disse boliger kan ikke grupperes: ${v0}.`,
+  "error.listing_changed": "Annoncen er ændret. Indlæs siden igen.",
+  "error.label_must_fit": "Mærket skal sige noget om hvert faktum og om intet andet.",
+  "error.fact_value": (v0) => `${v0} kan ikke have denne værdi.`,
+  "error.file_too_large": "Filen er større end 60 MB.",
+  "error.other_account": "Programmet bruger en anden konto nu. Se på den, og beslut igen.",
+  "error.model_off": "Modellen er slukket. Tænd den under Model.",
+  "error.account_gone": "Denne konto er ikke længere på denne computer.",
+  "error.model_missing": "Denne konto har ikke den model.",
+  "error.already_ask": (v0) => `I spørger allerede om dette, som ${v0}.`,
+  "error.name_taken": (v0) => `Der er allerede en værdi med navnet ${v0}.`,
+  "error.most_questions": (v0) => `I kan højst stille ${v0} spørgsmål. Fjern ét først.`,
+  "error.place_unavailable": (v0) => `${v0} I kan vælge stedet på kortet.`,
+  "error.address_unknown":
+    "Adresseregisteret kender ikke denne adresse. Tjek nummeret og postnummeret, eller vælg " +
+    "stedet på kortet.",
+  "error.touches_no_postcode": "Tegningen rører ikke noget dansk postnummer.",
+  "error.no_map": "Dette kort er ikke på denne computer.",
+  "error.key_unreadable": "Dette ligner ikke en nøgle. Kopier den igen, uden anden tekst.",
+  "error.key_future": "Dagen, hvor nøglen blev lavet, ligger i fremtiden.",
+  "error.no_new_key": "Der er ikke nogen ny nøgle.",
+  "error.tag_favourite_change": "Favoritten kan ikke ændres.",
+  "error.tag_favourite_delete": "Favoritten kan ikke slettes.",
+  "error.tag_needs_name": "Et mærke skal have et navn.",
+  "error.tag_longest": (v0) => `Et mærke har højst ${v0} tegn.`,
+  "error.tag_taken": (v0) => `Et mærke med navnet "${v0}" findes.`,
+  "error.photos_other": "Boligradar henter andre billeder nu. Prøv igen senere.",
+  "error.photos_problem": (v0) => `Vi kunne ikke hente billederne: ${v0}.`,
+  "error.photos_gone": "Nogle af de billeder, der var mærket, er væk.",
+  "error.no_such_page": "Dokumentet har ikke en sådan side.",
+  "error.file_gone": "Filen er væk. Fjern dokumentet, og tilføj det igen.",
+  "error.not_a_pdf": "Dette er ikke en PDF-fil, vi kan åbne. Den kan også have en adgangskode.",
+  "error.broken_page": "En side i denne PDF-fil er i stykker.",
+  "error.already_preparing": "Modellen forbereder allerede fremvisningen af denne bolig.",
+  "error.busy": "Modellen svarer stadig på jeres seneste spørgsmål her.",
+  "error.file_gone_from_folder": (v0) => `${v0} er væk fra mappen.`,
+  "error.not_waiting": "Denne fil venter ikke længere.",
+  "error.reading_fault": (v0) => `Boligen kunne ikke læses på grund af en fejl: ${v0}`,
+  "error.document_fault": (v0) => `Dokumentet kunne ikke læses på grund af en fejl: ${v0}`,
+  "error.question_fault": (v0) => `Spørgsmålet fik intet svar på grund af en fejl: ${v0}`,
+  "error.stopped_fault": (v0) => `Det stoppede på grund af en fejl: ${v0}`,
+  "error.collecting_fault": (v0) => `Indsamlingen stoppede på grund af en fejl: ${v0}`,
+  "error.addresses_fault": (v0) => `Opslag af adresser stoppede på grund af en fejl: ${v0}`,
+  "error.places_fault": (v0) => `Tjek af stederne stoppede på grund af en fejl: ${v0}`,
+  "error.download_fault": (v0) => `Downloaden stoppede på grund af en fejl: ${v0}`,
+  "error.backup_fault": (v0) => `Backuppen stoppede på grund af en fejl: ${v0}`,
+  "reason.after_collecting": "Den fortsætter efter indsamlingen",
+  "reason.stopped": "I stoppede den",
+  "reason.day_limit_homes": (v0) => `Grænsen på ${v0} boliger for i dag er nået`,
+  "reason.day_limit_documents": (v0) => `Grænsen på ${v0} dokumenter for i dag er nået`,
+};
+
 export const da: Texts = {
+  server,
+
   yes: "Ja",
   no: "Nej",
   homeTypes: {
@@ -33,6 +473,7 @@ export const da: Texts = {
     destr: "DESTR, kort rente",
     cibor: "CIBOR, kort rente",
   },
+  withoutHeating: (label: string) => `${label} uden varme`,
   loan: {
     interestOnly: "År med afdragsfrihed",
     none: "Ingen",

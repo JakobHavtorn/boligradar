@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from boligradar.model import Sentence
+
 
 class Remark(NamedTuple):
-    label: str
-    text: str
+    label: Sentence
+    text: Sentence
     quotes: tuple[str, ...] = ()  # the words of the listing itself
     is_known: bool = False  # whether we know the amount that the remark is about

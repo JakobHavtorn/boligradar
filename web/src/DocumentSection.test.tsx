@@ -5,18 +5,18 @@ import { expect, it, vi } from "vitest";
 
 import { DocumentSection } from "./DocumentSection";
 import type { HomeDocument } from "./documents";
-import { fakeApi, house, row, search } from "./test/fakeApi";
+import { fakeApi, house, row, search, words } from "./test/fakeApi";
 
 const report: HomeDocument = {
   id: 7,
   kind: "condition",
-  label: "Condition report",
+  label: words("Condition report"),
   name: "rapport.pdf",
   added: "2026-01-02T10:00:00+00:00",
   pages: 12,
   url: null,
   has_grades: true,
-  advice: "technical",
+  advice: words("technical"),
   is_reading: false,
   pages_read: 0,
   problem: null,
@@ -34,7 +34,7 @@ const report: HomeDocument = {
         quote: "Der er huller",
         page: 4,
         is_seen: false,
-        grade: { label: "K3: critical", is_most_serious: true, is_seen: false },
+        grade: { label: words("K3: critical"), is_most_serious: true, is_seen: false },
       },
       { about: "Kælder", quote: "Væggen er fugtig", page: 6, is_seen: false, grade: null },
     ],

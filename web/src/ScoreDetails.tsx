@@ -1,6 +1,6 @@
 import type { Field, House, Wish } from "./api";
 import { PointsBar } from "./ScoreBar";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 interface Props {
   house: House;
@@ -19,7 +19,16 @@ export function ScoreDetails({ house, fields, wishes }: Props) {
       <h3>{score.points === null ? words.noneYet : words.why(Math.round(score.points))}</h3>
       {score.best - (score.points ?? 0) >= 0.5 && <p>{words.canReach(Math.round(score.best))}</p>}
       {others.length > 0 && (
-        <p>{words.doesNotApply(others.map((wish) => fields.get(wish.field)?.label).join("; "))}</p>
+        <p>
+          {words.doesNotApply(
+            others
+              .flatMap((wish) => {
+                const field = fields.get(wish.field);
+                return field ? [write(field.label)] : [];
+              })
+              .join("; "),
+          )}
+        </p>
       )}
       {house.score_groups.map((group) => (
         <div key={group.group}>
@@ -31,7 +40,12 @@ export function ScoreDetails({ house, fields, wishes }: Props) {
           <dl className="facts">
             {group.parts.map((part) => (
               <div key={part.field}>
-                <dt>{fields.get(part.field)?.label}</dt>
+                <dt>
+                  {(() => {
+                    const field = fields.get(part.field);
+                    return field && write(field.label);
+                  })()}
+                </dt>
                 <dd>
                   {part.points === null ? (
                     <span className="unknown">{words.notKnownUpTo(points(part.most))}</span>

@@ -13,7 +13,7 @@ from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.label_store import Material, Medium
 from boligradar.app.storage.photo_files import PhotoFiles
 from boligradar.facts import FactKind, FactType, fits
-from boligradar.model import FactValue, Home
+from boligradar.model import FactValue, Home, Sentence, TextKey, in_english, sentence
 
 
 class ChoiceView(BaseModel):
@@ -23,7 +23,7 @@ class ChoiceView(BaseModel):
 
 class QuestionView(BaseModel):
     key: str
-    label: str
+    label: Sentence
     ask: str
     kind: FactKind
     options: list[ChoiceView]
@@ -67,7 +67,7 @@ def label_routes(homes: HomeStore, desk: MeasureDesk, files: PhotoFiles) -> APIR
     def find(home_id: int) -> Home:
         home = homes.get(home_id)
         if home is None:
-            raise HTTPException(404, "There is no such home.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_HOME))
         return home
 
     @routes.get("")
@@ -86,13 +86,13 @@ def label_routes(homes: HomeStore, desk: MeasureDesk, files: PhotoFiles) -> APIR
         home = find(home_id)
         material = next((one for one in desk.materials(home) if one.medium is medium), None)
         if material is None or _version(material) != body.version:
-            raise HTTPException(409, "The listing has changed. Load this page again.")
+            raise HTTPException(409, sentence(TextKey.ERROR_LISTING_CHANGED))
         facts = desk.facts(home.home_type, medium)
         if body.facts.keys() != facts.keys():
-            raise HTTPException(422, "The label must say something about each fact, and about no other.")
+            raise HTTPException(422, sentence(TextKey.ERROR_LABEL_MUST_FIT))
         for key, value in body.facts.items():
             if value is not None and not fits(facts[key], value):
-                raise HTTPException(422, f"{facts[key].label} cannot have this value.")
+                raise HTTPException(422, sentence(TextKey.ERROR_FACT_VALUE, in_english(facts[key].label)))
         desk.labels.label(material, body.facts, now())
 
     return routes

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { words } from "./test/fakeApi";
 
 import type { House } from "./api";
 import { App } from "./App";
@@ -176,7 +177,7 @@ it("goes from an answer to the part of the page of its home, and stays open", as
 
 it("opens the proof of an answer, which is folded", async () => {
   const quoted = { ...part("It is from 2015."), quote: "Taget er fra 2015", source: "danbolig" };
-  const corrections = [{ key: "roof_year", label: "Roof replaced", value: 2015 }];
+  const corrections = [{ key: "roof_year", label: words("Roof replaced"), value: 2015 }];
   const reading = { ...house(row(1)).reading, corrections };
   const { user } = show("/searches/1/homes/1", [exchange({ parts: [quoted] })], { reading });
   await heading("Prøvevej 1");

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { words } from "./test/fakeApi";
 
 import { LabelPage } from "./LabelPage";
 import type { Labels } from "./labels";
@@ -21,9 +22,9 @@ function show() {
         text: "Der er tre soveværelser.",
         photos: [],
         questions: [
-          { ...question, key: "bedrooms", label: "Bedrooms", kind: "count" },
-          { ...question, key: "guest_room", label: "Guest room", kind: "yes_no" },
-          { ...question, key: "roof_year", label: "Roof replaced", kind: "year" },
+          { ...question, key: "bedrooms", label: words("Bedrooms"), kind: "count" },
+          { ...question, key: "guest_room", label: words("Guest room"), kind: "yes_no" },
+          { ...question, key: "roof_year", label: words("Roof replaced"), kind: "year" },
         ],
         label: null,
         model: null,

@@ -4,12 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
 import type { OwnQuestion } from "../ownQuestions";
-import { fakeApi, search } from "../test/fakeApi";
+import { fakeApi, search, words } from "../test/fakeApi";
 import { OwnQuestionSection } from "./OwnQuestionSection";
 
 const BIKE: OwnQuestion = {
   key: "own_1",
-  name: "Cargo bike",
+  name: words("Cargo bike"),
   text: "Is there room for a cargo bike?",
   yes: 3,
   no: 1,
@@ -30,7 +30,7 @@ function show(questions: OwnQuestion[], searches = [search()]) {
 
 it("adds a question by keyboard, with a hint to what is there already", async () => {
   const { user, own } = show([]);
-  own.similar = ["Lift"];
+  own.similar = [words("Lift")];
   screen.getByRole("button", { name: "Add a question" }).focus();
   await user.keyboard("{Enter}Is there a lift?");
   expect(await screen.findByText(/Boligradar already has: Lift/)).toBeTruthy();

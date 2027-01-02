@@ -51,7 +51,7 @@ def test_a_failed_download_says_why(open_client):
     roads, client = open_client(httpx2.MockTransport(lambda _: httpx2.Response(404)))
     client.post("/api/roads/download")
     roads.download.wait(30)
-    assert "404" in client.get("/api/roads").json()["problem"]
+    assert "404" in client.get("/api/roads").json()["problem"]["values"][0]
 
 
 def test_a_network_that_cannot_be_read_counts_as_none(open_client, tmp_path):
@@ -99,7 +99,7 @@ def test_the_page_downloads_the_timetables_after_the_roads(open_client, tmp_path
     )
     client.post("/api/roads/timetables/download")
     roads.timetables.wait(60)
-    assert "roads first" in client.get("/api/roads/timetables").json()["problem"]
+    assert "roads first" in client.get("/api/roads/timetables").json()["problem"]["values"][0]
     client.post("/api/roads/download")
     roads.download.wait(60)
     client.post("/api/roads/timetables/download")

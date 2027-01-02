@@ -15,7 +15,7 @@ from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.facts import own_fact
-from boligradar.model import Status
+from boligradar.model import Sentence, Status, TextKey, in_english, sentence
 from boligradar.search.similar import similar_fields
 
 MOST_QUESTIONS = 20  # Each of them makes every reading a little longer.
@@ -30,7 +30,7 @@ class OwnQuestionView(BaseModel):
     """A question, with the answers of the homes for sale that a search asks for."""
 
     key: str  # of its field
-    name: str
+    name: Sentence  # what the household calls it
     text: str
     # Homes for sale, in all searches together.
     yes: int
@@ -40,7 +40,7 @@ class OwnQuestionView(BaseModel):
 
 
 class SimilarFields(BaseModel):
-    labels: list[str]
+    labels: list[Sentence]
 
 
 def own_question_routes(
@@ -88,12 +88,12 @@ def own_question_routes(
     def add(body: NewQuestion) -> None:
         own, question = questions.all(), own_fact(body.name, body.text)
         if question.key in own:
-            raise HTTPException(409, f"You already ask this, as {own[question.key].label}.")
-        taken = {field.label.casefold() for field in questions.fields().values()}
-        if question.label.casefold() in taken:
-            raise HTTPException(409, f"There is already a value with the name {question.label}.")
+            raise HTTPException(409, sentence(TextKey.ERROR_ALREADY_ASK, in_english(own[question.key].label)))
+        taken = {in_english(field.label).casefold() for field in questions.fields().values()}
+        if in_english(question.label).casefold() in taken:
+            raise HTTPException(409, sentence(TextKey.ERROR_NAME_TAKEN, in_english(question.label)))
         if len(own) >= MOST_QUESTIONS:
-            raise HTTPException(409, f"You can ask at most {MOST_QUESTIONS} questions. Remove one first.")
+            raise HTTPException(409, sentence(TextKey.ERROR_MOST_QUESTIONS, str(MOST_QUESTIONS)))
         questions.add(question, now())
         auto.wake()
 

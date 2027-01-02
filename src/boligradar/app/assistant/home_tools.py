@@ -14,7 +14,13 @@ from pydantic import BaseModel, validate_call
 
 from boligradar.app.home_page.document_view import DocumentView
 from boligradar.app.home_page.home_desk import HomeDesk
-from boligradar.app.home_page.house_view import AmountView, CostsView, EstimateLineView, HouseView
+from boligradar.app.home_page.house_view import (
+    AmountView,
+    CostsView,
+    EstimateLineView,
+    HouseView,
+    ParkingView,
+)
 from boligradar.app.home_page.surroundings_view import PartView
 from boligradar.app.reading.reading_desk import texts_of
 from boligradar.app.storage.exchange_store import LookUp
@@ -22,7 +28,7 @@ from boligradar.app.storage.photo_files import MEDIA_TYPE, PhotosUnavailable
 from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.answering import ECHO, PICTURES
 from boligradar.extraction.harness import Json, Picture
-from boligradar.model import Home, LoanType, Photo, Sale
+from boligradar.model import Home, LoanType, Photo, Sale, Sentence, TextKey, in_english
 from boligradar.search.fields import Field, fields_with
 from boligradar.search.search import Search
 
@@ -115,11 +121,15 @@ class HomeTools(Tools):
 
     def _named(self, key: str) -> str:
         field = self._fields[key]
-        name = f"{field.label}: {self._questions[key].ask}" if field.is_own else field.label
+        name = (
+            f"{in_english(field.label)}: {self._questions[key].ask}"
+            if field.is_own
+            else in_english(field.label)
+        )
         return f"{name} ({field.unit})" if field.unit else name
 
     def _labels(self, keys: Iterable[str]) -> list[str]:
-        return [self._fields[key].label for key in keys if key in self._fields]
+        return [in_english(self._fields[key].label) for key in keys if key in self._fields]
 
     def home(self) -> Json:
         """The facts of the home: address, price, areas, rooms, years, warnings, price history, earlier sales.
@@ -133,7 +143,7 @@ class HomeTools(Tools):
                 continue
             value = view.values[key]
             if value is None:
-                unknown[self._named(key)] = view.reasons[key]
+                unknown[self._named(key)] = reason_in_english(view.reasons[key], self._fields, view.reasons)
             else:
                 known[self._named(key)] = value
         return tidy(
@@ -149,8 +159,11 @@ class HomeTools(Tools):
                 "seen_by_a_model_in_a_photo_so_less_certain": self._labels(view.from_photo),
                 "unknown": unknown,
                 "does_not_apply": self._labels(view.not_applicable),
-                "garages_and_carports": view.covered_parking,
-                "warnings": [f"{flag.label}: {flag.reason}" for flag in view.red_flags],
+                "garages_and_carports": _parking(view.covered_parking),
+                "warnings": [
+                    f"{in_english(flag.label)}: {' '.join(in_english(one) for one in flag.reason)}"
+                    for flag in view.red_flags
+                ],
                 "asking_prices": view.prices,
                 "earlier_sales": [self._sale(sale) for sale in view.sales],
                 "since_the_last_sale": view.since_last_sale and _in_percent(view.since_last_sale),
@@ -239,12 +252,12 @@ class HomeTools(Tools):
             "monthly": _amounts(view.monthly),
             "monthly_total": view.monthly_total,
             "monthly_total_of_the_known_parts": view.monthly_known,
-            "monthly_parts_that_nobody_knows": view.monthly_missing,
+            "monthly_parts_that_nobody_knows": [in_english(one) for one in view.monthly_missing],
             "loan": view.loan,
             "mortgage": view.mortgage,
             "bank_loan": view.bank_loan,
             "costs_to_buy": _amounts(view.purchase),
-            "remarks": [f"{one.label}: {one.text}" for one in view.remarks],
+            "remarks": [f"{in_english(one.label)}: {in_english(one.text)}" for one in view.remarks],
             "our_estimates_for_each_year": {
                 "owner_cost": _yearly(view.owner_cost),
                 "maintenance": _yearly(view.maintenance),
@@ -273,7 +286,7 @@ class HomeTools(Tools):
         answer: Json = {}
         for kind, type_ in DOCUMENT_TYPES.items():
             given = [one for one in self._view.documents if one.kind is kind and not one.is_replaced]
-            answer[type_.label] = [_document(one) for one in given] or "not added, so not checked"
+            answer[in_english(type_.label)] = [_document(one) for one in given] or "not added, so not checked"
         return tidy(answer)
 
     def registers(self) -> Json:
@@ -337,7 +350,7 @@ class HomeTools(Tools):
         view = self._view
         answer: Json = {}
         for key, neighbours in view.neighbours.items():
-            answer[self._fields[key].label] = {
+            answer[in_english(self._fields[key].label)] = {
                 "difference_in_percent": view.values[key],
                 "compared_with": view.comparisons[key].others if key in view.comparisons else 0,
                 "homes_with_the_lowest_price_per_m2_first": [
@@ -399,7 +412,7 @@ def document_texts(home: Home) -> dict[str, str]:
     texts: dict[str, str] = {}
     for document in home.current_documents:
         if document.reading:
-            name = DOCUMENT_TYPES[document.kind].label
+            name = in_english(DOCUMENT_TYPES[document.kind].label)
             quotes = [one.quote for one in document.reading.findings]
             texts[name] = "\n\n".join([texts[name], *quotes] if name in texts else quotes)
     return texts
@@ -414,7 +427,11 @@ def _document(view: DocumentView) -> Json:
                 "about": one.about,
                 "quote": one.quote,
                 "page": one.page,
-                "grade": one.grade.label if one.grade else "not clear" if view.has_grades else None,
+                "grade": in_english(one.grade.label)
+                if one.grade
+                else "not clear"
+                if view.has_grades
+                else None,
                 "seen_in_a_picture_so_less_certain": one.is_seen or bool(one.grade and one.grade.is_seen),
             }
             for one in view.reading.findings
@@ -426,7 +443,7 @@ def _document(view: DocumentView) -> Json:
 
 def _amounts(parts: list[AmountView]) -> dict[str, float | str]:
     return {
-        f"{part.label} (estimate)" if part.is_estimate else part.label: "unknown"
+        f"{in_english(part.label)} (estimate)" if part.is_estimate else in_english(part.label): "unknown"
         if part.amount is None
         else part.amount
         for part in parts
@@ -434,7 +451,38 @@ def _amounts(parts: list[AmountView]) -> dict[str, float | str]:
 
 
 def _yearly(lines: list[EstimateLineView]) -> dict[str, Json]:
-    return {one.label: {"amount": one.yearly, "how": one.reason} for one in lines}
+    return {in_english(one.label): {"amount": one.yearly, "how": in_english(one.reason)} for one in lines}
+
+
+def _parking(views: list[ParkingView]) -> list[Json]:
+    """What a listing states and a model read about each garage and carport, in English words."""
+    return [
+        {
+            "kind": one.kind,
+            "area_in_m2": one.area,
+            "stated_in_a_field_of_the_listing": one.is_stated,
+            "facts_that_a_model_read": {
+                in_english(fact.label): {"says": fact.value, "quote": fact.quote} for fact in one.facts
+            },
+        }
+        for one in views
+    ]
+
+
+def reason_in_english(one: Sentence, fields: Mapping[str, Field], reasons: Mapping[str, Sentence]) -> str:
+    """The English words of why a value is unknown, for a model.
+
+    A calculation that lacks other fields names them, with why each of them is unknown.
+    """
+    if one.key is not TextKey.REASON_NEEDS:
+        return in_english(one)
+    names: dict[str, list[str]] = {}
+    for key in one.values:
+        state = reason_in_english(reasons[key], fields, reasons)
+        label = in_english(fields[key].label)
+        names.setdefault(state, []).append(label[:1].lower() + label[1:])
+    parts = "; ".join(f"{' and '.join(labels)}, {state}" for state, labels in names.items())
+    return f"needs {parts}"
 
 
 def _difference(one: float | None, other: float | None) -> float | None:
@@ -460,6 +508,8 @@ def tidy(data: object) -> Json:
 
 
 def _plain(value: object) -> object:
+    if isinstance(value, Sentence):
+        return in_english(value)
     return value.model_dump(mode="json") if isinstance(value, BaseModel) else str(value)
 
 

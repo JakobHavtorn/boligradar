@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { formatDate } from "./format";
-import { fakeApi, search } from "./test/fakeApi";
+import { fakeApi, search, words } from "./test/fakeApi";
 
 function show() {
   localStorage.setItem("boligradar:view", "table");
@@ -27,7 +27,7 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
 it("leads from a refused key to the test, and goes away when the key works again", async () => {
   const { key, keyService, collection } = fakeApi([search()]);
   key.state = keyService.says = "refused";
-  collection.register_problem = "The address service refused the key.";
+  collection.register_problem = words("The address service refused the key.");
   const { user } = show();
   await screen.findByRole("button", { name: "Collect now" });
   expect((await screen.findByRole("alert")).textContent).toContain("Datafordeler does not accept your key.");
@@ -124,7 +124,7 @@ it("asks when a key was made, to know when it ends", async () => {
 it.each(["works", "unknown"] as const)("says nothing about a key in the state %s", async (state) => {
   const { key, collection } = fakeApi([search()]);
   key.state = state;
-  collection.register_problem = "The address service did not answer.";
+  collection.register_problem = words("The address service did not answer.");
   show();
   expect(await screen.findByText("The address service did not answer.")).toBeDefined();
   expect(notice()).toBeNull();

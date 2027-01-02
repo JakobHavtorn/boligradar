@@ -1,5 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { write } from "./texts";
+
 import type {
   AmountView,
   CatalogueView,
@@ -78,6 +80,10 @@ export type {
 } from "./server";
 
 export type Value = number | string | boolean;
+
+/** A sentence of the server: the key and the values. The page holds the words of both languages. */
+export type Sentence = import("./server").Sentence;
+export type TextKey = import("./server").TextKey;
 
 /** One entry of the field registry. The forms and tables of the page are built from it. */
 export type Field = FieldView;
@@ -236,7 +242,12 @@ async function answerOf<T>(path: string, request: RequestInit): Promise<T> {
 function reasonOf(answer: unknown): string | null {
   if (!answer || typeof answer !== "object" || !("detail" in answer)) return null;
   const { detail } = answer;
-  if (!Array.isArray(detail)) return String(detail);
+  if (!Array.isArray(detail)) {
+    // A sentence of the server: write it in the language of the page.
+    return typeof detail === "object" && detail !== null && "key" in detail
+      ? write(detail as Sentence)
+      : String(detail);
+  }
   return detail
     .map((one: { loc: string[]; msg: string }) => `${one.loc.slice(1).join(" ")}: ${one.msg}`)
     .join("; ");

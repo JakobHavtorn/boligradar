@@ -3,7 +3,7 @@ import type { Area } from "./collection";
 import { formatMoment, formatNumber, sourceName } from "./format";
 import { useDayOfReading, useModel } from "./model";
 import { ReadMore } from "./ReadMore";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 import { stopPath, useStop, useWork, type Job, type WorkItem } from "./work";
 
 interface Props {
@@ -105,7 +105,7 @@ function Waits({ job: { kind, waiting, reason, until } }: { job: Job }) {
       )}
       {reason && (
         <p className="reason">
-          {reason.replace(/\.$/, "")}.{until && said.continues(formatMoment(until))}
+          {write(reason).replace(/\.$/, "")}.{until && said.continues(formatMoment(until))}
         </p>
       )}
     </>

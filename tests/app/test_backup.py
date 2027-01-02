@@ -28,6 +28,7 @@ from boligradar.app.storage.note_store import Notes, NoteStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import DATABASE_FILE, MAP_FILE, REGISTER_KEY_FILE, SETTINGS_FILE
 from boligradar.app.storage.tag_store import TagStore
+from boligradar.model import in_english, unkeyed
 from boligradar.search.search import Search
 
 NOW = datetime(2026, 6, 1, 12, tzinfo=UTC)
@@ -302,7 +303,7 @@ def test_the_page_hears_when_backups_fail_for_a_week(file, clock, monkeypatch):
         clock.time += timedelta(days=days)
         set_changed(file, clock.time)
         keeper.work()
-        assert "damaged" in keeper.view().problem
+        assert "damaged" in in_english(keeper.view().problem or unkeyed(""))
         assert keeper.view().is_late is is_late
 
 
@@ -315,7 +316,7 @@ def test_the_second_folder_gets_the_same_backups(file, tmp_path, clock):
     view = keeper.view()
     assert not second.exists()  # The disk is not there, and we make no folder in its place.
     assert (view.is_late, view.second_is_late, view.second_made) == (False, True, None)
-    assert "not there" in view.second_problem
+    assert "not there" in in_english(view.second_problem or unkeyed(""))
 
     second.mkdir()
     keeper.work()

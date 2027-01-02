@@ -9,7 +9,7 @@ from tests.homes import TODAY, subject
 from boligradar.app.judging.assess import assess, costs_of
 from boligradar.app.judging.travel_desk import Journeys
 from boligradar.app.storage.settings import Settings
-from boligradar.model import Budget, Heating, HomeType, LoanChoice, LoanType, PlaceKind, Valuation
+from boligradar.model import Budget, Heating, HomeType, LoanChoice, LoanType, PlaceKind, Valuation, in_english
 from boligradar.search.fields import FIELDS, NOT_APPLICABLE
 from boligradar.search.market import Market
 
@@ -89,15 +89,20 @@ def test_a_plot_without_a_known_use_says_why_its_price_is_not_compared(use):
 def test_a_total_that_we_can_never_know_says_why(home_type, counts_heating, reason):
     home = subject(home_type=home_type, **FACTS).home
     one = assess(home, Budget(counts_heating=counts_heating), Settings(), TODAY)
-    assert one.reasons.get("monthly_cost") == reason
+    found = one.reasons.get("monthly_cost")
+    if reason is None:
+        assert found is None
+    else:
+        assert found is not None
+        assert in_english(found) == reason
 
 
 def test_roads_from_before_the_lakes_ask_for_new_ones_and_never_say_that_there_is_no_lake():
     found = assess(
         subject(**PLACE).home, Budget(), Settings(), TODAY, journeys=Journeys({PlaceKind.SHOP: None}, None)
     )
-    assert found.reasons["shop_distance"] == "we found no way to one"
-    assert "Get them again" in found.reasons["lake_distance"]
+    assert in_english(found.reasons["shop_distance"]) == "we found no way to one"
+    assert "Get them again" in in_english(found.reasons["lake_distance"])
 
 
 def test_the_payment_of_the_interest_only_years_counts_for_the_limits():

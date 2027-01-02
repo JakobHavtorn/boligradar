@@ -14,34 +14,37 @@ from boligradar.app.home_page.photo_view import PhotosView
 from boligradar.app.reading.reading_desk import Progress, ReadingState, texts_of, to_read
 from boligradar.app.storage.reading_store import Reading
 from boligradar.facts import FactType, text_facts
-from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking
+from boligradar.model import Confidence, FactValue, Home, Quoted, ReadParking, Sentence, TextKey, sentence
 
 
 class FactView(BaseModel):
     key: str
-    label: str
+    label: Sentence
     value: FactValue
     quote: str
     confidence: Confidence
 
     @classmethod
-    def of(cls, key: str, label: str, fact: Quoted) -> FactView:
+    def of(cls, key: str, label: Sentence, fact: Quoted) -> FactView:
         return cls(key=key, label=label, value=fact.value, quote=fact.quote, confidence=fact.confidence)
 
 
 def parking_facts(one: ReadParking) -> list[FactView]:
     """What the text says about one garage or carport. The first fact proves that it is there."""
-    parts = [("cars", "Cars", one.cars), ("placement", "Place", one.placement)]
-    parts.append(("ev_charger", "Charger for a car", one.ev_charger))
+    parts = [
+        ("cars", sentence(TextKey.PARKING_CARS), one.cars),
+        ("placement", sentence(TextKey.PARKING_PLACE), one.placement),
+    ]
+    parts.append(("ev_charger", sentence(TextKey.PARKING_CHARGER), one.ev_charger))
     return [
-        FactView.of("kind", "Named", one.kind),
+        FactView.of("kind", sentence(TextKey.PARKING_NAMED), one.kind),
         *(FactView.of(key, label, fact) for key, label, fact in parts if fact),
     ]
 
 
 class CorrectionView(BaseModel):
     key: str
-    label: str
+    label: Sentence
     value: FactValue | None  # None when the user only rejects what the model read
 
 
@@ -63,14 +66,14 @@ class ReadTextView(BaseModel):
     model: str | None
     is_old: bool  # whether the text has changed since
     facts: list[FactView]
-    not_stated: list[str]  # the labels of what the text does not say
-    unverified: list[str]  # the labels of what the model claimed without a proof
+    not_stated: list[Sentence]  # the labels of what the text does not say
+    unverified: list[Sentence]  # the labels of what the model claimed without a proof
     changes: list[ChangeOfText]  # what the agent changed in the text, by sentence, with the newest first
 
 
 class ReadingView(BaseModel):
     state: ReadingState
-    problem: str | None
+    problem: Sentence | None
     has_new_text: bool  # whether the model has not read a text as it is now
     photos: PhotosView
     texts: list[ReadTextView]
@@ -87,7 +90,7 @@ class ReadingView(BaseModel):
         catalogue: Mapping[str, FactType],
         photos: PhotosView,
     ) -> ReadingView:
-        def labels(keys: Set[str]) -> list[str]:
+        def labels(keys: Set[str]) -> list[Sentence]:
             return [fact.label for key, fact in catalogue.items() if key in keys]
 
         facts_of_text = text_facts(home.home_type, catalogue)

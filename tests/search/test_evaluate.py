@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from tests.homes import ids, subject
 
-from boligradar.model import HomeType, IfUnknown
+from boligradar.model import HomeType, IfUnknown, unkeyed
 from boligradar.search.evaluate import evaluate, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind
 from boligradar.search.search import Limit, Op, Region, Search, Sort
@@ -40,7 +40,9 @@ def test_each_kind_of_limit(one, passing):
 
 
 def test_yes_no_fields_are_never_unknown_when_they_are_no():
-    garden = Field("garden", "Garden", Kind.YES_NO, Group.HOME, lambda one: one.calculated.get("garden"))
+    garden = Field(
+        "garden", unkeyed("Garden"), Kind.YES_NO, Group.HOME, lambda one: one.calculated.get("garden")
+    )
     homes = [
         subject(number, calculated={"garden": value}) for number, value in enumerate([True, False, None])
     ]

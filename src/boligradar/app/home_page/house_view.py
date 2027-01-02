@@ -41,7 +41,10 @@ from boligradar.model import (
     Point,
     Position,
     Sale,
+    Sentence,
     Status,
+    TextKey,
+    sentence,
 )
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.buildings import BuildingRegister
@@ -100,19 +103,19 @@ def _by_group(score: Score | None) -> list[GroupScoreView]:
 
 
 class AmountView(BaseModel):
-    label: str
+    label: Sentence
     amount: float | None
     needs: str | None = None  # the field without which the amount is unknown
-    why_unknown: str = ""  # when no field explains it
+    why_unknown: Sentence = sentence(TextKey.EMPTY)  # when no field explains it
     is_estimate: bool = False
 
 
 class EstimateLineView(BaseModel):
     """One part of an estimate, in kr. per year, with the way that we calculated it."""
 
-    label: str
+    label: Sentence
     yearly: float
-    reason: str
+    reason: Sentence
 
     @classmethod
     def all_of(cls, lines: list[Line]) -> list[EstimateLineView]:
@@ -122,8 +125,8 @@ class EstimateLineView(BaseModel):
 class RemarkView(BaseModel):
     """What the reader must know about the costs, and no amount can say."""
 
-    label: str
-    text: str
+    label: Sentence
+    text: Sentence
     quotes: list[str]
     is_known: bool  # whether we know the amount that it is about
 
@@ -152,7 +155,7 @@ class CostsView(BaseModel):
     monthly: list[AmountView]
     monthly_total: float | None
     monthly_known: float
-    monthly_missing: list[str]
+    monthly_missing: list[Sentence]
     remarks: list[RemarkView]  # what no amount can say
     maintenance: list[EstimateLineView]
     maintenance_missing: list[str]  # the fields that we did not know

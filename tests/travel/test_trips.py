@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 import shapely
 
-from boligradar.model import HOME, PlaceKind, StopPlace, Travel, TravelMode, Trip
+from boligradar.model import HOME, PlaceKind, StopPlace, Travel, TravelMode, Trip, in_english
 from boligradar.travel.answers import Answers
 from boligradar.travel.distance import distance_km
 from boligradar.travel.places import Entry, NearPlace, Place, Places
@@ -109,7 +109,7 @@ def test_a_trip_without_a_route_makes_the_week_unknown_and_has_a_name():
     week = plan(Travel(places=(CLUB, WORK), trips=trips), lost=[AT_WORK])
     assert week.minutes is None
     assert week.longest is None
-    assert week.problem == "there is no route for home work"
+    assert in_english(week.problem) == "there is no route for home work"
 
 
 def test_a_kind_without_a_place_says_so():

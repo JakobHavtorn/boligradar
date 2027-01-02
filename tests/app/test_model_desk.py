@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 
@@ -10,6 +10,7 @@ from boligradar.app.reading.model_desk import Choice, ModelDesk, ModelOff, NoSuc
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.reading_store import Versions
 from boligradar.app.storage.settings import ModelSettings
+from boligradar.app.web.api import say_the_detail
 from boligradar.app.web.model_api import model_routes
 from boligradar.extraction.harness import Account, Draft, Event, Fault, HarnessError, Question
 
@@ -71,6 +72,7 @@ def test_each_call_is_counted_and_only_those_of_today_in_the_total(database):
 
 def test_the_page_shows_the_account_and_switches_it(database):
     harness, api = FakeHarness(), FastAPI()
+    api.add_exception_handler(HTTPException, say_the_detail)
     api.include_router(model_routes(ModelDesk(database, FakeSignIns(harness))))
     client = TestClient(api)
     state = client.get("/api/model").json()
@@ -83,10 +85,15 @@ def test_the_page_shows_the_account_and_switches_it(database):
 
 def test_the_page_says_why_there_is_no_model(database):
     harness, api = FakeHarness(), FastAPI()
+    api.add_exception_handler(HTTPException, say_the_detail)
     harness.signed_in = HarnessError(Fault.SIGNED_OUT, "Sign in first.")
     api.include_router(model_routes(ModelDesk(database, FakeSignIns(harness))))
     state = TestClient(api).get("/api/model").json()
-    assert (state["account"], state["fault"], state["problem"]) == (None, "signed_out", "Sign in first.")
+    assert (state["account"], state["fault"], state["problem"]) == (
+        None,
+        "signed_out",
+        {"key": "raw", "values": ["Sign in first."]},
+    )
 
 
 @pytest.mark.parametrize(
@@ -166,6 +173,7 @@ def test_the_page_lists_the_accounts_that_work(database):
     broken = FakeHarness()
     broken.signed_in = HarnessError(Fault.SIGNED_OUT, "Sign in first.")
     api = FastAPI()
+    api.add_exception_handler(HTTPException, say_the_detail)
     api.include_router(model_routes(ModelDesk(database, FakeSignIns(first, broken, second))))
     client = TestClient(api)
     offers = client.get("/api/model/accounts").json()

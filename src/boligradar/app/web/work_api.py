@@ -20,7 +20,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.map_store import MapStore
 from boligradar.app.storage.road_store import Roads
 from boligradar.app.work import Queue
-from boligradar.model import Area
+from boligradar.model import Area, Sentence
 
 
 class ItemView(BaseModel):
@@ -40,7 +40,7 @@ class JobView(BaseModel):
     kind: Literal["collecting", "registers", "plans", "homes", "documents", "questions", "map", "roads"]
     items: list[ItemView] = []  # Empty while it only waits.
     waiting: int = 0
-    reason: str | None = None  # why it does not continue, or what went wrong last
+    reason: Sentence | None = None  # why it does not continue, or what went wrong last
     until: datetime | None = None
 
 

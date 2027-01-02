@@ -9,6 +9,7 @@ from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.facts import own_fact
+from boligradar.model import in_english
 from boligradar.search.fields import FIELDS
 from boligradar.search.search import Limit, Op, Search, Sort, Wish, uses_field
 from boligradar.search.similar import _WORDS, similar_fields
@@ -40,7 +41,10 @@ def test_an_answer_becomes_a_field(reader, client):
     assert client.post("/api/own-questions", json=BIKE).status_code == 201
     assert counts(client) == {"yes": 0, "no": 0, "not_stated": 0, "waiting": 1}
     house = client.get("/api/searches/1/homes/1").json()
-    assert (house["values"][KEY], house["reasons"][KEY]) == (None, "the text is not read yet")
+    assert (house["values"][KEY], house["reasons"][KEY]) == (
+        None,
+        {"key": "reason.text_not_read", "values": []},
+    )
 
     reader.answers({KEY: {"value": True, "quote": "stor cykelkælder", "confidence": "high"}})
     reader.read()
@@ -51,10 +55,13 @@ def test_an_answer_becomes_a_field(reader, client):
     assert house["values"][KEY] is True
     assert KEY in house["from_model"]
     fact = next(one for one in house["reading"]["texts"][0]["facts"] if one["key"] == KEY)
-    assert (fact["label"], fact["quote"]) == ("Cargo bike", "stor cykelkælder")
+    assert (fact["label"], fact["quote"]) == (
+        {"key": "raw", "values": ["Cargo bike"]},
+        "stor cykelkælder",
+    )
 
     field = next(one for one in client.get("/api/catalogue").json()["fields"] if one["key"] == KEY)
-    assert (field["label"], field["kind"]) == ("Cargo bike", "yes_no")
+    assert (field["label"], field["kind"]) == ({"key": "raw", "values": ["Cargo bike"]}, "yes_no")
     without = search(must=[{"field": KEY, "op": "=", "value": False}])
     assert client.post("/api/evaluate", json=without).json()["order"] == []
     groups = client.post(f"/api/groups?by={KEY}", json=search()).json()["groups"]
@@ -71,7 +78,10 @@ def test_a_text_that_says_nothing_is_not_a_no(reader, client):
     reader.read()
     assert counts(client) == {"yes": 0, "no": 0, "not_stated": 1, "waiting": 0}
     house = client.get("/api/searches/1/homes/1").json()
-    assert (house["values"][KEY], house["reasons"][KEY]) == (None, "not in the text")
+    assert (house["values"][KEY], house["reasons"][KEY]) == (
+        None,
+        {"key": "reason.not_in_text", "values": []},
+    )
 
 
 def test_a_question_that_came_after_the_reading_waits(reader, client):
@@ -80,9 +90,9 @@ def test_a_question_that_came_after_the_reading_waits(reader, client):
     assert not reader.view().has_new_text
     client.post("/api/own-questions", json=BIKE)
     assert reader.view().has_new_text
-    assert "Cargo bike" not in reader.view().texts[0].not_stated
+    assert "Cargo bike" not in [in_english(one) for one in reader.view().texts[0].not_stated]
     house = client.get("/api/searches/1/homes/1").json()
-    assert house["reasons"][KEY] == "the text is not read yet"
+    assert house["reasons"][KEY] == {"key": "reason.text_not_read", "values": []}
 
 
 def test_a_search_that_is_on_its_way_loses_a_removed_question(database):
@@ -109,30 +119,33 @@ def test_a_removed_question_leaves_the_searches_and_keeps_its_answers(database, 
 
 
 @pytest.mark.parametrize(
-    ("question", "reason"),
+    ("question", "key", "values"),
     [
-        (BIKE | {"name": "Other"}, "already ask this, as Cargo bike"),
-        ({"name": "cargo BIKE", "text": "Something else?"}, "already a value"),
-        ({"name": "Lift", "text": "Something else?"}, "already a value"),
+        (BIKE | {"name": "Other"}, "error.already_ask", ["Cargo bike"]),
+        ({"name": "cargo BIKE", "text": "Something else?"}, "error.name_taken", ["cargo BIKE"]),
+        ({"name": "Lift", "text": "Something else?"}, "error.name_taken", ["Lift"]),
     ],
 )
-def test_the_same_question_or_name_is_refused(client, question, reason):
+def test_the_same_question_or_name_is_refused(client, question, key, values):
     client.post("/api/own-questions", json=BIKE)
     answer = client.post("/api/own-questions", json=question)
-    assert (answer.status_code, reason in answer.json()["detail"]) == (409, True)
+    assert (answer.status_code, answer.json()["detail"]) == (409, {"key": key, "values": values})
 
 
 def test_the_number_of_questions_has_a_limit(database, client):
     for number in range(20):
         question = own_fact(f"N{number}", f"Question {number}?")
         OwnQuestionStore(database).add(question, datetime(2026, 1, 1, tzinfo=UTC))
-    assert "at most 20" in client.post("/api/own-questions", json=BIKE).json()["detail"]
+    assert client.post("/api/own-questions", json=BIKE).json()["detail"] == {
+        "key": "error.most_questions",
+        "values": ["20"],
+    }
 
 
 def test_a_question_gets_a_hint_to_what_we_have():
     assert set(FIELDS) > set(_WORDS)
-    assert "Lift" in similar_fields("Er der  ELEVATOR i ejendommen?")
-    assert similar_fields("Is there much traffic noise?") == ["Road noise"]
+    assert "Lift" in [in_english(one) for one in similar_fields("Er der  ELEVATOR i ejendommen?")]
+    assert [in_english(one) for one in similar_fields("Is there much traffic noise?")] == ["Road noise"]
     assert similar_fields("Er der plads til en ladcykel?") == []
     assert similar_fields(BIKE["text"]) == []
 

@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from boligradar.model import FactValue, HomeType
+from boligradar.model import FactValue, HomeType, Sentence, TextKey, sentence, unkeyed
 
 # Change the first with each change to what we look for in a text or to the form of the answer, and the second
 # with each change about photos, so that results stay comparable. The model then reads every home again.
@@ -57,7 +57,7 @@ class Sight:
 @dataclass(frozen=True)
 class FactType:
     key: str
-    label: str
+    label: Sentence
     kind: FactKind
     ask: str  # what the model must decide
     # A pattern, because a real quote can be about something else: "4 værelser" is not 4 bedrooms.
@@ -104,10 +104,10 @@ def does_not_fit(state: FactValue, renewed: FactValue, this_year: int) -> bool:
     return (state == "New" and age > NEW_FOR) or (state == "Dated" and age < DATED_AFTER)
 
 
-def _year(key: str, label: str, part: str, words: str) -> FactType:
+def _year(key: str, label: TextKey, part: str, words: str) -> FactType:
     return FactType(
         key,
-        label,
+        sentence(label),
         FactKind.YEAR,
         f"The year in which {part} replaced or fully renovated. Only a year that the text states in digits.",
         words,
@@ -116,7 +116,7 @@ def _year(key: str, label: str, part: str, words: str) -> FactType:
 
 def _seen(
     key: str,
-    label: str,
+    label: TextKey,
     ask: str,
     options: tuple[Option, ...],
     captions: str = "",
@@ -128,7 +128,7 @@ def _seen(
     sight = Sight(ask, captions, needs_floor_plan)
     return FactType(
         key,
-        label,
+        sentence(label),
         FactKind.CATEGORY,
         ask,
         options=options,
@@ -143,7 +143,7 @@ FACTS: Mapping[str, FactType] = {
     for one in [
         FactType(
             "condition",
-            "Overall condition",
+            sentence(TextKey.FIELD_CONDITION),
             FactKind.CATEGORY,
             "The condition of the whole home, as the text describes it. Praise alone, such as 'lovely', "
             "says nothing.",
@@ -182,13 +182,13 @@ FACTS: Mapping[str, FactType] = {
                 can_show_no=True,
             ),
         ),
-        _year("roof_year", "Roof replaced", "the roof was", r"\btag|roof"),
-        _year("windows_year", "Windows replaced", "the windows were", r"vindue|ruder|window"),
-        _year("kitchen_year", "Kitchen renewed", "the kitchen was", r"køkken|kitchen"),
-        _year("bathroom_year", "Bathroom renewed", "a bathroom was", r"\bbad|badeværelse|bathroom"),
+        _year("roof_year", TextKey.FIELD_ROOF_YEAR, "the roof was", r"\btag|roof"),
+        _year("windows_year", TextKey.FIELD_WINDOWS_YEAR, "the windows were", r"vindue|ruder|window"),
+        _year("kitchen_year", TextKey.FIELD_KITCHEN_YEAR, "the kitchen was", r"køkken|kitchen"),
+        _year("bathroom_year", TextKey.FIELD_BATHROOM_YEAR, "a bathroom was", r"\bbad|badeværelse|bathroom"),
         FactType(
             "bedrooms",
-            "Bedrooms",
+            sentence(TextKey.FIELD_BEDROOMS),
             FactKind.COUNT,
             "The number of bedrooms. Rooms (værelser) in general are not bedrooms.",
             r"sove|børneværelse|bedroom",
@@ -203,7 +203,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "home_office",
-            "Home office",
+            sentence(TextKey.FIELD_HOME_OFFICE),
             FactKind.YES_NO,
             "Whether a room is an office, or is offered as one.",
             r"kontor|arbejdsværelse|hjemmearbejd|office|study",
@@ -215,14 +215,14 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "guest_room",
-            "Guest room",
+            sentence(TextKey.FIELD_GUEST_ROOM),
             FactKind.YES_NO,
             "Whether a room or an annexe is for guests, or is offered for them.",
             r"gæst|guest",
         ),
         FactType(
             "open_kitchen",
-            "Open kitchen",
+            sentence(TextKey.FIELD_OPEN_KITCHEN),
             FactKind.YES_NO,
             "Whether the kitchen is open to a living or dining room.",
             r"køkken|kitchen",
@@ -236,7 +236,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "utility_room",
-            "Utility room",
+            sentence(TextKey.FIELD_UTILITY_ROOM),
             FactKind.YES_NO,
             "Whether there is a utility or laundry room (bryggers, vaskerum) in the home.",
             r"bryggers|vaskerum|grovkøkken|utility|laundry",
@@ -248,7 +248,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "on_one_floor",
-            "Everything on one floor",
+            sentence(TextKey.FIELD_ON_ONE_FLOOR),
             FactKind.YES_NO,
             "Whether kitchen, bathroom, living room and all bedrooms are on one floor.",
             r"plan|etage|\bsal(en)?\b|førstesal|floor|niveau|level",
@@ -263,7 +263,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "garden_direction",
-            "Garden faces",
+            sentence(TextKey.FIELD_GARDEN_DIRECTION),
             FactKind.CATEGORY,
             "The direction that the garden or its terrace faces. Sunny alone says no direction.",
             r"have|terrasse|garden|gård|terrace",
@@ -272,7 +272,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "private_garden",
-            "Private garden",
+            sentence(TextKey.FIELD_PRIVATE_GARDEN),
             FactKind.YES_NO,
             "Whether others cannot look into the garden.",
             r"ugener|privat|indkig|indblik|lukket|secluded|private|overlooked",
@@ -285,7 +285,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "unused_attic",
-            "Unused attic",
+            sentence(TextKey.FIELD_UNUSED_ATTIC),
             FactKind.YES_NO,
             "Whether there is an attic that is not used as living space, but could be. Storage counts.",
             # "Udnyttet" is the opposite of "uudnyttet", and a model can miss that one letter.
@@ -295,7 +295,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "lake_on_plot",
-            "Lake or pond on the plot",
+            sentence(TextKey.FIELD_LAKE_ON_PLOT),
             FactKind.YES_NO,
             "Whether there is a lake or a pond on the plot of the home itself, such as a garden pond "
             "(havedam). Null if the lake or pond is near the home, belongs to the village (gadekær) or is "
@@ -310,7 +310,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "stream_on_plot",
-            "Stream on the plot",
+            sentence(TextKey.FIELD_STREAM_ON_PLOT),
             FactKind.YES_NO,
             "Whether a stream (bæk, å) runs through the plot of the home itself or along its edge. Null if "
             "the stream is only near the home.",
@@ -324,7 +324,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "view",
-            "View",
+            sentence(TextKey.FIELD_VIEW),
             FactKind.CATEGORY,
             "What the home looks out on, if the text calls it a view.",
             options=(
@@ -350,7 +350,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "balcony",
-            "Balcony",
+            sentence(TextKey.FIELD_BALCONY),
             FactKind.YES_NO,
             "Whether the apartment has a balcony or a terrace of its own.",
             r"altan|terrasse|balcon|terrace",
@@ -362,7 +362,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "balcony_direction",
-            "Balcony faces",
+            sentence(TextKey.FIELD_BALCONY_DIRECTION),
             FactKind.CATEGORY,
             "The direction that the balcony faces.",
             r"altan|terrasse|balcon|terrace",
@@ -371,7 +371,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "has_lift",
-            "Lift",
+            sentence(TextKey.FIELD_HAS_LIFT),
             FactKind.YES_NO,
             "Whether the building has a lift.",
             r"elevator|\blift",
@@ -379,7 +379,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "without_liability",
-            "Seller takes no liability",
+            sentence(TextKey.FIELD_WITHOUT_LIABILITY),
             FactKind.YES_NO,
             "Whether the seller disclaims liability for faults (ansvarsfraskrivelse), as an estate of a dead "
             "person (dødsbo) or a bank often does.",
@@ -387,7 +387,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         FactType(
             "has_covered_parking",
-            "Garage or carport",
+            sentence(TextKey.FIELD_HAS_COVERED_PARKING),
             FactKind.YES_NO,
             "Whether the home has a garage or a carport. No only if the text says that there is none.",
             r"garage|carport|overdækket",
@@ -398,7 +398,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         _seen(
             "garage_placement",
-            "Garage or carport stands",
+            TextKey.FIELD_GARAGE_PLACEMENT,
             "Where the garage or the carport of the home stands.",
             (
                 Option("Integrated", "inside the house"),
@@ -408,17 +408,19 @@ FACTS: Mapping[str, FactType] = {
             rf"garage|carport|{_OUTSIDE}",
             _HOUSES,
         ),
-        _seen("kitchen_state", "State of the kitchen", "How the kitchen looks.", _STATES, r"køkken|alrum"),
+        _seen(
+            "kitchen_state", TextKey.FIELD_KITCHEN_STATE, "How the kitchen looks.", _STATES, r"køkken|alrum"
+        ),
         _seen(
             "bathroom_state",
-            "State of the bathroom",
+            TextKey.FIELD_BATHROOM_STATE,
             "How the bathroom looks. With several, the worst one.",
             _STATES,
             r"\bbad|toilet",
         ),
         _seen(
             "floor_covering",
-            "Floors in the rooms",
+            TextKey.FIELD_FLOOR_COVERING,
             "What covers most floors of the living rooms and bedrooms. Kitchens, bathrooms, basements and "
             "loose rugs do not count. Null if the photos show fewer than two such rooms.",
             (
@@ -431,7 +433,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         _seen(
             "finish",
-            "Finish",
+            TextKey.FIELD_FINISH,
             "The quality of the materials and the work in the kitchen, the bathrooms and the rooms together, "
             "whatever their age. Judge what is fixed: cabinets, worktops, tiles, floors, doors and lamps in "
             "the ceiling. Furniture and the light in the photo do not count. Null if the rooms do not agree.",
@@ -444,7 +446,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         _seen(
             "roof_state",
-            "State of the roof",
+            TextKey.FIELD_ROOF_STATE,
             "How the covering of the roof looks. Null unless a photo shows it from near.",
             (
                 Option("Good", "even, and without moss or repairs"),
@@ -455,7 +457,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         _seen(
             "daylight",
-            "Daylight",
+            TextKey.FIELD_DAYLIGHT,
             "How much daylight the living rooms get. Judge the size and the number of the windows, because "
             "agents make photos brighter.",
             (
@@ -467,7 +469,7 @@ FACTS: Mapping[str, FactType] = {
         ),
         _seen(
             "bedroom_layout",
-            "Bedrooms are",
+            TextKey.FIELD_BEDROOM_LAYOUT,
             "Where the bedrooms are.",
             (
                 Option("Together", "all on one floor, beside each other or on one hall"),
@@ -485,7 +487,9 @@ def own_fact(name: str, question: str) -> FactType:
     text = " ".join(question.split())
     key = f"own_{hashlib.sha256(text.casefold().encode()).hexdigest()[:10]}"
     every = frozenset(HomeType)
-    return FactType(key, name, FactKind.YES_NO, text, home_types=every, in_photos=Sight(text), is_own=True)
+    return FactType(
+        key, unkeyed(name), FactKind.YES_NO, text, home_types=every, in_photos=Sight(text), is_own=True
+    )
 
 
 def text_facts(home_type: HomeType, facts: Mapping[str, FactType] = FACTS) -> dict[str, FactType]:

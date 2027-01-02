@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from boligradar.costs.monthly import monthly_cost
-from boligradar.model import HomeType
+from boligradar.model import HomeType, in_english
 
 
 def house_cost(*amounts, **options):
@@ -18,7 +18,7 @@ def test_one_unknown_part_makes_the_total_unknown():
     cost = house_cost(Decimal(12_000), None, Decimal(1_000), Decimal(900))
     assert cost.total is None
     assert cost.known == Decimal(13_900)
-    assert cost.missing == ["Owner cost (ejerudgift)"]
+    assert [in_english(one) for one in cost.missing] == ["Owner cost (ejerudgift)"]
 
 
 def test_no_payment_is_known_and_not_missing():
@@ -42,4 +42,5 @@ def test_an_owner_cost_that_no_listing_states_is_an_estimate():
 
 def test_a_plot_never_looks_cheaper_than_a_home():
     cost = monthly_cost(HomeType.PLOT, Decimal(5_000), Decimal(500), Decimal(0), None)
-    assert (cost.total, cost.known, cost.missing) == (None, Decimal(5_500), ["The house to build"])
+    assert (cost.total, cost.known) == (None, Decimal(5_500))
+    assert [in_english(one) for one in cost.missing] == ["The house to build"]

@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from boligradar.app.storage.road_store import OpenNetwork, Roads
 from boligradar.app.work import Worker
-from boligradar.model import Home, PlaceKind, Point, Travel
+from boligradar.model import Home, PlaceKind, Point, Sentence, TextKey, Travel, sentence
 from boligradar.travel.explain import Explained, Explainer
 from boligradar.travel.faults import left_out
 from boligradar.travel.nearest import Nearest, nearest
@@ -21,10 +21,10 @@ from boligradar.travel.places import Place, Places
 from boligradar.travel.router import Mode
 from boligradar.travel.trips import CannotPlan, Choice, Planner, Week, legs_for
 
-NO_NETWORK = "the road network is not on this computer"
-NO_POSITION = "we do not know where the home is"
-WAITS = "being calculated"
-FAILED = "it could not be calculated"
+NO_NETWORK = sentence(TextKey.REASON_NO_NETWORK)
+NO_POSITION = sentence(TextKey.REASON_NO_POSITION)
+WAITS = sentence(TextKey.REASON_BEING_CALCULATED)
+FAILED = sentence(TextKey.REASON_CALCULATION_FAILED)
 _AT_ONCE = 25  # homes between two looks at the progress
 _MOST_WEEKS = 20_000  # that we remember
 
@@ -37,10 +37,10 @@ class Progress(NamedTuple):
 
 
 class Journeys(NamedTuple):
-    """How far a home is from everything. A text is the reason why we do not know it."""
+    """How far a home is from everything. A sentence is the reason why we do not know it."""
 
-    near: Nearest | str
-    week: Week | str | None  # None for a search without trips
+    near: Nearest | Sentence
+    week: Week | Sentence | None  # None for a search without trips
 
     @property
     def follows(self) -> bool:
@@ -85,7 +85,7 @@ class _InUse:
 
     network: OpenNetwork
     failed: set[_Task] = field(default_factory=set)
-    weeks: dict[_Task, Week | str] = field(default_factory=dict)
+    weeks: dict[_Task, Week | Sentence] = field(default_factory=dict)
 
 
 class TravelDesk:
@@ -223,7 +223,7 @@ class TravelDesk:
             return Journeys(near, FAILED)
         return Journeys(near, self._week(used, task, near) or WAITS)
 
-    def _week(self, used: _InUse, task: _Task, near: Nearest) -> Week | str | None:
+    def _week(self, used: _InUse, task: _Task, near: Nearest) -> Week | Sentence | None:
         """None when a leg is missing."""
         week, network = used.weeks.get(task), used.network
         if week is None and task.travel:
@@ -233,7 +233,7 @@ class TravelDesk:
                     return None
                 week = planner.week(network.answers.legs)
             except CannotPlan as problem:
-                week = str(problem)
+                week = problem.why
             if len(used.weeks) >= _MOST_WEEKS:
                 used.weeks = {}
             used.weeks[task] = week

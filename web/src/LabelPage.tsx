@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import { write } from "./texts";
 
 import type { Value } from "./api";
 import { formatValue } from "./format";
@@ -135,7 +136,7 @@ function Question(props: { question: LabelQuestion; medium: LabelPart["medium"];
   return (
     <div className="label-question">
       <label>
-        {label}
+        {write(label)}
         {kind === "year" || kind === "count" ? (
           <input
             name={key}
@@ -194,7 +195,7 @@ function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
         <tbody>
           {stated.map(({ key, kind, label: name }) => (
             <tr key={key}>
-              <th scope="row">{name}</th>
+              <th scope="row">{write(name)}</th>
               <td>{show(kind, label[key])}</td>
               <td>
                 {show(kind, model[key])}
@@ -207,7 +208,10 @@ function Compared({ part, onEdit }: { part: LabelPart; onEdit: () => void }) {
       {others.length > 0 && (
         <p>
           <span className="unknown">
-            {said.agrees(nothing()[medium], others.map(({ label: name }) => lowerFirst(name)).join(", "))}
+            {said.agrees(
+              nothing()[medium],
+              others.map(({ label: name }) => lowerFirst(write(name))).join(", "),
+            )}
           </span>
         </p>
       )}

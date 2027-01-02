@@ -1,5 +1,5 @@
 import type { Field, Wish } from "../api";
-import { texts } from "../texts";
+import { texts, write } from "../texts";
 import { shareOf, withShare } from "../wishes";
 
 interface Props {
@@ -24,7 +24,7 @@ export const OptionShares = ({ field, wish, counts, onChange }: Props) => {
             </span>
             <input
               type="range"
-              aria-label={`${field.label}: ${option}`}
+              aria-label={`${write(field.label)}: ${option}`}
               aria-valuetext={said.shareOfPoints(share)}
               min={0}
               max={100}

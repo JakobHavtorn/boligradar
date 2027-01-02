@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { App } from "./App";
 import type { Backup } from "./backup";
 import { formatMoment } from "./format";
-import { fakeApi, search } from "./test/fakeApi";
+import { fakeApi, search, words } from "./test/fakeApi";
 
 const MADE = "2026-06-01T12:00:00Z";
 
@@ -33,14 +33,14 @@ it("says that there is no backup yet, without a warning", async () => {
 });
 
 it("warns when changes of more than a week have no backup", async () => {
-  show({ is_late: true, problem: "The disk is nearly full." });
+  show({ is_late: true, problem: words("The disk is nearly full.") });
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe(`Your data has no new backup. The last one is from ${formatMoment(MADE)}.`);
   expect(screen.getByText("The disk is nearly full.")).toBeDefined();
 });
 
 it("warns about the second folder when only that one is behind", async () => {
-  show({ has_second: true, second_is_late: true, second_problem: "The second folder is not there." });
+  show({ has_second: true, second_is_late: true, second_problem: words("The second folder is not there.") });
   expect((await screen.findByRole("alert")).textContent).toBe(
     "The second folder has no new backup. There is none yet.",
   );

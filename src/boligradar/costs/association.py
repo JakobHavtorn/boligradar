@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from boligradar.costs.remark import Remark
-from boligradar.model import Home, HomeType
+from boligradar.model import Home, HomeType, TextKey, sentence
 
 # The loan of an association, as listings write about it. A loan of the buyer is not one of these.
 _LOAN = re.compile(
@@ -28,29 +28,20 @@ def association_remarks(home: Home) -> list[Remark]:
 
 
 def _fee(owner_cost: Decimal | None, fee: Decimal | None) -> Remark:
-    label = "Fee to the association (fællesudgifter)"
-    rule = "By law the owner cost includes it, without heat, water and other consumption."
+    label = sentence(TextKey.REMARK_FEE)
     if fee is None:
-        return Remark(label, f"{rule} The listing does not state the fee on its own, so we cannot check it.")
+        return Remark(label, sentence(TextKey.REMARK_FEE_NOT_STATED))
     if owner_cost is not None and fee > owner_cost:
-        return Remark(
-            label,
-            f"{rule} But the fee is higher than the owner cost, so the real cost is probably higher.",
-            is_known=True,
-        )
-    return Remark(label, f"{rule} We do not add the fee a second time.", is_known=True)
+        return Remark(label, sentence(TextKey.REMARK_FEE_HIGHER), is_known=True)
+    return Remark(label, sentence(TextKey.REMARK_FEE_COUNTED), is_known=True)
 
 
 def _loan(texts: Sequence[str]) -> Remark:
-    label = "Loan of the association (fælleslån)"
-    advice = (
-        "The payments can be a part of the owner cost. Your share of the debt can come on top of the price. "
-        "Ask the agent."
-    )
+    label = sentence(TextKey.REMARK_LOAN)
     quotes = loan_quotes(texts)
     if quotes:
-        return Remark(label, f"Not counted here, because the listing only writes about it. {advice}", quotes)
-    return Remark(label, f"Not known. We found nothing about a loan, and that does not mean none. {advice}")
+        return Remark(label, sentence(TextKey.REMARK_LOAN_NOT_COUNTED), quotes)
+    return Remark(label, sentence(TextKey.REMARK_LOAN_NOT_KNOWN))
 
 
 def loan_quotes(texts: Sequence[str]) -> tuple[str, ...]:

@@ -11,7 +11,17 @@ from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.work import Queue, Worker, in_words
 from boligradar.extraction.harness import Fault, HarnessError
-from boligradar.model import DocumentKind, DocumentReading, Home, HomeDocument, Language, Status
+from boligradar.model import (
+    DocumentKind,
+    DocumentReading,
+    Home,
+    HomeDocument,
+    Language,
+    Sentence,
+    Status,
+    TextKey,
+    sentence,
+)
 
 _LOOK_EVERY = 3.0  # seconds, for a document that is new or a model that is on now
 _PAUSE = timedelta(hours=1)  # when we do not know when the model answers again
@@ -47,7 +57,7 @@ class DocumentReader:
             set()
         )  # Their reading failed, or the user stopped it. The button still works.
         self._rests_until: datetime | None = None
-        self._problem: str | None = None  # why it rests
+        self._problem: Sentence | None = None  # why it rests
         self._waiting = 0  # documents, without the one that it reads now
         self._has_reached_limit = False
         self._is_waiting = True  # whether there can be a document to read without a change of the data
@@ -66,7 +76,7 @@ class DocumentReader:
         return False
 
     def _rest_after(self, error: Exception) -> None:
-        self._problem = in_words("It stopped", error)
+        self._problem = in_words(TextKey.ERROR_STOPPED_FAULT, error)
         self._rests_until = self._clock() + _PAUSE
 
     def queue(self) -> Queue:
@@ -75,7 +85,7 @@ class DocumentReader:
             return Queue()
         if self._is_resting():
             return Queue(self._waiting, self._problem, self._rests_until)
-        reached = f"The limit of {self._limit} documents for today is reached"
+        reached = sentence(TextKey.REASON_DAY_LIMIT_DOCUMENTS, str(self._limit))
         return Queue(self._waiting, reached if self._waiting and self._has_reached_limit else None)
 
     def work(self) -> None:
@@ -127,7 +137,7 @@ class DocumentReader:
         if isinstance(error, ModelOff):
             return False
         if isinstance(error, HarnessError) and error.fault in _NOT_OF_ONE:
-            self._rests_until, self._problem = error.until or self._clock() + _PAUSE, str(error)
+            self._rests_until, self._problem = error.until or self._clock() + _PAUSE, error.why
             return False
         self._skipped.add(document_id)
         return True

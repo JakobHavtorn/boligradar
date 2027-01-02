@@ -22,6 +22,7 @@ from boligradar.app.storage.settings import Settings
 from boligradar.app.work import AFTER_COLLECTING, Queue
 from boligradar.extraction.harness import Fault, HarnessError
 from boligradar.facts import own_fact
+from boligradar.model import TextKey, sentence, unkeyed
 from boligradar.search.search import Limit, Op, Search, Wish
 
 CHEAP = Limit(field="price", op=Op.AT_MOST, value=Decimal(2_500_000))
@@ -150,7 +151,7 @@ def test_it_pauses_at_the_limit_of_the_subscription(setup):
     setup.harness.answers.insert(0, HarnessError(Fault.LIMIT_REACHED, "The limit is reached.", until))
     setup.search()
     assert setup.work() == [2]
-    assert setup.auto.pause == (until, "The limit is reached.")
+    assert setup.auto.pause == (until, unkeyed("The limit is reached."))
     assert setup.work() == [2]
     setup.time = until
     assert setup.work() == [2, 2, 1]
@@ -223,7 +224,7 @@ def test_the_waiting_homes_count_once_and_have_a_reason(setup):
         setup.search()
     assert setup.auto.queue() == Queue(2)
     setup.auto.per_day = 0
-    assert setup.auto.queue() == Queue(2, "The limit of 0 homes for today is reached")
+    assert setup.auto.queue() == Queue(2, sentence(TextKey.REASON_DAY_LIMIT_HOMES, "0"))
     setup.is_collecting = True
     assert setup.auto.queue() == Queue(2, AFTER_COLLECTING)
     setup.model.switch_off()

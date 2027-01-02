@@ -1,7 +1,7 @@
 import pytest
 
 from boligradar.extraction.accuracy import Accuracy
-from boligradar.model import FactValue
+from boligradar.model import FactValue, TextKey, in_english
 
 
 def test_each_pair_counts_once():
@@ -20,10 +20,14 @@ def test_each_pair_counts_once():
     ("accuracy", "words", "is_good"),
     [
         (Accuracy(), "not measured", False),
-        (Accuracy(silent=2), "too few to tell: no homes where the text states it, invented in 0", False),
+        (
+            Accuracy(silent=2),
+            "too few to tell: right in 0 of 0 homes where the text states it, invented in 0",
+            False,
+        ),
         (
             Accuracy(right=1),
-            "too few to tell: right in 1 of 1 home where the text states it, invented in 0",
+            "too few to tell: right in 1 of 1 homes where the text states it, invented in 0",
             False,
         ),
         (
@@ -50,4 +54,4 @@ def test_each_pair_counts_once():
     ],
 )
 def test_a_share_needs_enough_homes(accuracy, words, is_good):
-    assert (accuracy.in_words("the text states"), accuracy.is_good) == (words, is_good)
+    assert (in_english(accuracy.in_words(TextKey.ACCURACY_TEXT)), accuracy.is_good) == (words, is_good)

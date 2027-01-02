@@ -12,7 +12,7 @@ from boligradar.app.assistant.home_tools import HomeTools, Refused, Shown, Tools
 from boligradar.app.home_page.home_desk import HomeDesk
 from boligradar.extraction.answering import ECHO, SCORE
 from boligradar.extraction.harness import Json
-from boligradar.model import Home, Status, plain_number
+from boligradar.model import Home, Status, in_english, plain_number
 from boligradar.search.evaluate import Match, Verdict, evaluate, is_considered, judge
 from boligradar.search.fields import NOT_APPLICABLE, Answer, Field, NotApplicable, Subject, Value, fields_with
 from boligradar.search.search import Limit, Op, Search, Sort, problems
@@ -198,7 +198,10 @@ class SearchTools(Tools):
             for _, subject in able
         )
         work = "read the texts" if field.is_in_text else "looked at the photos"
-        return f"{field.label}: known for {known} of {len(able)} homes. The model has {work} of {read}."
+        return (
+            f"{in_english(field.label)}: known for {known} of {len(able)} homes. "
+            f"The model has {work} of {read}."
+        )
 
     def _row(self, match: Match, keys: list[str]) -> Json:
         values, unknown = {}, []
@@ -222,7 +225,7 @@ def stable_homes(answer: Json, fields: Mapping[str, Field]) -> object:
     for one in homes:
         for values in (one, one.get("values", {}), one.get("known", {})):
             values.pop(_CHANGES_EACH_DAY, None)
-            values.pop(f"{fields[_CHANGES_EACH_DAY].label} (days)", None)
+            values.pop(f"{in_english(fields[_CHANGES_EACH_DAY].label)} (days)", None)
             values.pop("since_the_last_sale", None)
     return homes
 

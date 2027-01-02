@@ -24,7 +24,7 @@ from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.app.storage.site_store import Checking, SiteCheck
 from boligradar.app.web.api import Services, create_api
-from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status
+from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status, in_english, unkeyed
 from boligradar.registers.base import NotFound, Unavailable
 from boligradar.search.search import Region, Search
 from boligradar.sources.base import AreaNotCovered, SourceBlocked, SourceUnavailable
@@ -299,7 +299,7 @@ def test_another_collection_gives_a_reason_and_no_requests(client, collector, so
         client.post("/api/searches", json={"name": "A", "regions": REGIONS})
         collector.wait(5)
     state = client.get("/api/collection").json()
-    assert "Another collection runs" in state["problem"]
+    assert "Another collection runs" in state["problem"]["values"][0]
     assert (state["is_running"], state["waiting"], source.areas) == (False, 0, [])
 
 
@@ -337,7 +337,7 @@ def test_a_fault_ends_the_collection_with_a_message(client, collector, source, c
     collector.wait(5)
     state = client.get("/api/collection").json()
     assert (state["is_running"], state["waiting"]) == (False, 0)
-    assert "a bug" in state["problem"]
+    assert "RuntimeError" in state["problem"]["values"]
 
 
 def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database, source, clock):
@@ -394,11 +394,14 @@ def test_homes_are_looked_up_after_a_collection_and_at_the_next_start(database, 
     collector.wait(5)
     # The homes are there, although nobody could look them up.
     assert len(HomeStore(database).all()) == 2
-    assert client.get("/api/collection").json()["register_problem"] == "The key has expired."
+    assert client.get("/api/collection").json()["register_problem"] == {
+        "key": "raw",
+        "values": ["The key has expired."],
+    }
     collector.collect_due({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert not collector.is_running
-    assert collector.register_problem.endswith("because of a fault: RuntimeError")
+    assert in_english(collector.register_problem or unkeyed("")).endswith("because of a fault: RuntimeError")
     collector.collect_due({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
     assert collector.register_problem is None
@@ -425,7 +428,7 @@ def test_places_are_checked_after_the_collection_and_the_page_can_follow_it(data
     assert seen
     assert seen[0] == (None, Checking(0, len(seen)))
     assert background.checking is None
-    assert background.register_problem == "The map is down."
+    assert in_english(background.register_problem or unkeyed("")) == "The map is down."
 
 
 def test_a_new_collection_interrupts_the_questions_about_places(database, source, clock):

@@ -28,6 +28,7 @@ from boligradar.extraction.harness import (
     Report,
     ignore,
 )
+from boligradar.model import Sentence, TextKey, in_english, sentence
 
 _LEAST_NAME = 5  # characters of a name that no other word has by chance
 _KNOWN_FOR = 60  # seconds that an answer about the account stays good
@@ -40,15 +41,23 @@ class Purpose(StrEnum):
     ASSISTANT = "assistant"
 
 
+_WHY = sentence(TextKey.ERROR_MODEL_OFF)
+
+
 class ModelOff(Exception):
     """The user has not switched the model on, or has done so for another account."""
 
     def __init__(self) -> None:
-        super().__init__("The model is off. Switch it on under Model.")
+        super().__init__(in_english(_WHY))
+        self.why = _WHY
 
 
 class NoSuchChoice(Exception):
-    """The page names a sign-in or a model that is not on this computer."""
+    """The page names a sign-in or a model that is not on this computer. `why` is for the user."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class Choice(NamedTuple):
@@ -166,10 +175,10 @@ class ModelDesk:
             return present
         found = next((one for one in self._sign_ins.all() if one.id == choice.sign_in), None)
         if found is None:
-            raise NoSuchChoice("This account is no longer on this computer.")
+            raise NoSuchChoice(sentence(TextKey.ERROR_ACCOUNT_GONE))
         known = {found.reading, found.assistant, *found.harness.models()} - {""}
         if not {choice.reading, choice.assistant} <= known:
-            raise NoSuchChoice("This account does not have that model.")
+            raise NoSuchChoice(sentence(TextKey.ERROR_MODEL_MISSING))
         return found._replace(reading=choice.reading, assistant=choice.assistant)
 
     def switch_off(self) -> None:

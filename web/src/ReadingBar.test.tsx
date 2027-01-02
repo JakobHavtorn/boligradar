@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import { ReadingBar } from "./ReadingBar";
-import { fakeApi, search } from "./test/fakeApi";
+import { fakeApi, search, words } from "./test/fakeApi";
 
 function show(changes: Partial<ReturnType<typeof fakeApi>["autoReading"]>, isOn = true, isModelOn = true) {
   const { model, autoReading } = fakeApi([search()]);
@@ -29,7 +29,7 @@ it("switches on for one search, and says how many homes wait", async () => {
 });
 
 it("says why it stops", async () => {
-  show({ waiting: 1, read_today: 50, problem: "The limit of the subscription is reached." });
+  show({ waiting: 1, read_today: 50, problem: words("The limit of the subscription is reached.") });
   expect((await screen.findByRole("status")).textContent).toContain("1 home waits");
   expect(screen.getByRole("status").textContent).toContain("It continues tomorrow");
   expect(screen.getByRole("alert").textContent).toContain("The limit of the subscription");

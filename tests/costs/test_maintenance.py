@@ -4,7 +4,7 @@ import pytest
 from tests.homes import subject
 
 from boligradar.costs.maintenance import COMPONENTS, Line, MaintenanceRates, estimate_maintenance
-from boligradar.model import HomeType
+from boligradar.model import HomeType, in_english, unkeyed
 
 RATES = MaintenanceRates()
 
@@ -34,8 +34,8 @@ def test_the_defaults_agree_with_the_advice_they_come_from():
 
 def test_each_line_gives_its_reason():
     lines = estimate(living_area=100, build_year=1976).lines
-    assert [line.label for line in lines] == ["Upkeep", "Age"]
-    assert "1976" in lines[1].reason
+    assert [in_english(line.label) for line in lines] == ["Upkeep", "Age"]
+    assert "1976" in in_english(lines[1].reason)
 
 
 def test_an_unknown_build_year_assumes_an_age_and_says_so():
@@ -47,7 +47,7 @@ def test_an_unknown_build_year_assumes_an_age_and_says_so():
 def test_an_apartment_needs_no_build_year():
     result = estimate(living_area=100, home_type=HomeType.APARTMENT)
     assert result.missing == []
-    assert "the inside of an apartment" in result.lines[0].reason
+    assert "the inside of an apartment" in in_english(result.lines[0].reason)
 
 
 def test_an_unknown_area_gives_no_estimate_and_not_zero():
@@ -63,7 +63,7 @@ def test_the_user_can_change_a_rate():
 
 def test_a_new_component_needs_no_other_change():
     def pool(home, rates, year):
-        return Line("Pool", Decimal(5_000), "a pool")
+        return Line(unkeyed("Pool"), Decimal(5_000), unkeyed("a pool"))
 
     result = estimate(components=[*COMPONENTS, pool], living_area=100, build_year=2020)
     assert result.yearly == Decimal(14_000)

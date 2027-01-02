@@ -9,11 +9,19 @@ from pydantic import BaseModel
 
 from boligradar.app.reading.document_desk import DocumentProgress
 from boligradar.documents import DOCUMENT_TYPES
-from boligradar.model import DocumentKind, Finding, Home, HomeDocument, ReportPart, Unread
+from boligradar.model import (
+    DocumentKind,
+    Finding,
+    Home,
+    HomeDocument,
+    ReportPart,
+    Sentence,
+    Unread,
+)
 
 
 class GradeView(BaseModel):
-    label: str
+    label: Sentence
     is_most_serious: bool
     is_seen: bool  # whether the model saw it in a picture, so it is less certain
 
@@ -44,16 +52,16 @@ class DocumentReadingView(BaseModel):
 class DocumentView(BaseModel):
     id: int
     kind: DocumentKind
-    label: str
+    label: Sentence
     name: str
     added: datetime
     pages: int
     url: str | None  # where the tool fetched it. None when the user added it
     has_grades: bool
-    advice: str  # the kind of advice that the findings are not
+    advice: Sentence  # the kind of advice that the findings are not
     is_reading: bool
     pages_read: int  # by now
-    problem: str | None
+    problem: Sentence | None
     reading: DocumentReadingView | None
     period_start: date | None  # the period in which a report is valid, as page 1 states it
     period_end: date | None

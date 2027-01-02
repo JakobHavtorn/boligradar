@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { words } from "./test/fakeApi";
 
 import type { Field, House, ReadText } from "./api";
 import { ReadingSection } from "./ReadingSection";
@@ -9,8 +10,20 @@ import { fakeApi, house, row, search } from "./test/fakeApi";
 
 const FIELDS = new Map(
   [
-    { key: "bedrooms", label: "Bedrooms", kind: "number", unit: "", options: [] },
-    { key: "has_lift", label: "Lift", kind: "yes_no", unit: "", options: [] },
+    {
+      key: "bedrooms",
+      label: { key: "raw", values: ["Bedrooms"] },
+      kind: "number",
+      unit: "",
+      options: [],
+    },
+    {
+      key: "has_lift",
+      label: { key: "raw", values: ["Lift"] },
+      kind: "yes_no",
+      unit: "",
+      options: [],
+    },
   ].map((field) => [field.key, field as unknown as Field]),
 );
 
@@ -22,11 +35,17 @@ const text: ReadText = {
   model: "small",
   is_old: true,
   facts: [
-    { key: "bedrooms", label: "Bedrooms", value: 4, quote: "fire soveværelser", confidence: "high" },
-    { key: "has_lift", label: "Lift", value: false, quote: "ingen elevator", confidence: "low" },
+    {
+      key: "bedrooms",
+      label: words("Bedrooms"),
+      value: 4,
+      quote: "fire soveværelser",
+      confidence: "high",
+    },
+    { key: "has_lift", label: words("Lift"), value: false, quote: "ingen elevator", confidence: "low" },
   ],
-  not_stated: ["Home office"],
-  unverified: ["Roof replaced"],
+  not_stated: [words("Home office")],
+  unverified: [words("Roof replaced")],
   changes: [
     { since: "2026-01-02T10:00:00+00:00", removed: ["Taget er fra 1960."], added: ["Haven er stor."] },
   ],
@@ -75,7 +94,7 @@ it("says that there is no text, and offers nothing", () => {
 });
 
 it("can stop, and says why a reading failed", () => {
-  show({ texts: [text], state: "reading", problem: "The limit is reached." });
+  show({ texts: [text], state: "reading", problem: words("The limit is reached.") });
   expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toBe("The limit is reached.");
 });
@@ -106,7 +125,7 @@ const photos: House["reading"]["photos"] = {
   seen: [
     {
       key: "has_lift",
-      label: "Lift",
+      label: words("Lift"),
       value: true,
       confidence: "low",
       photo: "/api/photos/a.jpg",
@@ -116,7 +135,7 @@ const photos: House["reading"]["photos"] = {
     },
     {
       key: "bedrooms",
-      label: "Bedrooms",
+      label: words("Bedrooms"),
       value: 4,
       confidence: "medium",
       photo: null,
@@ -125,7 +144,7 @@ const photos: House["reading"]["photos"] = {
       quote: null,
     },
   ],
-  not_seen: ["Daylight"],
+  not_seen: [words("Daylight")],
   has_new: false,
 };
 

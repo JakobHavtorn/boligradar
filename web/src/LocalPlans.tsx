@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { write } from "./texts";
 
 import { send, type LocalPlan } from "./api";
 import type { HomeDocument } from "./documents";
@@ -50,7 +51,7 @@ export function PlanProgress() {
       {isFetching && <span role="status">{words.getsSlowly(waiting, inMinutes(waiting))}</span>}
       {isHeld && (
         <span role={isStopped ? "status" : "alert"}>
-          {isStopped ? words.stopped : words.waits(problem ?? "")} {words.left(waiting)}
+          {isStopped ? words.stopped : words.waits(problem ? write(problem) : "")} {words.left(waiting)}
         </span>
       )}
       {!isFetching && !isHeld && <span>{words.couldNotFetch(failed.length)}</span>}
@@ -90,7 +91,7 @@ export function PlanDocuments({ plans, documents }: { plans: LocalPlan[]; docume
     <>
       {failed.map(({ url, problem }) => (
         <p key={url}>
-          <span className="unknown">{words.fetchProblem(problem, byHand)}</span>
+          <span className="unknown">{words.fetchProblem(problem ? write(problem) : "", byHand)}</span>
         </p>
       ))}
       {failed.length < missing.length && (

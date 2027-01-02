@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { write } from "./texts";
 
 import type { Search } from "./api";
 import { areasOf, useCollection, type Area, type AreaState, type Collection } from "./collection";
@@ -57,14 +58,11 @@ export function CollectionBar({ id, search, municipalities }: Props) {
           </button>
         )}
       </div>
-      {[state.problem, error?.message].map(
-        (text) =>
-          text && (
-            <p role="alert" key={text}>
-              {text}
-            </p>
-          ),
-      )}
+      {[state.problem && write(state.problem), error?.message].filter(Boolean).map((text) => (
+        <p role="alert" key={text}>
+          {text}
+        </p>
+      ))}
       <details className="source-notes">
         <summary>
           {said.notes}
@@ -86,7 +84,7 @@ export function CollectionBar({ id, search, municipalities }: Props) {
           </div>
         ))}
         {state.register_problem && !state.is_running && !isKeyFault && (
-          <p role="status">{state.register_problem}</p>
+          <p role="status">{write(state.register_problem)}</p>
         )}
       </details>
     </div>

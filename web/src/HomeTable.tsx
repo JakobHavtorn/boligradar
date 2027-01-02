@@ -13,7 +13,7 @@ import { ScoreBar } from "./ScoreBar";
 import { StarBox, TagMarks } from "./TagControls";
 import { useTags } from "./tags";
 import { useRowKeys } from "./useRowKeys";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 const COLUMNS = [
   "price",
@@ -78,7 +78,13 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
               <SortHeading name="score" label={said.score} sort={sort} onSort={onSort} isBestFirst />
             )}
             {columns.map((field) => (
-              <SortHeading key={field.key} name={field.key} label={field.label} sort={sort} onSort={onSort} />
+              <SortHeading
+                key={field.key}
+                name={field.key}
+                label={write(field.label)}
+                sort={sort}
+                onSort={onSort}
+              />
             ))}
           </tr>
         </thead>
@@ -160,7 +166,9 @@ function SortHeading({ name, label, sort, onSort, isBestFirst = false }: Heading
 /** Names the limits that we could not check for a home. */
 export function UnknownMarks({ row }: { row: Row }) {
   if (row.unknown.length === 0) return null;
-  return <small className="unknown-marks">{texts().list.table.notKnown(row.unknown.join(", "))}</small>;
+  return (
+    <small className="unknown-marks">{texts().list.table.notKnown(row.unknown.map(write).join(", "))}</small>
+  );
 }
 
 /** Says that the list may show the same home twice. The page of the home names the other one. */

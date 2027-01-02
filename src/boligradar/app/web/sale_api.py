@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, HTTPException
 
 from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.sale_store import SaleStore
-from boligradar.model import Sale
+from boligradar.model import Sale, TextKey, sentence
 from boligradar.registers.pasted_sales import read_sales
 
 _LONGEST_TEXT = 200_000  # characters. A whole page of OIS is much shorter.
@@ -20,7 +20,7 @@ def sale_routes(homes: HomeStore, sales: SaleStore) -> APIRouter:
     @routes.put("/homes/{home_id}/sales", status_code=204)
     def write_sales(home_id: int, body: list[Sale]) -> None:
         if homes.get(home_id) is None:
-            raise HTTPException(404, "There is no such home.")
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_HOME))
         sales.replace(home_id, body)
 
     @routes.post("/sales/read")

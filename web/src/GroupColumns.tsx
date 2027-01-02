@@ -7,6 +7,7 @@ import type { Picks } from "./picks";
 import { texts } from "./texts";
 import { useTags } from "./tags";
 import { useRowKeys } from "./useRowKeys";
+import { write } from "./texts";
 
 /** A median of fewer homes says more about one home than about the group. The API has the same number. */
 const LEAST_FOR_MEDIAN = 3;
@@ -56,7 +57,7 @@ export function GroupColumns({
         {groups.map((group, at) => (
           <section key={group.key} className="group">
             <div className="group-head">
-              {field && <small>{field.label}</small>}
+              {field && <small>{write(field.label)}</small>}
               <h2>{groupName(group, field, by)}</h2>
               <small>{countText(group, "matches")}</small>
             </div>
@@ -105,7 +106,11 @@ export function GroupColumns({
       </div>
       <p>
         <small>
-          {fields.get("price_vs_similar")?.note} {askingPrices()}
+          {(() => {
+            const note = fields.get("price_vs_similar")?.note;
+            return note && write(note);
+          })()}{" "}
+          {askingPrices()}
         </small>
       </p>
     </>
@@ -116,7 +121,8 @@ export function GroupColumns({
 function firstHomes({ sort, wishes }: Search, fields: Map<string, Field>): string {
   const said = texts().list.grouping;
   if (wishes.length > 0 && ["score", "best_score"].includes(sort.field)) return said.bestHomes;
-  const label = fields.get(sort.field)?.label ?? "Price";
+  const field = fields.get(sort.field);
+  const label = field ? write(field.label) : "Price";
   return said.firstHomes(`${label.charAt(0).toLowerCase()}${label.slice(1)}`);
 }
 
@@ -129,7 +135,9 @@ function MedianRow({ median, field, most }: { median: Median; field: Field | und
   return (
     <div className="median">
       <span>
-        {said.list.grouping.median(`${field.label.charAt(0).toLowerCase()}${field.label.slice(1)}`)}
+        {said.list.grouping.median(
+          `${write(field.label).charAt(0).toLowerCase()}${write(field.label).slice(1)}`,
+        )}
       </span>
       {total === 0 ? (
         <span className="not-applicable">{said.common.doesNotApply}</span>

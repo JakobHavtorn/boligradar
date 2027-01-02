@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from boligradar.model import FactValue
+from boligradar.model import FactValue, Sentence, TextKey, sentence
 
 ENOUGH = 10  # homes that state a fact. With fewer, the share says nothing.
 _GOOD = 0.9
@@ -49,14 +49,20 @@ class Accuracy(NamedTuple):
         """Whether a limit can trust it. An invented value hides a home as easily as a wrong one."""
         return self.is_enough and self.right >= _GOOD * (self.stated + self.invented)
 
-    def in_words(self, states: str) -> str:
-        """`states` says who states the fact, such as "the text states"."""
+    def in_words(self, states: TextKey) -> Sentence:
+        """`states` is the key that says who states the fact, such as the text or the photos."""
         if not any(self):
-            return "not measured"
-        where = f"{'home' if self.stated == 1 else 'homes'} where {states} it"
-        right = f"right in {self.right} of {self.stated}" if self.stated else "no"
-        counts = f"{right} {where}, invented in {self.invented}"
-        return counts if self.is_enough else f"too few to tell: {counts}"
+            return sentence(TextKey.ACCURACY_NOT_MEASURED)
+        key = (
+            states
+            if self.is_enough
+            else (
+                TextKey.ACCURACY_TEXT_TOO_FEW
+                if states is TextKey.ACCURACY_TEXT
+                else TextKey.ACCURACY_PHOTOS_TOO_FEW
+            )
+        )
+        return sentence(key, str(self.right), str(self.stated), str(self.invented))
 
 
 def _is_same(one: FactValue, other: FactValue) -> bool:

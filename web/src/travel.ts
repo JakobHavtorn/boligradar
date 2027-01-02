@@ -1,7 +1,7 @@
 import type { Field, StopPlace, Travel, Trip, WayMode } from "./api";
 import { formatNumber } from "./format";
 import { isNameFree, withNumber } from "./names";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 /** The stop that is the home itself. */
 export const HOME = "home";
@@ -21,7 +21,8 @@ export const isTravelField = ({ key }: Pick<Field, "key">) =>
 export const isDistance = ({ key }: Pick<Field, "key">) => PLACE_FIELD.test(key);
 
 /** The kind of place that a distance is about, such as "supermarket". */
-export const placeOf = ({ label }: Pick<Field, "label">) => label.replace("Distance to ", "");
+export const placeOf = ({ label }: Pick<Field, "label">) =>
+  write(label).replace(/^(Distance to|Afstand til) /, "");
 
 /** What the route planner knows, in the language of the page. */
 export const wayNames = (): Record<WayMode, string> => texts().home.trips.ways;

@@ -15,7 +15,10 @@ def test_a_home_shows_its_costs_for_the_budget_of_the_search(client, save):
     home = client.get(f"/api/searches/{search_id}/homes/1").json()
     purchase = sum(cost["amount"] for cost in home["costs"]["purchase"])
     assert home["values"]["loan"] == pytest.approx(3_000_000 + purchase - 600_000)
-    assert home["costs"]["monthly_missing"] == ["Owner cost (ejerudgift)", "Heating"]
+    assert home["costs"]["monthly_missing"] == [
+        {"key": "part.owner_cost", "values": []},
+        {"key": "part.heating", "values": []},
+    ]
     assert home["costs"]["heating_missing"] == ["heating"]
     [failure] = home["failures"]
     assert failure["value"] == home["values"]["loan"]
@@ -97,8 +100,14 @@ def test_the_maintenance_has_lines_with_reasons(client, save):
     save(1, fields=ListingFields(price=Decimal(2_000_000), living_area=Decimal(100)))
     search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
     costs = client.get(f"/api/searches/{search_id}/homes/1").json()["costs"]
-    assert [line["label"] for line in costs["maintenance"]] == ["Upkeep", "Age"]
-    assert "100 m²" in costs["maintenance"][0]["reason"]
+    assert [line["label"] for line in costs["maintenance"]] == [
+        {"key": "line.upkeep", "values": []},
+        {"key": "line.age", "values": []},
+    ]
+    assert costs["maintenance"][0]["reason"] == {
+        "key": "line.upkeep_house",
+        "values": ["90", "100"],
+    }
     assert costs["maintenance_missing"] == ["build_year"]
 
 
@@ -131,8 +140,8 @@ def test_an_apartment_says_what_does_not_apply_and_what_its_costs_leave_open(cli
     assert "plot_size" not in home["stated"]
     assert home["costs"]["maintenance_missing"] == []
     assert [one["label"] for one in home["costs"]["remarks"]] == [
-        "Fee to the association (fællesudgifter)",
-        "Loan of the association (fælleslån)",
+        {"key": "remark.fee", "values": []},
+        {"key": "remark.loan", "values": []},
     ]
     assert home["address"]["is_whole_building"] is False
 
@@ -169,7 +178,7 @@ def test_a_field_in_a_changed_part_is_unreadable_only_while_it_is_unknown(client
     assert home["values"]["price"] == 3_000_000
     reasons = home["reasons"]
     assert "price" not in reasons
-    assert [key for key, reason in reasons.items() if reason == "could not be read"] == [
+    assert [key for key, reason in reasons.items() if reason["key"] == "reason.could_not_be_read"] == [
         "owner_cost",
         "days_on_market",
         "has_covered_parking",
@@ -213,8 +222,11 @@ def test_the_homes_behind_a_comparison_come_with_the_home(client, save):
         "price_vs_similar": {"others": 0},
         "price_vs_postcode": {"others": 2},
     }
-    assert home["reasons"]["price_vs_similar"] == "we do not know where the home is"
-    assert home["reasons"]["price_vs_postcode"] == "too few homes in 8000 to compare (2)"
+    assert home["reasons"]["price_vs_similar"] == {"key": "reason.no_position", "values": []}
+    assert home["reasons"]["price_vs_postcode"] == {
+        "key": "reason.too_few_homes",
+        "values": ["8000", "2"],
+    }
     assert home["values"]["price_vs_postcode"] is None
     assert [other["id"] for other in home["neighbours"]["price_vs_postcode"]] == [3, 2]
     assert home["neighbours"]["price_vs_postcode"][0]["price_per_m2"] == round(3_700_000 / 120)

@@ -23,7 +23,7 @@ from boligradar.app.storage.settings import Settings
 from boligradar.extraction.answering import QuestionForAgent
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
-from boligradar.model import HomeType, Language
+from boligradar.model import HomeType, Language, in_english
 
 TOOL_NAMES = (
     *("home", "listing_texts", "costs", "documents", "registers", "distances", "similar_homes"),
@@ -89,7 +89,8 @@ def test_the_tools_answer_with_the_numbers_of_the_page(home, database):
     ]
     assert found["listing_texts"] == {"fake": "Taget er fra 2015."}
     assert found["household"]["notes"]["text"] == "Hemmelig note"
-    assert found["home"]["unknown"]["Plot (m²)"] == page["reasons"]["plot_size"]
+    assert found["home"]["unknown"]["Plot (m²)"] == "not read yet"
+    assert page["reasons"]["plot_size"] == {"key": "reason.not_read_yet", "values": []}
     assert found["home"]["earlier_sales"][0]["note"] == "Privat bemærkning"
 
     home.put("/api/searches/1", json=SEARCH | {"budget": BUDGET | {"cash": 800_000}})
@@ -293,7 +294,10 @@ def test_the_user_can_stop_an_answer_and_ask_one_question_at_a_time(asking):
 
     desk.ask(HOME, "Why?", is_private_open=True)
     desk.wait(5)
-    assert (latest(desk).state, latest(desk).problem) == (AnswerState.FAILED, "The limit is reached.")
+    assert (latest(desk).state, in_english(latest(desk).problem)) == (
+        AnswerState.FAILED,
+        "The limit is reached.",
+    )
     model.switch_off()
     with pytest.raises(ModelOff):
         desk.ask(HOME, "Why?", is_private_open=True)

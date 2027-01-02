@@ -8,7 +8,7 @@ import { OptionButtons } from "./OptionButtons";
 import { doesNotApply } from "./notApplicable";
 import { RemoveButton } from "./RemoveButton";
 import { YesNoButtons } from "./YesNoButtons";
-import { texts } from "../texts";
+import { texts, write } from "../texts";
 
 interface Props {
   field: Field;
@@ -22,12 +22,12 @@ interface Props {
 export function LimitBox({ field, limit, effect, distribution, onChange, onRemove }: Props) {
   const said = texts().editor.limit;
   return (
-    <div className="box" role="group" aria-label={field.label}>
+    <div className="box" role="group" aria-label={write(field.label)}>
       <div className="row">
-        <b>{field.label}</b>
+        <b>{write(field.label)}</b>
         {field.operators.length > 1 && (
           <select
-            aria-label={said.rule(field.label)}
+            aria-label={said.rule(write(field.label))}
             value={limit.op}
             onChange={(event) => {
               onChange({ ...limit, op: event.target.value as Op });
@@ -41,7 +41,7 @@ export function LimitBox({ field, limit, effect, distribution, onChange, onRemov
           </select>
         )}
         {field.kind === "number" && <LimitNumber field={field} limit={limit} onChange={onChange} />}
-        <RemoveButton label={said.remove(field.label)} onRemove={onRemove} />
+        <RemoveButton label={said.remove(write(field.label))} onRemove={onRemove} />
       </div>
       <FieldNote field={field} />
       {field.kind === "number" && (
@@ -91,7 +91,7 @@ const numberOf = (limit: Limit) => (typeof limit.value === "number" ? limit.valu
 function LimitNumber({ field, limit, onChange }: PartProps) {
   return (
     <NumberField
-      label={`${field.label} ${texts().ops[limit.op]}`}
+      label={`${write(field.label)} ${texts().ops[limit.op]}`}
       value={numberOf(limit)}
       unit={field.unit}
       step={field.step}

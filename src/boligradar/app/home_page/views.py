@@ -15,7 +15,17 @@ from boligradar.app.storage.history import Change, ChangeKind
 from boligradar.app.storage.label_store import Medium
 from boligradar.costs.financing import LoanRates, LoanSettings
 from boligradar.extraction.accuracy import Accuracy
-from boligradar.model import MOST_INTEREST_ONLY_YEARS, HomeType, LoanType, Point, Status, plain_number
+from boligradar.model import (
+    MOST_INTEREST_ONLY_YEARS,
+    HomeType,
+    LoanType,
+    Point,
+    Sentence,
+    Status,
+    TextKey,
+    plain_number,
+    sentence,
+)
 from boligradar.search.distribution import Distribution
 from boligradar.search.evaluate import (
     BUDGET_FIELDS,
@@ -50,12 +60,12 @@ def plain(answer: Answer) -> PlainValue:
 
 # For each fact that a model can find there. All zero when nobody has measured it.
 type Measurements = Mapping[Medium, Mapping[str, Accuracy]]
-_STATES = {Medium.TEXT: "the text states", Medium.PHOTOS: "the photos show"}
+_STATES = {Medium.TEXT: TextKey.ACCURACY_TEXT, Medium.PHOTOS: TextKey.ACCURACY_PHOTOS}
 
 
 class FieldView(BaseModel):
     key: str
-    label: str
+    label: Sentence
     kind: Kind
     group: Group
     unit: str
@@ -68,10 +78,12 @@ class FieldView(BaseModel):
     operators: list[Op]
     is_whole: bool  # whether a number is always whole
     compared_with: Basis | None  # for a percentage above or below other homes
-    note: str  # what the user must know to read the value
+    note: Sentence  # what the user must know to read the value
     is_of_one_type: bool  # whether only one type of home can have a value
     only_in_text: bool  # whether only a model that reads a text can give the value
-    accuracy: list[str]  # For a value from a model: how often it is right, or that nobody has measured it.
+    accuracy: list[
+        Sentence
+    ]  # For a value from a model: how often it is right, or that nobody has measured it.
     is_uncertain: bool  # whether a limit can easily hide a home by mistake
 
     @classmethod
@@ -182,8 +194,8 @@ class ComparisonView(BaseModel):
 
 class RedFlagView(BaseModel):
     key: str
-    label: str
-    reason: str
+    label: Sentence
+    reason: tuple[Sentence, ...]
 
 
 class HomeView(BaseModel):
@@ -203,7 +215,7 @@ class HomeView(BaseModel):
     from_photo: list[str]  # those of them that it saw in a photo
     not_applicable: list[str]  # the fields that this home cannot have, such as a plot for an apartment
     comparisons: dict[str, ComparisonView]  # for each field that compares the home with others
-    reasons: dict[str, str]  # why each unknown value is unknown
+    reasons: dict[str, Sentence]  # why each unknown value is unknown
     red_flags: list[RedFlagView]
 
     @classmethod
@@ -228,7 +240,9 @@ class HomeView(BaseModel):
                 if field.compared_with and (found := subject.market.compare(home, field.compared_with))
             },
             reasons=reasons_of(subject, fields),
-            red_flags=[RedFlagView(**flag._asdict()) for flag in red_flags(home)],
+            red_flags=[
+                RedFlagView(key=flag.key, label=flag.label, reason=flag.reason) for flag in red_flags(home)
+            ],
         )
 
 
@@ -286,7 +300,7 @@ class RowView(HomeView):
     news: list[ChangeView]
     score: ScoreView | None  # None for a search without wishes
     may_be_twice: bool  # another home in the database may be the same one
-    unknown: list[str]  # the labels of what we could not check for this home
+    unknown: list[Sentence]  # what we could not check for this home
     failures: list[FailureView]
     # Why the search does not count this home, such as because its regions no longer hold it. None when
     # it counts. The page shows a chosen home whatever the answer is.
@@ -300,7 +314,7 @@ class RowView(HomeView):
             score=ScoreView.of(match.score),
             may_be_twice=bool(match.subject.home.possible_duplicates),
             unknown=[match.subject.fields[key].label for key in match.unknown]
-            + ["Place"] * match.is_place_unknown,
+            + [sentence(TextKey.MARK_PLACE)] * match.is_place_unknown,
             failures=FailureView.all_of(search, match.subject),
             outside=match.outside,
         )

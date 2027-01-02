@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { write } from "./texts";
 
 import { Dialog } from "./Dialog";
 import { useAccounts, useDayOfReading, useModel, useModelSwitch, type ModelState, type Offer } from "./model";
@@ -53,7 +54,7 @@ function Switch({ model }: { model: ModelState }) {
           <p>{said.off}</p>
         )}
       </div>
-      {model.problem && <p role="alert">{model.problem}</p>}
+      {model.problem && <p role="alert">{write(model.problem)}</p>}
       {model.is_on && <Today model={model} />}
       {isPending && <p role="status">{said.looking}</p>}
       {error && <p role="alert">{error.message}</p>}

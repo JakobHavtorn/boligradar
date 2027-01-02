@@ -16,7 +16,7 @@ from boligradar.app.home_page.home_desk import HomeDesk
 from boligradar.app.storage.exchange_store import About, LookUp
 from boligradar.extraction.answering import all_searches_question_about, homes_question_about, question_about
 from boligradar.facts import text_facts
-from boligradar.model import Home
+from boligradar.model import Home, in_english
 from boligradar.search.fields import explain
 
 _REMEMBERS = 5  # seconds
@@ -48,7 +48,7 @@ class Topics:
         )
         if isinstance(tools, SearchTools | AllSearchTools):
             described = "\n".join(map(explain, tools.fields.values()))
-            notes = " ".join(field.note for field in tools.fields.values())
+            notes = " ".join(in_english(field.note) for field in tools.fields.values())
             ask = all_searches_question_about if isinstance(tools, AllSearchTools) else homes_question_about
             return Topic(partial(ask, tools=server, fields=described), notes=notes)
         home = self._desk.homes.get(about.home_id or 0)

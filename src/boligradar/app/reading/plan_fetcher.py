@@ -17,7 +17,7 @@ from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.plan_store import PlanStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.work import AFTER_COLLECTING, Queue, Worker, in_words
-from boligradar.model import DocumentKind, Home, LocalPlan, Status
+from boligradar.model import DocumentKind, Home, LocalPlan, Sentence, Status, TextKey, sentence, unkeyed
 from boligradar.sources.base import FileRefused, PageMissing, SourceBlocked, SourceError
 from boligradar.sources.local_plans import LEAST_PAUSE, is_plan_link
 
@@ -39,7 +39,7 @@ class PlanProgress(NamedTuple):
     waiting: int = 0  # plans that we have not asked for
     is_fetching: bool = False
     is_stopped: bool = False  # by the user
-    problem: str | None = None  # why it does not continue
+    problem: Sentence | None = None  # why it does not continue
     fetched: int = 0
     without_text: int = 0  # of the fetched ones, those that are only pictures
     failed: tuple[Failed, ...] = ()
@@ -87,7 +87,7 @@ class PlanFetcher:
         self._stop = threading.Event()
         self._waiting = 0
         self._is_fetching = False
-        self._problem: str | None = None
+        self._problem: Sentence | None = None
         self._is_blocked = False  # The site refused us, so only the user starts it again.
         self._rests_until: datetime | None = None
         self._worker = Worker("local plans", self._step, on_fault=self._rest_after, every=_LOOK_EVERY)
@@ -107,7 +107,7 @@ class PlanFetcher:
         return False
 
     def _rest_after(self, error: Exception) -> None:
-        self._pause(in_words("It stopped", error))
+        self._pause(in_words(TextKey.ERROR_STOPPED_FAULT, error))
 
     def wake(self) -> None:
         """Something changed, so there can be a plan to fetch."""
@@ -144,7 +144,7 @@ class PlanFetcher:
         """The files that wait, and why none of them is next."""
         waiting = self._waiting
         if self._stop.is_set():
-            return Queue(waiting, "You stopped it" if waiting else None)
+            return Queue(waiting, sentence(TextKey.REASON_STOPPED) if waiting else None)
         if self._problem:
             return Queue(waiting, self._problem, None if self._is_blocked else self._rests_until)
         return Queue(waiting, AFTER_COLLECTING if waiting and self._is_collecting() else None)
@@ -208,10 +208,10 @@ class PlanFetcher:
             self._store.save(url, self._clock(), str(error))
             return
         except SourceBlocked as error:
-            self._is_blocked, self._problem = True, str(error)
+            self._is_blocked, self._problem = True, unkeyed(str(error))
             return
         except SourceError as error:
-            self._pause(str(error))
+            self._pause(unkeyed(str(error)))
             return
         self._folder.mkdir(parents=True, exist_ok=True)
         # Under its own name only when it is whole.
@@ -221,7 +221,7 @@ class PlanFetcher:
         self._store.save(url, self._clock(), has_text=text)
         self._problem = None
 
-    def _pause(self, problem: str) -> None:
+    def _pause(self, problem: Sentence) -> None:
         self._problem = problem
         self._rests_until = self._clock() + _REST
 

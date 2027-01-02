@@ -16,6 +16,7 @@ from typing import NamedTuple, Protocol
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.settings import REGISTER_KEY_FILE
+from boligradar.model import Sentence, TextKey, in_english, sentence
 from boligradar.registers.datafordeler import KeyState
 
 DATAFORDELER = "datafordeler"
@@ -81,6 +82,12 @@ class KeyCheck(Protocol):
 
 
 class KeyProblem(Exception):
+    """The key cannot be used. `why` is a sentence for the user."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
+
     """The user cannot do this with a key. The text is a sentence for the user, without the key."""
 
 
@@ -159,9 +166,9 @@ class KeyDesk:
         kind = self._kinds[id]
         key = key.strip()
         if not key or len(key) > _LONGEST or not key.isprintable() or " " in key:
-            raise KeyProblem("This does not look like a key. Copy it again, without other text.")
+            raise KeyProblem(sentence(TextKey.ERROR_KEY_UNREADABLE))
         if made and made > self._today():
-            raise KeyProblem("The day when the key was made is in the future.")
+            raise KeyProblem(sentence(TextKey.ERROR_KEY_FUTURE))
         with self._lock:
             if self._read(kind.file) in (None, key):
                 self._write(kind.file, key)
@@ -189,7 +196,7 @@ class KeyDesk:
         with self._lock:
             new = self._read(kind.file + _NEW)
             if not new:
-                raise KeyProblem("There is no new key.")
+                raise KeyProblem(sentence(TextKey.ERROR_NO_NEW_KEY))
             row = self._row(id)
             (self._folder / (kind.file + _NEW)).replace(self._folder / kind.file)
             made = row["new_made"] if row else None
@@ -215,7 +222,7 @@ class KeyDesk:
 
     def set_made(self, id: str, made: date) -> Key:
         if made > self._today():
-            raise KeyProblem("The day when the key was made is in the future.")
+            raise KeyProblem(sentence(TextKey.ERROR_KEY_FUTURE))
         self._set(self._kinds[id].id, made=made.isoformat())
         return self.get(id)
 

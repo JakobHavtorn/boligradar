@@ -21,7 +21,17 @@ from boligradar.app.storage.database import Database
 from boligradar.app.storage.document_files import NotReadable, first_page_text
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.model import DocumentKind, Home, HomeType, ReportPart, Status
+from boligradar.model import (
+    DocumentKind,
+    Home,
+    HomeType,
+    ReportPart,
+    Sentence,
+    Status,
+    TextKey,
+    in_english,
+    sentence,
+)
 from boligradar.reports import names_address, names_parcel, read_first_page
 
 _LARGEST = 60_000_000  # bytes, as for a file that the user adds on the page
@@ -66,6 +76,10 @@ class Waiting(BaseModel):
 
 class NotWaiting(Exception):
     """The file is no longer waiting: it was added or ignored, or it is gone."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class ReportInbox:
@@ -138,7 +152,7 @@ class ReportInbox:
         try:
             data = path.read_bytes()  # a copy, so that a later change of the file does not change ours
         except OSError as error:
-            raise NotWaiting(f"{path.name} is gone from the folder.") from error
+            raise NotWaiting(sentence(TextKey.ERROR_FILE_GONE_FROM_FOLDER, path.name)) from error
         document_id = self._desk.add(home.id, kind, path.name, data, part=_part(home, part))
         self._set(file_id, "added")
         return document_id
@@ -200,7 +214,7 @@ class ReportInbox:
                 "SELECT path, suggestion FROM report_files WHERE id = ? AND state = 'waiting'", (file_id,)
             ).fetchone()
         if row is None:
-            raise NotWaiting("This file no longer waits.")
+            raise NotWaiting(sentence(TextKey.ERROR_NOT_WAITING))
         return {"path": row["path"], "suggestion": row["suggestion"]}
 
     def _set(self, file_id: int, state: Literal["added", "ignored"]) -> None:

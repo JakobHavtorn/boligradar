@@ -2,7 +2,7 @@ import pytest
 from tests.homes import subject
 
 from boligradar.costs.association import association_remarks, loan_quotes
-from boligradar.model import HomeType
+from boligradar.model import HomeType, in_english
 
 
 def remarks(**home):
@@ -23,13 +23,13 @@ def test_a_house_has_no_remarks_about_an_association():
 )
 def test_the_fee_is_never_added_or_left_out_without_a_word(fee, words):
     remark, _ = remarks(owner_cost=2_000, association_fee=fee)
-    assert "By law the owner cost includes it" in remark.text
-    assert words in remark.text
+    assert "By law the owner cost includes it" in in_english(remark.text)
+    assert words in in_english(remark.text)
 
 
 def test_a_loan_that_nobody_mentions_is_not_known_and_not_none():
     _, remark = remarks(owner_cost=2_000)
-    assert remark.text.startswith("Not known.")
+    assert in_english(remark.text).startswith("Not known.")
     assert remark.quotes == ()
 
 

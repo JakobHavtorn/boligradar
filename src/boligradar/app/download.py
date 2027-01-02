@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from boligradar.app.work import Worker, in_words
+from boligradar.model import Sentence, TextKey, unkeyed
 
 
 class Progress(NamedTuple):
@@ -29,7 +30,7 @@ class Download:
         self._worker = Worker(name, self._run, on_fault=self._fail)
         self._stop = threading.Event()
         self.progress: Progress | None = None  # None when no download runs
-        self.problem: str | None = None  # why the last download failed
+        self.problem: Sentence | None = None  # why the last download failed
 
     def start(self) -> None:
         """Start, unless it already runs."""
@@ -56,14 +57,14 @@ class Download:
         except _Stopped:
             pass
         except self._failure as error:
-            problem = str(error)
+            problem = unkeyed(str(error))
         self._end(problem)
         return False
 
     def _fail(self, error: Exception) -> None:
-        self._end(in_words("The download stopped", error))
+        self._end(in_words(TextKey.ERROR_DOWNLOAD_FAULT, error))
 
-    def _end(self, problem: str | None) -> None:
+    def _end(self, problem: Sentence | None) -> None:
         with self._lock:
             self.progress, self.problem = None, problem
 

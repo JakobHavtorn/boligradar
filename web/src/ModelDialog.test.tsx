@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
 import { App } from "./App";
-import { fakeApi, search } from "./test/fakeApi";
+import { fakeApi, search, words } from "./test/fakeApi";
 
 function show() {
   render(
@@ -50,7 +50,7 @@ it("changes to another account and its models by keyboard", async () => {
 it("says why there is no model", async () => {
   const { model, accounts } = fakeApi([search()]);
   accounts.length = 0;
-  Object.assign(model, { account: null, problem: "The program claude is not on this computer." });
+  Object.assign(model, { account: null, problem: words("The program claude is not on this computer.") });
   const user = show();
   await user.click(await screen.findByRole("button", { name: "Model" }));
   const dialog = within(screen.getByRole("dialog"));

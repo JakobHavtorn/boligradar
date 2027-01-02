@@ -22,7 +22,7 @@ from boligradar.costs.maintenance import Maintenance, estimate_maintenance
 from boligradar.costs.monthly import NO_HOUSE, MonthlyCost, monthly_cost
 from boligradar.costs.owner_cost import OwnerCost, estimate_owner_cost, owner_cost_remarks
 from boligradar.costs.remark import Remark
-from boligradar.model import Budget, Home, HomeType, PlaceKind
+from boligradar.model import Budget, Home, HomeType, PlaceKind, Sentence, TextKey, sentence
 from boligradar.search.evaluate import Evaluation, evaluate
 from boligradar.search.fields import FIELDS, LONGEST_TRIP, WEEKLY_TRAVEL, Field, Subject, distance_key
 from boligradar.search.market import NOBODY, Market
@@ -109,10 +109,10 @@ def assess(
     )
 
 
-_USE_UNKNOWN = "we do not know whether the plot is for a home all year"
+_USE_UNKNOWN = sentence(TextKey.REASON_PLOT_USE_UNKNOWN)
 
 
-def _not_for_this_type(home: Home, counts_heating: bool) -> dict[str, str]:
+def _not_for_this_type(home: Home, counts_heating: bool) -> dict[str, Sentence]:
     """Why each value is unknown that the type of the home makes unknown."""
     if not home.home_type.has_building:
         no_comparison = dict.fromkeys(("price_vs_similar", "price_vs_postcode"), _USE_UNKNOWN)
@@ -120,10 +120,12 @@ def _not_for_this_type(home: Home, counts_heating: bool) -> dict[str, str]:
     if home.home_type is not HomeType.HOLIDAY_HOME:
         return {}
     heating = {"heating_cost": NO_HEATING_ESTIMATE}
-    return heating | {"monthly_cost": f"heating: {NO_HEATING_ESTIMATE}"} if counts_heating else heating
+    if counts_heating:
+        return heating | {"monthly_cost": sentence(TextKey.REASON_MONTHLY_HEATING_USE)}
+    return heating
 
 
-def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:
+def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, Sentence]:
     """Why each fact is unknown that only a text or a photo can state."""
     return {
         key: home.why_no_fact(key, is_own=field.is_own, in_text=field.is_in_text)
@@ -133,34 +135,35 @@ def _no_facts(home: Home, fields: Mapping[str, Field]) -> dict[str, str]:
 
 
 # Such as the lakes, which an earlier version did not take from the map.
-_NOT_ON_MAP = 'your copy of the roads has none. Get them again under "Places and trips" in the search'
+_NOT_ON_MAP = sentence(TextKey.REASON_NOT_ON_MAP)
+_NO_WAY = sentence(TextKey.REASON_NO_WAY)
 
 
-def _distances(near: Nearest | str) -> dict[str, Decimal]:
-    if isinstance(near, str):
+def _distances(near: Nearest | Sentence) -> dict[str, Decimal]:
+    if isinstance(near, Sentence):
         return {}
     return {distance_key(kind): Decimal(str(round(place.km, 2))) for kind, place in near.items() if place}
 
 
-def _no_distances(near: Nearest | str) -> dict[str, str]:
+def _no_distances(near: Nearest | Sentence) -> dict[str, Sentence]:
     """Why each distance is unknown."""
-    if isinstance(near, str):
+    if isinstance(near, Sentence):
         return {distance_key(kind): near for kind in PlaceKind}
     return {
-        distance_key(kind): "we found no way to one" if kind in near else _NOT_ON_MAP
+        distance_key(kind): _NO_WAY if kind in near else _NOT_ON_MAP
         for kind in PlaceKind
         if near.get(kind) is None
     }
 
 
-def _times(week: Week | str | None) -> dict[str, Decimal]:
-    if week is None or isinstance(week, str) or week.minutes is None or week.longest is None:
+def _times(week: Week | Sentence | None) -> dict[str, Decimal]:
+    if not isinstance(week, Week) or week.minutes is None or week.longest is None:
         return {}
     return {WEEKLY_TRAVEL: Decimal(round(week.minutes)), LONGEST_TRIP: Decimal(round(week.longest))}
 
 
-def _no_times(week: Week | str | None) -> dict[str, str]:
-    reason = week if isinstance(week, str) else week and week.problem
+def _no_times(week: Week | Sentence | None) -> dict[str, Sentence]:
+    reason = week if isinstance(week, Sentence) else week and week.problem
     return dict.fromkeys((WEEKLY_TRAVEL, LONGEST_TRIP), reason) if reason else {}
 
 

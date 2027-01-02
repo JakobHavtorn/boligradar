@@ -1,6 +1,6 @@
 import { useBackup } from "./backup";
 import { formatMoment } from "./format";
-import { texts } from "./texts";
+import { texts, write } from "./texts";
 
 /** Warns when the user's changes have no backup. */
 export function BackupNotice() {
@@ -14,7 +14,10 @@ export function BackupNotice() {
       <p role="alert">
         <b>{isLate ? said.late : said.second}</b> {since ? said.last(formatMoment(since)) : said.none}
       </p>
-      <small>{(isLate ? backup.problem : null) ?? backup.second_problem}</small>
+      {(() => {
+        const problem = isLate ? backup.problem : backup.second_problem;
+        return problem ? <small>{write(problem)}</small> : null;
+      })()}
     </section>
   );
 }

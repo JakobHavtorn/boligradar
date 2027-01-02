@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { write } from "./texts";
 
 import type { Field, House } from "./api";
 import { monthlyTotal } from "./CostSection";
@@ -28,7 +29,7 @@ export function KeyFacts({ house, fields }: { house: House; fields: Map<string, 
     return field && !house.not_applicable.includes(key) ? [field] : [];
   });
   const show = (field: Field) => (
-    <KeyFact key={field.key} name={field.label} help={<Origin field={field} house={house} />}>
+    <KeyFact key={field.key} name={write(field.label)} help={<Origin field={field} house={house} />}>
       <FieldValue field={field} home={house} isInWords />
       <OtherValues field={field} house={house} />
       <RegisterDiffers field={field} house={house} />

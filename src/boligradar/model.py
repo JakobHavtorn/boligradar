@@ -25,6 +25,698 @@ Number = Annotated[
 ]
 
 
+class TextKey(StrEnum):
+    """Every sentence that the server can send to the page, by its key.
+
+    `web/src/texts` holds the words of both languages under the same keys, and the type check of the page
+    fails when one is missing. `english` is the same sentence for a prompt to a model and for the terminal;
+    the page never shows it. Each `{}` takes one value.
+    """
+
+    def __new__(cls, key: str, english: str = "") -> TextKey:
+        member = str.__new__(cls, key)
+        member._value_ = key
+        member.english = english
+        return member
+
+    # The English words of the key, set by each member above.
+    english: str
+
+    # A text that the page shows as it is: an error that we did not plan, or a sentence that was stored
+    # before the keys. The page does not know its words, so they stay in English.
+    RAW = "raw", "{}"
+    # No text at all, such as the note of a field that needs none.
+    EMPTY = "empty", ""
+
+    # The name of a field, which the page shows wherever the field stands.
+    FIELD_PRICE = "field.price", "Price"
+    FIELD_TECHNICAL_PRICE = "field.technical_price", "Technical price of a cooperative home"
+    FIELD_PRICE_PER_M2 = "field.price_per_m2", "Price per m²"
+    FIELD_PLOT_PRICE_PER_M2 = "field.plot_price_per_m2", "Price per m² of a plot"
+    FIELD_PRICE_VS_SIMILAR = "field.price_vs_similar", "Price beside similar homes"
+    FIELD_PRICE_VS_POSTCODE = "field.price_vs_postcode", "Price beside the postcode"
+    FIELD_OWNER_COST = "field.owner_cost", "Owner cost (ejerudgift)"
+    FIELD_ASSOCIATION_FEE = "field.association_fee", "Association fee, in the owner cost"
+    FIELD_MONTHLY_COST = "field.monthly_cost", "Monthly cost"
+    FIELD_LOAN = "field.loan", "Loan"
+    FIELD_MAINTENANCE = "field.maintenance", "Maintenance"
+    FIELD_HEATING_COST = "field.heating_cost", "Heating cost"
+    FIELD_DAYS_ON_MARKET = "field.days_on_market", "Days on market"
+    FIELD_LIVING_AREA = "field.living_area", "Living area"
+    FIELD_PLOT_SIZE = "field.plot_size", "Plot"
+    FIELD_IS_FOR_ALL_YEAR = "field.is_for_all_year", "Plot for a home all year"
+    FIELD_ROOMS = "field.rooms", "Rooms"
+    FIELD_BATHROOMS = "field.bathrooms", "Bathrooms"
+    FIELD_TOILETS = "field.toilets", "Toilets"
+    FIELD_FLOORS = "field.floors", "Number of floors"
+    FIELD_FLOOR = "field.floor", "Floor (ground floor is 0)"
+    FIELD_HAS_LIFT = "field.has_lift", "Lift"
+    FIELD_HAS_COVERED_PARKING = "field.has_covered_parking", "Garage or carport"
+    FIELD_OWN_RATING = "field.own_rating", "Our own rating"
+    FIELD_GARAGE_AREA = "field.garage_area", "Garage"
+    FIELD_CARPORT_AREA = "field.carport_area", "Carport"
+    FIELD_COVERED_PARKING_AREA = "field.covered_parking_area", "Garage and carport together"
+    FIELD_BUILD_YEAR = "field.build_year", "Build year"
+    FIELD_REBUILT_YEAR = "field.rebuilt_year", "Rebuilt or extended"
+    FIELD_ENERGY_LABEL = "field.energy_label", "Energy label"
+    FIELD_HEATING = "field.heating", "Heating"
+    FIELD_ROOF = "field.roof", "Roof"
+    FIELD_BASEMENT_AREA = "field.basement_area", "Basement"
+    FIELD_ROAD_NOISE = "field.road_noise", "Road noise"
+    FIELD_LAKE_ON_PLOT = "field.lake_on_plot", "Lake or pond on the plot"
+    FIELD_LAKE_NEARBY = "field.lake_nearby", "Lake or pond within 100 m"
+    FIELD_STREAM_ON_PLOT = "field.stream_on_plot", "Stream on the plot"
+    FIELD_STREAM_NEARBY = "field.stream_nearby", "Stream within 100 m"
+    FIELD_NATURE_SHARE = "field.nature_share", "Protected nature, of the plot"
+    FIELD_NATURE_NEARBY = "field.nature_nearby", "Protected nature within 100 m"
+    FIELD_WEEKLY_TRAVEL = "field.weekly_travel", "Weekly travel"
+    FIELD_LONGEST_TRIP = "field.longest_trip", "Longest trip"
+    FIELD_SHOP_DISTANCE = "field.shop_distance", "Distance to supermarket"
+    FIELD_SCHOOL_DISTANCE = "field.school_distance", "Distance to school"
+    FIELD_DAYCARE_DISTANCE = "field.daycare_distance", "Distance to daycare"
+    FIELD_STATION_DISTANCE = "field.station_distance", "Distance to station"
+    FIELD_PARK_DISTANCE = "field.park_distance", "Distance to park"
+    FIELD_FOREST_DISTANCE = "field.forest_distance", "Distance to forest"
+    FIELD_COAST_DISTANCE = "field.coast_distance", "Distance to coast"
+    FIELD_LAKE_DISTANCE = "field.lake_distance", "Distance to lake"
+    FIELD_CONDITION = "field.condition", "Overall condition"
+    FIELD_ROOF_YEAR = "field.roof_year", "Roof replaced"
+    FIELD_WINDOWS_YEAR = "field.windows_year", "Windows replaced"
+    FIELD_KITCHEN_YEAR = "field.kitchen_year", "Kitchen renewed"
+    FIELD_BATHROOM_YEAR = "field.bathroom_year", "Bathroom renewed"
+    FIELD_BEDROOMS = "field.bedrooms", "Bedrooms"
+    FIELD_HOME_OFFICE = "field.home_office", "Home office"
+    FIELD_GUEST_ROOM = "field.guest_room", "Guest room"
+    FIELD_OPEN_KITCHEN = "field.open_kitchen", "Open kitchen"
+    FIELD_UTILITY_ROOM = "field.utility_room", "Utility room"
+    FIELD_ON_ONE_FLOOR = "field.on_one_floor", "Everything on one floor"
+    FIELD_GARDEN_DIRECTION = "field.garden_direction", "Garden faces"
+    FIELD_PRIVATE_GARDEN = "field.private_garden", "Private garden"
+    FIELD_UNUSED_ATTIC = "field.unused_attic", "Unused attic"
+    FIELD_VIEW = "field.view", "View"
+    FIELD_BALCONY = "field.balcony", "Balcony"
+    FIELD_BALCONY_DIRECTION = "field.balcony_direction", "Balcony faces"
+    FIELD_WITHOUT_LIABILITY = "field.without_liability", "Seller takes no liability"
+    FIELD_GARAGE_PLACEMENT = "field.garage_placement", "Garage or carport stands"
+    FIELD_KITCHEN_STATE = "field.kitchen_state", "State of the kitchen"
+    FIELD_BATHROOM_STATE = "field.bathroom_state", "State of the bathroom"
+    FIELD_FLOOR_COVERING = "field.floor_covering", "Floors in the rooms"
+    FIELD_FINISH = "field.finish", "Finish"
+    FIELD_ROOF_STATE = "field.roof_state", "State of the roof"
+    FIELD_DAYLIGHT = "field.daylight", "Daylight"
+    FIELD_BEDROOM_LAYOUT = "field.bedroom_layout", "Bedrooms are"
+
+    # What the user must know to read the value of a field.
+    NOTE_IS_FOR_ALL_YEAR = "note.is_for_all_year", "No means a plot for a holiday home."
+    NOTE_ROAD_NOISE = (
+        "note.road_noise",
+        "The noise map has steps of 5 dB, and the number is where a step starts. 50 means below 55.",
+    )
+    NOTE_NATURE_SHARE = (
+        "note.nature_share",
+        "Lakes, bogs, meadows, heaths and grassland. To change them, you need a permit. From the register "
+        "of protected nature (§ 3), which can lack a small pond or a ditch.",
+    )
+    NOTE_NATURE_NEARBY = (
+        "note.nature_nearby",
+        "A lake, stream, bog, meadow, heath or grassland on the plot or within 100 m of it. From the "
+        "register of protected nature (§ 3), which can lack a small pond or a ditch.",
+    )
+    NOTE_LAKE_ON_PLOT = (
+        "note.lake_on_plot",
+        "Protected or not. A small garden pond is often missing on the map. A model also looks for it in "
+        "the text and the photos, which is less certain.",
+    )
+    NOTE_LAKE_NEARBY = (
+        "note.lake_nearby",
+        "Protected or not. A small garden pond is often missing on the map.",
+    )
+    NOTE_STREAM_ON_PLOT = (
+        "note.stream_on_plot",
+        "Protected or not, and not in a pipe. One at the edge of the plot is on the plot. A model also "
+        "looks for it in the text and the photos, which is less certain.",
+    )
+    NOTE_STREAM_NEARBY = (
+        "note.stream_nearby",
+        "Protected or not, and not in a pipe. One at the edge of the plot is on the plot.",
+    )
+    NOTE_PRICE_VS_SIMILAR = (
+        "note.price_vs_similar",
+        "The price per m² beside homes of the same type, with a size within {}, and within {} km.",
+    )
+    NOTE_PRICE_VS_POSTCODE = (
+        "note.price_vs_postcode",
+        "The price per m² beside all homes of the same type in the postcode. Houses and terraced houses "
+        "are compared with each other.",
+    )
+    NOTE_WEEKLY_TRAVEL = (
+        "note.weekly_travel",
+        "All trips of the search, for all people together. Two adults in one car count twice. Times by "
+        "car are without queues.",
+    )
+    NOTE_LONGEST_TRIP = "note.longest_trip", "The longest trip of the search, one time."
+    NOTE_DISTANCE_WALK = (
+        "note.distance_walk",
+        "The way on foot to the nearest, from OpenStreetMap. Volunteers make it, so a place can be "
+        "missing or closed.",
+    )
+    NOTE_DISTANCE_STRAIGHT = (
+        "note.distance_straight",
+        "In a straight line to its edge, from OpenStreetMap. Volunteers make it, so a place can be "
+        "missing or closed.",
+    )
+    NOTE_DISTANCE_LAKE = (
+        "note.distance_lake",
+        "In a straight line to its edge, from OpenStreetMap. A lake counts from 1 hectare. Volunteers "
+        "make it, so a place can be missing or closed.",
+    )
+    NOTE_FROM_TEXT = (
+        "note.from_text",
+        "A model reads this in the text of the listing, so it can be wrong.",
+    )
+    NOTE_FROM_PHOTOS = (
+        "note.from_photos",
+        "A model sees this in the photos of the listing. That is less certain than a text.",
+    )
+    NOTE_OWN_QUESTION = (
+        "note.own_question",
+        "{} A model reads this in the text of the listing, so it can be wrong.",
+    )
+    NOTE_GARAGE_PLACEMENT = (
+        "note.garage_placement",
+        "Where the garage or the carport of the home stands. A model sees this in the photos of the "
+        "listing. That is less certain than a text.",
+    )
+    NOTE_KITCHEN_STATE = (
+        "note.kitchen_state",
+        "How the kitchen looks. A model sees this in the photos of the listing. That is less certain than "
+        "a text.",
+    )
+    NOTE_BATHROOM_STATE = (
+        "note.bathroom_state",
+        "How the bathroom looks. With several, the worst one. A model sees this in the photos of the "
+        "listing. That is less certain than a text.",
+    )
+    NOTE_FLOOR_COVERING = (
+        "note.floor_covering",
+        "What covers most floors of the living rooms and bedrooms. Kitchens, bathrooms, basements and "
+        "loose rugs do not count. A model sees this in the photos of the listing. That is less certain "
+        "than a text.",
+    )
+    NOTE_FINISH = (
+        "note.finish",
+        "The quality of the materials and the work in the kitchen, the bathrooms and the rooms together. "
+        "A model sees this in the photos of the listing. That is less certain than a text.",
+    )
+    NOTE_ROOF_STATE = (
+        "note.roof_state",
+        "How the covering of the roof looks. A model sees this in the photos of the listing. That is "
+        "less certain than a text.",
+    )
+    NOTE_DAYLIGHT = (
+        "note.daylight",
+        "How much daylight the living rooms get. A model sees this in the photos of the listing. That "
+        "is less certain than a text.",
+    )
+    NOTE_BEDROOM_LAYOUT = (
+        "note.bedroom_layout",
+        "Where the bedrooms are. A model sees this in the photos of the listing. That is less certain "
+        "than a text.",
+    )
+
+    # How often a model is right about a fact.
+    ACCURACY_NOT_MEASURED = "accuracy.not_measured", "not measured"
+    ACCURACY_TEXT = (
+        "accuracy.text",
+        "right in {} of {} homes where the text states it, invented in {}",
+    )
+    ACCURACY_PHOTOS = (
+        "accuracy.photos",
+        "right in {} of {} homes where the photos show it, invented in {}",
+    )
+    ACCURACY_TEXT_TOO_FEW = (
+        "accuracy.text_too_few",
+        "too few to tell: right in {} of {} homes where the text states it, invented in {}",
+    )
+    ACCURACY_PHOTOS_TOO_FEW = (
+        "accuracy.photos_too_few",
+        "too few to tell: right in {} of {} homes where the photos show it, invented in {}",
+    )
+
+    # Why a value is unknown. It claims no more than we know.
+    REASON_NOT_RATED = "reason.not_rated", "not rated"
+    # The values are the keys of the fields that the calculation lacks. The page writes their names and
+    # their own reasons around them.
+    REASON_NEEDS = "reason.needs", "needs {}"
+    REASON_CANNOT_ESTIMATE = "reason.cannot_estimate", "we cannot estimate it"
+    REASON_NOT_READ_YET = "reason.not_read_yet", "not read yet"
+    REASON_NOT_FOUND = "reason.not_found", "not found"
+    REASON_COULD_NOT_BE_READ = "reason.could_not_be_read", "could not be read"
+    REASON_NOT_CHECKED_YET = "reason.not_checked_yet", "not checked yet"
+    REASON_NOT_IN_REGISTER = "reason.not_in_register", "not in the register"
+    REASON_NOT_MAPPED_HERE = "reason.not_mapped_here", "not mapped here"
+    REASON_PLOT_NOT_IN_REGISTER = "reason.plot_not_in_register", "its plot is not in the register"
+    REASON_NO_HOUSE_YET = "reason.no_house_yet", "the plot has no house yet"
+    REASON_HEATING_USE = "reason.heating_use", "it depends on how much you use the home"
+    REASON_MONTHLY_HEATING_USE = (
+        "reason.monthly_heating_use",
+        "heating: it depends on how much you use the home",
+    )
+    REASON_PLOT_USE_UNKNOWN = (
+        "reason.plot_use_unknown",
+        "we do not know whether the plot is for a home all year",
+    )
+    REASON_NOT_ON_MAP = (
+        "reason.not_on_map",
+        'your copy of the roads has none. Get them again under "Places and trips" in the search',
+    )
+    REASON_NO_WAY = "reason.no_way", "we found no way to one"
+    REASON_NO_NETWORK = "reason.no_network", "the road network is not on this computer"
+    REASON_NO_POSITION = "reason.no_position", "we do not know where the home is"
+    REASON_BEING_CALCULATED = "reason.being_calculated", "being calculated"
+    REASON_CALCULATION_FAILED = "reason.calculation_failed", "it could not be calculated"
+    REASON_NO_TIMETABLES = (
+        "reason.no_timetables",
+        "public transport needs the timetables, which are not on this computer",
+    )
+    REASON_NO_SCHOOL_ON_MAP = (
+        "reason.no_school_on_map",
+        "we could not find the school of the district on the map, for {}",
+    )
+    REASON_NO_WAY_TO = "reason.no_way_to", "we found no way to {}"
+    REASON_NO_ROUTE = "reason.no_route", "there is no route for {}"
+    REASON_TOO_FEW_SIMILAR = (
+        "reason.too_few_similar",
+        "too few similar homes nearby to compare ({})",
+    )
+    REASON_TOO_FEW_APARTMENTS = (
+        "reason.too_few_apartments",
+        "too few apartments in {} to compare ({})",
+    )
+    REASON_TOO_FEW_HOMES = "reason.too_few_homes", "too few homes in {} to compare ({})"
+
+    # Why we do not know a fact that only a text or a photo can state.
+    REASON_REJECTED = "reason.rejected", "you rejected what the model read"
+    REASON_NONE_OF_THE_PHOTOS = (
+        "reason.none_of_the_photos",
+        "none of the photos that we could get shows it",
+    )
+    REASON_NO_PHOTO_SHOWS = "reason.no_photo_shows", "no photo shows it"
+    REASON_PHOTOS_NOT_LOOKED = "reason.photos_not_looked", "no model has looked at the photos"
+    REASON_NO_REAL_QUOTE = "reason.no_real_quote", "the model gave no real quote"
+    REASON_TEXT_CHANGED = "reason.text_changed", "the text has changed since the model read it"
+    REASON_NOT_IN_TEXT = "reason.not_in_text", "not in the text"
+    REASON_TEXT_NOT_READ = "reason.text_not_read", "the text is not read yet"
+    REASON_NO_TEXT = "reason.no_text", "no text to read"
+    REASON_NO_REAL_QUOTE_AND_NONE = (
+        "reason.no_real_quote_and_none",
+        "the model gave no real quote, and none of the photos that we could get shows it",
+    )
+    REASON_NO_REAL_QUOTE_AND_NO = (
+        "reason.no_real_quote_and_no",
+        "the model gave no real quote, and no photo shows it",
+    )
+    REASON_TEXT_CHANGED_AND_NONE = (
+        "reason.text_changed_and_none",
+        "the text has changed since the model read it, and none of the photos that we could get shows it",
+    )
+    REASON_TEXT_CHANGED_AND_NO = (
+        "reason.text_changed_and_no",
+        "the text has changed since the model read it, and no photo shows it",
+    )
+    REASON_NOT_IN_TEXT_AND_NONE = (
+        "reason.not_in_text_and_none",
+        "not in the text, and none of the photos that we could get shows it",
+    )
+    REASON_NOT_IN_TEXT_AND_NO = (
+        "reason.not_in_text_and_no",
+        "not in the text, and no photo shows it",
+    )
+    REASON_TEXT_NOT_READ_AND_NONE = (
+        "reason.text_not_read_and_none",
+        "the text is not read yet, and none of the photos that we could get shows it",
+    )
+    REASON_TEXT_NOT_READ_AND_NO = (
+        "reason.text_not_read_and_no",
+        "the text is not read yet, and no photo shows it",
+    )
+    REASON_NO_TEXT_AND_NONE = (
+        "reason.no_text_and_none",
+        "no text to read, and none of the photos that we could get shows it",
+    )
+    REASON_NO_TEXT_AND_NO = "reason.no_text_and_no", "no text to read, and no photo shows it"
+
+    # Red flags: warnings that good points elsewhere must not hide.
+    FLAG_REMARKS = "flag.remarks", "Serious remarks"
+    FLAG_REMARKS_CONDITION = (
+        "flag.remarks_condition",
+        "The condition report has {} of the most serious grade: {}.",
+    )
+    FLAG_REMARKS_ELECTRICAL = (
+        "flag.remarks_electrical",
+        "The electrical report has {} of the most serious grade: {}.",
+    )
+    FLAG_ASBESTOS = "flag.asbestos", "Asbestos in the roof?"
+    FLAG_ASBESTOS_REASON = (
+        "flag.asbestos_reason",
+        "The building register gives the roof a material that can contain asbestos. Such a roof is costly "
+        "to replace.",
+    )
+    FLAG_FLOOD = "flag.flood", "Flood risk"
+    FLAG_FLOOD_REASON = (
+        "flag.flood_reason",
+        "The municipality has marked this place, because it can be flooded.",
+    )
+    FLAG_EROSION = "flag.erosion", "Erosion risk"
+    FLAG_EROSION_REASON = (
+        "flag.erosion_reason",
+        "The municipality has marked this place, because the sea can take land.",
+    )
+    FLAG_HOLLOW = "flag.hollow", "Rain can collect"
+    FLAG_HOLLOW_REASON = (
+        "flag.hollow_reason",
+        "The home is in or beside a hollow of up to {} cm deep. {} mm of rain fills it.",
+    )
+    FLAG_SOIL_DOCUMENTED = "flag.soil_documented", "Contaminated soil"
+    FLAG_SOIL_DOCUMENTED_REASON = (
+        "flag.soil_documented_reason",
+        "The region has documented contamination on this land (V2).",
+    )
+    FLAG_SOIL_SUSPECTED = "flag.soil_suspected", "Contaminated soil?"
+    FLAG_SOIL_SUSPECTED_REASON = (
+        "flag.soil_suspected_reason",
+        "The region has a reason to suspect contamination on this land (V1).",
+    )
+    FLAG_NOISE = "flag.noise", "Heavy noise"
+    FLAG_NOISE_ROADS = (
+        "flag.noise_roads",
+        "The noise from roads is at least {} dB over a day. The limit for homes is {} dB.",
+    )
+    FLAG_NOISE_RAILWAYS = (
+        "flag.noise_railways",
+        "The noise from railways is at least {} dB over a day. The limit for homes is {} dB.",
+    )
+    FLAG_NOISE_AIRPORT = (
+        "flag.noise_airport",
+        "The noise from an airport is at least {} dB over a day. The limit for homes is {} dB.",
+    )
+
+    # What no amount of the costs can say. The label names the subject, the text says the rest.
+    REMARK_FEE = "remark.fee", "Fee to the association (fællesudgifter)"
+    REMARK_FEE_NOT_STATED = (
+        "remark.fee_not_stated",
+        "By law the owner cost includes it, without heat, water and other consumption. The listing does "
+        "not state the fee on its own, so we cannot check it.",
+    )
+    REMARK_FEE_HIGHER = (
+        "remark.fee_higher",
+        "By law the owner cost includes it, without heat, water and other consumption. But the fee is "
+        "higher than the owner cost, so the real cost is probably higher.",
+    )
+    REMARK_FEE_COUNTED = (
+        "remark.fee_counted",
+        "By law the owner cost includes it, without heat, water and other consumption. We do not add the "
+        "fee a second time.",
+    )
+    REMARK_LOAN = "remark.loan", "Loan of the association (fælleslån)"
+    REMARK_LOAN_NOT_COUNTED = (
+        "remark.loan_not_counted",
+        "Not counted here, because the listing only writes about it. The payments can be a part of the "
+        "owner cost. Your share of the debt can come on top of the price. Ask the agent.",
+    )
+    REMARK_LOAN_NOT_KNOWN = (
+        "remark.loan_not_known",
+        "Not known. We found nothing about a loan, and that does not mean none. The payments can be a "
+        "part of the owner cost. Your share of the debt can come on top of the price. Ask the agent.",
+    )
+    REMARK_HOLIDAY_USE = "remark.holiday_use", "Use of a holiday home"
+    REMARK_HOLIDAY_USE_TEXT = (
+        "remark.holiday_use_text",
+        "You may live there from March to October, and in winter for weekends and short stays only. A "
+        "pensioner who has owned it for one year may normally live there all year. Ask the municipality "
+        "about other cases.",
+    )
+    REMARK_HOLIDAY_HEATING = "remark.holiday_heating", "Heating of a holiday home"
+    REMARK_HOLIDAY_HEATING_TEXT = (
+        "remark.holiday_heating_text",
+        "Not counted here, because it depends on how much you use the home. Ask to see the seller's bills.",
+    )
+    REMARK_SHARE_LOAN = "remark.share_loan", "Loan for a share"
+    REMARK_SHARE_LOAN_TEXT = (
+        "remark.share_loan_text",
+        "You buy a share in an association, and cannot mortgage it. So the whole loan is a bank loan, "
+        "at the bank rate of the settings. The rate can differ much from one association to another. Ask "
+        "the bank.",
+    )
+    REMARK_SHARE_QUESTIONS = "remark.share_questions", "Ask about the share"
+    REMARK_SHARE_QUESTIONS_TEXT = (
+        "remark.share_questions_text",
+        "The law sets a highest price for it, and you can be liable for a part of the debt of the "
+        "association. Ask the agent for both in writing. Ask the bank whether any tax on the purchase "
+        "comes on top.",
+    )
+    REMARK_NO_BUILDING = "remark.no_building", "A plot without a building"
+    REMARK_NO_BUILDING_TEXT = (
+        "remark.no_building_text",
+        "The price and the monthly cost hold no house, no soil test, and no connection to water, sewer "
+        "and power. Ask the agent what the seller has paid for.",
+    )
+    REMARK_DEBT = "remark.debt", "Net debt of the association"
+    REMARK_DEBT_NOT_KNOWN = (
+        "remark.debt_not_known",
+        "Not known, because the listing does not state the technical price. The fee pays for it, so we "
+        "do not add it to your loan.",
+    )
+    REMARK_DEBT_LOWER = (
+        "remark.debt_lower",
+        "Not known, because the technical price is lower than the price. Ask the agent. The fee pays "
+        "for it, so we do not add it to your loan.",
+    )
+    REMARK_DEBT_PART = (
+        "remark.debt_part",
+        "Your part of it is {} kr. That is its debt without its cash and other current assets. The "
+        "technical price is the price and this part together. The fee pays for it, so we do not add it "
+        "to your loan. Ask for the accounts, and whether the interest of its loans can rise.",
+    )
+    REMARK_BUILD = "remark.build", "What you may build"
+    REMARK_BUILD_ALL_YEAR = (
+        "remark.build_all_year",
+        "The plot is for a home to live in all year. The local plan and the municipality decide the rest.",
+    )
+    REMARK_BUILD_HOLIDAY = (
+        "remark.build_holiday",
+        "The plot is for a holiday home, so you may not live there all year. The local plan and the "
+        "municipality decide the rest.",
+    )
+    REMARK_BUILD_UNKNOWN = (
+        "remark.build_unknown",
+        "The listing does not say whether the plot is for a holiday home or for a home all year. The "
+        "local plan and the municipality decide the rest.",
+    )
+    REMARK_OWNER_COST_BESIDE = (
+        "remark.owner_cost_beside",
+        "Owner cost (ejerudgift) beside our estimate",
+    )
+    REMARK_GAP_LESS = (
+        "remark.gap_less",
+        "The listing states about {} kr. a month less than our estimate. The owner can have a tax "
+        "discount that ends with the sale. Ask the agent whether the taxes are those of a new owner.",
+    )
+    REMARK_GAP_MORE = (
+        "remark.gap_more",
+        "The listing states about {} kr. a month more than our estimate. There can be a fee to an "
+        "association of owners, or a loan in it. Ask the agent.",
+    )
+
+    # The parts of the monthly cost, and the lines that an estimate consists of.
+    PART_LOAN_AFTER_TAX = "part.loan_after_tax", "Loan after tax"
+    PART_OWNER_COST = "part.owner_cost", "Owner cost (ejerudgift)"
+    PART_FEE = "part.fee", "Fee to the association (boligydelse)"
+    PART_MAINTENANCE = "part.maintenance", "Maintenance"
+    PART_HEATING = "part.heating", "Heating"
+    PART_HOUSE_TO_BUILD = "part.house_to_build", "The house to build"
+    PART_LAWYER = "part.lawyer", "Lawyer"
+    PART_DEED = "part.deed", "Registration of the deed"
+    PART_SURVEY = "part.survey", "Survey"
+    PART_LOANS = "part.loans", "Registration of the loans"
+    PART_LOAN_FEES = "part.loan_fees", "Loan fees"
+    PART_TRADING = "part.trading", "Trading of the bonds"
+    LINE_UPKEEP = "line.upkeep", "Upkeep"
+    LINE_UPKEEP_HOUSE = "line.upkeep_house", "{} kr. per m² for a house of {} m²"
+    LINE_UPKEEP_TERRACED = "line.upkeep_terraced", "{} kr. per m² for a terraced house of {} m²"
+    LINE_UPKEEP_APARTMENT = "line.upkeep_apartment", "{} kr. per m² for the inside of an apartment of {} m²"
+    LINE_UPKEEP_COOPERATIVE = (
+        "line.upkeep_cooperative",
+        "{} kr. per m² for the inside of a cooperative home of {} m²",
+    )
+    LINE_AGE = "line.age", "Age"
+    LINE_AGE_FOR = "line.age_for", "{} kr. per m² for a home from {}"
+    LINE_AGE_ASSUMED = (
+        "line.age_assumed",
+        "{} kr. per m². The build year is unknown, so we assume {} years",
+    )
+    LINE_FIXED_FEE = "line.fixed_fee", "Fixed fee"
+    LINE_FIXED_FEE_REASON = "line.fixed_fee_reason", "The average of the country"
+    LINE_SERVICE = "line.service", "Service"
+    LINE_SERVICE_REASON = "line.service_reason", "A typical price"
+    LINE_HEATING_LABEL = (
+        "line.heating_label",
+        "{} kWh per m² in homes with energy label {}, for {} m², at {} kr. per kWh",
+    )
+    LINE_HEATING_YEAR = (
+        "line.heating_year",
+        "{} kWh per m² in homes from about {}, because the energy label is unknown, for {} m², at {} kr. "
+        "per kWh",
+    )
+    LINE_HEATING_TYPICAL = (
+        "line.heating_typical",
+        "{} kWh per m² in a typical home, because the energy label and the build year are unknown, for {} "
+        "m², at {} kr. per kWh",
+    )
+    LINE_VALUE_TAX = "line.value_tax", "Property value tax (ejendomsværdiskat)"
+    LINE_VALUE_TAX_REASON = (
+        "line.value_tax_reason",
+        "{} per mille of 80% of the property value of {} kr.",
+    )
+    LINE_VALUE_TAX_ABOVE = (
+        "line.value_tax_above",
+        "{} per mille of 80% of the property value of {} kr. {} per mille of the part above {} kr.",
+    )
+    LINE_LAND_TAX = "line.land_tax", "Land tax (grundskyld)"
+    LINE_LAND_TAX_REASON = (
+        "line.land_tax_reason",
+        "{} per mille of 80% of the land value of {} kr. That is the rate of the municipality for {}.",
+    )
+    LINE_INSURANCE = "line.insurance", "House insurance"
+    LINE_INSURANCE_REASON = "line.insurance_reason", "A typical price, from the settings"
+    LINE_OTHER_FIXED = "line.other_fixed", "Refuse and other fixed costs"
+    LINE_OTHER_FIXED_REASON = "line.other_fixed_reason", "A typical amount, from the settings"
+
+    # Documents that the user adds, and what a model found in them.
+    DOC_CONDITION = "doc.condition", "Condition report"
+    DOC_ELECTRICAL = "doc.electrical", "Electrical report"
+    DOC_PLAN = "doc.plan", "Local plan"
+    DOC_ASSOCIATION = "doc.association", "Papers of the association or the sale"
+    DOC_ENERGY = "doc.energy", "Energy label report"
+    DOC_ADVICE_TECHNICAL = "doc.advice_technical", "technical"
+    DOC_ADVICE_LEGAL = "doc.advice_legal", "legal"
+    GRADE_CONDITION_RED = "grade.condition_red", "Red: critical"
+    GRADE_CONDITION_YELLOW = "grade.condition_yellow", "Yellow: serious"
+    GRADE_CONDITION_BLACK = "grade.condition_black", "Black: possible damage"
+    GRADE_CONDITION_GREY = "grade.condition_grey", "Grey: less serious"
+    GRADE_CONDITION_K3 = "grade.condition_k3", "K3: critical"
+    GRADE_CONDITION_K2 = "grade.condition_k2", "K2: serious"
+    GRADE_CONDITION_UN = "grade.condition_un", "UN: look into it"
+    GRADE_CONDITION_K1 = "grade.condition_k1", "K1: less serious"
+    GRADE_CONDITION_K0 = "grade.condition_k0", "K0: only looks"
+    GRADE_ELECTRICAL_FIRE = "grade.electrical_fire", "Red: risk of fire"
+    GRADE_ELECTRICAL_SHOCK = "grade.electrical_shock", "Yellow: risk of a shock"
+    GRADE_ELECTRICAL_EXAMINE = "grade.electrical_examine", "Black: look into it"
+    GRADE_ELECTRICAL_UNLAWFUL = "grade.electrical_unlawful", "Black: unlawful"
+    GRADE_ELECTRICAL_K3 = "grade.electrical_k3", "K3: critical"
+    GRADE_ELECTRICAL_K2 = "grade.electrical_k2", "K2: serious"
+    GRADE_ELECTRICAL_K1 = "grade.electrical_k1", "K1: less serious"
+
+    # What the text of a listing says about one garage or carport.
+    PARKING_NAMED = "parking.named", "Named"
+    PARKING_CARS = "parking.cars", "Cars"
+    PARKING_PLACE = "parking.place", "Place"
+    PARKING_CHARGER = "parking.charger", "Charger for a car"
+
+    # A home whose place we do not know keeps this mark.
+    MARK_PLACE = "mark.place", "Place"
+
+    # What the API refuses, and what the tools of the model cannot do.
+    ERROR_NO_SUCH_HOME = "error.no_such_home", "There is no such home."
+    ERROR_NO_SUCH_SEARCH = "error.no_such_search", "There is no such search."
+    ERROR_NO_SUCH_TAG = "error.no_such_tag", "There is no such tag."
+    ERROR_NO_SUCH_HOME_OR_TAG = "error.no_such_home_or_tag", "There is no such home or tag."
+    ERROR_NO_SUCH_HOME_OR_PLACE = "error.no_such_home_or_place", "There is no such home or place."
+    ERROR_NO_SUCH_ASSESSMENT = "error.no_such_assessment", "There is no such assessment."
+    ERROR_NO_SUCH_DOCUMENT = "error.no_such_document", "There is no such document."
+    ERROR_NO_SUCH_HOME_OR_FACT = "error.no_such_home_or_fact", "There is no such home, or no such fact."
+    ERROR_NO_SUCH_PHOTO = "error.no_such_photo", "There is no such photo."
+    ERROR_NO_SUCH_KEY = "error.no_such_key", "There is no such key."
+    ERROR_NO_SUCH_ENDPOINT = "error.no_such_endpoint", "There is no such endpoint."
+    ERROR_NO_SUCH_VIEWING = "error.no_such_viewing", "Nobody has prepared a viewing of this home."
+    ERROR_SEARCH_CANNOT_BE_USED = "error.search_cannot_be_used", "This search cannot be used: {}."
+    ERROR_CANNOT_GROUP = "error.cannot_group", "These homes cannot be grouped: {}."
+    ERROR_LISTING_CHANGED = "error.listing_changed", "The listing has changed. Load this page again."
+    ERROR_LABEL_MUST_FIT = (
+        "error.label_must_fit",
+        "The label must say something about each fact, and about no other.",
+    )
+    ERROR_FACT_VALUE = "error.fact_value", "{} cannot have this value."
+    ERROR_FILE_TOO_LARGE = "error.file_too_large", "The file is larger than 60 MB."
+    ERROR_OTHER_ACCOUNT = (
+        "error.other_account",
+        "The program uses another account now. Look at it, and decide again.",
+    )
+    ERROR_MODEL_OFF = "error.model_off", "The model is off. Switch it on under Model."
+    ERROR_ACCOUNT_GONE = "error.account_gone", "This account is no longer on this computer."
+    ERROR_MODEL_MISSING = "error.model_missing", "This account does not have that model."
+    ERROR_ALREADY_ASK = "error.already_ask", "You already ask this, as {}."
+    ERROR_NAME_TAKEN = "error.name_taken", "There is already a value with the name {}."
+    ERROR_MOST_QUESTIONS = "error.most_questions", "You can ask at most {} questions. Remove one first."
+    ERROR_PLACE_UNAVAILABLE = "error.place_unavailable", "{} You can choose the place on the map."
+    ERROR_ADDRESS_UNKNOWN = (
+        "error.address_unknown",
+        "The address register does not know this address. Check the number and the postcode, or choose "
+        "the place on the map.",
+    )
+    ERROR_TOUCHES_NO_POSTCODE = "error.touches_no_postcode", "The drawing touches no Danish postcode."
+    ERROR_NO_MAP = "error.no_map", "This map is not on this computer."
+    ERROR_KEY_UNREADABLE = (
+        "error.key_unreadable",
+        "This does not look like a key. Copy it again, without other text.",
+    )
+    ERROR_KEY_FUTURE = "error.key_future", "The day when the key was made is in the future."
+    ERROR_NO_NEW_KEY = "error.no_new_key", "There is no new key."
+    ERROR_TAG_FAVOURITE_CHANGE = "error.tag_favourite_change", "The favourite cannot change."
+    ERROR_TAG_FAVOURITE_DELETE = "error.tag_favourite_delete", "The favourite cannot be deleted."
+    ERROR_TAG_NEEDS_NAME = "error.tag_needs_name", "A tag needs a name."
+    ERROR_TAG_LONGEST = "error.tag_longest", "A tag has at most {} characters."
+    ERROR_TAG_TAKEN = "error.tag_taken", 'A tag with the name "{}" exists.'
+    ERROR_PHOTOS_OTHER = (
+        "error.photos_other",
+        "Boligradar gets other photos now. Try again later.",
+    )
+    ERROR_PHOTOS_PROBLEM = "error.photos_problem", "We could not get the photos: {}."
+    ERROR_PHOTOS_GONE = "error.photos_gone", "Some of the labelled photos are gone."
+    ERROR_NO_SUCH_PAGE = "error.no_such_page", "The document has no such page."
+    ERROR_FILE_GONE = "error.file_gone", "The file is gone. Remove the document, and add it again."
+    ERROR_NOT_A_PDF = (
+        "error.not_a_pdf",
+        "This is no PDF file that we can open. It can also have a password.",
+    )
+    ERROR_BROKEN_PAGE = "error.broken_page", "A page of this PDF file is broken."
+    ERROR_ALREADY_PREPARING = (
+        "error.already_preparing",
+        "The model already prepares the viewing of this home.",
+    )
+    ERROR_BUSY = "error.busy", "The model still answers your last question here."
+    ERROR_FILE_GONE_FROM_FOLDER = "error.file_gone_from_folder", "{} is gone from the folder."
+    ERROR_NOT_WAITING = "error.not_waiting", "This file no longer waits."
+    ERROR_READING_FAULT = "error.reading_fault", "The home could not be read because of a fault: {}"
+    ERROR_DOCUMENT_FAULT = "error.document_fault", "The document could not be read because of a fault: {}"
+    ERROR_QUESTION_FAULT = "error.question_fault", "The question got no answer because of a fault: {}"
+    ERROR_STOPPED_FAULT = "error.stopped_fault", "It stopped because of a fault: {}"
+    ERROR_COLLECTING_FAULT = "error.collecting_fault", "Collecting stopped because of a fault: {}"
+    ERROR_ADDRESSES_FAULT = "error.addresses_fault", "Looking up addresses stopped because of a fault: {}"
+    ERROR_PLACES_FAULT = "error.places_fault", "Checking the places stopped because of a fault: {}"
+    ERROR_DOWNLOAD_FAULT = "error.download_fault", "The download stopped because of a fault: {}"
+    ERROR_BACKUP_FAULT = "error.backup_fault", "The backup stopped because of a fault: {}"
+
+    # Why work in the background waits.
+    REASON_AFTER_COLLECTING = "reason.after_collecting", "It continues after the collection"
+    REASON_STOPPED = "reason.stopped", "You stopped it"
+    REASON_DAY_LIMIT_HOMES = "reason.day_limit_homes", "The limit of {} homes for today is reached"
+    REASON_DAY_LIMIT_DOCUMENTS = (
+        "reason.day_limit_documents",
+        "The limit of {} documents for today is reached",
+    )
+
+
 class Language(StrEnum):
     """The language of the page, and of all that a model writes for it."""
 
@@ -78,6 +770,57 @@ class Status(StrEnum):
 
 class Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Sentence(Frozen):
+    """A text of the page by its key, with the values that fill it.
+
+    The page holds the words of both languages under the key, so a change of language needs no restart,
+    and a sentence that was stored keeps no language. `web/src/texts/en.ts` fails its type check when the
+    page lacks a key.
+    """
+
+    key: TextKey
+    values: tuple[str, ...] = ()
+
+
+def sentence(key: TextKey, *values: str) -> Sentence:
+    """A sentence with its values, at its place of use, so that the type check names a wrong key."""
+    return Sentence(key=key, values=values)
+
+
+def unkeyed(text: str) -> Sentence:
+    """A text that the page shows as it is, in English: an error that we did not plan, or a sentence that
+    was stored before the keys."""
+    return Sentence(key=TextKey.RAW, values=(text,))
+
+
+def in_english(one: Sentence) -> str:
+    """The English words of a sentence, for a prompt to a model and for the terminal.
+
+    The page never uses this: it holds its own words in both languages.
+    """
+    return one.key.english.format(*one.values)
+
+
+def danish(number: Decimal | int) -> str:
+    """A number as Danes write it, such as 1.200,5. Both languages of the page keep this format."""
+    return f"{number:,}".translate(str.maketrans(",.", ".,"))
+
+
+# A fact that a model looked for in the text and in the photos, and neither stated it.
+_AND_NOT_SEEN = {
+    (TextKey.REASON_NO_REAL_QUOTE, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_NO_REAL_QUOTE_AND_NONE,
+    (TextKey.REASON_NO_REAL_QUOTE, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_NO_REAL_QUOTE_AND_NO,
+    (TextKey.REASON_TEXT_CHANGED, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_TEXT_CHANGED_AND_NONE,
+    (TextKey.REASON_TEXT_CHANGED, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_TEXT_CHANGED_AND_NO,
+    (TextKey.REASON_NOT_IN_TEXT, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_NOT_IN_TEXT_AND_NONE,
+    (TextKey.REASON_NOT_IN_TEXT, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_NOT_IN_TEXT_AND_NO,
+    (TextKey.REASON_TEXT_NOT_READ, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_TEXT_NOT_READ_AND_NONE,
+    (TextKey.REASON_TEXT_NOT_READ, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_TEXT_NOT_READ_AND_NO,
+    (TextKey.REASON_NO_TEXT, TextKey.REASON_NONE_OF_THE_PHOTOS): TextKey.REASON_NO_TEXT_AND_NONE,
+    (TextKey.REASON_NO_TEXT, TextKey.REASON_NO_PHOTO_SHOWS): TextKey.REASON_NO_TEXT_AND_NO,
+}
 
 
 class AreaKind(StrEnum):
@@ -1089,33 +1832,38 @@ class Home(Frozen):
         readings = [listing.reading.found for listing in self.listings if listing.reading and in_text]
         return self.is_looked_for(key) or any(not is_own or key in found.own_questions for found in readings)
 
-    def why_no_fact(self, key: str, *, is_own: bool = False, in_text: bool = True) -> str:
-        """Why we do not know a fact, in words for the user.
+    def why_no_fact(self, key: str, *, is_own: bool = False, in_text: bool = True) -> Sentence:
+        """Why we do not know a fact, for the user.
 
         The household can add an own question after a reading. That reading then says nothing about it.
         """
         if key in self.corrections:
-            return "you rejected what the model read"
+            return sentence(TextKey.REASON_REJECTED)
         look = self.photo_look
-        not_seen = "none of the photos that we could get shows it" if look and look.found.missed else ""
-        not_seen = not_seen or "no photo shows it"
+        not_seen = (
+            TextKey.REASON_NONE_OF_THE_PHOTOS if look and look.found.missed else TextKey.REASON_NO_PHOTO_SHOWS
+        )
         if not in_text:
-            return not_seen if self.is_looked_for(key) else "no model has looked at the photos"
+            if self.is_looked_for(key):
+                return sentence(not_seen)
+            return sentence(TextKey.REASON_PHOTOS_NOT_LOOKED)
         reason = self._why_not_in_text(key, is_own=is_own)
-        return f"{reason}, and {not_seen}" if self.is_looked_for(key) else reason
+        if self.is_looked_for(key):
+            return sentence(_AND_NOT_SEEN[reason, not_seen])
+        return sentence(reason)
 
-    def _why_not_in_text(self, key: str, *, is_own: bool) -> str:
+    def _why_not_in_text(self, key: str, *, is_own: bool) -> TextKey:
         readings = [listing.reading for listing in self.listings if listing.reading]
         if is_own:
             readings = [one for one in readings if key in one.found.own_questions]
         if any(key in one.found.unverified for one in readings):
-            return "the model gave no real quote"
+            return TextKey.REASON_NO_REAL_QUOTE
         if any(one.is_old for one in readings):
-            return "the text has changed since the model read it"
+            return TextKey.REASON_TEXT_CHANGED
         if readings:
-            return "not in the text"
+            return TextKey.REASON_NOT_IN_TEXT
         has_text = any(listing.text for listing in self.listings)
-        return "the text is not read yet" if has_text else "no text to read"
+        return TextKey.REASON_TEXT_NOT_READ if has_text else TextKey.REASON_NO_TEXT
 
     @cached_property
     def read_parking(self) -> tuple[ReadParking, ...]:

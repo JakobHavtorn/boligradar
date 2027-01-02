@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from boligradar.app.home_page.views import DownloadView
 from boligradar.app.storage.road_store import Roads
+from boligradar.model import Sentence
 from boligradar.registers.daycares import CREDIT as DAYCARE_CREDIT
 from boligradar.travel.network import CREDIT
 from boligradar.travel.rejseplanen import CREDIT as TIMETABLE_CREDIT
@@ -30,7 +31,7 @@ class InstalledTimetablesView(BaseModel):
 class TimetablesView(BaseModel):
     installed: InstalledTimetablesView | None
     download: DownloadView | None  # as with the roads
-    problem: str | None
+    problem: Sentence | None
     needs_roads: bool  # The timetables build the network again from its roads.
     credit: str
 
@@ -39,7 +40,7 @@ class RoadsView(BaseModel):
     installed: InstalledRoadsView | None
     # None when no download runs. When all bytes are there, the network is being built.
     download: DownloadView | None
-    problem: str | None  # why the last download failed
+    problem: Sentence | None  # why the last download failed
     credit: str
 
 

@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, SecretStr
 
 from boligradar.app.keys import Key, KeyDesk, KeyProblem
+from boligradar.model import TextKey, sentence
 from boligradar.registers.datafordeler import KeyState
 
 
@@ -78,9 +79,9 @@ def key_routes(desk: KeyDesk) -> APIRouter:
         try:
             return KeyView.of(work())
         except KeyError:
-            raise HTTPException(404, "There is no such key.") from None
+            raise HTTPException(404, sentence(TextKey.ERROR_NO_SUCH_KEY)) from None
         except KeyProblem as problem:
-            raise HTTPException(422, str(problem)) from None
+            raise HTTPException(422, problem.why) from None
 
     @routes.get("")
     def get_keys() -> list[KeyView]:

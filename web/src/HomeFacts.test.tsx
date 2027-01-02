@@ -4,11 +4,11 @@ import { expect, it } from "vitest";
 
 import type { Field } from "./api";
 import { HomeFacts } from "./HomeFacts";
-import { CATALOGUE, house, row } from "./test/fakeApi";
+import { CATALOGUE, house, row, words } from "./test/fakeApi";
 
 const [area] = CATALOGUE.fields;
 const condition = (key: string, label: string, kind: Field["kind"], unit = ""): Field =>
-  ({ ...area, key, label, kind, unit, group: "condition", options: [] }) as Field;
+  ({ ...area, key, label: words(label), kind, unit, group: "condition", options: [] }) as unknown as Field;
 const FIELDS = new Map(
   [
     condition("bathroom_state", "State of the bathroom", "category"),

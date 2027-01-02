@@ -52,10 +52,10 @@ export interface components {
         };
         /** AmountView */
         AmountView: {
-            label: string;
+            label: components["schemas"]["Sentence"];
             amount: number | null;
             needs: string | null;
-            why_unknown: string;
+            why_unknown: components["schemas"]["Sentence"];
             is_estimate: boolean;
         };
         /**
@@ -107,17 +107,17 @@ export interface components {
             read_today: number;
             limit: number;
             per_day: number;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             until: string | null;
         };
         /** BackupView */
         BackupView: {
             last_made: string | null;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             is_late: boolean;
             has_second: boolean;
             second_made: string | null;
-            second_problem: string | null;
+            second_problem: components["schemas"]["Sentence"] | null;
             second_is_late: boolean;
         };
         /**
@@ -255,8 +255,8 @@ export interface components {
             activity: components["schemas"]["ActivityView"] | null;
             checking: components["schemas"]["CheckingView"] | null;
             waiting: number;
-            problem: string | null;
-            register_problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
+            register_problem: components["schemas"]["Sentence"] | null;
             sources: string[];
             areas: components["schemas"]["AreaView"][];
         };
@@ -301,7 +301,7 @@ export interface components {
         /** CorrectionView */
         CorrectionView: {
             key: string;
-            label: string;
+            label: components["schemas"]["Sentence"];
             value: components["schemas"]["FactValue"] | null;
         };
         /**
@@ -312,7 +312,7 @@ export interface components {
             monthly: components["schemas"]["AmountView"][];
             monthly_total: number | null;
             monthly_known: number;
-            monthly_missing: string[];
+            monthly_missing: components["schemas"]["Sentence"][];
             remarks: components["schemas"]["RemarkView"][];
             maintenance: components["schemas"]["EstimateLineView"][];
             maintenance_missing: string[];
@@ -376,17 +376,17 @@ export interface components {
         DocumentView: {
             id: number;
             kind: components["schemas"]["DocumentKind"];
-            label: string;
+            label: components["schemas"]["Sentence"];
             name: string;
             /** Format: date-time */
             added: string;
             pages: number;
             url: string | null;
             has_grades: boolean;
-            advice: string;
+            advice: components["schemas"]["Sentence"];
             is_reading: boolean;
             pages_read: number;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             reading: components["schemas"]["DocumentReadingView"] | null;
             period_start: string | null;
             period_end: string | null;
@@ -428,9 +428,9 @@ export interface components {
          * @description One part of an estimate, in kr. per year, with the way that we calculated it.
          */
         EstimateLineView: {
-            label: string;
+            label: components["schemas"]["Sentence"];
             yearly: number;
-            reason: string;
+            reason: components["schemas"]["Sentence"];
         };
         /** EvaluationView */
         EvaluationView: {
@@ -457,7 +457,7 @@ export interface components {
             at: string;
             is_private_open: boolean;
             state: components["schemas"]["AnswerState"];
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             looked_up: string[];
             parts: components["schemas"]["Part"][];
             remarks: string[];
@@ -475,7 +475,7 @@ export interface components {
         /** FactView */
         FactView: {
             key: string;
-            label: string;
+            label: components["schemas"]["Sentence"];
             value: components["schemas"]["FactValue"];
             quote: string;
             confidence: components["schemas"]["Confidence"];
@@ -483,7 +483,7 @@ export interface components {
         /** FailedView */
         FailedView: {
             url: string;
-            problem: string;
+            problem: components["schemas"]["Sentence"];
         };
         /**
          * FailureView
@@ -504,7 +504,7 @@ export interface components {
         /** FieldView */
         FieldView: {
             key: string;
-            label: string;
+            label: components["schemas"]["Sentence"];
             kind: components["schemas"]["Kind"];
             group: components["schemas"]["Group"];
             unit: string;
@@ -517,10 +517,10 @@ export interface components {
             operators: components["schemas"]["Op"][];
             is_whole: boolean;
             compared_with: components["schemas"]["Basis"] | null;
-            note: string;
+            note: components["schemas"]["Sentence"];
             is_of_one_type: boolean;
             only_in_text: boolean;
-            accuracy: string[];
+            accuracy: components["schemas"]["Sentence"][];
             is_uncertain: boolean;
         };
         /** FindingView */
@@ -547,7 +547,7 @@ export interface components {
         };
         /** GradeView */
         GradeView: {
-            label: string;
+            label: components["schemas"]["Sentence"];
             is_most_serious: boolean;
             is_seen: boolean;
         };
@@ -641,7 +641,7 @@ export interface components {
                 [key: string]: components["schemas"]["ComparisonView"];
             };
             reasons: {
-                [key: string]: string;
+                [key: string]: components["schemas"]["Sentence"];
             };
             red_flags: components["schemas"]["RedFlagView"][];
             covered_parking: components["schemas"]["ParkingView"][];
@@ -733,7 +733,7 @@ export interface components {
             kind: "collecting" | "registers" | "plans" | "homes" | "documents" | "questions" | "map" | "roads";
             items: components["schemas"]["ItemView"][];
             waiting: number;
-            reason: string | null;
+            reason: components["schemas"]["Sentence"] | null;
             until: string | null;
         };
         /**
@@ -909,7 +909,7 @@ export interface components {
             waiting: number;
             is_fetching: boolean;
             is_stopped: boolean;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             fetched: number;
             without_text: number;
             failed: components["schemas"]["FailedView"][];
@@ -923,7 +923,7 @@ export interface components {
         MapView: {
             installed: components["schemas"]["InstalledView"] | null;
             download: components["schemas"]["DownloadView"] | null;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
         };
         /** MedianView */
         MedianView: {
@@ -956,7 +956,7 @@ export interface components {
             account: components["schemas"]["AccountView"] | null;
             is_on: boolean;
             fault: components["schemas"]["Fault"] | null;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             until: string | null;
             reading: string;
             assistant: string;
@@ -1138,7 +1138,7 @@ export interface components {
          */
         OwnQuestionView: {
             key: string;
-            name: string;
+            name: components["schemas"]["Sentence"];
             text: string;
             yes: number;
             no: number;
@@ -1281,7 +1281,7 @@ export interface components {
             model: string | null;
             shown: number;
             seen: components["schemas"]["SeenView"][];
-            not_seen: string[];
+            not_seen: components["schemas"]["Sentence"][];
             has_new: boolean;
         };
         /** PictureView */
@@ -1418,7 +1418,7 @@ export interface components {
         /** QuestionView */
         QuestionView: {
             key: string;
-            label: string;
+            label: components["schemas"]["Sentence"];
             ask: string;
             kind: components["schemas"]["FactKind"];
             options: components["schemas"]["ChoiceView"][];
@@ -1452,8 +1452,8 @@ export interface components {
             model: string | null;
             is_old: boolean;
             facts: components["schemas"]["FactView"][];
-            not_stated: string[];
-            unverified: string[];
+            not_stated: components["schemas"]["Sentence"][];
+            unverified: components["schemas"]["Sentence"][];
             changes: components["schemas"]["ChangeOfText"][];
         };
         /**
@@ -1464,7 +1464,7 @@ export interface components {
         /** ReadingView */
         ReadingView: {
             state: components["schemas"]["ReadingState"];
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             has_new_text: boolean;
             photos: components["schemas"]["PhotosView"];
             texts: components["schemas"]["ReadTextView"][];
@@ -1480,8 +1480,8 @@ export interface components {
         /** RedFlagView */
         RedFlagView: {
             key: string;
-            label: string;
-            reason: string;
+            label: components["schemas"]["Sentence"];
+            reason: components["schemas"]["Sentence"][];
         };
         /**
          * Region
@@ -1533,8 +1533,8 @@ export interface components {
          * @description What the reader must know about the costs, and no amount can say.
          */
         RemarkView: {
-            label: string;
-            text: string;
+            label: components["schemas"]["Sentence"];
+            text: components["schemas"]["Sentence"];
             quotes: string[];
             is_known: boolean;
         };
@@ -1559,7 +1559,7 @@ export interface components {
         RoadsView: {
             installed: components["schemas"]["InstalledRoadsView"] | null;
             download: components["schemas"]["DownloadView"] | null;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             credit: string;
         };
         /**
@@ -1597,13 +1597,13 @@ export interface components {
                 [key: string]: components["schemas"]["ComparisonView"];
             };
             reasons: {
-                [key: string]: string;
+                [key: string]: components["schemas"]["Sentence"];
             };
             red_flags: components["schemas"]["RedFlagView"][];
             news: components["schemas"]["ChangeView"][];
             score: components["schemas"]["ScoreView"] | null;
             may_be_twice: boolean;
-            unknown: string[];
+            unknown: components["schemas"]["Sentence"][];
             failures: components["schemas"]["FailureView"][];
             outside: components["schemas"]["Outside"] | null;
         };
@@ -1677,13 +1677,25 @@ export interface components {
          */
         SeenView: {
             key: string;
-            label: string;
+            label: components["schemas"]["Sentence"];
             value: components["schemas"]["FactValue"];
             confidence: components["schemas"]["Confidence"];
             photo: string | null;
             caption: string | null;
             counts: boolean;
             quote: string | null;
+        };
+        /**
+         * Sentence
+         * @description A text of the page by its key, with the values that fill it.
+         *
+         *     The page holds the words of both languages under the key, so a change of language needs no restart,
+         *     and a sentence that was stored keeps no language. `web/src/texts/en.ts` fails its type check when the
+         *     page lacks a key.
+         */
+        Sentence: {
+            key: components["schemas"]["TextKey"];
+            values: string[];
         };
         Shape: components["schemas"]["Point"][];
         /**
@@ -1694,7 +1706,7 @@ export interface components {
         Show: "matches" | "news" | "hidden";
         /** SimilarFields */
         SimilarFields: {
-            labels: string[];
+            labels: components["schemas"]["Sentence"][];
         };
         /**
          * SinceLastSaleView
@@ -1858,11 +1870,21 @@ export interface components {
                 [key: string]: number[];
             };
         };
+        /**
+         * TextKey
+         * @description Every sentence that the server can send to the page, by its key.
+         *
+         *     `web/src/texts` holds the words of both languages under the same keys, and the type check of the page
+         *     fails when one is missing. `english` is the same sentence for a prompt to a model and for the terminal;
+         *     the page never shows it. Each `{}` takes one value.
+         * @enum {string}
+         */
+        TextKey: "raw" | "empty" | "field.price" | "field.technical_price" | "field.price_per_m2" | "field.plot_price_per_m2" | "field.price_vs_similar" | "field.price_vs_postcode" | "field.owner_cost" | "field.association_fee" | "field.monthly_cost" | "field.loan" | "field.maintenance" | "field.heating_cost" | "field.days_on_market" | "field.living_area" | "field.plot_size" | "field.is_for_all_year" | "field.rooms" | "field.bathrooms" | "field.toilets" | "field.floors" | "field.floor" | "field.has_lift" | "field.has_covered_parking" | "field.own_rating" | "field.garage_area" | "field.carport_area" | "field.covered_parking_area" | "field.build_year" | "field.rebuilt_year" | "field.energy_label" | "field.heating" | "field.roof" | "field.basement_area" | "field.road_noise" | "field.lake_on_plot" | "field.lake_nearby" | "field.stream_on_plot" | "field.stream_nearby" | "field.nature_share" | "field.nature_nearby" | "field.weekly_travel" | "field.longest_trip" | "field.shop_distance" | "field.school_distance" | "field.daycare_distance" | "field.station_distance" | "field.park_distance" | "field.forest_distance" | "field.coast_distance" | "field.lake_distance" | "field.condition" | "field.roof_year" | "field.windows_year" | "field.kitchen_year" | "field.bathroom_year" | "field.bedrooms" | "field.home_office" | "field.guest_room" | "field.open_kitchen" | "field.utility_room" | "field.on_one_floor" | "field.garden_direction" | "field.private_garden" | "field.unused_attic" | "field.view" | "field.balcony" | "field.balcony_direction" | "field.without_liability" | "field.garage_placement" | "field.kitchen_state" | "field.bathroom_state" | "field.floor_covering" | "field.finish" | "field.roof_state" | "field.daylight" | "field.bedroom_layout" | "note.is_for_all_year" | "note.road_noise" | "note.nature_share" | "note.nature_nearby" | "note.lake_on_plot" | "note.lake_nearby" | "note.stream_on_plot" | "note.stream_nearby" | "note.price_vs_similar" | "note.price_vs_postcode" | "note.weekly_travel" | "note.longest_trip" | "note.distance_walk" | "note.distance_straight" | "note.distance_lake" | "note.from_text" | "note.from_photos" | "note.own_question" | "note.garage_placement" | "note.kitchen_state" | "note.bathroom_state" | "note.floor_covering" | "note.finish" | "note.roof_state" | "note.daylight" | "note.bedroom_layout" | "accuracy.not_measured" | "accuracy.text" | "accuracy.photos" | "accuracy.text_too_few" | "accuracy.photos_too_few" | "reason.not_rated" | "reason.needs" | "reason.cannot_estimate" | "reason.not_read_yet" | "reason.not_found" | "reason.could_not_be_read" | "reason.not_checked_yet" | "reason.not_in_register" | "reason.not_mapped_here" | "reason.plot_not_in_register" | "reason.no_house_yet" | "reason.heating_use" | "reason.monthly_heating_use" | "reason.plot_use_unknown" | "reason.not_on_map" | "reason.no_way" | "reason.no_network" | "reason.no_position" | "reason.being_calculated" | "reason.calculation_failed" | "reason.no_timetables" | "reason.no_school_on_map" | "reason.no_way_to" | "reason.no_route" | "reason.too_few_similar" | "reason.too_few_apartments" | "reason.too_few_homes" | "reason.rejected" | "reason.none_of_the_photos" | "reason.no_photo_shows" | "reason.photos_not_looked" | "reason.no_real_quote" | "reason.text_changed" | "reason.not_in_text" | "reason.text_not_read" | "reason.no_text" | "reason.no_real_quote_and_none" | "reason.no_real_quote_and_no" | "reason.text_changed_and_none" | "reason.text_changed_and_no" | "reason.not_in_text_and_none" | "reason.not_in_text_and_no" | "reason.text_not_read_and_none" | "reason.text_not_read_and_no" | "reason.no_text_and_none" | "reason.no_text_and_no" | "flag.remarks" | "flag.remarks_condition" | "flag.remarks_electrical" | "flag.asbestos" | "flag.asbestos_reason" | "flag.flood" | "flag.flood_reason" | "flag.erosion" | "flag.erosion_reason" | "flag.hollow" | "flag.hollow_reason" | "flag.soil_documented" | "flag.soil_documented_reason" | "flag.soil_suspected" | "flag.soil_suspected_reason" | "flag.noise" | "flag.noise_roads" | "flag.noise_railways" | "flag.noise_airport" | "remark.fee" | "remark.fee_not_stated" | "remark.fee_higher" | "remark.fee_counted" | "remark.loan" | "remark.loan_not_counted" | "remark.loan_not_known" | "remark.holiday_use" | "remark.holiday_use_text" | "remark.holiday_heating" | "remark.holiday_heating_text" | "remark.share_loan" | "remark.share_loan_text" | "remark.share_questions" | "remark.share_questions_text" | "remark.no_building" | "remark.no_building_text" | "remark.debt" | "remark.debt_not_known" | "remark.debt_lower" | "remark.debt_part" | "remark.build" | "remark.build_all_year" | "remark.build_holiday" | "remark.build_unknown" | "remark.owner_cost_beside" | "remark.gap_less" | "remark.gap_more" | "part.loan_after_tax" | "part.owner_cost" | "part.fee" | "part.maintenance" | "part.heating" | "part.house_to_build" | "part.lawyer" | "part.deed" | "part.survey" | "part.loans" | "part.loan_fees" | "part.trading" | "line.upkeep" | "line.upkeep_house" | "line.upkeep_terraced" | "line.upkeep_apartment" | "line.upkeep_cooperative" | "line.age" | "line.age_for" | "line.age_assumed" | "line.fixed_fee" | "line.fixed_fee_reason" | "line.service" | "line.service_reason" | "line.heating_label" | "line.heating_year" | "line.heating_typical" | "line.value_tax" | "line.value_tax_reason" | "line.value_tax_above" | "line.land_tax" | "line.land_tax_reason" | "line.insurance" | "line.insurance_reason" | "line.other_fixed" | "line.other_fixed_reason" | "doc.condition" | "doc.electrical" | "doc.plan" | "doc.association" | "doc.energy" | "doc.advice_technical" | "doc.advice_legal" | "grade.condition_red" | "grade.condition_yellow" | "grade.condition_black" | "grade.condition_grey" | "grade.condition_k3" | "grade.condition_k2" | "grade.condition_un" | "grade.condition_k1" | "grade.condition_k0" | "grade.electrical_fire" | "grade.electrical_shock" | "grade.electrical_examine" | "grade.electrical_unlawful" | "grade.electrical_k3" | "grade.electrical_k2" | "grade.electrical_k1" | "parking.named" | "parking.cars" | "parking.place" | "parking.charger" | "mark.place" | "error.no_such_home" | "error.no_such_search" | "error.no_such_tag" | "error.no_such_home_or_tag" | "error.no_such_home_or_place" | "error.no_such_assessment" | "error.no_such_document" | "error.no_such_home_or_fact" | "error.no_such_photo" | "error.no_such_key" | "error.no_such_endpoint" | "error.no_such_viewing" | "error.search_cannot_be_used" | "error.cannot_group" | "error.listing_changed" | "error.label_must_fit" | "error.fact_value" | "error.file_too_large" | "error.other_account" | "error.model_off" | "error.account_gone" | "error.model_missing" | "error.already_ask" | "error.name_taken" | "error.most_questions" | "error.place_unavailable" | "error.address_unknown" | "error.touches_no_postcode" | "error.no_map" | "error.key_unreadable" | "error.key_future" | "error.no_new_key" | "error.tag_favourite_change" | "error.tag_favourite_delete" | "error.tag_needs_name" | "error.tag_longest" | "error.tag_taken" | "error.photos_other" | "error.photos_problem" | "error.photos_gone" | "error.no_such_page" | "error.file_gone" | "error.not_a_pdf" | "error.broken_page" | "error.already_preparing" | "error.busy" | "error.file_gone_from_folder" | "error.not_waiting" | "error.reading_fault" | "error.document_fault" | "error.question_fault" | "error.stopped_fault" | "error.collecting_fault" | "error.addresses_fault" | "error.places_fault" | "error.download_fault" | "error.backup_fault" | "reason.after_collecting" | "reason.stopped" | "reason.day_limit_homes" | "reason.day_limit_documents";
         /** TimetablesView */
         TimetablesView: {
             installed: components["schemas"]["InstalledTimetablesView"] | null;
             download: components["schemas"]["DownloadView"] | null;
-            problem: string | null;
+            problem: components["schemas"]["Sentence"] | null;
             needs_roads: boolean;
             credit: string;
         };
@@ -2242,6 +2264,7 @@ export type Search = components['schemas']['Search'];
 export type SearchView = components['schemas']['SearchView'];
 export type SeenPhoto = components['schemas']['SeenPhoto'];
 export type SeenView = components['schemas']['SeenView'];
+export type Sentence = components['schemas']['Sentence'];
 export type Shape = components['schemas']['Shape'];
 export type Show = components['schemas']['Show'];
 export type SimilarFields = components['schemas']['SimilarFields'];
@@ -2264,6 +2287,7 @@ export type TagBody = components['schemas']['TagBody'];
 export type TagColour = components['schemas']['TagColour'];
 export type TagView = components['schemas']['TagView'];
 export type TagsView = components['schemas']['TagsView'];
+export type TextKey = components['schemas']['TextKey'];
 export type TimetablesView = components['schemas']['TimetablesView'];
 export type Topic = components['schemas']['Topic'];
 export type Travel = components['schemas']['Travel'];

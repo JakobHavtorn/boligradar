@@ -3,6 +3,7 @@ import { FactForm } from "./FactForm";
 import { formatDate, formatValue } from "./format";
 import { texts } from "./texts";
 import { lowerFirst } from "./unknown";
+import { write } from "./texts";
 
 /** What a model saw in the photos, for the facts that no text states. Each fact shows its photo. */
 export function SeenFacts({ house, fields }: { house: House; fields: Map<string, Field> }) {
@@ -24,7 +25,8 @@ export function SeenFacts({ house, fields }: { house: House; fields: Map<string,
       )}
       {notSeen.length > 0 && (
         <p>
-          <span className="unknown">{words.notInPhotos}</span> {notSeen.map(lowerFirst).join(", ")}.
+          <span className="unknown">{words.notInPhotos}</span>{" "}
+          {notSeen.map((one) => lowerFirst(write(one))).join(", ")}.
         </p>
       )}
       <p>
@@ -44,13 +46,16 @@ function Seen({ fact, house, field }: { fact: SeenFact; house: House; field: Fie
     <li>
       {photo ? (
         <a href={photo} target="_blank" rel="noreferrer">
-          <img src={photo} alt={`${words.whatShows} ${lowerFirst(label)}${caption ? `: ${caption}` : ""}`} />
+          <img
+            src={photo}
+            alt={`${words.whatShows} ${lowerFirst(write(label))}${caption ? `: ${caption}` : ""}`}
+          />
         </a>
       ) : (
         <span className="unknown">{words.photoGone}</span>
       )}
       <div>
-        <span>{label}</span>
+        <span>{write(label)}</span>
         <b>{counts ? <span className="read seen">{value}</span> : <del>{value}</del>}</b>
         {quote && <q lang="da">{quote}</q>}
         {!counts && <small>{words.somethingBetter}</small>}

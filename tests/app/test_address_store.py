@@ -5,7 +5,7 @@ import pytest
 
 from boligradar.app.storage.address_store import look_up_addresses
 from boligradar.app.storage.home_store import HomeStore
-from boligradar.model import Address, ListingFields, RegisteredAddress
+from boligradar.model import Address, ListingFields, RegisteredAddress, in_english
 from boligradar.registers.base import Found, NotFound, Unavailable
 
 DAY = datetime(2026, 1, 1, tzinfo=UTC)
@@ -72,7 +72,7 @@ def test_an_unknown_address_is_an_answer_and_is_asked_again_after_a_month(homes,
 
 def test_a_register_that_does_not_answer_says_nothing_about_the_home(homes, save, look_up):
     save(1)
-    assert look_up(FakeRegister(Unavailable("It is down."))) == "It is down."
+    assert in_english(look_up(FakeRegister(Unavailable("It is down.")))) == "It is down."
     assert homes.get(1).address_lookup is None
     register = FakeRegister()
     assert look_up(register) is None

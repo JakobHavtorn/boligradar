@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from boligradar.app.storage.address_store import Addresses
-from boligradar.model import Address, Point
+from boligradar.model import Address, Point, TextKey, sentence
 from boligradar.registers.base import NotFound, Unavailable
 
 
@@ -29,13 +29,9 @@ def place_routes(addresses: Addresses) -> APIRouter:
         """Ask the address register. A key that is missing or refused has its own reason."""
         [answer] = addresses.lookup([Address(street=body.street, postcode=body.postcode, city="")])
         if isinstance(answer, Unavailable):
-            raise HTTPException(503, f"{answer.reason} You can choose the place on the map.")
+            raise HTTPException(503, sentence(TextKey.ERROR_PLACE_UNAVAILABLE, answer.reason))
         if isinstance(answer, NotFound):
-            raise HTTPException(
-                404,
-                "The address register does not know this address. Check the number and the postcode, or "
-                "choose the place on the map.",
-            )
+            raise HTTPException(404, sentence(TextKey.ERROR_ADDRESS_UNKNOWN))
         return FoundPlaceView(point=(answer.value.longitude, answer.value.latitude))
 
     return routes

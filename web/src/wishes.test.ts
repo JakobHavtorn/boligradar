@@ -6,7 +6,7 @@ import { newWish, pointsAt, pointsLine, shareOf, withShare, withWishes } from ".
 
 const field = (changes: Partial<Field>): Field => ({
   key: "living_area",
-  label: "Living area",
+  label: { key: "raw", values: ["Living area"] },
   kind: "number",
   group: "home",
   unit: "m²",
@@ -17,7 +17,7 @@ const field = (changes: Partial<Field>): Field => ({
   operators: ["<=", ">="],
   is_whole: false,
   compared_with: null,
-  note: "",
+  note: { key: "empty", values: [] },
   only_in_text: false,
   is_of_one_type: false,
   accuracy: [],

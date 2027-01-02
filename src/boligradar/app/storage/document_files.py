@@ -15,6 +15,7 @@ import pypdfium2.raw as pdfium_c
 
 from boligradar.extraction.documents import Page
 from boligradar.extraction.harness import Picture
+from boligradar.model import Sentence, TextKey, in_english, sentence
 
 DOCUMENTS_FOLDER = "documents"
 PDF = "application/pdf"
@@ -25,7 +26,11 @@ _LOCK = threading.Lock()
 
 
 class NotReadable(Exception):
-    """This is no PDF file that we can open. The text is a sentence for the user."""
+    """This is no PDF file that we can open. `why` is a sentence for the user."""
+
+    def __init__(self, why: Sentence) -> None:
+        super().__init__(in_english(why))
+        self.why = why
 
 
 class DocumentFiles:
@@ -67,7 +72,7 @@ class DocumentFiles:
         """A picture of a page, from 1. Raises NotReadable."""
         with _opened(self.path(document_id)) as document:
             if not 1 <= page <= len(document):
-                raise NotReadable("The document has no such page.")
+                raise NotReadable(sentence(TextKey.ERROR_NO_SUCH_PAGE))
             shown = document[page - 1]
             image = shown.render(scale=_LONGEST_SIDE / max(shown.get_size())).to_pil()
             out = io.BytesIO()
@@ -99,13 +104,13 @@ def _opened(source: Path | bytes) -> Iterator[Any]:
         try:
             document = pdfium.PdfDocument(source)
         except FileNotFoundError as error:
-            raise NotReadable("The file is gone. Remove the document, and add it again.") from error
+            raise NotReadable(sentence(TextKey.ERROR_FILE_GONE)) from error
         except pdfium.PdfiumError as error:
-            raise NotReadable("This is no PDF file that we can open. It can also have a password.") from error
+            raise NotReadable(sentence(TextKey.ERROR_NOT_A_PDF)) from error
         try:
             yield document
         except pdfium.PdfiumError as error:
-            raise NotReadable("A page of this PDF file is broken.") from error
+            raise NotReadable(sentence(TextKey.ERROR_BROKEN_PAGE)) from error
         finally:
             document.close()
 

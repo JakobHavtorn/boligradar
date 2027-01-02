@@ -22,6 +22,7 @@ from boligradar.model import (
     PlaceKind,
     SchoolDistrict,
     SchoolDistricts,
+    Sentence,
     StopPlace,
     Travel,
     Trip,
@@ -81,7 +82,7 @@ def test_a_search_without_trips_needs_no_network(client, save, monkeypatch):
     found = client.post("/api/evaluate?search_id=1", json=search).json()
     [row] = found["rows"]
     assert (row["street"], row["score"]["points"], found["calculates"]) == ("Prøvevej 1", 50, None)
-    assert row["reasons"]["shop_distance"] == NO_NETWORK
+    assert row["reasons"]["shop_distance"] == NO_NETWORK.model_dump(mode="json")
     page = client.get(f"/api/searches/1/homes/{row['id']}").json()
     assert (page["near"], page["travel"], page["is_calculating"]) == ([], None, False)
 
@@ -153,7 +154,7 @@ def test_a_search_can_have_a_limit_on_a_distance(client, database, save):
     search = {"name": "Test", "must": [{"field": "shop_distance", "op": "<=", "value": 50}]}
     first = client.post("/api/evaluate", json=search).json()
     assert first["limits"] == [{"ruled_out": 0, "unknown": 1}]
-    assert first["rows"][0]["reasons"]["shop_distance"] == WAITS
+    assert first["rows"][0]["reasons"]["shop_distance"] == WAITS.model_dump(mode="json")
     while client.post("/api/evaluate", json=search).json()["calculates"]:
         time.sleep(0.01)
     row = client.post("/api/evaluate", json=search).json()["rows"][0]
@@ -227,6 +228,7 @@ def test_a_fault_of_the_route_planner_leaves_the_rest_of_a_home_alone():
     faster = travel(bike_speed=Decimal(25))
     assert desk.explain(place, faster, {}) is None
     assert desk.lines(place, faster, {}) == []
+    assert not isinstance(found.near, Sentence)
     assert desk.by_bike(place, found.near, faster) == {}
 
 
@@ -273,7 +275,10 @@ def test_a_person_outside_the_household_is_refused(client):
     body["trips"][0]["people"] = ["Nobody"]
     answer = client.post("/api/searches", json={"name": "Test", "travel": body})
     assert answer.status_code == 422
-    assert "Nobody in the trip To work is not one of the people in the settings" in answer.json()["detail"]
+    assert answer.json()["detail"] == {
+        "key": "error.search_cannot_be_used",
+        "values": ["Nobody in the trip To work is not one of the people in the settings"],
+    }
 
 
 @pytest.fixture

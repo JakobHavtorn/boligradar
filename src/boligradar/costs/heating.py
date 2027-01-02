@@ -9,8 +9,17 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import NamedTuple
 
-from boligradar.costs.maintenance import Line, danish
-from boligradar.model import Frozen, Heating, Home, HomeType
+from boligradar.costs.maintenance import Line
+from boligradar.model import (
+    Frozen,
+    Heating,
+    Home,
+    HomeType,
+    TextKey,
+    danish,
+    sentence,
+    unkeyed,
+)
 
 
 class HeatUse(Frozen):
@@ -78,7 +87,7 @@ class HeatingRates(Frozen):
         }.get(heating)
 
 
-NO_HEATING_ESTIMATE = "it depends on how much you use the home"
+NO_HEATING_ESTIMATE = sentence(TextKey.REASON_HEATING_USE)
 
 
 class HeatingCost(NamedTuple):
@@ -105,31 +114,63 @@ def estimate_heating(home: Home, rates: HeatingRates) -> HeatingCost:
     price = None if heating is None else rates.price_of(heating)
     if area is None or heating is None or price is None:
         return HeatingCost([], missing, None)
-    use, reason, unknown = _use(home, rates.use)
+    use, reason, values, unknown = _use(home, rates.use)
     is_apartment = home.home_type.is_shared
     fee = (
         price.yearly_in_apartment if is_apartment and price.yearly_in_apartment is not None else price.yearly
     )
-    how = f"{round(use)} kWh per m² {reason}, for {danish(area)} m², at {danish(price.per_kwh)} kr. per kWh"
-    lines = [Line(heating, use * area * price.per_kwh, how)]
+    lines = [
+        Line(
+            unkeyed(str(heating)),
+            use * area * price.per_kwh,
+            sentence(reason, *values, danish(area), danish(price.per_kwh)),
+        )
+    ]
     if fee:
         is_district = heating is Heating.DISTRICT
         lines.append(
-            Line("Fixed fee", fee, "The average of the country")
+            Line(
+                sentence(TextKey.LINE_FIXED_FEE),
+                fee,
+                sentence(TextKey.LINE_FIXED_FEE_REASON),
+            )
             if is_district
-            else Line("Service", fee, "A typical price")
+            else Line(sentence(TextKey.LINE_SERVICE), fee, sentence(TextKey.LINE_SERVICE_REASON))
         )
     return HeatingCost(lines, unknown, sum((line.yearly for line in lines), Decimal(0)))
 
 
-def _use(home: Home, use: HeatUse) -> tuple[Decimal, str, list[str]]:
-    """The use per m², where it comes from, and the fields that would make it better."""
+def _use(home: Home, use: HeatUse) -> tuple[Decimal, TextKey, tuple[str, ...], list[str]]:
+    """The use per m², the key of where it comes from, its values, and the fields that would make it
+    better."""
     label, year = home.fields.energy_label, home.fields.build_year
     share = use.apartment_share if home.home_type.is_shared else Decimal(1)
     if label is not None and (measured := use.for_label(label)) is not None:
-        return measured * share, f"in homes with energy label {label}", []
+        return (
+            measured * share,
+            TextKey.LINE_HEATING_LABEL,
+            (
+                danish(round(measured * share)),
+                str(label),
+            ),
+            [],
+        )
     if year is not None:
-        reason = f"in homes from about {year}, because the energy label is unknown"
-        return use.for_build_year(year) * share, reason, ["energy_label"]
-    reason = "in a typical home, because the energy label and the build year are unknown"
-    return use.typical * share, reason, ["energy_label", "build_year"]
+        return (
+            use.for_build_year(year) * share,
+            TextKey.LINE_HEATING_YEAR,
+            (
+                danish(round(use.for_build_year(year) * share)),
+                str(year),
+            ),
+            ["energy_label"],
+        )
+    return (
+        use.typical * share,
+        TextKey.LINE_HEATING_TYPICAL,
+        (danish(round(use.typical * share)),),
+        [
+            "energy_label",
+            "build_year",
+        ],
+    )

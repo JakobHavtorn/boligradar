@@ -4,19 +4,26 @@ import type { Field } from "./api";
 import { fieldsFor } from "./fields";
 import { search } from "./test/fakeApi";
 
-const monthly = { key: "monthly_cost", label: "Monthly cost", needs: ["price", "heating"] } as Field;
+const monthly = {
+  key: "monthly_cost",
+  label: { key: "field.monthly_cost", values: [] },
+  needs: ["price", "heating"],
+} as unknown as Field;
 
 it("names the monthly cost by what the search counts", () => {
   const counting = search();
   const other = { ...counting, budget: { ...counting.budget, counts_heating: false } };
   expect(fieldsFor([monthly], counting).get("monthly_cost")).toBe(monthly);
   expect(fieldsFor([monthly], other).get("monthly_cost")).toMatchObject({
-    label: "Monthly cost without heating",
+    label: { key: "raw", values: ["Monthly cost without heating"] },
     needs: ["price"],
   });
 });
 it("leaves out travel times while the search has no trips, unless a limit still uses one", () => {
-  const weekly = { key: "weekly_travel", label: "Weekly travel" } as Field;
+  const weekly = {
+    key: "weekly_travel",
+    label: { key: "field.weekly_travel", values: [] },
+  } as unknown as Field;
   const none = search();
   expect(fieldsFor([weekly], none).size).toBe(0);
   const limit = { field: "weekly_travel", op: "<=", value: 300, if_unknown: "flag" } as const;
