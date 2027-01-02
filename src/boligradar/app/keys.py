@@ -15,11 +15,12 @@ from typing import NamedTuple, Protocol
 
 from boligradar.app.storage.database import Database
 from boligradar.app.storage.home_store import now
-from boligradar.app.storage.settings import REGISTER_KEY_FILE
+from boligradar.app.storage.settings import DATAFORSYNINGEN_TOKEN_FILE, REGISTER_KEY_FILE
 from boligradar.model import Sentence, TextKey, in_english, sentence
 from boligradar.registers.datafordeler import KeyState
 
 DATAFORDELER = "datafordeler"
+DATAFORSYNINGEN = "dataforsyningen"
 DEMO_KEYS = "demo-keys"  # a folder for invented keys, so that they never replace a real one
 _NEW = ".new"  # the end of the name of the file with a key that waits to replace another one
 _LONGEST = 1_000
@@ -40,7 +41,13 @@ class KeyKind(NamedTuple):
     steps: Sequence[str]  # how to get one
     wait: str | None = None  # what to know just after making one
     lasts_years: int | None = None  # after the day it was made
+    lasts_days: int | None = None  # after the day it was made, for the short keys
     unused_months: int | None = None  # after which the service deletes it
+
+    @property
+    def asks_made(self) -> bool:
+        """Whether the day when it was made tells when it ends."""
+        return self.lasts_years is not None or self.lasts_days is not None
 
 
 KEYS = [
@@ -66,6 +73,27 @@ KEYS = [
         wait="A new key works after about 15 minutes. Then press Test.",
         lasts_years=2,
     ),
+    KeyKind(
+        id=DATAFORSYNINGEN,
+        name="Dataforsyningen",
+        file=DATAFORSYNINGEN_TOKEN_FILE,
+        without="The map has no aerial photos, and no switch for them.",
+        cost="Free",
+        account_url="https://auth.dataforsyningen.dk/manage/keys",
+        guide_url="https://docs.dataforsyningen.dk/brugerstyring/brugerkonto",
+        steps=(
+            "Create a user on dataforsyningen.dk. It is free.",
+            "Under API keys, create one and give it access to webservices.",
+            "Copy the key at once, because the site shows it only one time.",
+        ),
+        wait=(
+            "A key lasts 14 days on a user account, and up to 2 years under an organisation. "
+            "Press Test when you have made a new one."
+        ),
+        # Since 30 November 2026 a key of a user account lasts 14 days (dataforsyningen.dk/help,
+        # read on 2 January 2027), so the page warns when half of its life is over.
+        lasts_days=14,
+    ),
 ]
 
 
@@ -87,8 +115,6 @@ class KeyProblem(Exception):
     def __init__(self, why: Sentence) -> None:
         super().__init__(in_english(why))
         self.why = why
-
-    """The user cannot do this with a key. The text is a sentence for the user, without the key."""
 
 
 class NewKey(NamedTuple):
@@ -156,7 +182,7 @@ class KeyDesk:
             made=made,
             worked=worked,
             ends=ends,
-            is_ending=ends is not None and ends - self._today() <= _WARN_BEFORE,
+            is_ending=ends is not None and ends - self._today() <= _warn_before(kind),
             is_hidden=bool(hidden and hidden["is_hidden"]),
             new=NewKey(self._tried.get(id, KeyState.UNKNOWN), _tail(new)) if new else None,
         )
@@ -286,9 +312,17 @@ def _end(kind: KeyKind, made: date | None, worked: datetime | None) -> date | No
     ends = []
     if kind.lasts_years and made:
         ends.append(_later(made, 12 * kind.lasts_years))
+    if kind.lasts_days and made:
+        ends.append(made + timedelta(days=kind.lasts_days))
     if kind.unused_months and worked:
         ends.append(_later(worked.astimezone().date(), kind.unused_months))
     return min(ends, default=None)
+
+
+def _warn_before(kind: KeyKind) -> timedelta:
+    """How long before the end the page warns. For a short life, the second half."""
+    life = timedelta(days=(kind.lasts_years or 0) * 365 + (kind.lasts_days or 0))
+    return min(_WARN_BEFORE, life / 2) if life else _WARN_BEFORE
 
 
 def _later(day: date, months: int) -> date:

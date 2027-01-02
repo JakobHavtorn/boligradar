@@ -1,6 +1,7 @@
 import type { Group, HomeType, IfUnknown, LoanType, Op, PlaceKind, Show, TravelMode, WayMode } from "../api";
 import type { TextKey } from "../server";
 import type { Doubt } from "../ask";
+import type { OverlayId } from "../overlays";
 import type { TagColour } from "../server";
 
 /**
@@ -498,6 +499,53 @@ export const en = {
     fileOfSearch: "File with a search",
     notASearch: (file: string) => `${file} is not a search from Boligradar.`,
     favourites: (count: number) => (count > 0 ? `Favourites (${count})` : "Favourites"),
+  },
+  overlays: {
+    title: "Overlays",
+    hint: "The server fetches each overlay from an open service of the authorities and keeps a copy on this computer: an area seen before works offline. The service sees which area you look at, and an overlay that is new to you needs the internet.",
+    names: {
+      noise: "Noise",
+      soil: "Soil contamination",
+      flooding: "Flooding",
+      nature: "Protected nature",
+      aerial: "Aerial photos",
+    } satisfies Record<OverlayId, string>,
+    /** What the data is: the year of the map or of the flight, or how the answer of the server may be old. */
+    date: (when: string | null) =>
+      when ? `from ${when}` : "the register, which the server asks again about once a week",
+    hints: {
+      noise: "Outside the mapped towns the map shows only the larger roads, so no colour there says little.",
+      soil: "A plot without a mark can still be contaminated: nobody has looked at most plots.",
+      flooding: "A hollow fills with rain. The map does not know about drains.",
+      nature: "The register is a guide: nature can be protected without being in it.",
+      aerial: "The photos replace the drawn map, with streets and names on top of them.",
+    } satisfies Record<OverlayId, string>,
+    states: {
+      loading: "loading",
+      cannotLoad: (reason: string) => `cannot load: ${reason}`,
+      zoomIn: "Zoom in to see it",
+    },
+    /** What each mark of a legend is called. The keys come from the server. */
+    marks: {
+      suspected: "V1, suspected",
+      documented: "V2, documented",
+      hollow: "Hollow that fills with rain",
+      flood: "Marked for flooding",
+      erosion: "Marked for erosion",
+      lake: "Lake",
+      bog: "Bog",
+      meadow: "Meadow",
+      salt_meadow: "Salt meadow",
+      heath: "Heath",
+      grassland: "Grassland",
+      unknown: "Type not stated",
+      stream: "Protected stream",
+    },
+    noiseStep: (from: number) => `${from}–${from + 5} dB`,
+    noiseTop: "75 dB and more",
+    case: (number: string, name: string) => (name ? `Case ${number}: ${name}` : `Case ${number}`),
+    caseTitle: "Registered case",
+    openReport: "Open the report of DKJord",
   },
   doubts: {
     unknown_number: (numbers: string[]) =>

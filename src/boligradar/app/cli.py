@@ -35,8 +35,9 @@ from boligradar.app.demo.demo import (
 )
 from boligradar.app.demo.demo_map import invented_map_provider
 from boligradar.app.demo.demo_model import InventedSignIns
+from boligradar.app.demo.demo_overlays import InventedOverlays
 from boligradar.app.home_page.home_desk import HomeDesk
-from boligradar.app.keys import DATAFORDELER, DEMO_KEYS
+from boligradar.app.keys import DATAFORDELER, DATAFORSYNINGEN, DEMO_KEYS
 from boligradar.app.measure_command import measure_models
 from boligradar.app.orders_command import show_orders
 from boligradar.app.reading.measure_desk import MeasureDesk
@@ -53,11 +54,14 @@ from boligradar.app.storage.road_store import RoadStore, daycares_of
 from boligradar.app.storage.settings import (
     DATA_FOLDER_VARIABLE,
     DATABASE_FILE,
+    DATAFORSYNINGEN_TOKEN_FILE,
     MAP_FILE,
+    OVERLAYS_FOLDER,
     ROADS_FOLDER,
     Settings,
     data_folder,
     load_settings,
+    read_dataforsyningen_token,
     read_register_key,
 )
 from boligradar.app.storage.site_store import look_up_sites
@@ -67,6 +71,8 @@ from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.borders import BorderRegister
 from boligradar.registers.datafordeler import Datafordeler
+from boligradar.registers.dataforsyningen import Dataforsyningen
+from boligradar.registers.overlays import Overlays
 from boligradar.registers.postcodes import PostcodeRegister
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.sources.base import SourceError
@@ -352,6 +358,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
             )
             maps = MapStore(folder / MAP_FILE, invented_map_provider() if options.demo else None)
             backups = BackupKeeper(folder / DATABASE_FILE, None if options.demo else settings.backup.second)
+            aerial = Dataforsyningen(lambda: read_dataforsyningen_token(folder))
             api = create_api(
                 database,
                 settings,
@@ -361,12 +368,21 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
                 Services(
                     InventedRegister(),
                     InventedPostcodes(),
-                    {DATAFORDELER: InventedKey(folder / DEMO_KEYS)},
+                    {
+                        DATAFORDELER: InventedKey(folder / DEMO_KEYS),
+                        DATAFORSYNINGEN: InventedKey(folder / DEMO_KEYS, DATAFORSYNINGEN_TOKEN_FILE),
+                    },
                     InventedPhotos,
                     InventedPlans,
+                    InventedOverlays(),
                 )
                 if options.demo
-                else Services(AddressRegister(service), PostcodeRegister(service), {DATAFORDELER: service}),
+                else Services(
+                    AddressRegister(service),
+                    PostcodeRegister(service),
+                    {DATAFORDELER: service, DATAFORSYNINGEN: aerial},
+                    overlays=Overlays(folder / OVERLAYS_FOLDER, aerial=aerial),
+                ),
                 InventedSignIns() if options.demo else LocalSignIns(settings.model),
                 is_demo=options.demo,
                 backups=backups,

@@ -50,7 +50,7 @@ class KeyView(BaseModel):
             guide_url=kind.guide_url,
             steps=list(kind.steps),
             wait=kind.wait,
-            asks_made=kind.lasts_years is not None,
+            asks_made=kind.asks_made,
             state=key.state,
             tail=key.tail,
             added=key.added,

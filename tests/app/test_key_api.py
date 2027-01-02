@@ -11,10 +11,10 @@ from boligradar.app.collecting.look_up import Registers
 from boligradar.app.collecting.source_list import Sources
 from boligradar.app.demo.demo import InventedBorders, InventedPostcodes, InventedRegister, InventedRoads
 from boligradar.app.demo.demo_model import InventedSignIns
-from boligradar.app.keys import DATAFORDELER, KEYS, KeyDesk
+from boligradar.app.keys import DATAFORDELER, DATAFORSYNINGEN, KEYS, KeyDesk
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.map_store import MapStore
-from boligradar.app.storage.settings import REGISTER_KEY_FILE, Settings
+from boligradar.app.storage.settings import DATAFORSYNINGEN_TOKEN_FILE, REGISTER_KEY_FILE, Settings
 from boligradar.app.web.api import Services, create_api
 from boligradar.registers.datafordeler import KeyState
 
@@ -25,8 +25,8 @@ TODAY = datetime(2026, 6, 1, 12, tzinfo=UTC)
 class Service:
     """Accepts the keys in `good`."""
 
-    def __init__(self, folder):
-        self.file = folder / REGISTER_KEY_FILE
+    def __init__(self, folder, file=REGISTER_KEY_FILE):
+        self.file = folder / file
         self.good = {OLD}
         self.is_down = False
 
@@ -157,6 +157,42 @@ def test_an_unknown_name_and_another_website_are_refused(client):
     assert client.put(URL, json={"key": OLD}, headers=headers).status_code == 403
 
 
+def test_the_key_of_dataforsyningen_is_one_of_its_own(database, tmp_path, service, collector):
+    """It is not the key of Datafordeler, it has its own file, and a short life warns early."""
+    aerial = Service(tmp_path, DATAFORSYNINGEN_TOKEN_FILE)
+    api = create_api(
+        database,
+        Settings(),
+        collector,
+        MapStore(tmp_path / "map"),
+        InventedRoads(),
+        Services(
+            InventedRegister(),
+            InventedPostcodes(),
+            {DATAFORDELER: service, DATAFORSYNINGEN: aerial},
+        ),
+        InventedSignIns(),
+        tmp_path / "no-page",
+    )
+    client = TestClient(api, base_url="http://localhost:8765")
+    keys = {one["id"]: one for one in client.get("/api/keys").json()}
+    assert keys[DATAFORSYNINGEN]["state"] == "missing"
+    assert "aerial photo" in keys[DATAFORSYNINGEN]["without"]
+    assert keys[DATAFORSYNINGEN]["account_url"] == "https://auth.dataforsyningen.dk/manage/keys"
+    token = f"/api/keys/{DATAFORSYNINGEN}"
+    fresh = (now() - timedelta(days=3)).date()  # 11 of the 14 days are left
+    key = client.put(token, json={"key": OLD, "made": fresh.isoformat()}).json()
+    assert (key["state"], key["ends"], key["is_ending"]) == (
+        "works",
+        (fresh + timedelta(days=14)).isoformat(),
+        False,
+    )
+    key = client.put(f"{token}/made", json={"made": (now() - timedelta(days=9)).date().isoformat()}).json()
+    assert key["is_ending"]  # 5 of the 14 days are left, so the page warns
+    assert (tmp_path / DATAFORSYNINGEN_TOKEN_FILE).read_text() == OLD
+    assert (tmp_path / REGISTER_KEY_FILE).exists() is False  # the token has its own file
+
+
 def test_no_key_leaves_its_file(client, service, tmp_path, caplog):
     caplog.set_level(logging.DEBUG)
     search = client.post("/api/searches", json={"name": "A"}).json()
@@ -181,7 +217,7 @@ def test_no_key_leaves_its_file(client, service, tmp_path, caplog):
 
 
 def desk(database, service, tmp_path, days, **changes):
-    [kind] = KEYS
+    [kind] = [one for one in KEYS if one.id == DATAFORDELER]
     return KeyDesk(
         database,
         tmp_path,

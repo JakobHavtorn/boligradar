@@ -444,11 +444,11 @@ class InventedPlans:
 class InventedKey:
     """Asks nobody. Each key works, except one with "wrong" in it."""
 
-    def __init__(self, folder: Path | None = None) -> None:
+    def __init__(self, folder: Path | None = None, file: str = REGISTER_KEY_FILE) -> None:
         """With a folder, it has a key in a file there."""
         if folder:
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / REGISTER_KEY_FILE).write_text("invented-key-1234", encoding="utf-8")
+            (folder / file).write_text("invented-key-1234", encoding="utf-8")
 
     def key_state(self, *, try_now: bool = False) -> KeyState:
         return KeyState.WORKS

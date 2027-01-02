@@ -28,6 +28,8 @@ DATABASE_FILE = "boligradar.sqlite3"
 MAP_FILE = "denmark.pmtiles"
 ROADS_FOLDER = "roads"
 REGISTER_KEY_FILE = "datafordeler-key"
+DATAFORSYNINGEN_TOKEN_FILE = "dataforsyningen-token"
+OVERLAYS_FOLDER = "overlays"  # the kept copies of the tiles and shapes of the map
 
 TEMPLATE = """\
 # Settings for Boligradar. This file stays on this computer. Restart Boligradar after a change.
@@ -306,6 +308,12 @@ def load_settings(folder: Path) -> Settings:
 def read_register_key(folder: Path) -> str | None:
     """The key for the public registers. It has its own file, so that the settings hold no secret."""
     file = folder / REGISTER_KEY_FILE
+    return (file.read_text(encoding="utf-8").strip() or None) if file.exists() else None
+
+
+def read_dataforsyningen_token(folder: Path) -> str | None:
+    """The token for the aerial photos. It has its own file, of the key of Datafordeler."""
+    file = folder / DATAFORSYNINGEN_TOKEN_FILE
     return (file.read_text(encoding="utf-8").strip() or None) if file.exists() else None
 
 

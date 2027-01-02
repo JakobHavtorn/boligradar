@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +21,12 @@ vi.mock("./MapCanvas", () => ({
             build: props.build,
             fits: props.fits,
             regions: props.regions.map((one) => one.name),
+            overlays: props.overlays
+              ? {
+                  on: props.overlays.on,
+                  shapes: Object.keys(props.overlays.shapes),
+                }
+              : undefined,
           })}
         </output>
         {props.places.map((place) => (
@@ -30,6 +36,25 @@ vi.mock("./MapCanvas", () => ({
         ))}
         <button onClick={() => props.onSameSpot?.([1, 2])}>group</button>
         {props.onDrawn && <button onClick={() => props.onDrawn?.(SHAPE)}>stroke</button>}
+        <button
+          onClick={() =>
+            props.overlays?.onView?.({ zoom: 15, west: 10, south: 56, east: 10.02, north: 56.01 })
+          }
+        >
+          view
+        </button>
+        <button
+          onClick={() =>
+            props.overlays?.onShape?.("soil", {
+              status: "suspected",
+              number: "101-001",
+              name: "Invented garage",
+              report_url: "https://jord.example/report",
+            })
+          }
+        >
+          soil case
+        </button>
       </div>
     );
   },
@@ -46,7 +71,10 @@ function show(path = "/") {
 }
 
 const map = () => screen.findByRole("region", { name: "Map of the homes" });
-const state = async () => JSON.parse((await map()).querySelector("output")?.textContent ?? "") as CanvasProps;
+const state = async () =>
+  JSON.parse((await map()).querySelector("output")?.textContent ?? "") as CanvasProps & {
+    overlays?: { on: string[]; shapes: string[] };
+  };
 const card = (id: number) => screen.getByText(`Prøvevej ${id}`, { selector: "li b" }).closest("li");
 
 beforeEach(() => {
@@ -265,6 +293,92 @@ describe("drawing a region", () => {
     await draw(user);
     expect(panel().getByText(/Collecting 11 postcodes takes long/)).toBeDefined();
     expect(panel().getByRole("button", { name: "Collect all 11 and save" })).toBeDefined();
+  });
+
+  it("switches each overlay on and off by keyboard, and remembers the choice", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    fakeApi([search()]);
+    const user = show();
+    await map();
+    await user.click(screen.getByText("Overlays"));
+    const noise = screen.getByRole("checkbox", { name: "Noise" });
+    noise.focus();
+    await user.keyboard(" ");
+    expect((await state()).overlays?.on).toEqual(["noise"]);
+    expect(screen.getByText("55–60 dB")).toBeDefined(); // the legend of the source
+    expect(screen.getByText(/Støjkortlægning 2022, Miljøstyrelsen/)).toBeDefined(); // the source
+    expect(screen.getByText(/from 2022/)).toBeDefined(); // the date
+    const soil = screen.getByRole("checkbox", { name: "Soil contamination" });
+    soil.focus();
+    await user.keyboard(" ");
+    expect((await state()).overlays?.on).toEqual(["noise", "soil"]);
+    expect(JSON.parse(window.localStorage.getItem("boligradar:overlays") ?? "")).toEqual(["noise", "soil"]);
+    noise.focus();
+    await user.keyboard(" ");
+    expect((await state()).overlays?.on).toEqual(["soil"]);
+  });
+
+  it("remembers the choice on the next visit", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    localStorage.setItem("boligradar:overlays", JSON.stringify(["noise"]));
+    fakeApi([search()]);
+    const user = show();
+    await map();
+    await user.click(screen.getByText("Overlays"));
+    expect((screen.getByRole("checkbox", { name: "Noise" }) as HTMLInputElement).checked).toBe(true);
+    expect((await state()).overlays?.on).toEqual(["noise"]);
+  });
+
+  it("shows the shapes only from a zoom where the map shows streets", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    localStorage.setItem("boligradar:overlays", JSON.stringify(["soil"]));
+    fakeApi([search()]);
+    const user = show();
+    await map();
+    await user.click(screen.getByText("Overlays"));
+    expect(await screen.findByText("Zoom in to see it")).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "view" }));
+    expect(await screen.findByText(/suspected/)).toBeDefined(); // the legend of the soil
+    expect((await state()).overlays?.shapes).toEqual(["soil"]);
+  });
+
+  it("says why an overlay cannot load, and never that there is nothing", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    const api = fakeApi([search()]);
+    api.overlays.problem = "The noise map did not answer.";
+    const user = show();
+    await map();
+    await user.click(screen.getByRole("button", { name: "view" }));
+    await user.click(screen.getByText("Overlays"));
+    await user.click(screen.getByRole("checkbox", { name: "Noise" }));
+    expect(await screen.findByText("cannot load: The noise map did not answer.")).toBeDefined();
+  });
+
+  it("opens the report of DKJord when the user presses a registered area", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    fakeApi([search()]);
+    const user = show();
+    await map();
+    await user.click(screen.getByRole("button", { name: "soil case" }));
+    expect(screen.getByText("Case 101-001: Invented garage")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Open the report of DKJord" })).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Case 101-001")).toBeNull();
+  });
+
+  it("offers the aerial photos only while their token works", async () => {
+    localStorage.setItem("boligradar:view", "map");
+    const api = fakeApi([search()]);
+    const user = show();
+    await map();
+    await user.click(screen.getByText("Overlays"));
+    expect(screen.getByRole("checkbox", { name: "Aerial photos" })).toBeDefined();
+    cleanup();
+    api.overlays.all = api.overlays.all.filter((one) => one.id !== "aerial");
+    const second = show();
+    await map();
+    await second.click(screen.getByText("Overlays"));
+    expect(screen.queryByRole("checkbox", { name: "Aerial photos" })).toBeNull();
   });
 
   it("explains why it needs a key", async () => {

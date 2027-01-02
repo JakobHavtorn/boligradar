@@ -11,6 +11,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { RouteLine } from "../api";
+import type { ExpressionSpecification } from "maplibre-gl";
+import { tileUrl, type OverlayId, type Shapes, type View } from "../overlays";
 import type { Point, RegionBorders } from "./api";
 import { DrawingLayer } from "./DrawingLayer";
 import {
@@ -62,6 +64,8 @@ export interface CanvasProps {
   memory?: string;
   /** Who must be named beside the map. */
   credits: string[];
+  /** The overlays on top of the homes, switched on by the user. */
+  overlays?: OverlaysProps | undefined;
   /** On a page that scrolls, the wheel moves the page and not the map. */
   isInPage?: boolean;
   onChoose?: (home: number) => void;
@@ -73,6 +77,17 @@ export interface CanvasProps {
   onSpot?: (point: Point) => void;
   /** While this is here, the user draws and does not move the map. It gets the corners of the drawing. */
   onDrawn?: ((corners: Point[]) => void) | undefined;
+}
+
+/** The overlays of the map: which are on, what they show, and what they answer. */
+export interface OverlaysProps {
+  on: OverlayId[];
+  shapes: Partial<Record<OverlayId, Shapes>>;
+  /** The colour of each mark, from the legend that the server sends. */
+  colours: Partial<Record<OverlayId, Record<string, string>>>;
+  onShape?: (id: OverlayId, properties: Record<string, unknown>) => void;
+  /** The map tells what it shows each time that the user stops moving it. */
+  onView?: (view: View) => void;
 }
 
 interface Camera {
@@ -99,6 +114,10 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
   const sameSpot = useEffectEvent((ids: number[]) => props.onSameSpot?.(ids));
   const pointSpot = useEffectEvent((id: string | null) => props.onPointSpot?.(id));
   const spot = useEffectEvent((point: Point) => props.onSpot?.(point));
+  const seen = useEffectEvent((made: MapLibre) => props.overlays?.onView?.(viewOf(made)));
+  const shape = useEffectEvent((id: OverlayId, properties: Record<string, unknown>) =>
+    props.overlays?.onShape?.(id, properties),
+  );
   const showStart = useEffectEvent((made: MapLibre) => {
     made.fitBounds(boundsAtStart(props), { ...FIT, animate: false });
   });
@@ -138,6 +157,16 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
     made.on("mouseleave", "spots", () => {
       pointSpot(null);
     });
+    made.on("moveend", () => seen(made));
+    made.once("load", () => seen(made));
+    for (const id of SHAPE_OVERLAYS) {
+      made.on("click", `overlay-${id}`, (event) => {
+        const found = event.features?.[0];
+        if (found) shape(id, (found.properties ?? {}) as Record<string, unknown>);
+      });
+      made.on("mouseenter", `overlay-${id}`, () => (made.getCanvas().style.cursor = "pointer"));
+      made.on("mouseleave", `overlay-${id}`, () => (made.getCanvas().style.cursor = ""));
+    }
     return made;
   });
 
@@ -159,6 +188,39 @@ function Canvas({ theme, ...props }: CanvasProps & { theme: Theme }) {
   useEffect(() => {
     if (map) addLayers(map);
   }, [map]);
+  useEffect(() => {
+    if (map) addOverlayLayers(map, props.overlays?.colours ?? {});
+  }, [map]); // eslint-disable-line react-hooks/exhaustive-deps -- once per map
+  const colours = props.overlays?.colours;
+  useEffect(() => {
+    if (!map) return;
+    // The legend of each overlay says what its marks look like, and it can arrive after the map.
+    for (const id of SHAPE_OVERLAYS) {
+      if (map.getLayer(`overlay-${id}`))
+        map.setPaintProperty(`overlay-${id}`, "fill-color", fillOf(MARK_OF[id], colours?.[id]));
+    }
+    if (map.getLayer("overlay-nature-lines"))
+      map.setPaintProperty("overlay-nature-lines", "line-color", colours?.nature?.stream ?? "#4090d0");
+  }, [map, colours]);
+  const chosenOverlay = props.overlays?.on.join(" ") ?? "";
+  useEffect(() => {
+    if (!map) return;
+    // Every overlay stands under the regions and the homes, and the drawn map hides while the
+    // aerial photos show.
+    const on = new Set(props.overlays?.on ?? []);
+    for (const [id, layer] of OVERLAY_LAYERS)
+      map.setLayoutProperty(layer, "visibility", on.has(id) ? "visible" : "none");
+    const streets = !on.has("aerial");
+    for (const layer of map.getStyle().layers) {
+      if ((layer as { source?: string }).source === "background")
+        map.setLayoutProperty(layer.id, "visibility", streets ? "visible" : "none");
+    }
+  }, [map, chosenOverlay]); // eslint-disable-line react-hooks/exhaustive-deps -- the choice as one word
+  useEffect(() => {
+    for (const [id, shapes] of Object.entries(props.overlays?.shapes ?? {})) {
+      void map?.getSource<GeoJSONSource>(`overlay-${id}`)?.setData(shapes);
+    }
+  }, [map, props.overlays?.shapes]);
   useEffect(() => {
     void map?.getSource<GeoJSONSource>("regions")?.setData(regionFeatures(regions));
   }, [map, regions]);
@@ -343,6 +405,105 @@ function addLayers(map: MapLibre) {
     source: "chosen",
     layout: { "icon-image": ["get", "pin"], ...always },
   });
+}
+
+/** The overlays whose shapes the user can press. */
+const SHAPE_OVERLAYS = ["soil", "flooding", "nature"] as const;
+
+/** Each layer of the overlays, with the overlay that switches it. */
+const OVERLAY_LAYERS: [OverlayId, string][] = [
+  ["aerial", "overlay-aerial"],
+  ["noise", "overlay-noise"],
+  ["soil", "overlay-soil"],
+  ["flooding", "overlay-flooding"],
+  ["nature", "overlay-nature"],
+  ["nature", "overlay-nature-lines"],
+];
+
+/** The property of the features of one overlay that names the mark of the legend. */
+const MARK_OF: Record<(typeof SHAPE_OVERLAYS)[number], string> = {
+  soil: "status",
+  flooding: "kind",
+  nature: "type",
+};
+
+/** Adds the overlays under the regions and the homes, each hidden until the user switches it on. */
+function addOverlayLayers(map: MapLibre, colours: Partial<Record<OverlayId, Record<string, string>>>) {
+  const under = "region-area";
+  map.addSource("overlay-aerial", {
+    type: "raster",
+    tiles: [tileUrl("aerial")],
+    tileSize: 256,
+    attribution: "",
+  });
+  map.addLayer(
+    { id: "overlay-aerial", type: "raster", source: "overlay-aerial", paint: { "raster-fade-duration": 0 } },
+    under,
+  );
+  map.addSource("overlay-noise", {
+    type: "raster",
+    tiles: [tileUrl("noise")],
+    tileSize: 256,
+    maxzoom: 15, // The noise map has no finer pictures; the map itself makes them larger.
+    attribution: "",
+  });
+  map.addLayer(
+    {
+      id: "overlay-noise",
+      type: "raster",
+      source: "overlay-noise",
+      paint: { "raster-opacity": 0.6, "raster-fade-duration": 0 },
+    },
+    under,
+  );
+  for (const id of SHAPE_OVERLAYS) {
+    map.addSource(`overlay-${id}`, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer(
+      {
+        id: `overlay-${id}`,
+        type: "fill",
+        source: `overlay-${id}`,
+        paint: {
+          "fill-color": fillOf(MARK_OF[id], colours[id]) as ExpressionSpecification,
+          "fill-opacity": 0.35,
+        },
+      },
+      under,
+    );
+  }
+  // The streams of the protected nature are lines, which a fill cannot draw.
+  map.addLayer(
+    {
+      id: "overlay-nature-lines",
+      type: "line",
+      source: "overlay-nature",
+      filter: ["==", ["geometry-type"], "LineString"],
+      paint: { "line-color": colours.nature?.stream ?? "#4090d0", "line-width": 2, "line-opacity": 0.8 },
+    },
+    under,
+  );
+}
+
+/** The colour of each mark, as MapLibre compares it. Without a legend there is one grey. */
+function fillOf(
+  property: string,
+  colours: Record<string, string> | undefined,
+): string | ExpressionSpecification {
+  const pairs = Object.entries(colours ?? {}).flatMap(([mark, colour]) => [mark, colour]);
+  if (pairs.length === 0) return "#808080"; // MapLibre refuses a comparison without anything to compare.
+  return ["match", ["get", property], ...pairs, "#808080"] as unknown as ExpressionSpecification;
+}
+
+/** What the map shows: the part of it that the user sees, and how near it is. */
+function viewOf(map: MapLibre): View {
+  const bounds = map.getBounds();
+  return {
+    zoom: map.getZoom(),
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth(),
+  };
 }
 
 /** Zooms in until the group falls apart. When it never does, the homes stand on the same spot. */

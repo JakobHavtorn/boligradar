@@ -687,6 +687,20 @@ Not built: energy labels (needs an agreement) and the land registry. OIS allows 
 - Test each integration against saved replies. A separate test calls the real service for a few fixed addresses, so changes on their side are noticed.
 - If register data and the listing disagree, such as on area, show both.
 
+### The overlays of the map
+
+The map overlays come from the same services as the registers for one home, and the aerial photos from Dataforsyningen. The terms, read on 2 January 2027:
+
+| Overlay | Service | Access | Terms, read on 2 January 2027 |
+|---|---|---|---|
+| Noise | MiljøGIS, WMTS pictures of the map of 2022, `tilecache2-miljoegis.mim.dk/gwc/service/wmts` | Open | The map of Miljøstyrelsen. The grid: 256-pixel tiles, origin (120000, 6500000), levels L00–L15, 1638.4 metres per pixel at L00 — read from its capabilities. |
+| Soil contamination | DKJord of Danmarks Miljøportal, WFS | Open | The register of the regions. |
+| Flooding | MiljøGIS and Plandata.dk, WFS | Open | MiljøGIS of Miljøstyrelsen and the municipal plans of Plandata.dk, CC BY 4.0. |
+| Protected nature | Danmarks Arealinformation of Danmarks Miljøportal, WFS | Open | The register of the municipalities. |
+| Aerial photos | Dataforsyningen, WMTS `orto_foraar` at `https://api.dataforsyningen.dk/wmts/orto_foraar`, tile matrix set "View1", JPEG, the same tile grid as the noise map | Its own token of Dataforsyningen, which is not the key of Datafordeler: the two services have separate keys. Since 30 November 2026 a token lasts 14 days on a user account and up to 2 years under an organisation ([dataforsyningen.dk/help](https://dataforsyningen.dk/help)). | The photos of GeoDanmark are open with credit, CC BY 4.0 ([dataforsyningen.dk](https://dataforsyningen.dk/data/forrsbilleder-ortofoto-midlertidig)), so the tool keeps a copy on this computer. |
+
+**Verify:** Dataforsyningen moved to a new platform on 30 November 2026, and its overview lists the orthophoto as WMS from the first quarter of 2027, while the `*_DAF` WMTS services close with Datafordeleren as their replacement. The WMTS endpoint above is the documented one, and the gateway answers everything without a token, so it could be checked only with a token. A token that the service does not accept leaves the map without aerial photos and no switch for them; check the endpoint again then.
+
 ### Build order
 
 1. `addresses`, because everything else needs it, including matching the same home across sources (milestone 2).
@@ -851,6 +865,12 @@ A clickable prototype settled the design. It is on the branch `prototype/ui`, in
   - **The map is local.** The streets come from a file on this computer, and the page draws the letters itself. So the map works offline and needs no map service. A content security policy keeps the page local.
   - The file is Denmark, cut out of the daily world map of [Protomaps](https://docs.protomaps.com/basemaps/downloads), with data from OpenStreetMap. The user downloads it with a button on the page or with `boligradar download map`.
   - The borders of postcodes and municipalities come from Datafordeler. We simplify them, so they are for the map only and never decide whether a home is in a region.
+  - **Overlays:** four overlays on top of the streets — noise, soil contamination, flooding and protected nature — and aerial photos in place of the drawn map. Each one is off until the user switches it on, and the map remembers the choice. A control with a switch per overlay says where the data comes from and its date, and works by keyboard. All of it shows through the overlay, in light and in dark mode.
+    - The page stays local: the server fetches each tile or shape from the open service of the authority, keeps a copy in the data folder, and the page gets it from `/api/...`. The policy holds, an area seen before works offline, and the authority sees which area the server asks for. The page says so.
+    - The rules for collecting are written for the sites of agents; the open services of the authorities are fetched together, as the map needs them, when the user switches an overlay on.
+    - The shapes come for the visible area, in tiles of about 2.7 km, from a zoom where the map shows streets; the server asks again about once a week and keeps the answer for offline. The pictures arrive in EPSG:25832 on the tile grid of the Danish map services, so the server draws them again onto the Web Mercator grid of the page.
+    - An overlay that cannot load says so, and never looks like "no risk here". An area outside an overlay is "not shown", never "nothing".
+    - A press on registered contaminated land opens the report of DKJord. Without a working token for the aerial photos there is no switch for them. The terms of the services stand under "Public data".
 - **Table:** all homes with their main fields, sorted and grouped on any field.
 - **The page of a home:** the photos and the key facts come first. Then the parts stand under each other: the home, risks and rules, costs, neighbourhood, assessment, prepare a viewing, documents and sources. A list beside them has the same names, a short answer for each, and a mark on every part that the window shows. Each fact stands in one place, and values that differ stand there together. An explanation opens from a small sign. A warning, and what is unknown or not checked, always stays in view.
 - **Look:** neutral greys with teal as the one accent, and the font Inter. Orange stands for warnings only. The page follows the light or dark scheme of the computer. Each colour stands once, at the top of `styles.css`. An icon stands alone only for send, stop, copy, read aloud, close, remove and the form of the chat box, and in the collapsed sidebar. Other common buttons have an icon and a word, and rare actions have words only.
