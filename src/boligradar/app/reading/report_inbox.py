@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
+import subprocess
+import sys
 import threading
 from collections.abc import Callable
 from datetime import date, datetime
@@ -38,6 +41,10 @@ _LARGEST = 60_000_000  # bytes, as for a file that the user adds on the page
 _HOW_TO_ALLOW = (
     "On a Mac, allow it in System Settings, Privacy & Security, Files and Folders, or choose another folder."
 )
+
+# The folder that the box holds until the user chooses another. "Watch" makes it when it is not there.
+DEFAULT_FOLDER = "~/Downloads/boligradar-reports"
+_MOST_WAIT = 300  # seconds while the window of the system stays open
 
 
 class ReportSuggestion(BaseModel):
@@ -104,14 +111,23 @@ class ReportInbox:
             row = db.execute("SELECT path FROM report_folder").fetchone()
         return Path(row["path"]) if row else None
 
-    def watch(self, folder: Path | None) -> None:
-        """Watch this folder, or none. Raises NotADirectoryError for a folder that is not there."""
+    def watch(self, folder: Path | None) -> Sentence | None:
+        """Watch this folder, or none. Makes the default folder when it is not there.
+
+        Raises NotADirectoryError for a folder that is not there and that Boligradar does not make. Gives a
+        sentence for the page when it made the folder.
+        """
+        made: Sentence | None = None
         if folder is not None and not folder.is_dir():
-            raise NotADirectoryError(f"{folder} is no folder on this computer.")
+            if folder != Path(DEFAULT_FOLDER).expanduser():
+                raise NotADirectoryError(f"{folder} is no folder on this computer.")
+            folder.mkdir(parents=True, exist_ok=True)
+            made = sentence(TextKey.REPORTS_FOLDER_MADE)
         with self._database.connect() as db:
             db.execute("DELETE FROM report_folder")
             if folder is not None:
                 db.execute("INSERT INTO report_folder (id, path) VALUES (1, ?)", (str(folder.resolve()),))
+        return made
 
     def waiting(self) -> Waiting:
         """Read the new files of the folder, and give all files that wait for the user."""
@@ -256,3 +272,51 @@ def _part(home: Home, part: ReportPart | None) -> ReportPart | None:
     if home.home_type is not HomeType.APARTMENT:
         return None
     return part or ReportPart.HOME
+
+
+def can_choose_folder() -> bool:
+    """Whether this computer has a program that opens the folder window of the system."""
+    return _picker() is not None
+
+
+def choose_folder() -> Path | None:
+    """Opens the folder window of the system and waits for the user, at most 5 minutes.
+
+    Gives the chosen folder, or None when the user cancels. Raises OSError when the window fails. Under
+    `autostart`, the window comes to the front, because the picker asks the system to activate itself.
+    """
+    program = _picker()
+    if program is None:
+        raise OSError("no program on this computer opens a folder window")
+    try:
+        answer = subprocess.run(program, capture_output=True, text=True, timeout=_MOST_WAIT, check=True)
+    except subprocess.TimeoutExpired as error:
+        raise OSError("the folder window stayed open for too long") from error
+    except subprocess.CalledProcessError as error:
+        # A window that the user closes says so in its output, in words or in a code.
+        said = f"{error.stderr} {error.stdout}".casefold()
+        if "cancel" in said or "afbrudt" in said or "user canceled" in said or error.returncode == 1:
+            return None
+        raise OSError(error.stderr.strip() or f"the folder window failed ({error.returncode})") from error
+    chosen = answer.stdout.strip()
+    return Path(chosen) if chosen else None
+
+
+def _picker() -> list[str] | None:
+    """The program that opens the folder window, with its arguments. None without one."""
+    if sys.platform == "darwin" and (osascript := shutil.which("osascript")):
+        # "System Events" owns the window under a LaunchAgent, and "activate" brings it to the front.
+        return [
+            osascript,
+            "-e",
+            'tell application "System Events" to activate',
+            "-e",
+            "POSIX path of (choose folder)",
+        ]
+    for program, arguments in (
+        ("zenity", ["--file-selection", "--directory"]),
+        ("kdialog", ["--getexistingdirectory"]),
+    ):
+        if found := shutil.which(program):
+            return [found, *arguments]
+    return None

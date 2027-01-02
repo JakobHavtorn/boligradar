@@ -9,13 +9,21 @@ from typing import NamedTuple
 from boligradar.app.judging.assess import Assessor
 from boligradar.app.reading.model_desk import ModelDesk, ModelOff
 from boligradar.app.reading.photo_desk import PhotoDesk
-from boligradar.app.reading.reading_desk import ReadingDesk, Stopped, texts_of, to_read
+from boligradar.app.reading.reading_desk import (
+    Inputs,
+    ReadingDesk,
+    Stopped,
+    inputs_of,
+    wants_reading,
+)
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.reading_store import ReadingStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.work import AFTER_COLLECTING, Queue, in_words
 from boligradar.extraction.harness import Fault, HarnessError
+from boligradar.facts import home_facts
 from boligradar.model import Home, Sentence, Status, TextKey, sentence
 from boligradar.search.search import Search
 
@@ -56,6 +64,7 @@ class AutoReader:
         searches: SearchStore,
         assessor: Assessor,
         readings: ReadingStore,
+        home_readings: HomeReadingStore,
         photos: PhotoDesk,
         questions: OwnQuestionStore,
         model: ModelDesk,
@@ -68,6 +77,7 @@ class AutoReader:
         self._searches = searches
         self._assessor = assessor
         self._readings = readings
+        self._home_readings = home_readings
         self._photos = photos
         self._questions = questions
         self._model = model
@@ -75,9 +85,10 @@ class AutoReader:
         self._is_collecting = is_collecting
         self.per_day = per_day
         self._clock = clock
-        # The homes that we do not try again, with their texts of then. A home with a new text counts again.
-        self._skipped: dict[int, _Texts] = {}
-        self._given: _Texts = ()  # of the home that we gave last
+        # The homes that we do not try again, with the inputs that they had. A home with new inputs counts
+        # again.
+        self._skipped: dict[int, str] = {}
+        self._given: str = ""  # the fingerprint of the home that we gave last
         self._failures = 0  # in a row
         self._pause: Pause | None = None
         self._counted: _Counted | None = None
@@ -159,7 +170,7 @@ class AutoReader:
         if not ranked:
             return None
         _, home = max(ranked, key=lambda one: one[0])
-        self._given = _texts(home)
+        self._given = self._inputs(home).fingerprint
         return home.id
 
     def done(self, home_id: int, error: Exception | None) -> None:
@@ -198,25 +209,26 @@ class AutoReader:
             return False
 
     def _is_skipped(self, home: Home) -> bool:
-        return self._skipped.get(home.id) == _texts(home)
+        return self._skipped.get(home.id) == self._inputs(home).fingerprint
+
+    def _inputs(self, home: Home) -> Inputs:
+        """The inputs of one reading of this home, as the desk would build them."""
+        _, offered = self._photos.of_home(home)
+        return inputs_of(home, home_facts(home.home_type, self._questions.facts()), offered)
 
     def _ranked(self, search_id: int, search: Search) -> Iterator[tuple[float, Home]]:
-        """The unread homes, by their best possible score. The plain score is low for one that we know
-        little about."""
+        """The homes that need a reading, by their best possible score. The plain score is low for one that
+        we know little about."""
         homes = [home for home in self._homes.all() if home.status is Status.FOR_SALE]
         matches = self._assessor.evaluate(homes, search, search_id).matches
-        listing_ids = [listing.id for match in matches for listing in match.subject.home.listings]
-        readings = self._readings.of_listings(listing_ids)
         facts = self._questions.facts()
-        unseen = self._photos.unseen((match.subject.home for match in matches), facts)
-        found = [
-            (match.score.best if match.score else 0.0, match.subject.home)
-            for match in matches
-            if match.subject.home.id in unseen or to_read(match.subject.home, readings, facts)
-        ]
+        found = []
+        for match in matches:
+            home = match.subject.home
+            _, offered = self._photos.of_home(home)
+            inputs = inputs_of(home, home_facts(home.home_type, facts), offered)
+            stored = self._home_readings.last(home.id)
+            if wants_reading(inputs, stored.reading if stored else None):
+                found.append((match.score.best if match.score else 0.0, home))
         # The sort keeps the order of the search for homes with the same score.
         return iter(sorted(found, key=lambda one: -one[0]))
-
-
-def _texts(home: Home) -> _Texts:
-    return tuple(text for _, text in texts_of(home))

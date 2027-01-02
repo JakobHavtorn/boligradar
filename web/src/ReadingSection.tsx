@@ -1,46 +1,84 @@
-import { useCorrection, useReading, type Fact, type Field, type House, type ReadText } from "./api";
+import { useCorrection, useReading, type Fact, type Field, type House } from "./api";
+import { Evidence } from "./Evidence";
 import { FactForm } from "./FactForm";
-import { formatDate, formatNumber, formatValue, sourceName } from "./format";
+import { formatDate, formatNumber, formatValue } from "./format";
 import { markedParts } from "./marks";
 import { useModel } from "./model";
-import { SeenFacts } from "./SeenFacts";
 import { texts, write } from "./texts";
-import { lowerFirst, upperFirst } from "./unknown";
+import { lowerFirst } from "./unknown";
 
 interface Props {
   house: House;
   fields: Map<string, Field>;
 }
 
-/** What a model read in the text and saw in the photos. Each fact shows the words or the photo behind it. */
+/** What a model read in the texts, saw in the photos and weighed from the reports, with the evidence. */
 export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: () => void }) {
   const { reading } = house;
   const words = texts().home.reading;
   const { data: model } = useModel();
   const { mutate, isPending, error } = useReading(house.id);
   const isBusy = reading.state !== "idle";
-  const isRead = reading.texts.some(({ read }) => read) || reading.photos.looked !== null;
-  const news = newsOf(reading);
+  const isRead = reading.read !== null;
+  const isDue = !isRead && (reading.texts.length > 0 || reading.photos_offered > 0);
+  const news = reading.news.map((one) => words.news[one]);
   const problem = error?.message ?? (reading.problem && write(reading.problem));
   return (
     <section aria-labelledby="reading">
       <h3 id="reading">{words.title}</h3>
-      {reading.texts.length === 0 && <p>{words.noText}</p>}
-      {(reading.texts.length > 0 || reading.photos.looked !== null || reading.corrections.length > 0) && (
+      {reading.texts.length === 0 && !isRead && <p>{words.noText}</p>}
+      {(reading.texts.length > 0 || isRead || reading.corrections.length > 0) && (
         <details>
           <summary>{words.eachFact}</summary>
           {/* A link to the proof opens the details, because it points inside them. */}
           <div id="proof" className="stacked">
+            {isRead && reading.photos_offered > 0 && (
+              <p>
+                <small>
+                  {words.photosOf(reading.photos_shown, reading.photos_offered)}
+                  {reading.photos_missed > 0 && words.photosMissed(reading.photos_missed)}
+                </small>
+              </p>
+            )}
+            {reading.facts.length > 0 && (
+              <table className="lines facts">
+                <tbody>
+                  {reading.facts.map((fact) => (
+                    <FactRow key={fact.key} fact={fact} house={house} field={fields.get(fact.key)} />
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {isRead && reading.facts.length === 0 && <p>{words.noneOfTheFacts}</p>}
+            {isRead && reading.not_stated.length > 0 && (
+              <p>
+                <span className="unknown">{words.notStated}</span>{" "}
+                {reading.not_stated.map((one) => lowerFirst(write(one))).join(", ")}.
+              </p>
+            )}
+            {reading.unverified.length > 0 && (
+              <p>
+                <span className="unknown">{words.noRealEvidence}</span>{" "}
+                {reading.unverified.map((one) => lowerFirst(write(one))).join(", ")}.
+              </p>
+            )}
+            {reading.conflicts.map((one) => (
+              <Conflict key={one.key} conflict={one} field={fields.get(one.key)} />
+            ))}
             {reading.texts.map((text) => (
-              <TextFacts
-                key={text.listing_id}
-                house={house}
-                fields={fields}
+              <TextOfHome
+                key={text.id}
                 text={text}
                 isOnly={reading.texts.length === 1}
+                quotes={[
+                  ...new Set(
+                    reading.facts.flatMap((fact) =>
+                      fact.evidence.flatMap((one) => (one.quote ? [one.quote] : [])),
+                    ),
+                  ),
+                ]}
               />
             ))}
-            <SeenFacts house={house} fields={fields} />
             <Corrections house={house} fields={fields} />
           </div>
         </details>
@@ -57,7 +95,7 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
           </button>
         </p>
       )}
-      {!isBusy && (isRead || news.length > 0) && (
+      {!isBusy && (isRead || news.length > 0 || isDue) && (
         <p className="row">
           <button
             disabled={isPending || !model?.is_on}
@@ -71,10 +109,10 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
             <small>
               {news.length > 0 ? (
                 <>
-                  <b className="tag">{words.newTag}</b> {upperFirst(news.join(", and "))}.{words.readsOnlyNew}
+                  <b className="tag">{words.newTag}</b> {news.join(", and ")}.{words.readsAllAgain}
                 </>
               ) : (
-                words.nothingNew(formatDate(lastRead(reading)))
+                words.nothingNew(formatDate(reading.read ?? ""))
               )}
             </small>
           )}
@@ -82,7 +120,13 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
         </p>
       )}
       {problem && <p role="alert">{problem}</p>}
-      {isRead && <small>{words.checked}</small>}
+      {isRead && (
+        <p>
+          <small>
+            {words.checked} {words.readBy(formatDate(reading.read ?? ""), reading.model ?? "")}
+          </small>
+        </p>
+      )}
       {isRead && (
         <p>
           <button onClick={onLabel}>{words.label}</button>
@@ -92,53 +136,69 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
   );
 }
 
-/** What the model has not read or seen yet, in words. */
-function newsOf({ texts: all, has_new_text: hasNewText, photos }: House["reading"]): string[] {
-  const words = texts().home.reading.news;
-  const isTextNew = all.some(({ read, is_old: isOld }) => !read || isOld);
-  return [
-    ...(hasNewText ? [isTextNew ? words.newText : words.looking] : []),
-    ...(photos.has_new ? [words.photos] : []),
-  ];
+/** One fact of the reading: its value, and each piece of evidence that it rests on. */
+function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Field | undefined }) {
+  const words = texts().home.reading;
+  const attic = fact.key === "unused_attic" ? house.surroundings.buildings?.found?.used_attic : undefined;
+  const isCorrected = house.reading.corrections.some(({ key }) => key === fact.key);
+  const value = formatValue({ unit: field?.unit ?? "" }, fact.value);
+  return (
+    <tr>
+      <th scope="row">
+        {write(field?.label ?? fact.label)}
+        <Evidence pieces={fact.evidence} />
+        {attic !== undefined && (
+          <small>{attic > 0 ? words.attic.yes(formatNumber(attic)) : words.attic.no}</small>
+        )}
+      </th>
+      <td>
+        {isCorrected ? <del>{value}</del> : <span className="read">{value}</span>}
+        {fact.confidence === "low" && <small>{words.notSure}</small>}
+        {field && <FactForm home={house.id} field={field} value={fact.value} />}
+      </td>
+    </tr>
+  );
 }
 
-/** When the model last read a text or looked at the photos. */
-const lastRead = ({ texts, photos }: House["reading"]): string =>
-  [...texts.map(({ read }) => read), photos.looked].reduce<string>(
-    (last, one) => (one && one > last ? one : last),
-    "",
+/** A fact whose sources disagree: each answer with its own evidence. Code does not choose a side. */
+function Conflict({
+  conflict,
+  field,
+}: {
+  conflict: House["reading"]["conflicts"][number];
+  field: Field | undefined;
+}) {
+  return (
+    <p className="other-value">
+      <span className="unknown">
+        {write(field?.label ?? conflict.label)}: {texts().home.theHome.conflict}
+      </span>{" "}
+      {conflict.sides.map((side, at) => (
+        <span key={at}>
+          {at > 0 && " / "}
+          <b>{side.value}</b>
+          <Evidence pieces={side.evidence} />
+        </span>
+      ))}
+    </p>
   );
+}
 
-function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; isOnly: boolean }) {
-  const { read, facts, not_stated: notStated, unverified, changes } = text;
+/** One text of the home, with what the agent changed in it and the whole text with quotes marked. */
+function TextOfHome({
+  text,
+  isOnly,
+  quotes,
+}: {
+  text: House["reading"]["texts"][number];
+  isOnly: boolean;
+  quotes: string[];
+}) {
   const words = texts().home.reading;
   return (
     <>
-      {!isOnly && <h4>{sourceName(text.source)}</h4>}
-      {!read && !isOnly && <p>{words.notReadYet}</p>}
-      {read && facts.length === 0 && <p>{words.noneOfTheFacts}</p>}
-      {facts.length > 0 && (
-        <table className="lines facts">
-          <tbody>
-            {facts.map((fact) => (
-              <FactRow key={fact.key} fact={fact} house={house} field={fields.get(fact.key)} />
-            ))}
-          </tbody>
-        </table>
-      )}
-      {read && notStated.length > 0 && (
-        <p>
-          <span className="unknown">{words.notInText}</span>{" "}
-          {notStated.map((one) => lowerFirst(write(one))).join(", ")}.
-        </p>
-      )}
-      {unverified.length > 0 && (
-        <p>
-          <span className="unknown">{words.noRealQuote}</span>{" "}
-          {unverified.map((one) => lowerFirst(write(one))).join(", ")}.
-        </p>
-      )}
-      {changes.map(({ since, removed, added }, index) => (
+      {!isOnly && <h4>{text.source}</h4>}
+      {text.changes.map(({ since, removed, added }, index) => (
         <details key={index} open={index === 0}>
           <summary>{words.changedText(formatDate(since))}</summary>
           <ul className="text-changes">
@@ -158,50 +218,16 @@ function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; is
       <details>
         <summary>{words.wholeText}</summary>
         <p className="note-text" lang="da">
-          {markedParts(
-            text.text,
-            facts.map(({ quote }) => quote),
-          ).map((part, index) =>
+          {markedParts(text.text, quotes).map((part, index) =>
             part.isQuote ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
           )}
         </p>
       </details>
-      {read && (
-        <p>
-          <small>
-            {texts().home.registers.readBy(formatDate(read), text.model ?? "")}
-            {text.is_old && words.textChanged}
-          </small>
-        </p>
-      )}
     </>
   );
 }
 
-function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Field | undefined }) {
-  const words = texts().home.reading;
-  const attic = fact.key === "unused_attic" ? house.surroundings.buildings?.found?.used_attic : undefined;
-  const isCorrected = house.reading.corrections.some(({ key }) => key === fact.key);
-  const value = formatValue({ unit: field?.unit ?? "" }, fact.value);
-  return (
-    <tr>
-      <th scope="row">
-        {write(fact.label)}
-        <q lang="da">{fact.quote}</q>
-        {attic !== undefined && (
-          <small>{attic > 0 ? words.attic.yes(formatNumber(attic)) : words.attic.no}</small>
-        )}
-      </th>
-      <td>
-        {isCorrected ? <del>{value}</del> : <span className="read">{value}</span>}
-        {fact.confidence === "low" && <small>{words.notSure}</small>}
-        {field && <FactForm home={house.id} field={field} value={fact.value} />}
-      </td>
-    </tr>
-  );
-}
-
-/** What the user says about the facts. It counts, also when the model reads the text again. */
+/** What the user says about the facts. It counts, also when the model reads the home again. */
 function Corrections({ house, fields }: Props) {
   const { mutate } = useCorrection(house.id);
   const words = texts().home.reading;

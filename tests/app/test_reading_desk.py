@@ -1,15 +1,15 @@
+import json
 import sqlite3
 import threading
-from datetime import date
 
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
-from boligradar.app.home_page.photo_view import PhotosView
 from boligradar.app.home_page.reading_view import ReadingView
 from boligradar.app.reading.model_desk import ModelDesk, ModelOff
 from boligradar.app.reading.reading_desk import ReadingDesk, ReadingState
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.reading_store import ReadingStore
@@ -22,12 +22,13 @@ TEXT = "Taget er fra 2015. Haven er stor."
 class Reader:
     def __init__(self, database, save):
         self.database = database
-        self.homes, self.readings = HomeStore(database), ReadingStore(database)
+        self.homes = HomeStore(database)
+        self.readings, self.home_readings = ReadingStore(database), HomeReadingStore(database)
         self.harness = FakeHarness()
         self.model = ModelDesk(database, FakeSignIns(self.harness))
         self.questions = OwnQuestionStore(database)
         self.photos = photo_desk(database)
-        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, self.photos)
+        self.desk = ReadingDesk(self.homes, self.home_readings, self.questions, self.model, self.photos)
         save(1)
         self.write(TEXT)
 
@@ -49,10 +50,16 @@ class Reader:
         self.desk.wait(10)
 
     def view(self):
-        readings = self.readings.of_listings(one.id for one in self.home.listings)
-        facts = self.questions.facts()
-        photos = PhotosView.of(self.home, self.photos, facts)
-        return ReadingView.of(self.home, readings, self.desk.progress(self.home.id), facts, photos)
+        _, offered = self.photos.of_home(self.home)
+        return ReadingView.of(
+            self.home,
+            self.home_readings.all_of(self.home.id),
+            self.desk.progress(self.home.id),
+            self.questions.facts(),
+            offered,
+            {},
+            {},
+        )
 
 
 def fill(answer):
@@ -60,14 +67,24 @@ def fill(answer):
 
     def run(question, _):
         names = question.schema["properties"]
-        lists: dict[str, list[str]] = {key: [] for key in ("parking", "questions_for_agent") if key in names}
+        lists: dict[str, list[str]] = {
+            key: []
+            for key in ("parking", "questions_for_agent", "not_real", "more_floor_plans")
+            if key in names
+        }
         return dict.fromkeys(names) | lists | answer
 
     return run
 
 
-def roof(year, quote):
-    return {"roof_year": {"value": year, "quote": quote, "confidence": "high"}}
+def roof(year, quote, text="text:fake"):
+    return {
+        "roof_year": {
+            "value": year,
+            "confidence": "high",
+            "evidence": [{"text": text, "quote": quote}],
+        }
+    }
 
 
 @pytest.fixture
@@ -77,18 +94,16 @@ def reader(database, save):
     return reader
 
 
-def test_the_facts_of_a_text_are_stored_with_their_quotes(reader):
-    assert reader.view().has_new_text
+def test_the_facts_of_a_home_are_stored_with_their_evidence(reader):
+    assert reader.view().is_old is False  # Nothing has read it yet.
     reader.answers(roof(2015, "Taget er fra 2015") | {"questions_for_agent": ["Hvor stor er haven?"]})
     reader.read()
     view = reader.view()
-    [text] = view.texts
-    assert [(in_english(one.label), one.value, one.quote) for one in text.facts] == [
-        ("Roof replaced", 2015, "Taget er fra 2015")
-    ]
-    assert "Bedrooms" in [in_english(one) for one in text.not_stated]
-    assert "Balcony" not in text.not_stated
-    assert (view.has_new_text, view.questions, text.is_old) == (False, ["Hvor stor er haven?"], False)
+    assert [(in_english(one.label), one.value) for one in view.facts] == [("Roof replaced", 2015)]
+    assert view.facts[0].evidence[0].quote == "Taget er fra 2015"
+    assert "Bedrooms" in [in_english(one) for one in view.not_stated]
+    assert "Balcony" not in [in_english(one) for one in view.not_stated]
+    assert (view.is_old, view.questions, view.read is not None) == (False, ["Hvor stor er haven?"], True)
 
 
 class OneHome:
@@ -104,7 +119,7 @@ class OneHome:
         assert error is None
 
 
-def test_only_a_press_reads_a_text_again_that_has_not_changed(reader):
+def test_only_a_press_reads_a_home_again_whose_inputs_have_not_changed(reader):
     reader.answers(roof(2015, "Taget er fra 2015"), {})
     reader.read()
     reader.desk.supply = OneHome(reader.home.id)
@@ -112,8 +127,8 @@ def test_only_a_press_reads_a_text_again_that_has_not_changed(reader):
     reader.desk.wait(5)
     assert (len(reader.harness.questions), reader.desk.supply.homes) == (1, [])
     reader.read()
-    [text] = reader.view().texts
-    assert (len(reader.harness.questions), text.facts, text.changes) == (2, [], [])
+    view = reader.view()
+    assert (len(reader.harness.questions), view.facts) == (2, [])
 
 
 def test_a_changed_text_marks_the_facts_as_old_and_shows_the_change(reader):
@@ -122,46 +137,49 @@ def test_a_changed_text_marks_the_facts_as_old_and_shows_the_change(reader):
     assert reader.home.facts["roof_year"].value == 2015
     reader.write("Haven er stor. Der er et bryggers.")
     assert "roof_year" not in reader.home.facts
-    assert in_english(reader.home.why_no_fact("roof_year")) == "the text has changed since the model read it"
+    assert in_english(reader.home.why_no_fact("roof_year")) == (
+        "the texts or the photos have changed since the model read them"
+    )
     [text] = reader.view().texts
-    assert text.is_old
     assert (text.changes[0].removed, text.changes[0].added) == (
         ["Taget er fra 2015."],
         ["Der er et bryggers."],
     )
     reader.read()
-    [text] = reader.view().texts
-    assert (text.is_old, text.facts) == (False, [])
-    assert text.changes[0].removed == ["Taget er fra 2015."]
+    view = reader.view()
+    assert (view.is_old, view.facts) == (False, [])
+    assert view.texts[0].changes[0].removed == ["Taget er fra 2015."]
 
 
 def test_each_claim_is_stored_also_a_rejected_one(reader):
     wrong = {"fact_0": roof(2015, "Nyt tag")["roof_year"]}
     reader.answers(roof(2015, "Nyt tag"), wrong, wrong)
     reader.read()
-    [text] = reader.view().texts
-    assert (text.facts, [in_english(one) for one in text.unverified]) == ([], ["Roof replaced"])
+    view = reader.view()
+    assert (view.facts, [in_english(one) for one in view.unverified]) == ([], ["Roof replaced"])
     with reader.database.connect() as db:
-        rows = db.execute("SELECT fact, number, rejected FROM reading_attempts").fetchall()
-    assert [tuple(row) for row in rows] == [("roof_year", one, "no_such_quote") for one in (1, 2, 3)]
+        rows = db.execute("SELECT fact, number, reasons FROM home_reading_attempts").fetchall()
+    assert [(row["fact"], row["number"], json.loads(row["reasons"])) for row in rows] == [
+        ("roof_year", one, ["no_such_quote"]) for one in (1, 2, 3)
+    ]
 
 
-def test_a_home_reads_each_text_once_and_a_fact_names_its_listing(reader, database):
+def test_a_home_reads_all_its_texts_in_one_question(reader, database):
     home = reader.home
     with database.connect() as db:
         copied = [row["name"] for row in db.execute("PRAGMA table_info(listings)") if row["name"] != "id"]
         given = ", ".join({"source": "?", "text": "?"}.get(name, name) for name in copied)
-        for number, text in enumerate([TEXT.upper(), "Der er et bryggers."]):
+        for number, text in enumerate(["Taget er fra 2016.", "Der er et bryggers."]):
             values = {"source": f"other {number}", "text": text}
             db.execute(
                 f"INSERT INTO listings ({', '.join(copied)}) SELECT {given} FROM listings "
                 "WHERE home_id = ? LIMIT 1",
                 (*(values[name] for name in copied if name in values), home.id),
             )
-    reader.answers(roof(2015, "taget er fra 2015"), {})
+    reader.answers(roof(2016, "Taget er fra 2016.", text="text:other 0"), {})
     reader.read()
-    assert len(reader.harness.questions) == 2
-    assert len(reader.view().texts) == 2
+    assert len(reader.harness.questions) == 1  # One task reads the texts and the photos together.
+    assert [one.source for one in reader.view().texts] == ["fake", "other 0", "other 1"]
 
 
 def test_nothing_is_sent_without_a_text_or_while_the_model_is_off(reader):
@@ -177,9 +195,8 @@ def test_a_fault_shows_and_the_next_try_works(reader):
     reader.answers(HarnessError(Fault.LIMIT_REACHED, "The limit is reached."), {})
     reader.read()
     assert in_english(reader.view().problem) == "The limit is reached."
-    assert reader.view().has_new_text
     reader.read()
-    assert (reader.view().problem, reader.view().has_new_text) == (None, False)
+    assert (reader.view().problem, reader.view().read is not None) == (None, True)
 
 
 def test_the_user_can_stop_it(reader):
@@ -200,7 +217,7 @@ def test_the_user_can_stop_it(reader):
     stopped.set()
     reader.desk.wait(5)
     assert reader.desk.progress(home) == (ReadingState.IDLE, None)
-    assert reader.view().has_new_text
+    assert reader.view().read is None
 
 
 def test_the_page_reads_a_home(client, save):
@@ -278,19 +295,3 @@ def test_one_fault_of_the_database_does_not_end_all_readings(reader, monkeypatch
 
 def fail(error):
     raise error
-
-
-def test_a_state_that_does_not_fit_the_year_of_renewal_shows_beside_it(client, save):
-    save(1)
-    search_id = client.post("/api/searches", json={"name": "A"}).json()["id"]
-    page, this_year = f"/api/searches/{search_id}/homes/1", date.today().year
-
-    def say(fact, value):
-        assert client.put(f"/api/homes/1/facts/{fact}", json={"value": value}).status_code == 204
-        return client.get(page).json()["not_fitting"]
-
-    assert say("bathroom_state", "Dated") == {}  # The text gives no year.
-    assert say("bathroom_year", this_year - 10) == {"bathroom_state": "bathroom_year"}
-    assert say("bathroom_state", "Good") == {}
-    assert say("kitchen_year", this_year - 8) == {}
-    assert say("kitchen_state", "New") == {"kitchen_state": "kitchen_year"}

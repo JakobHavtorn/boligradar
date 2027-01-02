@@ -24,12 +24,12 @@ test("a model reads the text of a home", async ({ page, request }) => {
   await expect(page.getByText("The model is on, with a second one.")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const section = page.getByRole("region", { name: "What the text and the photos say" });
-  const proof = section.getByText("Each fact with the words or the photo behind it");
-  await section.getByRole("button", { name: "Read this home" }).press("Enter");
+  const section = page.getByRole("region", { name: "What the texts, the photos and the reports say" });
+  const proof = section.getByText("Each fact with the evidence behind it");
+  await section.getByRole("button", { name: /^Read this home/ }).press("Enter");
   await proof.click();
   await expect(section.locator("q").first()).toBeVisible();
-  await expect(section).toContainText("Not in the text:");
+  await expect(section).toContainText("The sources do not state:");
 });
 
 test("a model looks at the photos for what the text leaves out", async ({ page, request }) => {
@@ -47,23 +47,24 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
     for (const { id: home } of rows.toReversed()) {
       const house = (await (await request.get(`/api/searches/${id}/homes/${home}`)).json()) as {
         home_type: string;
-        reading: { photos: { has_new: boolean } };
+        reading: { read: string | null; news: string[] };
       };
-      if (house.home_type === "house" && house.reading.photos.has_new) return home;
+      if (house.home_type === "house" && (house.reading.read === null || house.reading.news.length > 0))
+        return home;
     }
     return 0;
   };
   await expect.poll(withPhotos, { timeout: 40_000 }).toBeGreaterThan(0);
   await page.goto(`/searches/${id}/homes/${await withPhotos()}`);
 
-  const section = page.getByRole("region", { name: "What the text and the photos say" });
-  const proof = section.getByText("Each fact with the words or the photo behind it");
+  const section = page.getByRole("region", { name: "What the texts, the photos and the reports say" });
+  const proof = section.getByText("Each fact with the evidence behind it");
   // It waits for the state of the model, and a press before that does nothing.
   const read = section.getByRole("button", { name: /^Read this home/ });
   await expect(read).toBeEnabled();
   await read.press("Enter");
   await proof.click();
-  const fact = section.getByRole("listitem").filter({ hasText: "State of the kitchen" });
+  const fact = section.getByRole("row", { name: /State of the kitchen/ });
   await expect(fact).toContainText("Good", { timeout: 20_000 });
   // The picture comes from this computer, and it has loaded.
   const picture = fact.getByRole("img");
@@ -75,11 +76,11 @@ test("a model looks at the photos for what the text leaves out", async ({ page, 
   await expect(section.getByRole("table").last()).toContainText("Worn");
 
   await section.getByRole("button", { name: /^Label this home/ }).press("Enter");
-  const photos = page.getByRole("region", { name: "The photos" });
-  await expect(photos.getByRole("img").first()).toBeVisible();
-  await photos.getByRole("combobox", { name: "State of the kitchen" }).selectOption({ index: 3 });
-  await photos.getByRole("button", { name: "Save this label" }).press("Enter");
-  await expect(photos.getByRole("row", { name: /State of the kitchen/ })).toContainText("Different");
+  const part = page.getByRole("region", { name: "The texts, the photos and the findings" });
+  await expect(part.getByRole("img").first()).toBeVisible();
+  await part.getByRole("combobox", { name: "State of the kitchen" }).selectOption({ index: 3 });
+  await part.getByRole("button", { name: "Save this label" }).press("Enter");
+  await expect(part.getByRole("row", { name: /State of the kitchen/ })).toContainText("Different");
   await page.keyboard.press("Escape");
   await expect(section).toBeVisible();
 });

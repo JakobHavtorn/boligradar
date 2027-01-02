@@ -16,23 +16,25 @@ from boligradar.app.storage.database import Database
 from boligradar.app.storage.event_store import store_changes
 from boligradar.app.storage.history import Change, ChangeKind, Snapshot, changes_between, timeline
 from boligradar.app.storage.photo_store import save_photos
-from boligradar.extraction.quotes import tidy
-from boligradar.extraction.reading import still_said
+from boligradar.documents import electrical_state_of
+from boligradar.extraction.reading import PROMPT_VERSION, still_said, texts_of
+from boligradar.facts import SCHEMA_VERSION
 from boligradar.model import (
     Address,
     AddressLookup,
     Area,
+    CitedFinding,
     Correction,
     Home,
     HomeDocument,
+    HomeFacts,
+    HomeReading,
     HomeType,
     Listing,
     ListingDetails,
     ListingFields,
     ListingId,
-    ListingReading,
     ListingRef,
-    PhotoReading,
     Problem,
     RegisteredAddress,
     Shop,
@@ -60,14 +62,12 @@ _SELECT = """
            listings.misses, listings.first_miss, listings.missed_by,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas,
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
-           (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
-            WHERE homes.id IN (home_id, other_id)) AS apart,
-           (SELECT json_object('at', at, 'found', json(result)) FROM readings
-            WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS reading,
-           (SELECT json_object('at', at, 'model', model, 'shown', json_array_length(shown),
-                               'found', json(result)) FROM photo_readings
-            WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS photo_reading,
-           (SELECT text FROM readings WHERE listing_id = listings.id ORDER BY id DESC LIMIT 1) AS read_text,
+            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
+             WHERE homes.id IN (home_id, other_id)) AS apart,
+            (SELECT json_object('at', at, 'model', model, 'prompt_version', prompt_version,
+                                'schema_version', schema_version, 'fingerprint', fingerprint,
+                                'found', json(result))
+             FROM home_readings WHERE home_id = homes.id ORDER BY id DESC LIMIT 1) AS home_reading,
            (SELECT json_group_object(fact, json_object('value', json(value), 'at', at))
             FROM fact_corrections WHERE home_id = homes.id) AS corrections,
            (SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'added', added,
@@ -522,7 +522,13 @@ def read_home(db: sqlite3.Connection, home_id: int) -> Home | None:
 def _home(rows: Sequence[sqlite3.Row]) -> Home:
     """One home for all rows with the same home."""
     first = rows[0]
-    return Home(
+    documents = tuple(
+        sorted(
+            {one.id: one for row in rows for one in _DOCUMENTS.validate_json(row["documents"])}.values(),
+            key=lambda one: one.url is not None,
+        )
+    )
+    home = Home(
         id=first["home_id"],
         address=Address(street=first["street"], postcode=first["postcode"], city=first["city"]),
         home_type=HomeType(first["home_type"]),
@@ -537,15 +543,52 @@ def _home(rows: Sequence[sqlite3.Row]) -> Home:
             for key, one in _CORRECTIONS.validate_json(row["corrections"]).items()
         },
         # A home has one row for each listing, and each row has all its documents.
-        documents=tuple(
-            sorted(
-                {one.id: one for row in rows for one in _DOCUMENTS.validate_json(row["documents"])}.values(),
-                key=lambda one: one.url is not None,
-            )
-        ),
+        documents=documents,
         possible_duplicates=_ids(first["duplicates"]),
         kept_apart=_ids(first["apart"]),
+        electrical=electrical_state_of(documents),
     )
+    stored = _home_reading(first["home_reading"])
+    if stored is None:
+        return home
+    reading, versions = stored
+    texts = {id_: text for _, id_, text in texts_of(home)}
+    is_old = versions != (PROMPT_VERSION, SCHEMA_VERSION) or texts != reading.texts
+    if is_old:
+        reading = still_said(reading, texts)
+    return home.model_copy(update={"reading": reading.model_copy(update={"is_old": is_old})})
+
+
+def _home_reading(text: str | None) -> tuple[HomeReading, tuple[str, str]] | None:
+    """The last reading of the home, with the versions of its prompt and its schema."""
+    if text is None:
+        return None
+    row, parts = json.loads(text), json.loads(text)["found"]
+    return (
+        HomeReading(
+            at=datetime.fromisoformat(row["at"]),
+            model=row["model"],
+            fingerprint=row["fingerprint"],
+            found=HomeFacts.model_validate(parts["found"]),
+            texts=parts.get("texts", {}),
+            sources=parts.get("sources", {}),
+            photos=tuple(parts.get("photos", ())),
+            missed=tuple(parts.get("missed", ())),
+            photo_source=parts.get("photo_source", ""),
+            findings=tuple(CitedFinding.model_validate(one) for one in parts.get("findings", ())),
+        ),
+        (row["prompt_version"], row["schema_version"]),
+    )
+
+
+def _is_stale(versions: tuple[str, str], reading: HomeReading, home: Home) -> bool:
+    """Whether the texts of the home have changed since this reading, or its versions are old.
+
+    Photos and findings can change too; the reading desk compares the whole fingerprint before it reads.
+    """
+    if versions != (PROMPT_VERSION, SCHEMA_VERSION):
+        return True
+    return {id_: text for _, id_, text in texts_of(home)} != reading.texts
 
 
 def _ids(text: str | None) -> tuple[int, ...]:
@@ -566,19 +609,6 @@ def _areas(row: sqlite3.Row) -> list[Area]:
     return [Area.parse(area) for area in (row["areas"] or "").split(",") if area]
 
 
-def _photo_reading(text: str | None) -> PhotoReading | None:
-    return PhotoReading.model_validate_json(text) if text else None
-
-
-def _reading(row: sqlite3.Row) -> ListingReading | None:
-    if row["reading"] is None:
-        return None
-    reading, text = ListingReading.model_validate_json(row["reading"]), tidy(row["text"] or "").strip()
-    if text == row["read_text"]:
-        return reading
-    return reading.model_copy(update={"found": still_said(reading.found, text), "is_old": True})
-
-
 def _listing(row: sqlite3.Row) -> Listing:
     problems = _PROBLEMS.validate_json(row["problems"])
     return Listing(
@@ -594,8 +624,6 @@ def _listing(row: sqlite3.Row) -> Listing:
         text=row["text"],
         is_read=bool(row["has_details"]),
         unreadable=frozenset(fact for problem in problems for fact in problem.facts),
-        photo_reading=_photo_reading(row["photo_reading"]),
-        reading=_reading(row),
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
         case_number=row["case_number"],

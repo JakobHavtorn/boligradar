@@ -6,7 +6,7 @@ from tests.app.fake_harness import FakeHarness, FakeSignIns
 from tests.app.fake_photos import photo_desk
 
 from boligradar.app.demo.demo import InventedRoads
-from boligradar.app.demo.demo_model import read_invented_text
+from boligradar.app.demo.demo_model import read_invented_home
 from boligradar.app.judging.assess import Assessor
 from boligradar.app.judging.travel_desk import TravelDesk
 from boligradar.app.reading.auto_reader import AutoReader
@@ -14,6 +14,7 @@ from boligradar.app.reading.model_desk import ModelDesk
 from boligradar.app.reading.reading_desk import ReadingDesk
 from boligradar.app.storage.assessment_store import AssessmentStore
 from boligradar.app.storage.choice_store import ChoiceStore
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.reading_store import ReadingStore
@@ -32,12 +33,14 @@ class Setup:
     def __init__(self, database, save, limit=50):
         self.database, self.time = database, now()
         self.homes, self.searches, self.harness = HomeStore(database), SearchStore(database), FakeHarness()
-        self.readings = ReadingStore(database)
+        self.readings, self.home_readings = ReadingStore(database), HomeReadingStore(database)
         self.model = ModelDesk(database, FakeSignIns(self.harness), self.clock)
         self.model.switch_on(self.model.account())
         self.questions = OwnQuestionStore(database)
         photos = photo_desk(database, clock=self.clock)
-        self.desk = ReadingDesk(self.homes, self.readings, self.questions, self.model, photos, self.clock)
+        self.desk = ReadingDesk(
+            self.homes, self.home_readings, self.questions, self.model, photos, self.clock
+        )
         assessor = Assessor(
             Settings(),
             AssessmentStore(database),
@@ -53,6 +56,7 @@ class Setup:
             self.searches,
             assessor,
             self.readings,
+            self.home_readings,
             photos,
             self.questions,
             self.model,
@@ -64,7 +68,7 @@ class Setup:
         for number, price in enumerate([2_000_000, 1_000_000, 3_000_000], start=1):
             save(number, price=price)
             self.write(number, f"Hjem {number}.")
-        self.harness.answers = [read_invented_text] * 20
+        self.harness.answers = [read_invented_home] * 20
 
     def clock(self):
         return self.time

@@ -12,6 +12,7 @@ import type {
   DistributionView,
   EstimateLineView,
   EvaluationView,
+  EvidenceView,
   FactView,
   FailureView,
   FieldView,
@@ -25,7 +26,6 @@ import type {
   NearPlaceView,
   NeighbourView,
   Photo,
-  PhotosView,
   PlaceView,
   ProgressView,
   ReadTextView,
@@ -35,7 +35,6 @@ import type {
   RowView,
   ScoreView,
   SearchView,
-  SeenView,
   StatedView,
   Notes,
   Opinion,
@@ -169,16 +168,11 @@ export type TravelOfHome = TravelView;
 /** One leg on the map. */
 export type RouteLine = RouteView;
 
-/** What a model read in a text, with the passage that proves it. */
 export type Fact = FactView;
+export type Evidence = EvidenceView;
 
-/** One text about the home, as it is now, with what the model read in it. */
+/** One text about the home, as it is now. */
 export type ReadText = ReadTextView;
-
-/** What a model saw in one photo. */
-export type SeenFact = SeenView;
-
-export type Photos = PhotosView;
 
 export type Reading = ReadingView;
 

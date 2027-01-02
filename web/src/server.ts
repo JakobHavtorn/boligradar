@@ -200,7 +200,7 @@ export interface components {
         ChangeKind: "new" | "price" | "back" | "gone";
         /**
          * ChangeOfText
-         * @description What an agent changed in a text, by sentence.
+         * @description What an agent changed in one text, by sentence.
          */
         ChangeOfText: {
             /** Format: date-time */
@@ -283,6 +283,20 @@ export interface components {
             home_id: number;
             kind: components["schemas"]["DocumentKind"];
             part: components["schemas"]["ReportPart"] | null;
+        };
+        /** ConflictSideView */
+        ConflictSideView: {
+            value: components["schemas"]["FactValue"];
+            evidence: components["schemas"]["EvidenceView"][];
+        };
+        /**
+         * ConflictView
+         * @description A fact whose sources disagree, with each answer and its evidence.
+         */
+        ConflictView: {
+            key: string;
+            label: components["schemas"]["Sentence"];
+            sides: components["schemas"]["ConflictSideView"][];
         };
         /**
          * Consent
@@ -451,6 +465,17 @@ export interface components {
             };
             calculates: components["schemas"]["ProgressView"] | null;
         };
+        /**
+         * EvidenceView
+         * @description One thing that a fact rests on, as the page shows it.
+         */
+        EvidenceView: {
+            source: string | null;
+            quote: string | null;
+            photo: string | null;
+            caption: string | null;
+            finding: components["schemas"]["Sentence"] | null;
+        };
         /** ExchangeView */
         ExchangeView: {
             question: string;
@@ -478,8 +503,8 @@ export interface components {
             key: string;
             label: components["schemas"]["Sentence"];
             value: components["schemas"]["FactValue"];
-            quote: string;
             confidence: components["schemas"]["Confidence"];
+            evidence: components["schemas"]["EvidenceView"][];
         };
         /** FailedView */
         FailedView: {
@@ -533,9 +558,16 @@ export interface components {
             is_seen: boolean;
             grade: components["schemas"]["GradeView"] | null;
         };
+        /** FolderBody */
+        FolderBody: {
+            path: string | null;
+        };
         /** FolderView */
         FolderView: {
             path: string | null;
+            default: string;
+            can_choose: boolean;
+            note: components["schemas"]["Sentence"] | null;
         };
         /**
          * Form
@@ -668,9 +700,7 @@ export interface components {
             stated: {
                 [key: string]: components["schemas"]["StatedView"][];
             };
-            not_fitting: {
-                [key: string]: string;
-            };
+            conflicts: components["schemas"]["ConflictView"][];
             neighbours: {
                 [key: string]: components["schemas"]["NeighbourView"][];
             };
@@ -780,14 +810,26 @@ export interface components {
             };
         };
         /**
+         * LabelFindingView
+         * @description A finding of a report, as the label page shows it beside the person's answer.
+         */
+        LabelFindingView: {
+            id: string;
+            kind: string;
+            page: number;
+            about: string;
+            grade: string | null;
+        };
+        /**
          * LabelPartView
-         * @description One text or some photos to label. What the model says stays out until there is a label.
+         * @description One home to label: its texts, its photos and its findings, with one answer per fact.
          */
         LabelPartView: {
             medium: components["schemas"]["Medium"];
             version: string;
-            text: string | null;
+            texts: components["schemas"]["TextView"][];
             photos: components["schemas"]["PictureView"][];
+            findings: components["schemas"]["LabelFindingView"][];
             questions: components["schemas"]["QuestionView"][];
             label: {
                 [key: string]: components["schemas"]["FactValue"] | null;
@@ -803,6 +845,7 @@ export interface components {
             parts: components["schemas"]["LabelPartView"][];
             labelled: number;
             next: number | null;
+            has_old_label: boolean;
         };
         /**
          * Language
@@ -947,7 +990,7 @@ export interface components {
          * Medium
          * @enum {string}
          */
-        Medium: "text" | "photos";
+        Medium: "text" | "photos" | "home";
         /**
          * Membership
          * @description Why a home is in a group.
@@ -1057,6 +1100,8 @@ export interface components {
             name: string;
             text: string;
         };
+        /** @enum {string} */
+        News: "texts" | "photos" | "findings" | "questions";
         /**
          * Noise
          * @description The noise outside a home. All levels are calculated, and not measured.
@@ -1309,16 +1354,6 @@ export interface components {
             caption: string | null;
             is_floor_plan: boolean;
         };
-        /** PhotosView */
-        PhotosView: {
-            offered: number;
-            looked: string | null;
-            model: string | null;
-            shown: number;
-            seen: components["schemas"]["SeenView"][];
-            not_seen: components["schemas"]["Sentence"][];
-            has_new: boolean;
-        };
         /** PictureView */
         PictureView: {
             path: string | null;
@@ -1478,18 +1513,12 @@ export interface components {
         };
         /**
          * ReadTextView
-         * @description One text of the home, with what the model read in it.
+         * @description One text of the home, as it is now.
          */
         ReadTextView: {
-            listing_id: number;
+            id: string;
             source: string;
             text: string;
-            read: string | null;
-            model: string | null;
-            is_old: boolean;
-            facts: components["schemas"]["FactView"][];
-            not_stated: components["schemas"]["Sentence"][];
-            unverified: components["schemas"]["Sentence"][];
             changes: components["schemas"]["ChangeOfText"][];
         };
         /**
@@ -1501,11 +1530,20 @@ export interface components {
         ReadingView: {
             state: components["schemas"]["ReadingState"];
             problem: components["schemas"]["Sentence"] | null;
-            has_new_text: boolean;
-            photos: components["schemas"]["PhotosView"];
-            texts: components["schemas"]["ReadTextView"][];
-            corrections: components["schemas"]["CorrectionView"][];
+            read: string | null;
+            model: string | null;
+            is_old: boolean;
+            news: components["schemas"]["News"][];
+            photos_shown: number;
+            photos_offered: number;
+            photos_missed: number;
+            facts: components["schemas"]["FactView"][];
+            not_stated: components["schemas"]["Sentence"][];
+            unverified: components["schemas"]["Sentence"][];
+            conflicts: components["schemas"]["ConflictView"][];
             questions: string[];
+            corrections: components["schemas"]["CorrectionView"][];
+            texts: components["schemas"]["ReadTextView"][];
         };
         /**
          * Reason
@@ -1708,20 +1746,6 @@ export interface components {
         SeenPhoto: {
             url: string;
             caption: string | null;
-        };
-        /**
-         * SeenView
-         * @description What a model saw in one photo.
-         */
-        SeenView: {
-            key: string;
-            label: components["schemas"]["Sentence"];
-            value: components["schemas"]["FactValue"];
-            confidence: components["schemas"]["Confidence"];
-            photo: string | null;
-            caption: string | null;
-            counts: boolean;
-            quote: string | null;
         };
         /**
          * Sentence
@@ -1931,7 +1955,16 @@ export interface components {
          *     the page never shows it. Each `{}` takes one value.
          * @enum {string}
          */
-        TextKey: "raw" | "empty" | "field.price" | "field.technical_price" | "field.price_per_m2" | "field.plot_price_per_m2" | "field.price_vs_similar" | "field.price_vs_postcode" | "field.owner_cost" | "field.association_fee" | "field.monthly_cost" | "field.loan" | "field.maintenance" | "field.heating_cost" | "field.days_on_market" | "field.living_area" | "field.plot_size" | "field.is_for_all_year" | "field.rooms" | "field.bathrooms" | "field.toilets" | "field.floors" | "field.floor" | "field.has_lift" | "field.has_covered_parking" | "field.own_rating" | "field.garage_area" | "field.carport_area" | "field.covered_parking_area" | "field.build_year" | "field.rebuilt_year" | "field.energy_label" | "field.heating" | "field.roof" | "field.basement_area" | "field.road_noise" | "field.lake_on_plot" | "field.lake_nearby" | "field.stream_on_plot" | "field.stream_nearby" | "field.nature_share" | "field.nature_nearby" | "field.weekly_travel" | "field.longest_trip" | "field.shop_distance" | "field.school_distance" | "field.daycare_distance" | "field.station_distance" | "field.park_distance" | "field.forest_distance" | "field.coast_distance" | "field.lake_distance" | "field.condition" | "field.roof_year" | "field.windows_year" | "field.kitchen_year" | "field.bathroom_year" | "field.bedrooms" | "field.home_office" | "field.guest_room" | "field.open_kitchen" | "field.utility_room" | "field.on_one_floor" | "field.garden_direction" | "field.private_garden" | "field.unused_attic" | "field.view" | "field.balcony" | "field.balcony_direction" | "field.without_liability" | "field.garage_placement" | "field.kitchen_state" | "field.bathroom_state" | "field.floor_covering" | "field.finish" | "field.roof_state" | "field.daylight" | "field.bedroom_layout" | "help.price" | "help.technical_price" | "help.price_per_m2" | "help.plot_price_per_m2" | "help.price_vs_similar" | "help.price_vs_postcode" | "help.owner_cost" | "help.association_fee" | "help.monthly_cost" | "help.loan" | "help.maintenance" | "help.heating_cost" | "help.days_on_market" | "help.living_area" | "help.plot_size" | "help.is_for_all_year" | "help.rooms" | "help.bathrooms" | "help.toilets" | "help.floors" | "help.floor" | "help.has_lift" | "help.has_covered_parking" | "help.own_rating" | "help.garage_area" | "help.carport_area" | "help.covered_parking_area" | "help.build_year" | "help.rebuilt_year" | "help.energy_label" | "help.heating" | "help.roof" | "help.basement_area" | "help.road_noise" | "help.lake_on_plot" | "help.lake_nearby" | "help.stream_on_plot" | "help.stream_nearby" | "help.nature_share" | "help.nature_nearby" | "help.weekly_travel" | "help.longest_trip" | "help.shop_distance" | "help.school_distance" | "help.daycare_distance" | "help.station_distance" | "help.park_distance" | "help.forest_distance" | "help.coast_distance" | "help.lake_distance" | "help.condition" | "help.roof_year" | "help.windows_year" | "help.kitchen_year" | "help.bathroom_year" | "help.bedrooms" | "help.home_office" | "help.guest_room" | "help.open_kitchen" | "help.utility_room" | "help.on_one_floor" | "help.garden_direction" | "help.private_garden" | "help.unused_attic" | "help.view" | "help.balcony" | "help.balcony_direction" | "help.without_liability" | "help.garage_placement" | "help.kitchen_state" | "help.bathroom_state" | "help.floor_covering" | "help.finish" | "help.roof_state" | "help.daylight" | "help.bedroom_layout" | "help.source_listing" | "help.source_calculation" | "help.source_buildings" | "help.source_noise" | "help.source_nature" | "help.source_water" | "help.estimate" | "help.own" | "note.is_for_all_year" | "note.road_noise" | "note.nature_share" | "note.nature_nearby" | "note.lake_on_plot" | "note.lake_nearby" | "note.stream_on_plot" | "note.stream_nearby" | "note.price_vs_similar" | "note.price_vs_postcode" | "note.weekly_travel" | "note.longest_trip" | "note.distance_walk" | "note.distance_straight" | "note.distance_lake" | "note.from_text" | "note.from_photos" | "note.own_question" | "note.garage_placement" | "note.kitchen_state" | "note.bathroom_state" | "note.floor_covering" | "note.finish" | "note.roof_state" | "note.daylight" | "note.bedroom_layout" | "accuracy.not_measured" | "accuracy.text" | "accuracy.photos" | "accuracy.text_too_few" | "accuracy.photos_too_few" | "reason.not_rated" | "reason.needs" | "reason.cannot_estimate" | "reason.not_read_yet" | "reason.not_found" | "reason.could_not_be_read" | "reason.not_checked_yet" | "reason.not_in_register" | "reason.not_mapped_here" | "reason.plot_not_in_register" | "reason.no_house_yet" | "reason.heating_use" | "reason.monthly_heating_use" | "reason.plot_use_unknown" | "reason.not_on_map" | "reason.no_way" | "reason.no_network" | "reason.no_position" | "reason.being_calculated" | "reason.calculation_failed" | "reason.no_timetables" | "reason.no_school_on_map" | "reason.no_way_to" | "reason.no_route" | "reason.too_few_similar" | "reason.too_few_apartments" | "reason.too_few_homes" | "reason.rejected" | "reason.none_of_the_photos" | "reason.no_photo_shows" | "reason.photos_not_looked" | "reason.no_real_quote" | "reason.text_changed" | "reason.not_in_text" | "reason.text_not_read" | "reason.no_text" | "reason.no_real_quote_and_none" | "reason.no_real_quote_and_no" | "reason.text_changed_and_none" | "reason.text_changed_and_no" | "reason.not_in_text_and_none" | "reason.not_in_text_and_no" | "reason.text_not_read_and_none" | "reason.text_not_read_and_no" | "reason.no_text_and_none" | "reason.no_text_and_no" | "flag.remarks" | "flag.remarks_condition" | "flag.remarks_electrical" | "flag.asbestos" | "flag.asbestos_reason" | "flag.flood" | "flag.flood_reason" | "flag.erosion" | "flag.erosion_reason" | "flag.hollow" | "flag.hollow_reason" | "flag.soil_documented" | "flag.soil_documented_reason" | "flag.soil_suspected" | "flag.soil_suspected_reason" | "flag.noise" | "flag.noise_roads" | "flag.noise_railways" | "flag.noise_airport" | "remark.fee" | "remark.fee_not_stated" | "remark.fee_higher" | "remark.fee_counted" | "remark.loan" | "remark.loan_not_counted" | "remark.loan_not_known" | "remark.holiday_use" | "remark.holiday_use_text" | "remark.holiday_heating" | "remark.holiday_heating_text" | "remark.share_loan" | "remark.share_loan_text" | "remark.share_questions" | "remark.share_questions_text" | "remark.no_building" | "remark.no_building_text" | "remark.debt" | "remark.debt_not_known" | "remark.debt_lower" | "remark.debt_part" | "remark.build" | "remark.build_all_year" | "remark.build_holiday" | "remark.build_unknown" | "remark.owner_cost_beside" | "remark.gap_less" | "remark.gap_more" | "part.loan_after_tax" | "part.owner_cost" | "part.fee" | "part.maintenance" | "part.heating" | "part.house_to_build" | "part.lawyer" | "part.deed" | "part.survey" | "part.loans" | "part.loan_fees" | "part.trading" | "line.upkeep" | "line.upkeep_house" | "line.upkeep_terraced" | "line.upkeep_apartment" | "line.upkeep_cooperative" | "line.age" | "line.age_for" | "line.age_assumed" | "line.fixed_fee" | "line.fixed_fee_reason" | "line.service" | "line.service_reason" | "line.heating_label" | "line.heating_year" | "line.heating_typical" | "line.value_tax" | "line.value_tax_reason" | "line.value_tax_above" | "line.land_tax" | "line.land_tax_reason" | "line.insurance" | "line.insurance_reason" | "line.other_fixed" | "line.other_fixed_reason" | "doc.condition" | "doc.electrical" | "doc.plan" | "doc.association" | "doc.energy" | "doc.advice_technical" | "doc.advice_legal" | "grade.condition_red" | "grade.condition_yellow" | "grade.condition_black" | "grade.condition_grey" | "grade.condition_k3" | "grade.condition_k2" | "grade.condition_un" | "grade.condition_k1" | "grade.condition_k0" | "grade.electrical_fire" | "grade.electrical_shock" | "grade.electrical_examine" | "grade.electrical_unlawful" | "grade.electrical_k3" | "grade.electrical_k2" | "grade.electrical_k1" | "parking.named" | "parking.cars" | "parking.place" | "parking.charger" | "mark.place" | "error.no_such_home" | "error.no_such_search" | "error.no_such_tag" | "error.no_such_home_or_tag" | "error.no_such_home_or_place" | "error.no_such_assessment" | "error.no_such_document" | "error.no_such_home_or_fact" | "error.no_such_photo" | "error.no_such_key" | "error.no_such_endpoint" | "error.no_such_viewing" | "error.search_cannot_be_used" | "error.cannot_group" | "error.listing_changed" | "error.label_must_fit" | "error.fact_value" | "error.file_too_large" | "error.other_account" | "error.model_off" | "error.account_gone" | "error.model_missing" | "error.already_ask" | "error.name_taken" | "error.most_questions" | "error.place_unavailable" | "error.address_unknown" | "error.touches_no_postcode" | "error.no_map" | "error.key_unreadable" | "error.key_future" | "error.no_new_key" | "error.tag_favourite_change" | "error.tag_favourite_delete" | "error.tag_needs_name" | "error.tag_longest" | "error.tag_taken" | "error.photos_other" | "error.photos_problem" | "error.photos_gone" | "error.no_such_page" | "error.file_gone" | "error.not_a_pdf" | "error.broken_page" | "error.already_preparing" | "error.busy" | "error.file_gone_from_folder" | "error.not_waiting" | "error.reading_fault" | "error.document_fault" | "error.question_fault" | "error.stopped_fault" | "error.collecting_fault" | "error.addresses_fault" | "error.places_fault" | "error.download_fault" | "error.backup_fault" | "run.stopped" | "run.could_not_read" | "run.gone_unknown" | "run.far_fewer" | "run.no_page" | "run.no_answer" | "run.may_lack" | "run.not_by_address" | "run.changed_parts" | "warn.no_page" | "warn.site_down" | "warn.address_down" | "warn.may_lack" | "warn.changed_parts" | "warn.unread_list" | "warn.not_gone" | "warn.fewer" | "reason.after_collecting" | "reason.stopped" | "reason.day_limit_homes" | "reason.day_limit_documents";
+        TextKey: "raw" | "empty" | "field.price" | "field.technical_price" | "field.price_per_m2" | "field.plot_price_per_m2" | "field.price_vs_similar" | "field.price_vs_postcode" | "field.owner_cost" | "field.association_fee" | "field.monthly_cost" | "field.loan" | "field.maintenance" | "field.heating_cost" | "field.days_on_market" | "field.living_area" | "field.plot_size" | "field.is_for_all_year" | "field.rooms" | "field.bathrooms" | "field.toilets" | "field.floors" | "field.floor" | "field.has_lift" | "field.has_covered_parking" | "field.own_rating" | "field.garage_area" | "field.carport_area" | "field.covered_parking_area" | "field.build_year" | "field.rebuilt_year" | "field.energy_label" | "field.heating" | "field.roof" | "field.basement_area" | "field.road_noise" | "field.lake_on_plot" | "field.lake_nearby" | "field.stream_on_plot" | "field.stream_nearby" | "field.nature_share" | "field.nature_nearby" | "field.weekly_travel" | "field.longest_trip" | "field.shop_distance" | "field.school_distance" | "field.daycare_distance" | "field.station_distance" | "field.park_distance" | "field.forest_distance" | "field.coast_distance" | "field.lake_distance" | "field.condition" | "field.roof_year" | "field.windows_year" | "field.kitchen_year" | "field.bathroom_year" | "field.bedrooms" | "field.home_office" | "field.guest_room" | "field.open_kitchen" | "field.utility_room" | "field.on_one_floor" | "field.garden_direction" | "field.private_garden" | "field.unused_attic" | "field.view" | "field.balcony" | "field.balcony_direction" | "field.without_liability" | "field.garage_placement" | "field.kitchen_state" | "field.bathroom_state" | "field.floor_covering" | "field.finish" | "field.roof_state" | "field.daylight" | "field.bedroom_layout" | "field.electrical_state" | "help.price" | "help.technical_price" | "help.price_per_m2" | "help.plot_price_per_m2" | "help.price_vs_similar" | "help.price_vs_postcode" | "help.owner_cost" | "help.association_fee" | "help.monthly_cost" | "help.loan" | "help.maintenance" | "help.heating_cost" | "help.days_on_market" | "help.living_area" | "help.plot_size" | "help.is_for_all_year" | "help.rooms" | "help.bathrooms" | "help.toilets" | "help.floors" | "help.floor" | "help.has_lift" | "help.has_covered_parking" | "help.own_rating" | "help.garage_area" | "help.carport_area" | "help.covered_parking_area" | "help.build_year" | "help.rebuilt_year" | "help.energy_label" | "help.heating" | "help.roof" | "help.basement_area" | "help.road_noise" | "help.lake_on_plot" | "help.lake_nearby" | "help.stream_on_plot" | "help.stream_nearby" | "help.nature_share" | "help.nature_nearby" | "help.weekly_travel" | "help.longest_trip" | "help.shop_distance" | "help.school_distance" | "help.daycare_distance" | "help.station_distance" | "help.park_distance" | "help.forest_distance" | "help.coast_distance" | "help.lake_distance" | "help.condition" | "help.roof_year" | "help.windows_year" | "help.kitchen_year" | "help.bathroom_year" | "help.bedrooms" | "help.home_office" | "help.guest_room" | "help.open_kitchen" | "help.utility_room" | "help.on_one_floor" | "help.garden_direction" | "help.private_garden" | "help.unused_attic" | "help.view" | "help.balcony" | "help.balcony_direction" | "help.without_liability" | "help.garage_placement" | "help.kitchen_state" | "help.bathroom_state" | "help.floor_covering" | "help.finish" | "help.roof_state" | "help.daylight" | "help.bedroom_layout" | "help.electrical_state" | "help.source_listing" | "help.source_calculation" | "help.source_buildings" | "help.source_noise" | "help.source_nature" | "help.source_water" | "help.estimate" | "help.own" | "note.is_for_all_year" | "note.road_noise" | "note.nature_share" | "note.nature_nearby" | "note.lake_on_plot" | "note.lake_nearby" | "note.stream_on_plot" | "note.stream_nearby" | "note.price_vs_similar" | "note.price_vs_postcode" | "note.weekly_travel" | "note.longest_trip" | "note.distance_walk" | "note.distance_straight" | "note.distance_lake" | "note.from_text" | "note.from_photos" | "note.own_question" | "note.garage_placement" | "note.kitchen_state" | "note.bathroom_state" | "note.floor_covering" | "note.finish" | "note.roof_state" | "note.daylight" | "note.bedroom_layout" | "note.electrical_state" | "accuracy.not_measured" | "accuracy.home" | "accuracy.home_too_few" | "evidence.in_report" | "reading.sources_disagree" | "reason.not_rated" | "reason.needs" | "reason.cannot_estimate" | "reason.not_read_yet" | "reason.not_found" | "reason.could_not_be_read" | "reason.not_checked_yet" | "reason.not_in_register" | "reason.not_mapped_here" | "reason.plot_not_in_register" | "reason.no_house_yet" | "reason.heating_use" | "reason.monthly_heating_use" | "reason.plot_use_unknown" | "reason.not_on_map" | "reason.no_way" | "reason.no_network" | "reason.no_position" | "reason.being_calculated" | "reason.calculation_failed" | "reason.no_timetables" | "reason.no_school_on_map" | "reason.no_way_to" | "reason.no_route" | "reason.too_few_similar" | "reason.too_few_apartments" | "reason.too_few_homes" | "reason.rejected" | "reason.none_of_the_photos" | "reason.no_photo_shows" | "reason.no_real_quote" | "reason.text_changed" | "reason.not_in_text" | "reason.text_not_read" | "reason.no_text" | "reason.no_electrical_report" | "reason.page_not_read" | "flag.remarks" | "flag.remarks_condition" | "flag.remarks_electrical" | "flag.asbestos" | "flag.asbestos_reason" | "flag.flood" | "flag.flood_reason" | "flag.erosion" | "flag.erosion_reason" | "flag.hollow" | "flag.hollow_reason" | "flag.soil_documented" | "flag.soil_documented_reason" | "flag.soil_suspected" | "flag.soil_suspected_reason" | "flag.noise" | "flag.noise_roads" | "flag.noise_railways" | "flag.noise_airport" | "remark.fee" | "remark.fee_not_stated" | "remark.fee_higher" | "remark.fee_counted" | "remark.loan" | "remark.loan_not_counted" | "remark.loan_not_known" | "remark.holiday_use" | "remark.holiday_use_text" | "remark.holiday_heating" | "remark.holiday_heating_text" | "remark.share_loan" | "remark.share_loan_text" | "remark.share_questions" | "remark.share_questions_text" | "remark.no_building" | "remark.no_building_text" | "remark.debt" | "remark.debt_not_known" | "remark.debt_lower" | "remark.debt_part" | "remark.build" | "remark.build_all_year" | "remark.build_holiday" | "remark.build_unknown" | "remark.owner_cost_beside" | "remark.gap_less" | "remark.gap_more" | "part.loan_after_tax" | "part.owner_cost" | "part.fee" | "part.maintenance" | "part.heating" | "part.house_to_build" | "part.lawyer" | "part.deed" | "part.survey" | "part.loans" | "part.loan_fees" | "part.trading" | "line.upkeep" | "line.upkeep_house" | "line.upkeep_terraced" | "line.upkeep_apartment" | "line.upkeep_cooperative" | "line.age" | "line.age_for" | "line.age_assumed" | "line.fixed_fee" | "line.fixed_fee_reason" | "line.service" | "line.service_reason" | "line.heating_label" | "line.heating_year" | "line.heating_typical" | "line.value_tax" | "line.value_tax_reason" | "line.value_tax_above" | "line.land_tax" | "line.land_tax_reason" | "line.insurance" | "line.insurance_reason" | "line.other_fixed" | "line.other_fixed_reason" | "doc.condition" | "doc.electrical" | "doc.plan" | "doc.association" | "doc.energy" | "doc.advice_technical" | "doc.advice_legal" | "grade.condition_red" | "grade.condition_yellow" | "grade.condition_black" | "grade.condition_grey" | "grade.condition_k3" | "grade.condition_k2" | "grade.condition_un" | "grade.condition_k1" | "grade.condition_k0" | "grade.electrical_fire" | "grade.electrical_shock" | "grade.electrical_examine" | "grade.electrical_unlawful" | "grade.electrical_k3" | "grade.electrical_k2" | "grade.electrical_k1" | "reports.folder_made" | "reports.picker_failed" | "parking.named" | "parking.cars" | "parking.place" | "parking.charger" | "mark.place" | "error.no_such_home" | "error.no_such_search" | "error.no_such_tag" | "error.no_such_home_or_tag" | "error.no_such_home_or_place" | "error.no_such_assessment" | "error.no_such_document" | "error.no_such_home_or_fact" | "error.no_such_photo" | "error.no_such_key" | "error.no_such_endpoint" | "error.no_such_viewing" | "error.search_cannot_be_used" | "error.cannot_group" | "error.listing_changed" | "error.label_must_fit" | "error.fact_value" | "error.file_too_large" | "error.other_account" | "error.model_off" | "error.account_gone" | "error.model_missing" | "error.already_ask" | "error.name_taken" | "error.most_questions" | "error.place_unavailable" | "error.address_unknown" | "error.touches_no_postcode" | "error.no_map" | "error.key_unreadable" | "error.key_future" | "error.no_new_key" | "error.tag_favourite_change" | "error.tag_favourite_delete" | "error.tag_needs_name" | "error.tag_longest" | "error.tag_taken" | "error.photos_other" | "error.photos_problem" | "error.photos_gone" | "error.no_such_page" | "error.file_gone" | "error.not_a_pdf" | "error.broken_page" | "error.already_preparing" | "error.busy" | "error.file_gone_from_folder" | "error.not_waiting" | "error.reading_fault" | "error.document_fault" | "error.question_fault" | "error.stopped_fault" | "error.collecting_fault" | "error.addresses_fault" | "error.places_fault" | "error.download_fault" | "error.backup_fault" | "run.stopped" | "run.could_not_read" | "run.gone_unknown" | "run.far_fewer" | "run.no_page" | "run.no_answer" | "run.may_lack" | "run.not_by_address" | "run.changed_parts" | "warn.no_page" | "warn.site_down" | "warn.address_down" | "warn.may_lack" | "warn.changed_parts" | "warn.unread_list" | "warn.not_gone" | "warn.fewer" | "reason.after_collecting" | "reason.stopped" | "reason.day_limit_homes" | "reason.day_limit_documents";
+        /**
+         * TextView
+         * @description One text of the home, by the id that a model cites.
+         */
+        TextView: {
+            id: string;
+            source: string;
+            text: string;
+        };
         /** TimetablesView */
         TimetablesView: {
             installed: components["schemas"]["InstalledTimetablesView"] | null;
@@ -2163,6 +2196,8 @@ export type Comparison = components['schemas']['Comparison'];
 export type ComparisonView = components['schemas']['ComparisonView'];
 export type Confidence = components['schemas']['Confidence'];
 export type ConfirmBody = components['schemas']['ConfirmBody'];
+export type ConflictSideView = components['schemas']['ConflictSideView'];
+export type ConflictView = components['schemas']['ConflictView'];
 export type Consent = components['schemas']['Consent'];
 export type CorrectionBody = components['schemas']['CorrectionBody'];
 export type CorrectionView = components['schemas']['CorrectionView'];
@@ -2179,6 +2214,7 @@ export type DrawingBody = components['schemas']['DrawingBody'];
 export type DrawingView = components['schemas']['DrawingView'];
 export type EstimateLineView = components['schemas']['EstimateLineView'];
 export type EvaluationView = components['schemas']['EvaluationView'];
+export type EvidenceView = components['schemas']['EvidenceView'];
 export type ExchangeView = components['schemas']['ExchangeView'];
 export type FactKind = components['schemas']['FactKind'];
 export type FactValue = components['schemas']['FactValue'];
@@ -2188,6 +2224,7 @@ export type FailureView = components['schemas']['FailureView'];
 export type Fault = components['schemas']['Fault'];
 export type FieldView = components['schemas']['FieldView'];
 export type FindingView = components['schemas']['FindingView'];
+export type FolderBody = components['schemas']['FolderBody'];
 export type FolderView = components['schemas']['FolderView'];
 export type Form = components['schemas']['Form'];
 export type FoundPlaceView = components['schemas']['FoundPlaceView'];
@@ -2215,6 +2252,7 @@ export type KeyView = components['schemas']['KeyView'];
 export type Kind = components['schemas']['Kind'];
 export type KnownValue = components['schemas']['KnownValue'];
 export type LabelBody = components['schemas']['LabelBody'];
+export type LabelFindingView = components['schemas']['LabelFindingView'];
 export type LabelPartView = components['schemas']['LabelPartView'];
 export type LabelView = components['schemas']['LabelView'];
 export type Language = components['schemas']['Language'];
@@ -2249,6 +2287,7 @@ export type NeighbourView = components['schemas']['NeighbourView'];
 export type NewAssessment = components['schemas']['NewAssessment'];
 export type NewKeyView = components['schemas']['NewKeyView'];
 export type NewQuestion = components['schemas']['NewQuestion'];
+export type News = components['schemas']['News'];
 export type Noise = components['schemas']['Noise'];
 export type NoiseLevel = components['schemas']['NoiseLevel'];
 export type NotExpressible = components['schemas']['NotExpressible'];
@@ -2281,7 +2320,6 @@ export type PartView_Valuation_ = components['schemas']['PartView_Valuation_'];
 export type PartView_WaterView_ = components['schemas']['PartView_WaterView_'];
 export type PerhapsGone = components['schemas']['PerhapsGone'];
 export type Photo = components['schemas']['Photo'];
-export type PhotosView = components['schemas']['PhotosView'];
 export type PictureView = components['schemas']['PictureView'];
 export type PlaceKind = components['schemas']['PlaceKind'];
 export type PlaceView = components['schemas']['PlaceView'];
@@ -2328,7 +2366,6 @@ export type ScoreView = components['schemas']['ScoreView'];
 export type Search = components['schemas']['Search'];
 export type SearchView = components['schemas']['SearchView'];
 export type SeenPhoto = components['schemas']['SeenPhoto'];
-export type SeenView = components['schemas']['SeenView'];
 export type Sentence = components['schemas']['Sentence'];
 export type Shape = components['schemas']['Shape'];
 export type Show = components['schemas']['Show'];
@@ -2354,6 +2391,7 @@ export type TagColour = components['schemas']['TagColour'];
 export type TagView = components['schemas']['TagView'];
 export type TagsView = components['schemas']['TagsView'];
 export type TextKey = components['schemas']['TextKey'];
+export type TextView = components['schemas']['TextView'];
 export type TimetablesView = components['schemas']['TimetablesView'];
 export type Topic = components['schemas']['Topic'];
 export type Travel = components['schemas']['Travel'];

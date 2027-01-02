@@ -22,12 +22,12 @@ from boligradar.app.home_page.house_view import (
     ParkingView,
 )
 from boligradar.app.home_page.surroundings_view import PartView
-from boligradar.app.reading.reading_desk import texts_of
 from boligradar.app.storage.exchange_store import LookUp
 from boligradar.app.storage.photo_files import MEDIA_TYPE, PhotosUnavailable
 from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.answering import ECHO, PICTURES
 from boligradar.extraction.harness import Json, Picture
+from boligradar.extraction.reading import texts_of
 from boligradar.model import Home, LoanType, Photo, Sale, Sentence, TextKey, in_english
 from boligradar.search.fields import Field, fields_with
 from boligradar.search.search import Search
@@ -401,7 +401,7 @@ def wanted(search: Search, fields: Mapping[str, Field]) -> Json:
 def named_texts(home: Home) -> dict[str, str]:
     """The text of each listing, by its source."""
     texts: dict[str, str] = {}
-    for listing, text in texts_of(home):
+    for listing, _, text in texts_of(home):
         name = listing.source if listing.source not in texts else f"{listing.source} ({len(texts) + 1})"
         texts[name] = text
     return texts
@@ -462,7 +462,18 @@ def _parking(views: list[ParkingView]) -> list[Json]:
             "area_in_m2": one.area,
             "stated_in_a_field_of_the_listing": one.is_stated,
             "facts_that_a_model_read": {
-                in_english(fact.label): {"says": fact.value, "quote": fact.quote} for fact in one.facts
+                in_english(fact.label): {
+                    "says": fact.value,
+                    "evidence": [
+                        {
+                            "quote": piece.quote,
+                            "photo": piece.photo is not None,
+                            "in_a_report": piece.finding is not None,
+                        }
+                        for piece in fact.evidence
+                    ],
+                }
+                for fact in one.facts
             },
         }
         for one in views

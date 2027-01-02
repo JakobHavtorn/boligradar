@@ -1,4 +1,4 @@
-"""How the facts of the texts, the fields and the user become one answer."""
+"""How the facts of the reading, the fields and the user become one answer."""
 
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -7,19 +7,19 @@ import pytest
 from tests.homes import garage, subject
 
 from boligradar.app.home_page.house_view import ParkingView, stated_values
-from boligradar.facts import does_not_fit
 from boligradar.model import (
     Correction,
     CoveredParking,
+    Evidence,
+    FoundFact,
+    HomeFacts,
+    HomeReading,
     HomeType,
-    ListingReading,
     OpenWater,
     OpenWaters,
     OpenWaterType,
     ParkingKind,
-    Quoted,
     ReadParking,
-    TextFacts,
     in_english,
 )
 from boligradar.search.fields import FIELDS
@@ -27,22 +27,28 @@ from boligradar.search.fields import FIELDS
 AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def quoted(value):
-    return Quoted(value=value, quote="citat", confidence="high")
+def found(value, quote="citat"):
+    return FoundFact(value=value, confidence="high", evidence=(Evidence(text="text:source 1", quote=quote),))
 
 
-def reads(one, parking=(), corrections=None, **facts):
-    """The home of `one`, with these facts in the text of its listing."""
-    found = TextFacts(
-        facts={key: quoted(value) for key, value in facts.items()},
-        parking=tuple(ReadParking(kind=quoted(kind)) for kind in parking),
-        unverified=("view",),
-        questions=(),
+def reads(one, parking=(), corrections=None, conflicts=(), **facts):
+    """The home of `one`, with these facts as one reading of its texts and photos found them."""
+    reading = HomeReading(
+        at=AT,
+        model="small",
+        fingerprint="invented",
+        found=HomeFacts(
+            facts={key: found(value) for key, value in facts.items()},
+            parking=tuple(ReadParking(kind=found(kind)) for kind in parking),
+            conflicts=conflicts,
+            unverified=("view",),
+            questions=(),
+        ),
+        texts={"text:source 1": "citat"},
+        sources={"text:source 1": "source 1"},
     )
-    [listing] = one.home.listings
-    listing = listing.model_copy(update={"reading": ListingReading(at=AT, found=found)})
     changes = {
-        "listings": (listing,),
+        "reading": reading,
         "corrections": {key: Correction(value=value, at=AT) for key, value in (corrections or {}).items()},
     }
     return type(one)(home=one.home.model_copy(update=changes), today=one.today)
@@ -57,7 +63,7 @@ def reads(one, parking=(), corrections=None, **facts):
         (None, None, None, None, False),
     ],
 )
-def test_the_user_counts_before_a_listing_and_a_listing_before_its_text(
+def test_the_user_counts_before_a_listing_and_a_listing_before_its_reading(
     listing, text, user, value, from_model
 ):
     home = subject(home_type=HomeType.APARTMENT, has_lift=listing)
@@ -69,11 +75,35 @@ def test_the_user_counts_before_a_listing_and_a_listing_before_its_text(
 
 
 def test_an_unknown_fact_says_why():
-    assert in_english(subject().home.why_no_fact("view")) == "no text to read"
+    assert in_english(subject().home.why_no_fact("view")) == "no text and no photo to read"
     home = reads(subject(), corrections={"bedrooms": None}).home
     assert in_english(home.why_no_fact("view")) == "the model gave no real quote"
-    assert in_english(home.why_no_fact("roof_year")) == "not in the text"
+    assert in_english(home.why_no_fact("roof_year")) == "not in the texts or the photos"
     assert in_english(home.why_no_fact("bedrooms")) == "you rejected what the model read"
+
+
+def test_a_fact_of_a_photo_names_the_photo_that_shows_it():
+    reading = HomeReading(
+        at=AT,
+        model="small",
+        fingerprint="invented",
+        found=HomeFacts(
+            facts={
+                "kitchen_state": FoundFact(
+                    value="Good",
+                    confidence="medium",
+                    evidence=(Evidence(photo=1),),
+                )
+            },
+            parking=(),
+        ),
+        photos=("https://photos.example/kitchen",),
+        photo_source="source 1",
+    )
+    home = subject().home.model_copy(update={"reading": reading})
+    fact = home.facts["kitchen_state"]
+    assert (fact.value, fact.source, fact.photo) == ("Good", "source 1", "https://photos.example/kitchen")
+    assert FIELDS["kitchen_state"].is_from_model(type("Subject", (), {"home": home})())
 
 
 def views(stated, read, **more):
@@ -81,7 +111,7 @@ def views(stated, read, **more):
     return [(one.kind.value, one.area, one.is_stated, len(one.facts)) for one in ParkingView.all_of(home)]
 
 
-def test_a_garage_of_the_fields_and_one_of_the_text_are_the_same():
+def test_a_garage_of_the_fields_and_one_of_the_reading_are_the_same():
     carport = CoveredParking(kind=ParkingKind.CARPORT)
     assert views((garage(20), carport), ["open", "closed"]) == [
         ("garage", 20.0, True, 1),
@@ -89,7 +119,7 @@ def test_a_garage_of_the_fields_and_one_of_the_text_are_the_same():
     ]
 
 
-def test_two_garages_and_one_in_the_text_stay_apart():
+def test_two_garages_and_one_in_the_reading_stay_apart():
     assert views((garage(20), garage(15)), ["closed"]) == [
         ("garage", 20.0, True, 0),
         ("garage", 15.0, True, 0),
@@ -155,18 +185,3 @@ def test_the_page_names_who_states_a_pond():
         ("source 1", False, "text"),
     ]
     assert says(with_water(on_map=False, user=True)) == [(None, True, "text"), not_on_map]
-
-
-@pytest.mark.parametrize(
-    ("state", "renewed", "does_it_fit"),
-    [
-        ("New", 2024, True),
-        ("New", 2020, False),  # It is six years old.
-        ("Good", 2015, True),
-        ("Dated", 2015, False),  # Ten years old is rarely of an earlier time.
-        ("Dated", 2010, True),
-        ("Worn", 2024, True),  # A photo can show damage at any age.
-    ],
-)
-def test_a_state_fits_the_year_of_renewal_or_not(state, renewed, does_it_fit):
-    assert does_not_fit(state, renewed, 2026) is not does_it_fit

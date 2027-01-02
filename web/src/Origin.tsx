@@ -8,9 +8,8 @@ import { texts, write } from "./texts";
 export function Origin({ field, house }: { field: Field; house: House }) {
   const origin = originOf(field, house);
   if (!origin) return null;
-  const facts = house.reading.texts.flatMap((text) => text.facts);
-  const isFromText = house.from_model.includes(field.key) && !house.from_photo.includes(field.key);
-  const quote = isFromText && facts.find(({ key }) => key === field.key)?.quote;
+  const evidence = house.reading.facts.find(({ key }) => key === field.key)?.evidence ?? [];
+  const quote = evidence.find((one) => one.quote != null)?.quote;
   return (
     <Help of={write(field.label)}>
       {origin}

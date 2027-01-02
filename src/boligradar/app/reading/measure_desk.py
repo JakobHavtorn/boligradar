@@ -1,4 +1,8 @@
-"""Lets a person label homes, and measures how often a model says the same."""
+"""Lets a person label a home, and measures how often a model says the same.
+
+One part holds all that one reading of a home rests on: the texts, the photos and the findings of the
+reports. The person weighs them together, exactly as the model must.
+"""
 
 from __future__ import annotations
 
@@ -7,38 +11,61 @@ from datetime import datetime
 from decimal import Decimal
 from typing import NamedTuple
 
+from pydantic import TypeAdapter
+
 from boligradar.app.reading.model_desk import ModelDesk, Purpose
 from boligradar.app.reading.photo_desk import PhotoDesk
 from boligradar.app.reading.reading_desk import (
-    PHOTO_VERSIONS,
-    TEXT_VERSIONS,
+    READER_VERSIONS,
+    corrections_of,
+    findings_of,
     known_fields,
-    known_for_photos,
-    texts_of,
 )
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.label_store import Label, LabelStore, Material, Medium, Trial
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.photo_files import MEDIA_TYPE, PhotosUnavailable
 from boligradar.extraction.accuracy import Accuracy
 from boligradar.extraction.harness import Fault, HarnessError, Picture, Question, Reply
-from boligradar.extraction.photos import ShownPhoto, look_at_photos
-from boligradar.extraction.reading import read_text
-from boligradar.facts import FactType, photo_facts, text_facts
-from boligradar.model import FactValue, Home, HomeType, TextKey, sentence
+from boligradar.extraction.photos import ShownPhoto, choose
+from boligradar.extraction.reading import read_home, texts_of
+from boligradar.facts import FactType, home_facts, photo_facts
+from boligradar.model import (
+    CitedFinding,
+    FactValue,
+    FoundFact,
+    Home,
+    HomeType,
+    Photo,
+    TextKey,
+    sentence,
+)
 
-_VERSIONS = {Medium.TEXT: TEXT_VERSIONS, Medium.PHOTOS: PHOTO_VERSIONS}
-_PURPOSES = {Medium.TEXT: Purpose.READING, Medium.PHOTOS: Purpose.PHOTOS}
+_VERSIONS = {Medium.HOME: READER_VERSIONS}
+_PURPOSE = Purpose.READING
+_MOST_EVIDENCE = 6
+
+_TEXTS = TypeAdapter(dict[str, str])
+_PHOTOS = TypeAdapter(tuple[Photo, ...])
+_FINDINGS = TypeAdapter(tuple[CitedFinding, ...])
+
+# How a fact's evidence names its kind: text quotes, photos, both, or a finding of a report.
+TEXT_ONLY = "text"
+PHOTOS_ONLY = "photos"
+BOTH = "both"
+WITH_FINDING = "finding"
 
 
 class Measured(NamedTuple):
-    """How one model did on the texts or the photos that a person has labelled."""
+    """How one model did on the homes that a person has labelled."""
 
     trials: int
     unanswered: int  # those of them without an answer that we can use. Each stated fact in them is missed.
     waiting: int  # labels that this model must still be tried on
     facts: dict[str, Accuracy]
-    after_retry: Accuracy  # of the facts whose first quote we rejected
+    evidence: dict[str, Accuracy]  # by the kind of evidence: text only, photos only, both, with a finding
+    after_retry: Accuracy  # of the facts whose first evidence we rejected
     claims: int
     rejected: int
     seconds: float
@@ -53,9 +80,10 @@ class Measured(NamedTuple):
 
 
 class _Found(NamedTuple):
-    """What a model said about one text or one set of photos."""
+    """What a model said about one home."""
 
     facts: dict[str, FactValue]
+    evidence: dict[str, str]  # the kind of evidence behind each fact
     is_answered: bool = True
     after_retry: tuple[str, ...] = ()
     claims: int = 0
@@ -69,6 +97,7 @@ class MeasureDesk:
         homes: HomeStore,
         questions: OwnQuestionStore,
         photos: PhotoDesk,
+        home_readings: HomeReadingStore,
         model: ModelDesk,
         clock: Callable[[], datetime] = now,
     ) -> None:
@@ -76,36 +105,61 @@ class MeasureDesk:
         self._homes = homes
         self._questions = questions
         self._photos = photos
+        self._home_readings = home_readings
         self._model = model
         self._clock = clock
 
     def materials(self, home: Home) -> list[Material]:
-        """What a person can label: the first text of the home, and the photos that a model got to see."""
-        found = [Material(listing.id, Medium.TEXT, text) for listing, text in texts_of(home)[:1]]
-        looks = self._photos.store.last_looks(one.id for one in home.listings)
-        photos = self._photos.store.of_listings(looks)
-        for listing in home.ranked:
-            if (look := looks.get(listing.id)) is None:
-                continue
-            shown = tuple(one for one in photos.get(listing.id, []) if one.url in look.shown)
-            if shown:
-                found.append(Material.of_photos(listing.id, shown))
-                break
-        return found
+        """What a person can label: the inputs of the reading of the home, as one part.
+
+        Before any reading, the inputs of the reading that is due: the texts, the photos that the model would
+        get, and the findings of the documents.
+        """
+        facts = home_facts(home.home_type, self._questions.facts())
+        findings = findings_of(home)
+        listings = texts_of(home)
+        stored = self._home_readings.last(home.id)
+        if stored is None:
+            _, offered = self._photos.of_home(home)
+            chosen = choose(offered, photo_facts(home.home_type, facts), self._photos.limit)
+            if not listings and not chosen:
+                return []
+            return [
+                Material.of_home(
+                    home.ranked[0].id,
+                    {id_: text for _, id_, text in listings},
+                    tuple(chosen),
+                    findings,
+                )
+            ]
+        reading = stored.reading
+        known_photos = {
+            one.url: one
+            for some in self._photos.store.of_listings(one.id for one in home.listings).values()
+            for one in some
+        }
+        return [
+            Material.of_home(
+                home.ranked[0].id,
+                reading.texts,
+                tuple(known_photos.get(url, Photo(url=url)) for url in reading.photos),
+                reading.findings,
+            )
+        ]
 
     def facts(self, home_type: HomeType, medium: Medium) -> dict[str, FactType]:
-        """What the person and the model must say about a text or about photos."""
-        facts = self._questions.facts()
-        if medium is Medium.TEXT:
-            return text_facts(home_type, facts)
-        return {key: facts[key] for key in photo_facts(home_type, facts)}
+        """What the person and the model must say about one home."""
+        return home_facts(home_type, self._questions.facts())
 
     def next_home(self, besides: int) -> int | None:
         """Another home that a model has read and nobody has labelled."""
         labelled = {one.material for one in self.labels.all()}
         for home in self._homes.all():
-            is_read = any(one.reading or one.photo_reading for one in home.listings)
-            if home.id != besides and is_read and not labelled.issuperset(self.materials(home)):
+            if (
+                home.id != besides
+                and home.reading is not None
+                and not labelled.issuperset(self.materials(home))
+            ):
                 return home.id
         return None
 
@@ -126,23 +180,22 @@ class MeasureDesk:
         An answer that nobody can use is a result too, so it counts. Raises ModelOff, PhotosUnavailable, and
         HarnessError when there is no answer at all.
         """
-        home, material = self._homes.get(label.home_id), label.material
+        home = self._homes.get(label.home_id)
         if home is None:
             return
-        facts = self.facts(home.home_type, material.medium)
+        facts = self.facts(home.home_type, label.material.medium)
         replies: list[Reply] = []
 
         def ask(question: Question) -> Reply:
-            purpose, versions = _PURPOSES[material.medium], _VERSIONS[material.medium]
-            replies.append(self._model.ask(purpose, question, versions, model=model))
+            replies.append(self._model.ask(_PURPOSE, question, _VERSIONS[Medium.HOME], model=model))
             return replies[-1]
 
         try:
-            found = self._answers(home, material, facts, ask)
+            found = self._answers(home, label.material, facts, ask)
         except HarnessError as error:
             if error.fault is not Fault.BAD_REPLY:
                 raise
-            found = _Found({}, is_answered=False)
+            found = _Found({}, {}, is_answered=False)
         costs = [one.cost for one in replies]
         trial = Trial(
             facts=found.facts,
@@ -153,8 +206,9 @@ class MeasureDesk:
             rejected=found.rejected,
             seconds=sum(one.seconds for one in replies),
             cost=sum((one for one in costs if one), Decimal(0)) if costs and None not in costs else None,
+            evidence=found.evidence,
         )
-        self.labels.add_trial(material, model, _VERSIONS[material.medium], trial, self._clock())
+        self.labels.add_trial(label.material, model, _VERSIONS[Medium.HOME], trial, self._clock())
 
     def _answers(
         self,
@@ -163,26 +217,37 @@ class MeasureDesk:
         facts: Mapping[str, FactType],
         ask: Callable[[Question], Reply],
     ) -> _Found:
-        if material.medium is Medium.TEXT:
-            read = read_text(material.content, known_fields(home), facts, ask)
-            return _Found(
-                {key: one.value for key, one in read.facts.items()},
-                after_retry=tuple(key for key, one in read.facts.items() if one.tries > 1),
-                claims=len(read.attempts),
-                rejected=sum(one.rejected is not None for one in read.attempts),
-            )
-        stored = self._photos.files.get(material.photos, lambda: None).photos
-        if len(stored) < len(material.photos):
+        texts, photos, findings = material.home
+        stored = self._photos.files.get(photos, lambda: None).photos
+        if len(stored) < len(photos):
             raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_GONE))
-        shown = [ShownPhoto(photo, Picture(data, MEDIA_TYPE)) for photo, data in stored]
-        seen = look_at_photos(shown, known_for_photos(home, self._questions.facts()), facts, ask)
-        return _Found({key: one.value for key, one in seen.items()})
+        shown = [ShownPhoto(one, Picture(data, MEDIA_TYPE)) for one, data in stored]
+        read = read_home(
+            texts,
+            shown,
+            findings,
+            known_fields(home),
+            corrections_of(home),
+            facts,
+            ask,
+        )
+        return _Found(
+            {key: one.value for key, one in read.facts.items()},
+            {key: kind_of(one) for key, one in read.facts.items()},
+            after_retry=tuple(key for key, one in read.facts.items() if one.tries > 1),
+            claims=len(read.attempts),
+            rejected=sum(bool(one.reasons) for one in read.attempts),
+        )
 
     def measure(self, model: str) -> dict[Medium, Measured]:
         """Compares the labels with the trials so far."""
         trials = self.labels.trials(model, _VERSIONS)
         known, missing = self._questions.facts(), self.missing(model)
-        pairs = [(one, trial) for one in self.labels.all() if (trial := trials.get(one.material)) is not None]
+        pairs = [
+            (one, trial)
+            for one, trial in ((one, trials.get(one.material)) for one in self.labels.all())
+            if trial is not None
+        ]
         return {
             medium: _measured(
                 known,
@@ -196,14 +261,18 @@ class MeasureDesk:
         """How often the model that reads the homes now is right, for each fact that it can find."""
         found = self.measure(self._model.reading_model)
         facts = self._questions.facts()
-        possible = {
-            Medium.TEXT: [key for key, one in facts.items() if one.in_text],
-            Medium.PHOTOS: [key for key, one in facts.items() if one.in_photos],
-        }
-        return {
-            medium: {key: found[medium].facts.get(key, Accuracy()) for key in keys}
-            for medium, keys in possible.items()
-        }
+        return {medium: {key: found[medium].facts.get(key, Accuracy()) for key in facts} for medium in Medium}
+
+
+def kind_of(one: FoundFact) -> str:
+    """The kind of evidence behind a fact: text quotes only, photos only, both, or a finding of a report."""
+    has_text = any(piece.text is not None for piece in one.evidence)
+    has_photo = any(piece.photo is not None for piece in one.evidence)
+    if any(piece.finding is not None for piece in one.evidence):
+        return WITH_FINDING
+    if has_text and has_photo:
+        return BOTH
+    return TEXT_ONLY if has_text else PHOTOS_ONLY
 
 
 def _measured(
@@ -222,6 +291,15 @@ def _measured(
             )
         )
     }
+    evidence = {
+        kind: Accuracy.of(
+            (label[key], trial.facts.get(key))
+            for label, trial in pairs
+            for key, one in trial.evidence.items()
+            if one == kind and key in label and key in trial.asked
+        )
+        for kind in (TEXT_ONLY, PHOTOS_ONLY, BOTH, WITH_FINDING)
+    }
     after_retry = Accuracy.of(
         (label[key], trial.facts.get(key))
         for label, trial in pairs
@@ -234,6 +312,7 @@ def _measured(
         unanswered=sum(not trial.is_answered for _, trial in pairs),
         waiting=waiting,
         facts=facts,
+        evidence=evidence,
         after_retry=after_retry,
         claims=sum(trial.claims for _, trial in pairs),
         rejected=sum(trial.rejected for _, trial in pairs),

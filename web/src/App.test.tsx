@@ -651,12 +651,20 @@ describe("a home", () => {
     expect(window.location.pathname).toBe("/searches/1/homes/2");
   });
 
-  it("joins what the listing and the text say about a garage", async () => {
+  it("joins what the listing and the reading say about a garage", async () => {
     const fact = {
       label: words(""),
-      quote: "integreret garage til 2 biler",
-      confidence: "high",
-    } as const;
+      confidence: "high" as const,
+      evidence: [
+        {
+          source: "danbolig",
+          quote: "integreret garage til 2 biler",
+          photo: null,
+          caption: null,
+          finding: null,
+        },
+      ],
+    };
     const facts = [
       { ...fact, key: "kind", value: "closed" },
       { ...fact, key: "placement", value: "integrated" },

@@ -102,6 +102,7 @@ const server: Record<TextKey, ServerText> = {
   "field.roof_state": "State of the roof",
   "field.daylight": "Daylight",
   "field.bedroom_layout": "Bedrooms are",
+  "field.electrical_state": "State of the electrical installations",
   "help.price": "The price that the seller asks for, in kroner.",
   "help.technical_price":
     "The technical price of the share: its price, plus its part of the debt of the association, minus its part of its assets, in kroner.",
@@ -185,6 +186,8 @@ const server: Record<TextKey, ServerText> = {
   "help.roof_state": "How the covering of the roof looks.",
   "help.daylight": "How much daylight the living rooms get.",
   "help.bedroom_layout": "Where the bedrooms are.",
+  "help.electrical_state":
+    "What the electrical report says about the installations: a risk of fire or shock, remarks, or none.",
   "help.source_listing": "The listing states it.",
   "help.source_calculation": "Boligradar calculates it.",
   "help.source_buildings": "From the building register (BBR).",
@@ -238,21 +241,15 @@ const server: Record<TextKey, ServerText> = {
     "How much daylight the living rooms get. A model sees this in the photos of the listing. That is less certain than a text.",
   "note.bedroom_layout":
     "Where the bedrooms are. A model sees this in the photos of the listing. That is less certain than a text.",
+  "note.electrical_state": "Only the electrical report can state it. Add the electrical report to the home.",
   "accuracy.not_measured": "not measured",
-  "accuracy.text": (right, stated, invented) =>
+  "accuracy.home": (right, stated, invented) =>
     `right in ${right} of ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`}
-      where the text states it, invented in ${invented}`,
-  "accuracy.photos": (right, stated, invented) =>
-    `right in ${right} of ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`}
-      where the photos show it, invented in ${invented}`,
-  "accuracy.text_too_few": (right, stated, invented) =>
+      where the sources state it, invented in ${invented}`,
+  "accuracy.home_too_few": (right, stated, invented) =>
     `too few to tell: right in ${right} of
-      ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`} where the text
-      states it, invented in ${invented}`,
-  "accuracy.photos_too_few": (right, stated, invented) =>
-    `too few to tell: right in ${right} of
-      ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`} where the photos
-      show it, invented in ${invented}`,
+      ${stated === "0" ? "0 homes" : `${stated} ${Number(stated) === 1 ? "home" : "homes"}`} where the
+      sources state it, invented in ${invented}`,
   "reason.not_rated": "not rated",
   "reason.needs": (v0) => `needs ${v0}`,
   "reason.cannot_estimate": "we cannot estimate it",
@@ -284,25 +281,16 @@ const server: Record<TextKey, ServerText> = {
   "reason.rejected": "you rejected what the model read",
   "reason.none_of_the_photos": "none of the photos that we could get shows it",
   "reason.no_photo_shows": "no photo shows it",
-  "reason.photos_not_looked": "no model has looked at the photos",
   "reason.no_real_quote": "the model gave no real quote",
-  "reason.text_changed": "the text has changed since the model read it",
-  "reason.not_in_text": "not in the text",
-  "reason.text_not_read": "the text is not read yet",
-  "reason.no_text": "no text to read",
-  "reason.no_real_quote_and_none":
-    "the model gave no real quote, and none of the photos that we could get shows it",
-  "reason.no_real_quote_and_no": "the model gave no real quote, and no photo shows it",
-  "reason.text_changed_and_none":
-    "the text has changed since the model read it, and none of the photos that we could get shows it",
-  "reason.text_changed_and_no": "the text has changed since the model read it, and no photo shows it",
-  "reason.not_in_text_and_none": "not in the text, and none of the photos that we could get shows it",
-  "reason.not_in_text_and_no": "not in the text, and no photo shows it",
-  "reason.text_not_read_and_none":
-    "the text is not read yet, and none of the photos that we could get shows it",
-  "reason.text_not_read_and_no": "the text is not read yet, and no photo shows it",
-  "reason.no_text_and_none": "no text to read, and none of the photos that we could get shows it",
-  "reason.no_text_and_no": "no text to read, and no photo shows it",
+  "reason.text_changed": "the texts or the photos have changed since the model read them",
+  "reason.not_in_text": "not in the texts or the photos",
+  "reason.text_not_read": "the home is not read yet",
+  "reason.no_text": "no text and no photo to read",
+  "reason.no_electrical_report":
+    "no electrical report that we have read. Add the electrical report to the home",
+  "reason.page_not_read": "a page of the electrical report is not read",
+  "evidence.in_report": (report, page) => `Also in the ${report}, page ${page}`,
+  "reading.sources_disagree": "the sources disagree",
   "flag.remarks": "Serious remarks",
   "flag.remarks_condition": (count, names) =>
     `The condition report has ${count === "1" ? "1 remark" : `${count} remarks`} of the most serious grade: ${names}.`,
@@ -439,6 +427,8 @@ const server: Record<TextKey, ServerText> = {
   "grade.electrical_k3": "K3: critical",
   "grade.electrical_k2": "K2: serious",
   "grade.electrical_k1": "K1: less serious",
+  "reports.folder_made": "The folder was not there, so Boligradar made it",
+  "reports.picker_failed": (v0) => `the folder window failed: ${v0}`,
   "parking.named": "Named",
   "parking.cars": "Cars",
   "parking.place": "Place",
@@ -1050,7 +1040,7 @@ export const en = {
         garden_room: "Garden room",
         other: "Another building",
       },
-      notFitting: (label: string, value: string) => `${label}: ${value}. That does not fit the photos`,
+      conflict: "The sources disagree:",
     },
     parking: {
       title: "Garages and carports",
@@ -1170,30 +1160,36 @@ export const en = {
       listingChanged: "The listing changed",
     },
     reading: {
-      title: "What the text and the photos say",
-      noText: "No listing of this home has a text that we have read.",
-      eachFact: "Each fact with the words or the photo behind it",
+      title: "What the texts, the photos and the reports say",
+      noText: "This home has no text and no photos that a model can read.",
+      eachFact: "Each fact with the evidence behind it",
       readsNow: "The model reads this home.",
       waits: "This home waits for the model.",
       stop: "Stop",
       readAgain: "Read this home again",
       read: "Read this home",
       newTag: "New",
-      readsOnlyNew: " The model reads only what is new.",
+      readsAllAgain: " The model reads all of the home again.",
       news: {
-        newText: "a text is new or has changed",
-        looking: "Boligradar looks for more in the texts now",
-        photos: "there is more to see in the photos",
+        texts: "a text is new or has changed",
+        photos: "new photos",
+        findings: "a report has new findings",
+        questions: "the household asks a new question",
       },
       nothingNew: (date: string) =>
         `Nothing is new since ${date}. The model then reads all of it again, and its answers can differ.`,
       checked:
-        "A model read this, and it can be wrong. Boligradar checked that each quote is real. Nothing checks what a model sees in a photo, so look at the photo too.",
+        "A model read this, and it can be wrong. Boligradar checked that each quote is real, and that each photo and each finding is there. Nothing checks what a model sees in a photo, so look at the evidence yourself.",
       label: "Label this home",
       notReadYet: "Not read yet.",
-      noneOfTheFacts: "The text states none of the facts that we look for.",
-      notInText: "Not in the text:",
-      noRealQuote: "The model gave no real quote for:",
+      noneOfTheFacts: "No source states any of the facts that we look for.",
+      notStated: "The sources do not state:",
+      noRealEvidence: "The model named no real evidence for:",
+      photosOf: (shown: number, offered: number) =>
+        `The model got ${shown} of ${offered} photos${shown < offered ? ", and it judges what it got" : ""}.`,
+      photosMissed: (count: number) =>
+        ` ${count} of the photos could not be got. Their silence is never a "no".`,
+      readBy: (date: string, model: string) => `Read by ${model} on ${date}.`,
       changedText: (date: string) => `The agent has changed the text since ${date}`,
       removed: "Removed:",
       added: "Added:",
@@ -1208,20 +1204,18 @@ export const en = {
       notWhatModelRead: "not what the model read",
       takeBackAria: (label: string) => `Take back what you say about ${label}`,
       takeBack: "Take back",
+      evidence: {
+        quote: (source: string) => `${source} says`,
+        photo: "A photo shows it",
+        photoGone: "The photo is gone",
+        fromPhotos: "From the photos, less certain than a quote",
+      },
       factForm: {
         correctAria: (label: string) => `Correct ${label}`,
         correct: "Correct",
         rightValue: (label: string) => `The right value of ${label}`,
         useThis: "Use this",
         notTrue: "Not true, and I do not know",
-      },
-      seen: {
-        title: "From the photos",
-        lessCertain: "Less certain than the text. Select a photo to see it larger.",
-        notInPhotos: "Not in the photos:",
-        photoGone: "The photo is gone",
-        whatShows: "What shows",
-        somethingBetter: "Something better states this fact",
       },
     },
     risks: {
@@ -2161,11 +2155,13 @@ export const en = {
         "Save the reports that the estate agent sends you in one folder. Boligradar reads page 1 of each new PDF file there, with code and on this computer, and suggests the home. It never changes or deletes a file in the folder. No file goes to a model before you add it to a home.",
       none: "No new report waits.",
       folder: "Folder to watch",
-      placeholder: "~/Downloads/Reports",
+      placeholder: "~/Downloads/boligradar-reports",
       change: "Change",
       watch: "Watch",
       stopWatch: "Stop watching",
       off: "Off until you choose a folder.",
+      select: "Select",
+      choosing: "Choose a folder…",
       kinds: {
         condition: "Condition report (tilstandsrapport)",
         electrical: "Electrical report (elinstallationsrapport)",
@@ -2485,17 +2481,17 @@ export const en = {
     next: "Next home to label",
     cannotOpen: (error: string) => `Cannot open this home. ${error}`,
     title: (street: string) => `Label ${street}`,
-    text: "Say only what the text states and what the photos show, also when you know better. With 10 homes that state a fact, Boligradar can say how often the model is right. What the model says appears after you save.",
+    text: "Say what the texts, the photos and the findings of the reports together state, also when you know better. Weigh all of it, exactly as the model must. With 10 homes that state a fact, Boligradar can say how often the model is right. What the model says appears after you save.",
     noParts: "This home has no text and no photos that a model has seen.",
-    textTitle: "The text",
-    photosTitle: "The photos",
+    oldLabel: "Your earlier label of the text or the photos no longer counts. Label this home again.",
+    partTitle: "The texts, the photos and the findings",
+    findingsTitle: "Findings of the reports",
+    page: (page: number) => `page ${page}`,
     photo: (at: number) => `Number ${at}`,
     photoGone: "The photo is gone",
-    whatText: "What it states",
-    whatPhotos: "What they show",
+    whatPart: "What the sources state",
     save: "Save this label",
-    notSayText: "The text does not say",
-    notSayPhotos: "No photo shows it",
+    notSay: "Not stated",
     youAndModel: "You and the model",
     fact: "Fact",
     you: "You",

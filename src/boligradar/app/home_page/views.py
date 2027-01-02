@@ -60,7 +60,7 @@ def plain(answer: Answer) -> PlainValue:
 
 # For each fact that a model can find there. All zero when nobody has measured it.
 type Measurements = Mapping[Medium, Mapping[str, Accuracy]]
-_STATES = {Medium.TEXT: TextKey.ACCURACY_TEXT, Medium.PHOTOS: TextKey.ACCURACY_PHOTOS}
+_STATES = {Medium.HOME: TextKey.ACCURACY_HOME}
 
 
 class FieldView(BaseModel):
@@ -89,7 +89,7 @@ class FieldView(BaseModel):
 
     @classmethod
     def of(cls, field: Field, measured: Measurements) -> FieldView:
-        media = [one for one in Medium if field.key in measured[one]]
+        media = [one for one in _STATES if field.key in measured[one]]
         return cls(
             key=field.key,
             label=field.label,
@@ -233,7 +233,7 @@ class HomeView(BaseModel):
             status=home.status,
             perhaps_gone=home.perhaps_gone is not None,
             is_read=home.is_read,
-            read_by_model=any(one.reading or one.photo_reading for one in home.listings),
+            read_by_model=home.reading is not None,
             values=values,
             estimated=[key for key, field in fields.items() if field.is_filled_by_estimate(subject)],
             from_model=(from_model := [key for key, field in fields.items() if field.is_from_model(subject)]),

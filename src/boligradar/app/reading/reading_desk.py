@@ -4,28 +4,39 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Mapping, Sequence, Set
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple, Protocol
 
 from boligradar.app.reading.model_desk import ModelDesk, ModelOff, Purpose
 from boligradar.app.reading.photo_desk import PhotoDesk
+from boligradar.app.storage.home_reading_store import HomeReadingStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.photo_files import PhotosUnavailable
-from boligradar.app.storage.reading_store import Reading, ReadingStore, Versions
+from boligradar.app.storage.reading_store import Versions
 from boligradar.app.work import Worker, in_words
 from boligradar.extraction.harness import Event, HarnessError, Question, Reply, StillWorking
-from boligradar.extraction.photos import PROMPT_VERSION as PHOTO_PROMPT_VERSION
-from boligradar.extraction.photos import Known
-from boligradar.extraction.quotes import normalise, tidy
-from boligradar.extraction.reading import PROMPT_VERSION, read_text
-from boligradar.facts import PHOTO_SCHEMA_VERSION, SCHEMA_VERSION, FactType, text_facts
-from boligradar.model import Home, HomeType, Listing, ParkingKind, Sentence, TextKey, in_english
+from boligradar.extraction.photos import choose
+from boligradar.extraction.reading import PROMPT_VERSION, fingerprint_of, read_home, texts_of
+from boligradar.facts import SCHEMA_VERSION, FactType, home_facts, photo_facts
+from boligradar.model import (
+    CitedFinding,
+    DocumentKind,
+    FactValue,
+    Home,
+    HomeFacts,
+    HomeReading,
+    HomeType,
+    ParkingKind,
+    Photo,
+    Sentence,
+    TextKey,
+)
 
-TEXT_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
-PHOTO_VERSIONS = Versions(PHOTO_PROMPT_VERSION, PHOTO_SCHEMA_VERSION)
+READER_VERSIONS = Versions(PROMPT_VERSION, SCHEMA_VERSION)
+_MOST_FINDINGS = 40  # of all reports together, so that the question stays short
 
 
 class ReadingState(StrEnum):
@@ -51,11 +62,77 @@ class Stopped(Exception):
     """The user stopped the reading."""
 
 
+class Inputs(NamedTuple):
+    """Everything that one reading of a home rests on."""
+
+    texts: dict[str, str]  # by their id, such as "text:danbolig"
+    sources: dict[str, str]  # the id of each text -> the source of its listing
+    photos: tuple[str, ...]  # the addresses of the photos of the listing whose photos count
+    photo_source: str  # the source of that listing
+    findings: tuple[CitedFinding, ...]  # those that the model may cite, by their id
+    facts: dict[str, FactType]  # the questions, by their keys
+
+    @property
+    def fingerprint(self) -> str:
+        return fingerprint_of(self.texts, self.photos, [one.id for one in self.findings], self.facts)
+
+
+def inputs_of(home: Home, facts: Mapping[str, FactType], photos: Sequence[Photo]) -> Inputs:
+    """The inputs of one reading of this home: its texts, the addresses of its photos, the findings of its
+    documents, and the questions."""
+    listings = texts_of(home)
+    return Inputs(
+        texts={id_: text for _, id_, text in listings},
+        sources={id_: listing.source for listing, id_, _ in listings},
+        photos=tuple(one.url for one in photos),
+        photo_source=next((listing.source for listing, _, _ in listings), ""),
+        findings=findings_of(home),
+        facts=dict(facts),
+    )
+
+
+def findings_of(home: Home) -> tuple[CitedFinding, ...]:
+    """The findings of the home's documents that a reading may cite, by their id.
+
+    A local plan is a rule about what may be built, and never says what this home is: it stays out. A
+    document that nobody has read gives no findings.
+    """
+    found: list[CitedFinding] = []
+    for document in home.current_documents:
+        if document.kind is DocumentKind.PLAN or document.reading is None:
+            continue
+        for one in document.reading.findings:
+            found.append(
+                CitedFinding(
+                    id=f"finding:{len(found) + 1}",
+                    kind=document.kind,
+                    page=one.page,
+                    about=one.about,
+                    quote=one.quote,
+                    grade=one.grade,
+                    at=document.period_start or document.added.date(),
+                )
+            )
+    return tuple(found[:_MOST_FINDINGS])
+
+
+def wants_reading(inputs: Inputs, stored: HomeReading | None) -> bool:
+    """Whether a home needs a reading: it has something to read, and nobody has read it as it is now."""
+    if not inputs.texts and not inputs.photos:
+        return False  # No text and no photo: there is nothing that a model can read.
+    return stored is None or stored.fingerprint != inputs.fingerprint
+
+
+def corrections_of(home: Home) -> dict[str, FactValue]:
+    """What the household says about the facts, so that the model knows the home as they do."""
+    return {key: one.value for key, one in home.corrections.items() if one.value is not None}
+
+
 class ReadingDesk:
     def __init__(
         self,
         homes: HomeStore,
-        readings: ReadingStore,
+        home_readings: HomeReadingStore,
         questions: OwnQuestionStore,
         model: ModelDesk,
         photos: PhotoDesk,
@@ -63,7 +140,7 @@ class ReadingDesk:
     ) -> None:
         self.supply: Supply | None = None
         self._homes = homes
-        self._readings = readings
+        self._home_readings = home_readings
         self._questions = questions
         self._model = model
         self._photos = photos
@@ -149,29 +226,69 @@ class ReadingDesk:
             return None
 
     def _read(self, home_id: int, *, is_asked: bool) -> Exception | None:
-        """Read the texts of one home that need it, and then its photos. Gives why it ended early.
+        """Read all the texts and the photos of one home together. Gives why it ended early.
 
-        When the user asked and nothing needs it, the model reads all of the home again.
+        When the user asked and nothing needs it, the model reads all of the home again. Photos that we
+        could not get stay out, and the reading names them, so that their absence is never "no".
         """
         try:
             home = self._homes.get(home_id)
             if home is None:
                 return None
-            facts = text_facts(home.home_type, self._questions.facts())
-            readings = self._readings.of_listings(one.id for one in home.listings)
-            new = to_read(home, readings, facts)
-            again = is_asked and not new and not self._photos.unseen([home], self._questions.facts())
-            for listing, text in texts_of(home) if again else new:
-                models: list[str] = []
+            facts = home_facts(home.home_type, self._questions.facts())
+            listing, offered = self._photos.of_home(home)
+            inputs = inputs_of(home, facts, offered)
+            texts = inputs.texts
+            if not texts and not offered:
+                return None
+            stored = self._home_readings.last(home.id)
+            if not wants_reading(inputs, stored.reading if stored else None) and not is_asked:
+                return None
+            sights = photo_facts(home.home_type, facts)
+            try:
+                shown, missed = self._photos.shown(offered, sights, lambda: self._look(StillWorking()))
+            except PhotosUnavailable:
+                # The texts and the findings still say something; the photos wait for another reading.
+                if not texts:
+                    raise
+                shown, missed = [], choose(offered, sights, self._photos.limit)
+            models: list[str] = []
 
-                def ask(question: Question, models: list[str] = models) -> Reply:
-                    reply = self._model.ask(Purpose.READING, question, TEXT_VERSIONS, report=self._look)
-                    models.append(reply.model)
-                    return reply
+            def ask(question: Question, models: list[str] = models) -> Reply:
+                reply = self._model.ask(Purpose.READING, question, READER_VERSIONS, report=self._look)
+                models.append(reply.model)
+                return reply
 
-                found = read_text(text, known_fields(home), facts, ask)
-                self._readings.add(listing.id, text, models[-1], found, self._clock())
-            self._look_at_photos(home_id, again=again)
+            found = read_home(
+                texts,
+                shown,
+                inputs.findings,
+                known_fields(home),
+                corrections_of(home),
+                facts,
+                ask,
+            )
+            reading = HomeReading(
+                at=self._clock(),
+                model=models[-1],
+                fingerprint=inputs.fingerprint,
+                found=HomeFacts(
+                    facts=found.facts,
+                    parking=found.parking,
+                    conflicts=found.conflicts,
+                    unverified=tuple(sorted(found.unverified)),
+                    questions=found.questions,
+                    own_questions=found.own_questions,
+                    not_real=found.not_real,
+                ),
+                texts=texts,
+                sources=inputs.sources,
+                photos=tuple(one.photo.url for one in shown),
+                missed=tuple(one.url for one in missed),
+                photo_source=listing.source if listing is not None else "",
+                findings=inputs.findings,
+            )
+            self._home_readings.add(home.id, reading, found.attempts)
         except (Stopped, ModelOff, HarnessError, PhotosUnavailable) as error:
             return error
         except Exception as error:
@@ -179,20 +296,6 @@ class ReadingDesk:
             logging.getLogger(__name__).exception("cannot read a home")
             return error
         return None
-
-    def _look_at_photos(self, home_id: int, *, again: bool) -> None:
-        """After the texts, because the photos need to show only what is still missing."""
-        home = self._homes.get(home_id)
-        if home is None:
-            return
-        facts = self._questions.facts()
-        for unseen in self._photos.unseen([home], facts, again=again).values():
-            self._photos.look(
-                unseen,
-                known_for_photos(home, facts),
-                lambda question: self._model.ask(Purpose.PHOTOS, question, PHOTO_VERSIONS, report=self._look),
-                lambda: self._look(StillWorking()),
-            )
 
     def _look(self, _: Event) -> None:
         if self._stop.is_set():
@@ -206,36 +309,6 @@ def _problem_of(error: Exception) -> Sentence:
     if isinstance(error, (HarnessError, PhotosUnavailable)):
         return error.why
     return in_words(TextKey.ERROR_READING_FAULT, error)
-
-
-def texts_of(home: Home) -> list[tuple[Listing, str]]:
-    """The listings with a text, in the order in which they count. A text that another one repeats is out."""
-    seen: set[str] = set()
-    found = []
-    for listing in home.ranked:
-        text = tidy(listing.text or "").strip()
-        if text and normalise(text) not in seen:
-            seen.add(normalise(text))
-            found.append((listing, text))
-    return found
-
-
-def to_read(
-    home: Home, readings: Mapping[int, Sequence[Reading]], facts: Mapping[str, FactType]
-) -> list[tuple[Listing, str]]:
-    """The texts that nobody has read as they are now, with the facts that we look for now."""
-    own = {key for key, fact in facts.items() if fact.is_own}
-    return [
-        (listing, text)
-        for listing, text in texts_of(home)
-        if not _is_current(text, readings.get(listing.id, ()), own)
-    ]
-
-
-def _is_current(text: str, readings: Sequence[Reading], own: Set[str]) -> bool:
-    if not readings or readings[-1].text != text or not readings[-1].is_from_this_version:
-        return False
-    return own <= set(readings[-1].found.own_questions)
 
 
 _TYPES = {
@@ -252,42 +325,8 @@ def known_type(home: Home) -> str:
     return f"type: {_TYPES[home.home_type]}"
 
 
-_MOST_FINDINGS = 40  # of all reports together, so that the question stays short
-_LONGEST_QUOTE = 240
-
-
-def known_for_photos(home: Home, facts: Mapping[str, FactType]) -> Known:
-    """All that we know of a home before a model looks at its photos: the fields, the facts that the texts
-    state with their quotes, what the reports found, and the texts themselves.
-
-    What a model saw in photos before is left out, so that it does not repeat itself.
-    """
-    lines: dict[str, str] = {}
-    for listing in home.ranked:
-        if listing.reading is None or listing.reading.is_old:
-            continue
-        for key, quoted in listing.reading.found.facts.items():
-            if key in facts and key not in lines:
-                lines[key] = (
-                    f"{in_english(facts[key].label)}: {quoted.value}. "
-                    f"The text says {quoted.quote[:_LONGEST_QUOTE]!r}"
-                )
-    for key, correction in home.corrections.items():
-        if key in facts and correction.value is not None:
-            lines[key] = f"{in_english(facts[key].label)}: {correction.value}. The household says so"
-    found = [
-        f"The {document.kind} report, page {finding.page}, about {finding.about}"
-        f"{f', grade {finding.grade}' if finding.grade else ''}: {finding.quote[:_LONGEST_QUOTE]!r}"
-        for document in home.documents
-        if document.reading
-        for finding in document.reading.findings
-    ][:_MOST_FINDINGS]
-    texts = "\n\n".join(text for _, text in texts_of(home))
-    return Known(known_fields(home), "\n".join([*lines.values(), *found]), texts)
-
-
 def known_fields(home: Home) -> str:
-    """The fields that help to understand the text. The address and the price do not."""
+    """The fields that help to understand the home. The address and the price do not."""
     fields = home.fields
     lines = [known_type(home)]
     for label, value, unit in [
