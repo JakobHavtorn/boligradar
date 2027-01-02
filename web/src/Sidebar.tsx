@@ -1,4 +1,4 @@
-import { PanelLeft, PanelLeftClose, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { StoredSearch } from "./api";
@@ -64,7 +64,8 @@ export function Sidebar({
       <div className="sidebar-inside">
         <SidebarItem
           className="sidebar-title"
-          icon={isKept ? <PanelLeftClose /> : <PanelLeft />}
+          /* The logo of the app in the place of its name; the label keeps the meaning of the press. */
+          icon={<img src="/icon.svg" alt="" width="22" height="22" />}
           name="Boligradar"
           label={isKept ? said.collapse : said.keepOpen}
           title={isKept ? said.collapseKey : said.keepOpenKey}

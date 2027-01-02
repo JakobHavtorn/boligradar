@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Why
 
@@ -58,10 +58,10 @@ Each page starts with one sentence on what the feature does, then the how. Keep 
 
 ## Acceptance criteria
 
-- [ ] The README follows the order above, in about 80 lines or fewer, with the banner, a picture of the tool and a getting started of at most ten commands
-- [ ] Each part of the old README is on a page in `docs/`, linked from the README and from `docs/README.md`. No fact is lost
-- [ ] `pyproject.toml`, the settings template and `LocalPlans.tsx` point to the new pages
-- [ ] Logo, banners and social preview come from the shapes of `web/icons.py`, in light and dark
-- [ ] All screenshots show invented homes from `serve --demo`. No real address, listing or search
-- [ ] Each link in the README and in `docs/` works. Check them with a link checker in CI, or once by hand
-- [ ] The README reads well on GitHub in light and dark mode
+- [x] The README follows the order above, in about 80 lines or fewer, with the banner, a picture of the tool and a getting started of at most ten commands
+- [x] Each part of the old README is on a page in `docs/`, linked from the README and from `docs/README.md`. No fact is lost
+- [x] `pyproject.toml`, the settings template and `LocalPlans.tsx` point to the new pages
+- [x] Logo, banners and social preview come from the shapes of `web/icons.py`, in light and dark
+- [x] All screenshots show invented homes from `serve --demo`. No real address, listing or search
+- [x] Each link in the README and in `docs/` works. Check them with a link checker in CI, or once by hand
+- [x] The README reads well on GitHub in light and dark mode

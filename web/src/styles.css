@@ -294,6 +294,10 @@ input[aria-invalid="true"] {
   color: var(--mute);
 }
 
+.sidebar-icon img {
+  display: block;
+}
+
 .sidebar-name {
   overflow: hidden;
   text-overflow: ellipsis;

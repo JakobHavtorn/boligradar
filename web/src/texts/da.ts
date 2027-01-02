@@ -1593,7 +1593,7 @@ export const da: Texts = {
       minutes: (minutes: number) => (minutes === 1 ? "1 minut" : `${minutes} minutter`),
       byHand: "Åbn planen, gem den, og tilføj filen under Dokumenter.",
       notOn: (byHand: string) =>
-        `En model kan finde reglerne i en plan. ${byHand} Boligradar henter den ikke for dig, for planernes server afviser programmer. Når myndigheden tillader det for dig, kan du tænde den. README.md fortæller hvordan.`,
+        `En model kan finde reglerne i en plan. ${byHand} Boligradar henter den ikke for dig, for planernes server afviser programmer. Når myndigheden tillader det for dig, kan du tænde den. docs/registers.md fortæller hvordan.`,
       fetchProblem: (problem: string, byHand: string) =>
         `Dokumentet til planen kunne ikke hentes: ${problem}. ${byHand}`,
       notHere: (byHand: string) =>

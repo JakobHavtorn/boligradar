@@ -211,7 +211,7 @@ plans_per_day = {model.plans_per_day}
 # Boligradar gets them from the site of the agent, one each 3 seconds.
 photos_per_home = {model.photos_per_home}
 
-# Boligradar keeps copies of your data in the folder "backups", beside this file. See README.md.
+# Boligradar keeps copies of your data in the folder "backups", beside this file. See docs/backups.md.
 [backup]
 # A second folder for the same copies, such as one that iCloud keeps, or one on another disk. It must exist.
 # The copies have your searches, budgets, notes and documents in them. Empty means no second folder.
