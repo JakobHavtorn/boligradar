@@ -105,6 +105,18 @@ class MapService:
             found += zip(shapes, (one["properties"] for one in features), strict=True)
         return found
 
+    def in_box(self, layer: Layer, box: Box) -> list[dict[str, Any]] | Unavailable:
+        """The features that share a point with one box, each with its shape, as the service sent
+        it, in the system of the registers. One can come twice when it crosses the box."""
+        with_shape = layer._replace(columns=(*layer.columns, layer.shape))
+        where = "BBOX({},{:.1f},{:.1f},{:.1f},{:.1f})".format(layer.shape, *box)
+        features = self._features(with_shape, {"cql_filter": where}, _MOST_IN_BOXES)
+        if isinstance(features, Unavailable):
+            return features
+        if len(features) == _MOST_IN_BOXES:  # The service leaves out the rest without a word.
+            return Unavailable(f"{self._courier.name} has too many objects here for one answer.")
+        return features
+
     def has_any(self, layer: Layer, column: str, number: int) -> bool | Unavailable:
         """Whether the layer has an object with this number in the column."""
         found = self._ask(layer, f"{column}={number}", most=1)

@@ -14,7 +14,7 @@ import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, Consent, ModelState, Offer } from "../model";
 import type { RoadState, TimetableState } from "../roads";
 import type { Job } from "../work";
-import type { TagBody, TagsView } from "../server";
+import type { OverlayView, TagBody, TagsView } from "../server";
 import { vi } from "vitest";
 
 import type {
@@ -433,6 +433,89 @@ export function fakeApi(
     failed: [],
   };
   const mapFile: MapState = { installed: null, download: null, problem: null };
+  // The overlays of the map: what the server offers, and why one of them cannot load.
+  const overlays = {
+    problem: null as string | null,
+    soil: {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {
+            status: "suspected",
+            number: "101-001",
+            name: "Invented garage",
+            report_url: "https://jord.example/report",
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [10, 56],
+                [10.01, 56],
+                [10.01, 55.99],
+                [10, 56],
+              ],
+            ],
+          },
+        },
+      ],
+    },
+    all: [
+      {
+        id: "noise",
+        kind: "tiles",
+        credit: "Støj: Støjkortlægning 2022, Miljøstyrelsen",
+        date: "2022",
+        legend: [
+          { key: "55", colour: "#fdfd00" },
+          { key: "60", colour: "#fd9700" },
+          { key: "65", colour: "#fd3100" },
+          { key: "70", colour: "#9731ca" },
+          { key: "75", colour: "#0065fd" },
+        ],
+        zoom: 0,
+      },
+      {
+        id: "soil",
+        kind: "shapes",
+        credit: "Jordforurening: DKJord, Danmarks Miljøportal",
+        date: null,
+        legend: [
+          { key: "suspected", colour: "#e0a020" },
+          { key: "documented", colour: "#d03030" },
+        ],
+        zoom: 13,
+      },
+      {
+        id: "flooding",
+        kind: "shapes",
+        credit: "Vand: MiljøGIS",
+        date: null,
+        legend: [
+          { key: "hollow", colour: "#4090d0" },
+          { key: "flood", colour: "#20a0a0" },
+        ],
+        zoom: 13,
+      },
+      {
+        id: "nature",
+        kind: "shapes",
+        credit: "Beskyttet natur: Danmarks Arealinformation",
+        date: null,
+        legend: [{ key: "meadow", colour: "#60b060" }],
+        zoom: 13,
+      },
+      {
+        id: "aerial",
+        kind: "tiles",
+        credit: "Aerial photos: GeoDanmark",
+        date: "2026",
+        legend: [],
+        zoom: 0,
+      },
+    ] as OverlayView[],
+  };
   const model: ModelState = {
     sign_in: "claude-code",
     harness: "claude-code",
@@ -622,6 +705,15 @@ export function fakeApi(
       if (method === "DELETE") mapFile.download = null;
       return [200, mapFile];
     }
+    if (path === "/api/overlays") return [200, overlays.all];
+    if (/^\/api\/overlays\/\w+\/tiles\//.test(path)) {
+      // The page asks for a picture, which this invented service answers as a tile.
+      return overlays.problem ? [503, { detail: overlays.problem }] : [204];
+    }
+    if (/^\/api\/overlays\/soil\/shapes\//.test(path)) return [200, overlays.soil];
+    if (/^\/api\/overlays\/(flooding|nature)\/shapes\//.test(path)) {
+      return [200, { type: "FeatureCollection", features: [] }];
+    }
     if (path === "/api/regions") {
       const regions = (body as unknown as Region[]).map(({ name, postcodes, drawing }) => ({
         name,
@@ -711,6 +803,7 @@ export function fakeApi(
     autoReading,
     routes,
     mapFile,
+    overlays,
     backup,
     work,
     stopped,

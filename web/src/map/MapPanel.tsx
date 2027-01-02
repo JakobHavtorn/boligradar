@@ -2,16 +2,18 @@ import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import type { HomeType, Place, Region } from "../api";
+import { useOverlays, type View } from "../overlays";
+import { texts } from "../texts";
 import { useMapFile, useRegions } from "./api";
 import { drawnBorders, useDrawingCheck, useDrawingProblem } from "./drawing";
 import { DrawingPanel } from "./DrawingPanel";
 import { LazyMap } from "./LazyMap";
 import { MapFileBar } from "./MapFileBar";
+import { OverlayPanel, readChoice, useOverlayState, writeChoice } from "./OverlayPanel";
 import { byAddress, isPlaced } from "./pins";
 import { PickBox, PickButton } from "../PickControls";
 import { StarButton } from "../TagControls";
 import { useTags } from "../tags";
-import { texts } from "../texts";
 import type { Picks } from "../picks";
 import { freeName, isNameFree } from "../names";
 
@@ -64,6 +66,21 @@ export function MapPanel(props: Props) {
   };
   const file = useMapFile();
   const { data: borders, error } = useRegions(regions);
+  // The overlays of the map: which the user switched on, what they show, and what they say.
+  const overlays = useOverlays();
+  const offered = useMemo(() => overlays.data ?? [], [overlays.data]);
+  const [choice, setChoice] = useState(readChoice);
+  const [view, setView] = useState<View | null>(null);
+  const on = choice.filter((id) => offered.some((one) => one.id === id));
+  const overlayState = useOverlayState(offered, on, view);
+  const colours = useMemo(
+    () =>
+      Object.fromEntries(
+        offered.map((one) => [one.id, Object.fromEntries(one.legend.map((mark) => [mark.key, mark.colour]))]),
+      ),
+    [offered],
+  );
+  const [caseOf, setCaseOf] = useState<Record<string, unknown> | null>(null);
   const [sameSpot, setSameSpot] = useState<number[]>([]);
   // The map starts where the regions are, so it waits for them.
   const hasBorders = borders !== undefined || error !== null;
@@ -113,6 +130,15 @@ export function MapPanel(props: Props) {
           memory={`${search} ${only ? only.join() : JSON.stringify(regions)}`}
           {...(only && { fits: "homes" })}
           credits={[ADDRESS_CREDIT, ...(borders ? [borders.credit] : [])]}
+          overlays={{
+            on,
+            shapes: overlayState.shapes,
+            colours,
+            onView: setView,
+            onShape: (id, properties) => {
+              if (id === "soil") setCaseOf(properties);
+            },
+          }}
           onChoose={(home) => {
             setSameSpot([]);
             onChoose(home);
@@ -121,6 +147,16 @@ export function MapPanel(props: Props) {
           onDrawn={drawing && canDraw && check.isIdle ? check.mutate : undefined}
         />
       )}
+      <OverlayPanel
+        overlays={offered}
+        on={on}
+        onChoice={(ids) => {
+          setChoice(ids);
+          writeChoice(ids);
+        }}
+        state={overlayState}
+        view={view}
+      />
       {drawing ? (
         <DrawingPanel
           problem={
@@ -141,6 +177,7 @@ export function MapPanel(props: Props) {
           <PenLine /> {said.drawRegion}
         </button>
       )}
+      {!drawing && caseOf && <SoilCaseNote properties={caseOf} onClose={() => setCaseOf(null)} />}
       {!drawing && here.length === 0 && current && (
         <div className="map-note at-top row" role="group" aria-label={said.chosenHome}>
           <b>{current.street}</b>
@@ -186,5 +223,23 @@ export function MapPanel(props: Props) {
         </div>
       )}
     </section>
+  );
+}
+
+/** What the map says when the user presses a registered area of contaminated land. */
+function SoilCaseNote({ properties, onClose }: { properties: Record<string, unknown>; onClose: () => void }) {
+  const t = texts().overlays;
+  const mark = t.marks[String(properties.status) as keyof typeof t.marks];
+  return (
+    <div className="map-note at-top" role="group" aria-label={t.caseTitle}>
+      <b>{t.case(String(properties.number), String(properties.name ?? ""))}</b>
+      <small>{mark ?? String(properties.status)}</small>
+      {typeof properties.report_url === "string" && (
+        <a href={properties.report_url} target="_blank" rel="noreferrer">
+          {t.openReport}
+        </a>
+      )}
+      <button onClick={onClose}>{texts().tags.close}</button>
+    </div>
   );
 }

@@ -58,6 +58,7 @@ from boligradar.app.web.label_api import label_routes
 from boligradar.app.web.language_api import language_routes
 from boligradar.app.web.map_api import map_routes
 from boligradar.app.web.model_api import model_routes
+from boligradar.app.web.overlay_api import OverlayService, overlay_routes
 from boligradar.app.web.own_question_api import own_question_routes
 from boligradar.app.web.place_api import place_routes
 from boligradar.app.web.plan_api import local_plan_routes
@@ -142,6 +143,8 @@ class Services(NamedTuple):
     photo_client: Callable[[str], PhotoClient] = PoliteClient  # gets photos from one site
     # Gets the documents of local plans. It calls what it is given to wait.
     plan_client: Callable[[Callable[[float], None]], PlanClient] = LocalPlanClient
+    # None: this run has no overlays. The page then shows no switches for them.
+    overlays: OverlayService | None = None
 
 
 def create_api(
@@ -268,6 +271,7 @@ def create_api(
     key_folder = database.folder / DEMO_KEYS if is_demo else database.folder
     api.include_router(key_routes(KeyDesk(database, key_folder, services.keys, collector.look_up)))
     api.include_router(map_routes(BorderStore(database), maps))
+    api.include_router(overlay_routes(services.overlays))
     api.include_router(road_routes(roads))
     api.include_router(place_routes(services.addresses))
     api.include_router(model_routes(model))

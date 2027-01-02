@@ -819,6 +819,11 @@ export interface components {
             words: string;
             about: components["schemas"]["Topic"];
         };
+        /** LegendView */
+        LegendView: {
+            key: string;
+            colour: string;
+        };
         /** Limit */
         Limit: {
             field: string;
@@ -1132,6 +1137,15 @@ export interface components {
         };
         /** @enum {string} */
         Outside: "regions" | "home_type";
+        /** OverlayView */
+        OverlayView: {
+            id: string;
+            kind: string;
+            credit: string;
+            date: string | null;
+            legend: components["schemas"]["LegendView"][];
+            zoom: number;
+        };
         /**
          * OwnQuestionView
          * @description A question, with the answers of the homes for sale that a search asks for.
@@ -2160,6 +2174,7 @@ export type Language = components['schemas']['Language'];
 export type LanguageBody = components['schemas']['LanguageBody'];
 export type LanguageView = components['schemas']['LanguageView'];
 export type LeftToUser = components['schemas']['LeftToUser'];
+export type LegendView = components['schemas']['LegendView'];
 export type Limit = components['schemas']['Limit'];
 export type LimitView = components['schemas']['LimitView'];
 export type ListingView = components['schemas']['ListingView'];
@@ -2199,6 +2214,7 @@ export type Opinion = components['schemas']['Opinion'];
 export type OptionView = components['schemas']['OptionView'];
 export type OtherListingView = components['schemas']['OtherListingView'];
 export type Outside = components['schemas']['Outside'];
+export type OverlayView = components['schemas']['OverlayView'];
 export type OwnQuestionView = components['schemas']['OwnQuestionView'];
 export type Parcel = components['schemas']['Parcel'];
 export type ParkingKind = components['schemas']['ParkingKind'];
