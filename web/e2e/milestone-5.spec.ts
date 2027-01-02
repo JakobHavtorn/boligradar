@@ -309,6 +309,37 @@ test("a page for a viewing opens, and its questions join the list", async ({ pag
   await expect(sheet.locator("body")).toContainText("When was the roof replaced?");
 });
 
+test("the open questions become a Danish email to the agent", async ({ page, request }) => {
+  const search = { name: "Questions", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
+  const created = await request.post("/api/searches", { data: search });
+  const { id } = (await created.json()) as { id: number };
+  await collect(request);
+  const homes = async () => {
+    const answer = await request.post(`/api/evaluate?search_id=${id}`, { data: search });
+    return ((await answer.json()) as { rows: { id: number }[] }).rows;
+  };
+  await expect.poll(async () => (await homes()).length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const [home] = await homes();
+
+  await page.goto(`/searches/${id}/homes/${home?.id}`);
+  const notes = page.getByRole("region", { name: "Your notes" });
+  const question = notes.getByRole("textbox", { name: "New question" });
+  await question.fill("How old is the roof?");
+  await question.press("Enter");
+  const mail = notes.getByRole("link", { name: "Write to the agent" });
+  const params = new URL((await mail.getAttribute("href")) ?? "").searchParams;
+  // The invented agent of the demo has no contact address, so the draft names no recipient.
+  expect(params.get("subject")).toContain("Spørgsmål til ");
+  expect(params.get("body")).toContain("\n1. How old is the roof?");
+  await expect(notes.getByText(/we know no address of the agent/)).toBeVisible();
+  await expect(notes.getByRole("link", { name: "Open the listing" })).toBeVisible();
+  await expect(notes.getByText(/Boligradar sends nothing/)).toBeVisible();
+  await expect(notes.getByRole("button", { name: "Copy the email" })).toBeVisible();
+
+  await notes.getByRole("checkbox", { name: "How old is the roof?" }).press("Space");
+  await expect(mail).toBeHidden(); // every question is answered, so there is nothing to ask
+});
+
 test("a question about all homes gives links, and picks homes to compare", async ({ page, request }) => {
   const search = { name: "All homes", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });

@@ -12,6 +12,7 @@ from boligradar.app.reading import report_inbox
 from boligradar.app.storage.document_files import first_page_text
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.model import HomeType, ListingDetails, ListingFields
+from boligradar.sources.contacts import contact_email
 
 PAGE = """Tilstandsrapport
 Prøvevej 1
@@ -162,12 +163,16 @@ def test_an_apartment_asks_which_part_and_the_report_whose_period_starts_last_co
     assert home.replaced == {by_name["old.pdf"].id}
 
 
-def test_the_page_of_a_home_has_the_email_and_case_number_of_the_agent(database, save):
-    save(1, case_number="1234567(123)")
+def test_the_page_of_a_home_names_the_agent_its_contact_address_and_the_case_number(database, save):
+    save(1, seller="Nybolig", case_number="1234567(123)")
     homes = HomeStore(database)
-    details = ListingDetails(fields=ListingFields(), email="aarhus@maegler.example")
-    homes.save_details(listing(1), details, 1, now())
+    homes.save_details(listing(1, seller="Nybolig"), ListingDetails(fields=ListingFields()), 1, now())
     home = homes.get(1)
     assert home is not None
     view = ListingView.of(home)
-    assert (view.email, view.case_number) == ("aarhus@maegler.example", "1234567(123)")
+    assert (view.agent, view.case_number) == ("Nybolig", "1234567(123)")
+    assert view.email == contact_email("Nybolig")
+    save(2)
+    other = homes.get(2)
+    assert other is not None
+    assert ListingView.of(other).email is None  # the agent of an invented source is in no table

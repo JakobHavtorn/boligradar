@@ -154,12 +154,3 @@ def linked_data(tree: LexborHTMLParser) -> dict[str, dict[str, Any]]:
         for kind in [kinds] if isinstance(kinds, str) else kinds:
             found.setdefault(kind, block)
     return found
-
-
-_EMAIL = re.compile(r"mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})")
-
-
-def stated_email(page: str) -> str | None:
-    """The first email address that a page links to, such as that of the estate agent. None without one."""
-    found = _EMAIL.search(page)
-    return found.group(1).lower() if found else None

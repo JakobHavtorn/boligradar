@@ -488,10 +488,14 @@ describe("a home", () => {
     const links = screen
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"))
-      .filter((href) => !href?.startsWith("#"));
+      .filter((href) => href && !href.startsWith("#") && !href.startsWith("mailto:"));
     // "Get the reports" leads to the same page of the agent.
     expect(new Set(links)).toEqual(new Set([listing.url, "https://www.ois.dk"]));
     expect(screen.getByRole("link", { name: "Get the reports" }).getAttribute("href")).toBe(listing.url);
+    // The email to the agent opens with no recipient, because we know no address of it.
+    expect(screen.getByRole("link", { name: "Write to the agent" }).getAttribute("href")).toMatch(
+      /^mailto:\?subject=/,
+    );
     expect(screen.getByText("danbolig says 3.400.000 kr., read 1 May 2026")).toBeTruthy(); // in one place
     expect(screen.getByRole("row", { name: /^2 Jun 2026/ }).textContent).toContain("According to home");
   });

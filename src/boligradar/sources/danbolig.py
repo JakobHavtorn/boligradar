@@ -44,7 +44,6 @@ from boligradar.sources.values import (
     linked_data,
     plain_text,
     positive,
-    stated_email,
 )
 
 SITE = "https://danbolig.dk"
@@ -227,7 +226,6 @@ def parse_listing(text: str, url: str) -> ListingDetails:
         problems.append(Problem(part='"product"', facts=("text",)))
     description = page.linked.get("product", {}).get("description")
     return ListingDetails(
-        email=stated_email(text),
         fields=fields,
         text=plain_text(description),
         photos=pictures,

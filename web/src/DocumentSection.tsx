@@ -10,6 +10,7 @@ import {
   type HomeDocument,
 } from "./documents";
 import { formatDate } from "./format";
+import { mailto } from "./mail";
 import { useModel } from "./model";
 
 const WHY_UNREAD = {
@@ -82,20 +83,20 @@ function AskForReports({ house }: { house: House }) {
     "",
     "Venlig hilsen",
   ].join("\n");
-  const mail =
-    listing.email &&
-    `mailto:${listing.email}?${new URLSearchParams({ subject, body }).toString().replaceAll("+", "%20")}`;
+  const mail = mailto(listing.email, subject, body);
   return (
     <p className="row">
       <a href={listing.url} target="_blank" rel="noreferrer">
         Get the reports
       </a>
-      {mail && <a href={mail}>Write to the agent</a>}
+      <a href={mail}>Write to the agent</a>
       <small>
-        {mail
-          ? "Opens the page of the agent, or an email in Danish in your own mail program. Boligradar sends nothing."
-          : "Opens the page of the agent. Its page states no email address."}{" "}
-        Save the reports in the folder under Reports, and Boligradar suggests this home.
+        {listing.email
+          ? "Opens the page of the agent, or an email in Danish in your own mail program. "
+          : "Opens the page of the agent, or an email in Danish with no recipient, because we know no " +
+            "address of the agent. Write the address in your mail program. "}
+        Boligradar sends nothing. Save the reports in the folder under Reports, and Boligradar suggests this
+        home.
       </small>
     </p>
   );

@@ -38,7 +38,6 @@ from boligradar.sources.values import (
     json_number,
     json_whole,
     plain_text,
-    stated_email,
 )
 
 SITE = "https://www.lokalbolig.dk"
@@ -101,7 +100,6 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
     except (PageChanged, *UNEXPECTED_FORM):
         problems += (Problem(part='"caseStatus.state"', facts=()),)
     return ListingDetails(
-        email=stated_email(text),
         fields=ListingFields(**read),
         text=body,
         photos=pictures,
