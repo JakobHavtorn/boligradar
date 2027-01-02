@@ -5,15 +5,10 @@ import type { Evaluation, Field, Search, Show } from "./api";
 import { CollectionBar } from "./CollectionBar";
 import { MarkChoice } from "./MarkChoice";
 import { NewsBar } from "./NewsBar";
+import { texts } from "./texts";
 import type { View } from "./view";
 
 export type ShownView = View | "groups";
-
-const VIEWS: [ShownView, string, ReactNode][] = [
-  ["map", "Map", <MapIcon key="map" />],
-  ["table", "Table", <Table2 key="table" />],
-  ["groups", "Compare", <Columns3 key="groups" />],
-];
 
 interface Props {
   id: number;
@@ -36,15 +31,21 @@ interface Props {
 /** What stands above the homes in every view: how many there are, the choice of view, and what is new. */
 export function ViewTools(props: Props) {
   const { id, search, municipalities, fields, evaluation, error, heading, view, show, mark } = props;
+  const said = texts().list;
   const showsHidden = show === "hidden";
   const isMarked = mark !== null;
+  const views: [ ShownView, string, ReactNode ][] = [
+    ["map", said.views.map, <MapIcon key="map" />],
+    ["table", said.views.table, <Table2 key="table" />],
+    ["groups", said.views.groups, <Columns3 key="groups" />],
+  ];
   return (
     <>
       <div className="row tools">
         {heading}
         {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
-        <span className="row" role="group" aria-label="View">
-          {VIEWS.map(([one, name, icon]) => (
+        <span className="row" role="group" aria-label={said.views.name}>
+          {views.map(([one, name, icon]) => (
             <button
               key={one}
               aria-pressed={view === one}
@@ -64,7 +65,7 @@ export function ViewTools(props: Props) {
               props.onShow(showsHidden ? "matches" : "hidden");
             }}
           >
-            <EyeOff /> Show what the limits hide
+            <EyeOff /> {said.showHidden}
           </button>
         )}
       </div>
@@ -85,14 +86,17 @@ export function ViewTools(props: Props) {
 }
 
 /** Explains the marks: solid is known, hatched is unknown, dashed is an estimate. */
-const ScoreKey = () => (
-  <span className="key">
-    <span>
-      <i className="solid" /> Known
+const ScoreKey = () => {
+  const said = texts().list.scoreKey;
+  return (
+    <span className="key">
+      <span>
+        <i className="solid" /> {said.known}
+      </span>
+      <span>
+        <i className="hatched" /> {said.unknown}
+      </span>
+      <span className="estimate">{said.estimate}</span>
     </span>
-    <span>
-      <i className="hatched" /> Unknown, could add points
-    </span>
-    <span className="estimate">Estimate</span>
-  </span>
-);
+  );
+};

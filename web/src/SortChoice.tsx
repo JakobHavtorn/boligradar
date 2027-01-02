@@ -2,8 +2,6 @@ import type { Field, Search } from "./api";
 import { FieldOptions } from "./FieldOptions";
 import { texts } from "./texts";
 
-const SCORES = { score: "Score", best_score: "Best possible score" };
-
 interface Props {
   fields: Map<string, Field>;
   sort: Search["sort"];
@@ -12,22 +10,26 @@ interface Props {
   onSort: (sort: Search["sort"]) => void;
 }
 
+/** The scores that the list can sort by, as keys. */
+const SCORES = ["score", "best_score"] as const;
+
 export function SortChoice({ fields, sort, hasScores, onSort }: Props) {
+  const said = texts().list.sort;
   return (
     <div className="row">
       <label className="row">
-        Sort
+        {said.label}
         <select
           value={sort.field}
           onChange={(event) => {
             const field = event.target.value;
-            onSort({ field, descending: field in SCORES || sort.descending });
+            onSort({ field, descending: (SCORES as readonly string[]).includes(field) || sort.descending });
           }}
         >
           {hasScores &&
-            Object.entries(SCORES).map(([key, name]) => (
+            SCORES.map((key) => (
               <option key={key} value={key}>
-                {name}
+                {key === "score" ? said.score : said.best}
               </option>
             ))}
           <option value="tag">{texts().tags.tags}</option>
@@ -35,8 +37,8 @@ export function SortChoice({ fields, sort, hasScores, onSort }: Props) {
         </select>
       </label>
       <button
-        aria-label={sort.descending ? "Highest first" : "Lowest first"}
-        title={sort.descending ? "Highest first" : "Lowest first"}
+        aria-label={sort.descending ? said.highest : said.lowest}
+        title={sort.descending ? said.highest : said.lowest}
         onClick={() => {
           onSort({ ...sort, descending: !sort.descending });
         }}

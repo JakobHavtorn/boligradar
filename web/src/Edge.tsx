@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 
+import { texts } from "./texts";
+
 interface Props {
   /** Names the custom property with the width, and the place where the browser keeps it. */
   name: "sidebar" | "homes" | "chat" | "column";
@@ -44,7 +46,7 @@ export function Edge({ name, label, of, side, least, normal, most }: Props) {
       aria-valuenow={width}
       aria-valuemin={least}
       aria-valuemax={most}
-      title="Drag to change the width. Press twice for the normal width"
+      title={texts().common.widthHelp}
       onPointerDown={(event) => {
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);

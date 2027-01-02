@@ -1,3 +1,5 @@
+import { texts } from "./texts";
+
 interface Named {
   name: string;
 }
@@ -16,6 +18,6 @@ export function withNumber(others: Named[], name: string): string {
 
 export function freeName(regions: Named[]): string {
   let number = regions.length + 1;
-  while (!isNameFree(regions, `Region ${number}`)) number += 1;
-  return `Region ${number}`;
+  while (!isNameFree(regions, texts().editor.regions.free(number))) number += 1;
+  return texts().editor.regions.free(number);
 }

@@ -36,6 +36,7 @@ export function SearchEditor(props: Props) {
   const { search, fields, catalogue, evaluation, onChange, onCopy, onDelete, onDone, onDraw } = props;
   const editor = useRef<HTMLElement>(null);
   const focusNext = useRef<string | null>(null);
+  const said = texts().editor;
 
   // A new box takes the focus, so that the user can type its value at once.
   useEffect(() => {
@@ -64,7 +65,7 @@ export function SearchEditor(props: Props) {
     <main className="editor" ref={editor}>
       <div className="editor-head">
         <TextField
-          label="Name of the search"
+          label={said.name}
           className="search-name"
           value={search.name}
           isValid={(name) => name !== ""}
@@ -72,12 +73,12 @@ export function SearchEditor(props: Props) {
             onChange({ ...search, name });
           }}
         />
-        <div className="row" role="group" aria-label="Home types">
+        <div className="row" role="group" aria-label={said.homeTypes}>
           {HOME_TYPES.map((type) => (
             <button
               key={type}
               aria-pressed={search.home_types.includes(type)}
-              title={isOnly(type) ? "A search needs at least one type" : undefined}
+              title={isOnly(type) ? said.needsType : undefined}
               onClick={() => {
                 toggleType(type);
               }}
@@ -87,31 +88,27 @@ export function SearchEditor(props: Props) {
           ))}
         </div>
         <div className="row">
-          <button onClick={onCopy}>Copy</button>
+          <button onClick={onCopy}>{said.copy}</button>
           <button
             onClick={() => {
               downloadSearch(search);
             }}
           >
-            Export
+            {said.export}
           </button>
-          <button onClick={onDelete}>Delete</button>
-          {hasAddresses && <small>The exported file holds the addresses of your places.</small>}
+          <button onClick={onDelete}>{said.delete}</button>
+          {hasAddresses && <small>{said.exportAddresses}</small>}
         </div>
         <button className="primary done" onClick={onDone}>
-          Show {count === 1 ? "1 home" : `${count} homes`}
+          {said.show(count)}
         </button>
       </div>
 
       <DescribeBox search={search} fields={fields} onChange={onChange} />
 
       <Section
-        title="Regions"
-        text={
-          search.regions.length
-            ? "A home in any region counts."
-            : "Without a region, every collected home counts."
-        }
+        title={said.regions.title}
+        text={search.regions.length ? said.regions.any : said.regions.none}
         action={
           <span className="row">
             <button
@@ -119,7 +116,7 @@ export function SearchEditor(props: Props) {
                 onDraw(null);
               }}
             >
-              <PenLine /> Draw a region
+              <PenLine /> {said.regions.draw}
             </button>
             <button
               onClick={() => {
@@ -130,7 +127,7 @@ export function SearchEditor(props: Props) {
                 ]);
               }}
             >
-              <Plus /> Add a region
+              <Plus /> {said.regions.add}
             </button>
           </span>
         }
@@ -179,11 +176,11 @@ export function SearchEditor(props: Props) {
       />
 
       <Section
-        title="Must have"
-        text="A home outside a limit is hidden."
+        title={said.limit.mustHave}
+        text={said.limit.hidesEach}
         action={
           <AddMenu
-            label="Add a limit"
+            label={said.limit.add}
             onAdd={(key) => {
               const field = fields.get(key);
               if (!field) return;
@@ -225,7 +222,7 @@ export function SearchEditor(props: Props) {
         evaluation={evaluation}
         onChange={onChange}
         onAdd={(field) => {
-          focusNext.current = `.wishes [aria-label="Wish: ${field.label}"]`;
+          focusNext.current = `.wishes [aria-label="${said.wishes.wish(field.label)}"]`;
         }}
       />
 

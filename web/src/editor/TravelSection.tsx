@@ -1,13 +1,14 @@
 import type { PlaceKind, StopPlace, Travel } from "../api";
 import { withNumber } from "../names";
 import { RoadBar } from "../RoadBar";
-import { changePlace, KIND_NAMES, newTrip, removePlace, tripsTo, wayBack } from "../travel";
+import { changePlace, kindNames, newTrip, removePlace, tripsTo, wayBack } from "../travel";
 import { AddMenu } from "./AddMenu";
 import { NewPlaceBox } from "./NewPlaceBox";
 import { NumberField } from "./NumberField";
 import { PlaceBox } from "./PlaceBox";
 import { Section } from "./Section";
 import { TripBox } from "./TripBox";
+import { texts } from "../texts";
 import { useState } from "react";
 
 interface Props {
@@ -33,7 +34,7 @@ export function TravelSection({ travel, people, onChange, onAdd }: Props) {
       return;
     }
     onAdd(".places .box");
-    const name = withNumber(places, KIND_NAMES[kind as PlaceKind]);
+    const name = withNumber(places, kindNames()[kind as PlaceKind]);
     const place: StopPlace = {
       name,
       address: "",
@@ -44,16 +45,17 @@ export function TravelSection({ travel, people, onChange, onAdd }: Props) {
     };
     onChange({ ...travel, places: [...places, place] });
   };
+  const said = texts().editor.travel;
   return (
     <Section
-      title="Places and trips"
-      text="The time that the household needs to get around."
+      title={said.title}
+      text={said.text}
       action={
         <span className="row">
-          <AddMenu label="Add a place" onAdd={addPlace}>
-            <option value={FIXED}>A fixed place, such as work</option>
-            <optgroup label="The best one for each home">
-              {Object.entries(KIND_NAMES).map(([kind, name]) => (
+          <AddMenu label={said.addPlace} onAdd={addPlace}>
+            <option value={FIXED}>{said.fixed}</option>
+            <optgroup label={said.bestFor}>
+              {Object.entries(kindNames()).map(([kind, name]) => (
                 <option key={kind} value={kind}>
                   {name}
                 </option>
@@ -63,11 +65,11 @@ export function TravelSection({ travel, people, onChange, onAdd }: Props) {
           {trip && (
             <button
               onClick={() => {
-                onAdd('.trips [aria-label^="Trip"]');
+                onAdd(`.trips [aria-label^="${said.trip("")}"]`);
                 onChange({ ...travel, trips: [...trips, trip] });
               }}
             >
-              Add a trip
+              {said.addTrip}
             </button>
           )}
         </span>
@@ -75,9 +77,7 @@ export function TravelSection({ travel, people, onChange, onAdd }: Props) {
     >
       <div className="travel-roads">
         <RoadBar />
-        {people.length === 0 && (
-          <small>A trip needs a person. Add the names of the household to `people` in the settings.</small>
-        )}
+        {people.length === 0 && <small>{said.needsPerson}</small>}
       </div>
       <div className="boxes places">
         {places.map((place, index) => (
@@ -135,6 +135,7 @@ export function TravelSection({ travel, people, onChange, onAdd }: Props) {
 
 /** What counts for all trips. */
 function HowBox({ travel, onChange }: Pick<Props, "travel" | "onChange">) {
+  const said = texts().editor.travel;
   const number = (
     label: string,
     key: "bike_max_km" | "bike_speed" | "car_overhead_min",
@@ -157,11 +158,11 @@ function HowBox({ travel, onChange }: Pick<Props, "travel" | "onChange">) {
     </div>
   );
   return (
-    <div className="box" role="group" aria-label="All trips">
-      <b>All trips</b>
-      {number("Take the bike up to", "bike_max_km", "km", 0, 200)}
-      {number("Speed of the bike on a flat road", "bike_speed", "km/h", 8, 45)}
-      {number("Park and walk, for each drive", "car_overhead_min", "min", 0, 60)}
+    <div className="box" role="group" aria-label={said.allTrips}>
+      <b>{said.allTrips}</b>
+      {number(said.bikeTo, "bike_max_km", "km", 0, 200)}
+      {number(said.bikeSpeed, "bike_speed", "km/h", 8, 45)}
+      {number(said.parkWalk, "car_overhead_min", "min", 0, 60)}
     </div>
   );
 }

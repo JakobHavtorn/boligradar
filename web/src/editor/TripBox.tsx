@@ -1,10 +1,11 @@
 import type { Travel, TravelMode, Trip } from "../api";
 import { isNameFree } from "../names";
-import { canLeaveOut, clockOf, HOME, MODE_NAMES, nameOfStop, stopsFor } from "../travel";
+import { canLeaveOut, clockOf, HOME, modeNames, nameOfStop, stopsFor } from "../travel";
 import { AddMenu } from "./AddMenu";
 import { NumberField } from "./NumberField";
 import { RemoveButton } from "./RemoveButton";
 import { TextField } from "./TextField";
+import { texts } from "../texts";
 
 interface Props {
   trip: Trip;
@@ -21,33 +22,34 @@ const MOST_STOPS = 8;
 /** One trip: its stops in order, who goes, how often, and how. */
 export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRemove }: Props) {
   const { stops } = trip;
+  const said = texts().editor.travel;
   // Someone who left the settings still shows, so that the user can take them out.
   const household = [...new Set([...people, ...trip.people])];
   const options = (names: string[]) =>
     names.map((name) => (
       <option key={name} value={name}>
-        {name === HOME ? "The home" : name}
+        {name === HOME ? said.home : name}
       </option>
     ));
   return (
-    <div className="box" role="group" aria-label={`Trip ${trip.name}`}>
+    <div className="box" role="group" aria-label={said.trip(trip.name)}>
       <div className="row">
         <TextField
-          label="Name of the trip"
+          label={said.nameOfTrip}
           value={trip.name}
           isValid={(name) => name !== "" && name.length <= 60 && isNameFree(travel.trips, name, at)}
           onChange={(name) => {
             onChange({ ...trip, name });
           }}
         />
-        <RemoveButton label={`Remove the trip ${trip.name}`} onRemove={onRemove} />
+        <RemoveButton label={said.removeTrip(trip.name)} onRemove={onRemove} />
       </div>
       <ol className="stops">
         {stops.map((stop, index) => (
           <li key={index}>
             <span className="row">
               <select
-                aria-label={`Stop ${index + 1}`}
+                aria-label={said.stop(index + 1)}
                 value={stop}
                 onChange={(event) => {
                   onChange({ ...trip, stops: stops.with(index, event.target.value) });
@@ -57,7 +59,7 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
               </select>
               {canLeaveOut(stops, index) && (
                 <RemoveButton
-                  label={`Remove stop ${index + 1}, ${nameOfStop(stop)}`}
+                  label={said.removeStop(index + 1, nameOfStop(stop))}
                   onRemove={() => {
                     onChange({ ...trip, stops: stops.toSpliced(index, 1) });
                   }}
@@ -69,7 +71,7 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
         {stops.length < MOST_STOPS && (
           <li>
             <AddMenu
-              label="Add a stop"
+              label={said.addStop}
               onAdd={(stop) => {
                 onChange({ ...trip, stops: [...stops, stop] });
               }}
@@ -79,13 +81,13 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
           </li>
         )}
       </ol>
-      <div className="row" role="group" aria-label="Who goes">
+      <div className="row" role="group" aria-label={said.whoGoes}>
         {household.map((person) => (
           <button
             key={person}
             aria-pressed={trip.people.includes(person)}
             title={
-              trip.people.length === 1 && trip.people[0] === person ? "A trip needs a person" : undefined
+              trip.people.length === 1 && trip.people[0] === person ? said.needsOnePerson : undefined
             }
             onClick={() => {
               const chosen = household.filter((one) => trip.people.includes(one) !== (one === person));
@@ -98,9 +100,9 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
       </div>
       <div className="row often">
         <NumberField
-          label="Times a week"
+          label={said.timesAWeek}
           value={trip.times_per_week}
-          unit={trip.times_per_week === 1 ? "time a week" : "times a week"}
+          unit={trip.times_per_week === 1 ? said.timeAWeek : said.timesWeek}
           step={1}
           least={0.1}
           onChange={(times) => {
@@ -108,13 +110,13 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
           }}
         />
         <select
-          aria-label="How"
+          aria-label={said.how}
           value={trip.mode}
           onChange={(event) => {
             onChange({ ...trip, mode: event.target.value as TravelMode });
           }}
         >
-          {Object.entries(MODE_NAMES).map(([mode, name]) => (
+          {Object.entries(modeNames()).map(([mode, name]) => (
             <option key={mode} value={mode}>
               {name}
             </option>
@@ -124,10 +126,10 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
       <div className="row effect">
         {trip.mode === "transit" ? (
           <label className="row">
-            <small>Arrive by</small>
+            <small>{said.arriveBy}</small>
             <input
               type="time"
-              aria-label="Arrive by, on a normal weekday"
+              aria-label={said.arriveByHelp}
               value={clockOf(trip.arrive_by)}
               required
               onChange={(event) => {
@@ -137,9 +139,9 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
           </label>
         ) : trip.mode === "auto" ? (
           <span className="row">
-            <small>Bike up to</small>
+            <small>{said.bikeUpTo}</small>
             <NumberField
-              label="Bike up to, for this trip"
+              label={said.bikeUpToTrip}
               value={trip.bike_max_km}
               unit="km"
               step={1}
@@ -153,7 +155,7 @@ export function TripBox({ trip, at, travel, people, onChange, onAddWayBack, onRe
         ) : (
           <span />
         )}
-        <button onClick={onAddWayBack}>Add the way back</button>
+        <button onClick={onAddWayBack}>{said.wayBack}</button>
       </div>
     </div>
   );

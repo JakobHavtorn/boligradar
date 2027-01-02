@@ -111,7 +111,7 @@ export function App() {
   const error = searchesError ?? catalogueError ?? changes.error;
   const start = (
     <Start
-      onNew={() => void addAndEdit({ name: "New search" })}
+      onNew={() => void addAndEdit({ name: texts().editor.newName })}
       onImport={(search) => {
         setImportProblem("");
         void addAndEdit(search);
@@ -204,12 +204,12 @@ export function App() {
       {importProblem && <Alert>{importProblem}</Alert>}
       {searches?.length === 0 && (
         <main>
-          <h1>Make your first search</h1>
-          <p>A search holds the regions, the budget and what a home must have.</p>
+          <h1>{texts().start.first}</h1>
+          <p>{texts().start.text}</p>
           {start}
         </main>
       )}
-      {searches && searches.length > 0 && !chosen && <Alert>There is no such search.</Alert>}
+      {searches && searches.length > 0 && !chosen && <Alert>{texts().start.none}</Alert>}
       {chosen && catalogue && route.view === "home" && (
         <HomePage
           key={`${chosen.id}/${route.home}`}
@@ -275,9 +275,11 @@ export function App() {
             if (isEditing) goFurther({ view: "edit", search: chosen.id });
             else goBack();
           }}
-          onCopy={() => void addAndEdit({ ...chosen.search, name: `${chosen.search.name}, copy` })}
+          onCopy={() =>
+            void addAndEdit({ ...chosen.search, name: `${chosen.search.name}${texts().editor.copyName}` })
+          }
           onDelete={() => {
-            if (!window.confirm(`Delete the search "${chosen.search.name}"?`)) return;
+            if (!window.confirm(texts().start.delete(chosen.search.name))) return;
             void changes.remove(chosen.id).then(() => {
               storePicks(chosen.id, []);
               closeChatsOf(chosen.id);

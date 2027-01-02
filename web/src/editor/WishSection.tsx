@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { Evaluation, Field, Group, Search } from "../api";
 import { FieldOptions } from "../FieldOptions";
+import { texts } from "../texts";
 import { groupNames, newWish, NORMAL_WEIGHT, withWishes } from "../wishes";
 import { AddMenu } from "./AddMenu";
 import { Section } from "./Section";
@@ -29,11 +30,11 @@ export function WishSection({ search, fields, evaluation, onChange, onAdd }: Pro
   const wished = new Set(search.wishes.map((wish) => wish.field));
   return (
     <Section
-      title="Nice to have"
-      text="Wishes give the score. More dots count more."
+      title={texts().editor.wishes.title}
+      text={texts().editor.wishes.text}
       action={
         <AddMenu
-          label="Add a wish"
+          label={texts().editor.wishes.add}
           onAdd={(key) => {
             const field = fields.get(key);
             if (!field) return;

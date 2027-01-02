@@ -21,6 +21,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
   };
   const loan = budget.loan;
   const words = texts().loan;
+  const said = texts().editor.budget;
   const type = loan.type ?? defaults.type;
   const rates = defaults.rates[type];
   const isOwnRate = loan.interest_rate !== null;
@@ -29,10 +30,10 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
   const interestOnlyYears = loan.interest_only_years ?? defaults.interest_only_years;
   const most = defaults.most_interest_only_years;
   return (
-    <Section title="Budget" text="The loan is the price plus purchase costs, minus your cash.">
+    <Section title={said.title} text={said.text}>
       <div className="boxes">
         <PlainBox
-          label="We put in"
+          label={said.cash}
           value={budget.cash}
           unit="kr."
           step={25_000}
@@ -43,7 +44,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           }}
         />
         <BudgetLimit
-          label="Loan at most"
+          label={said.loanAtMost}
           field={fields.get("loan")}
           value={budget.max_loan}
           evaluation={evaluation}
@@ -56,7 +57,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           }}
         />
         <BudgetLimit
-          label="Per month at most"
+          label={said.monthlyAtMost}
           note={
             <label className="row">
               <input
@@ -66,7 +67,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
                   onChange({ ...budget, counts_heating: event.target.checked });
                 }}
               />
-              Count heating
+              {said.countHeating}
             </label>
           }
           field={fields.get("monthly_cost")}
@@ -81,7 +82,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           }}
         />
         <PlainBox
-          label="Interest rate"
+          label={said.interestRate}
           value={loan.interest_rate ?? rates?.interest_rate ?? null}
           unit="%"
           step={0.1}
@@ -108,9 +109,9 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           )}
         </PlainBox>
         <PlainBox
-          label="Loan term"
+          label={said.term}
           value={termYears}
-          unit="years"
+          unit={said.yearsUnit}
           step={1}
           low={1}
           high={40}
@@ -119,7 +120,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           }}
         >
           <label className="row">
-            <small>Type</small>
+            <small>{said.type}</small>
             <select
               value={loan.type ?? defaults.type}
               onChange={(event) => {
@@ -142,7 +143,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
         <PlainBox
           label={words.interestOnly}
           value={interestOnlyYears}
-          unit="years"
+          unit={said.yearsUnit}
           step={1}
           high={most}
           emptyText={words.none}
@@ -156,7 +157,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
           {interestOnlyYears > 0 && <small>{words.counts}</small>}
         </PlainBox>
         <PlainBox
-          label="Tax value of interest"
+          label={said.taxValue}
           value={loan.tax_rate ?? defaults.tax_rate}
           unit="%"
           step={0.1}
@@ -165,10 +166,7 @@ export function BudgetSection({ budget, defaults, fields, evaluation, onChange }
             setLoan({ tax_rate });
           }}
         >
-          <small>
-            8 points less above{" "}
-            {defaults.tax_deduction === "couple" ? "100.000 kr. (couple)" : "50.000 kr. (one person)"} a year
-          </small>
+          <small>{said.taxLess(defaults.tax_deduction === "couple" ? said.couple : said.one)}</small>
         </PlainBox>
       </div>
     </Section>
@@ -241,7 +239,7 @@ function BudgetLimit(props: BudgetLimitProps) {
           value={value}
           unit="kr."
           step={field.step}
-          emptyText="No limit"
+          emptyText={texts().editor.budget.noLimit}
           startAt={range.high}
           onChange={onChange}
         />
@@ -253,7 +251,7 @@ function BudgetLimit(props: BudgetLimitProps) {
         handles={[{ value, restsAt: "high", at: "bottom", onMove: onChange }]}
       />
       <div className="row effect">
-        <small>Hides {effect?.ruled_out ?? 0}</small>
+        <small>{texts().editor.budget.hides(effect?.ruled_out ?? 0)}</small>
         {note}
         {effect !== undefined && effect.unknown > 0 && (
           <IfUnknownChoice count={effect.unknown} value={ifUnknown} onChange={onIfUnknown} />

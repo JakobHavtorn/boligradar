@@ -2,8 +2,8 @@ import { useQueries } from "@tanstack/react-query";
 import { useState, type CSSProperties } from "react";
 
 import { houseQuery, type Field, type House, type StoredSearch } from "./api";
-import { likeness, sectionsOf, type RowSection } from "./besideRows";
 import { askingPrices } from "./comparison";
+import { likeness, sectionsOf, type RowSection } from "./besideRows";
 import { RemoveButton } from "./editor/RemoveButton";
 import { Failures } from "./Failures";
 
@@ -25,6 +25,7 @@ interface Props {
 export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Props) {
   const [hidesEqual, setHidesEqual] = useState(false);
   useShortcuts({ Escape: onBack });
+  const said = texts().beside;
   const asked = ids.slice(0, MOST_PICKS);
   const answers = useQueries({ queries: asked.map((id) => houseQuery(search.id, id)) });
   const found = answers.flatMap(({ data }) => data ?? []);
@@ -41,10 +42,8 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
   return (
     <main className="beside-page">
       <div className="row tools">
-        <button onClick={onBack}>Back</button>
-        <h1>
-          {houses.length} {houses.length === 1 ? "home" : "homes"} side by side
-        </h1>
+        <button onClick={onBack}>{said.back}</button>
+        <h1>{said.heading(houses.length)}</h1>
         {isComparing && (
           <button
             aria-pressed={hidesEqual}
@@ -53,7 +52,7 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
               setHidesEqual(!hidesEqual);
             }}
           >
-            {equal === 1 ? "Hide the row that is equal" : `Hide the ${equal} rows that are equal`}
+            {equal === 1 ? said.hideOne : said.hideMany(equal)}
           </button>
         )}
         <button
@@ -61,25 +60,23 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
             onChange([]);
           }}
         >
-          Clear
+          {said.clear}
         </button>
       </div>
-      {!isLoading && houses.length < 2 && (
-        <p>Pick 2 to {MOST_PICKS} homes in the list, in the table, on the map or on the page of a home.</p>
-      )}
+      {!isLoading && houses.length < 2 && <p>{said.pick(MOST_PICKS)}</p>}
       {found.length > houses.length && (
-        <p role="status">Some of the picked homes turned out to be the same home. It has one column.</p>
+        <p role="status">{said.sameHome}</p>
       )}
       {lost.length > 0 && (
         <p role="alert">
-          Cannot open {lost.length === 1 ? "one of the homes" : `${lost.length} of the homes`}.{" "}
+          {said.cannotOpen(lost.length)}{" "}
           <button
             className="link"
             onClick={() => {
               onChange(asked.filter((id) => !lost.includes(id)));
             }}
           >
-            Take away
+            {texts().beside.takeAwayShort}
           </button>
         </p>
       )}
@@ -110,9 +107,7 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
       )}
       {houses.length > 0 && (
         <p>
-          <small>
-            The price beside other homes: {askingPrices()} The page of a home shows which homes these are.
-          </small>
+          <small>{said.besideNote(askingPrices())}</small>
         </p>
       )}
     </main>
@@ -139,7 +134,7 @@ function HomeHead({ house, fields, onOpen, onRemove }: HeadProps) {
           {house.street}
         </button>
         <RemoveButton
-          label={`Take away ${house.street}`}
+          label={texts().beside.takeAway(house.street)}
           onRemove={() => {
             onRemove(house);
           }}
@@ -179,7 +174,7 @@ function SectionRows({ section, width, isComparing, hidesEqual }: SectionProps) 
           <tr key={row.label} className={isDifferent ? "different" : undefined}>
             <th scope="row">
               {row.label}
-              {isDifferent && <span className="visually-hidden">, the homes differ</span>}
+              {isDifferent && <span className="visually-hidden">{texts().beside.differ}</span>}
             </th>
             {row.cells.map((cell, at) => (
               <td key={at}>{cell.content}</td>

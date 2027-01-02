@@ -1,10 +1,12 @@
 import { useState } from "react";
 
 import type { StopPlace, Trip } from "../api";
-import { canBeCalled, KIND_NAMES } from "../travel";
+import { formatList } from "../format";
+import { canBeCalled, kindNames } from "../travel";
 import { PlaceFinder } from "./PlaceFinder";
 import { RemoveButton } from "./RemoveButton";
 import { TextField } from "./TextField";
+import { texts } from "../texts";
 
 interface Props {
   place: StopPlace;
@@ -20,20 +22,21 @@ interface Props {
 export function PlaceBox({ place, places, at, trips, onChange, onRemove }: Props) {
   const [isMoving, setIsMoving] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const said = texts().editor.travel;
   return (
-    <div className="box" role="group" aria-label={`Place ${place.name}`}>
+    <div className="box" role="group" aria-label={said.place(place.name)}>
       <div className="row">
         <TextField
-          label="Name of the place"
+          label={said.nameOfPlace}
           value={place.name}
           isValid={(name) => canBeCalled(places, name, at)}
           onChange={(name) => {
             onChange({ ...place, name });
           }}
         />
-        {place.kind && <small>{KIND_NAMES[place.kind]}</small>}
+        {place.kind && <small>{kindNames()[place.kind]}</small>}
         <RemoveButton
-          label={`Remove the place ${place.name}`}
+          label={said.removePlace(place.name)}
           onRemove={
             trips.length > 0
               ? () => {
@@ -46,28 +49,28 @@ export function PlaceBox({ place, places, at, trips, onChange, onRemove }: Props
       {isLeaving && trips.length > 0 && (
         <div role="alert" className="row">
           <span>{describeTrips(trips)}</span>
-          <button onClick={onRemove}>Remove all</button>
+          <button onClick={onRemove}>{said.removeAll}</button>
           <button
             onClick={() => {
               setIsLeaving(false);
             }}
           >
-            Keep
+            {said.keep}
           </button>
         </div>
       )}
       {place.kind ? (
         <select
-          aria-label={`Which ${KIND_NAMES[place.kind].toLowerCase()}`}
+          aria-label={said.whichKind(kindNames()[place.kind].toLowerCase())}
           value={place.in_district ? "district" : place.on_the_way ? "on_the_way" : "closest"}
           onChange={(event) => {
             const chosen = event.target.value;
             onChange({ ...place, on_the_way: chosen === "on_the_way", in_district: chosen === "district" });
           }}
         >
-          <option value="closest">The closest to the home</option>
-          <option value="on_the_way">The best on the way</option>
-          {place.kind === "school" && <option value="district">The school of the district</option>}
+          <option value="closest">{said.closest}</option>
+          <option value="on_the_way">{said.onTheWay}</option>
+          {place.kind === "school" && <option value="district">{said.district}</option>}
         </select>
       ) : isMoving ? (
         <PlaceFinder
@@ -82,13 +85,13 @@ export function PlaceBox({ place, places, at, trips, onChange, onRemove }: Props
         />
       ) : (
         <div className="row spread">
-          <small>{place.address || "A point on the map"}</small>
+          <small>{place.address || said.pointOnMap}</small>
           <button
             onClick={() => {
               setIsMoving(true);
             }}
           >
-            Move
+            {said.move}
           </button>
         </div>
       )}
@@ -96,11 +99,8 @@ export function PlaceBox({ place, places, at, trips, onChange, onRemove }: Props
   );
 }
 
-const names = new Intl.ListFormat("en", { type: "conjunction" });
-
 function describeTrips(trips: Trip[]): string {
-  const which = names.format(trips.map(({ name }) => `“${name}”`));
-  return trips.length === 1
-    ? `The trip ${which} stops here, and goes too.`
-    : `The trips ${which} stop here, and go too.`;
+  const said = texts().editor.travel;
+  const which = formatList(trips.map(({ name }) => `“${name}”`));
+  return trips.length === 1 ? said.tripStops(which) : said.tripsStop(which);
 }

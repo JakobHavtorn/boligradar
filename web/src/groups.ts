@@ -14,22 +14,20 @@ export const usualGroupBy = (search: Search): GroupBy => ({
 /** The name of a group, without the name of the field. */
 export function groupName(group: HomeGroup, field: Field | undefined, by: string = ""): string {
   const { membership, value, low, high } = group;
+  const said = texts().list.grouping;
   if (by === TAG && membership === "unknown") return texts().marks.noTags;
-  if (membership === "unknown") return field ? "Not known" : "Place not known";
-  if (membership === "not_applicable") return "Does not apply";
-  if (value !== null) return typeof value === "boolean" ? (value ? "Yes" : "No") : value;
+  if (membership === "unknown") return field ? said.notKnown : said.placeNotKnown;
+  if (membership === "not_applicable") return said.doesNotApply;
+  if (value !== null) return typeof value === "boolean" ? (value ? texts().yes : texts().no) : value;
   if (!field) return "";
   const show = (number: number) => formatValue(field, number);
-  if (low === null) return high === null ? "All known" : `Under ${show(high)}`;
-  if (high === null) return `${show(low)} or more`;
-  if (!field.is_whole) return `${show(low)} to under ${show(high)}`;
-  return high - low === 1 ? show(low) : `${show(low)} to ${show(high - 1)}`;
+  if (low === null) return high === null ? said.allKnown : said.under(show(high));
+  if (high === null) return said.orMore(show(low));
+  if (!field.is_whole) return said.toUnder(show(low), show(high));
+  return high - low === 1 ? show(low) : said.to(show(low), show(high - 1));
 }
 
 /** Such as "26 of 42 homes fit". */
 export function countText({ count, considered }: HomeGroup, show: Show): string {
-  const homes = `${count} of ${considered} ${considered === 1 ? "home" : "homes"}`;
-  if (show === "news") return `${homes} new or changed`;
-  if (show === "hidden") return `${homes} hidden`;
-  return `${homes} ${count === 1 ? "fits" : "fit"}`;
+  return texts().list.grouping.count(count, considered, show);
 }

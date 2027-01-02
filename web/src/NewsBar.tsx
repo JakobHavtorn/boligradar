@@ -1,6 +1,7 @@
 import { Check, ListFilter } from "lucide-react";
 import { useMarkSeen, type Evaluation, type Field, type Show } from "./api";
 import { FieldValue } from "./FieldValue";
+import { texts } from "./texts";
 
 interface Props {
   search: number;
@@ -16,20 +17,19 @@ export function NewsBar({ search, evaluation, fields, show, onShow, onOpen }: Pr
   const seen = useMarkSeen(search);
   const { news, gone } = evaluation;
   const price = fields.get("price");
+  const said = texts().list.news;
   if (news === 0 && show !== "news") return null;
   return (
-    <section className="news" aria-label="New since your last visit">
+    <section className="news" aria-label={said.name}>
       <div className="row">
-        <b>
-          {news} {news === 1 ? "home" : "homes"} with news since your last visit
-        </b>
+        <b>{said.count(news)}</b>
         <button
           aria-pressed={show === "news"}
           onClick={() => {
             onShow(show === "news" ? "matches" : "news");
           }}
         >
-          <ListFilter /> Show only these
+          <ListFilter /> {said.onlyThese}
         </button>
         <button
           onClick={() => {
@@ -37,13 +37,13 @@ export function NewsBar({ search, evaluation, fields, show, onShow, onOpen }: Pr
             onShow("matches");
           }}
         >
-          <Check /> Mark as seen
+          <Check /> {said.markSeen}
         </button>
       </div>
       {seen.error && <p role="alert">{seen.error.message}</p>}
       {gone.length > 0 && (
         <div className="row">
-          <span>No longer for sale:</span>
+          <span>{said.noLonger}</span>
           {gone.map((home) => (
             <button
               key={home.id}
