@@ -19,11 +19,11 @@
 
 ## What it does
 
-- Collects the homes for sale from the sites of the estate agents, and combines the same home from many of them — [sources](docs/sources.md)
-- Scores each home against your limits, wishes and budget, and estimates the monthly cost of each home type — [home types and costs](docs/home-types-and-costs.md)
-- Reads the public registers for buildings, land, earlier sales, plans and risks — [registers](docs/registers.md)
-- Calculates travel times on your own computer, with a map that works offline — [map and travel](docs/map-and-travel.md)
-- Reads listings, photos and reports with a language model, and checks every quote — [the model](docs/model.md)
+- Collects the homes for sale from the estate agents, combines the same home from many of them, and marks homes that a seller's own site no longer shows — [sources](docs/sources.md)
+- Scores each home against your limits, wishes and budget, with a picker that explains each field, and estimates the monthly cost of each type — [home types and costs](docs/home-types-and-costs.md)
+- Reads the public registers for buildings, land, earlier sales, plans and risks, with a free key — [registers](docs/registers.md)
+- Draws the homes on an offline map, with overlays of risks and aerial photos, and calculates travel times on your own computer — [map and travel](docs/map-and-travel.md)
+- Reads the texts and the photos of a home in one reading, with the findings of its reports as evidence; a conflict shows both sides — [the model](docs/model.md)
 - Compares homes and groups side by side — [compare and documents](docs/compare-and-documents.md)
 - Keeps your searches, budget and listings on your computer, with backups — [backups](docs/backups.md)
 
@@ -43,11 +43,11 @@ Your data lives in a folder outside this repository, and the page listens on loc
 
 ## Privacy and the sources
 
-Searches, budgets, notes, documents and the collected listings stay on your computer. Questions that you ask [the model](docs/model.md) go to its provider, and only when you switch it on. The [public registers](docs/registers.md) get the postcodes and shapes of your searches — never your budget. Each source has a switch and terms to respect: [sources](docs/sources.md).
+Searches, budgets, notes, documents and the collected listings stay on your computer. Questions that you ask [the model](docs/model.md) go to its provider, and only when you switch it on. The [registers](docs/registers.md) and the [aerial photos](docs/map-and-travel.md) ask two free keys, and see only the places they need — never your budget. Each source has a switch and terms to respect: [sources](docs/sources.md).
 
 ## Status
 
-Milestones 1 to 6 are built, except for some points about schools and earlier sales. Milestone 8 is in progress, and email alerts come after it. See [all milestones](SPEC.md#milestones).
+Milestones 1 to 6 are built, except for some points about schools and earlier sales, and milestone 8 is done. Email alerts (milestone 7) come next. See [all milestones](SPEC.md#milestones).
 
 ## Contributing
 

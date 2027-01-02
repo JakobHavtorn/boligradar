@@ -12,9 +12,11 @@ It needs [Claude Code](https://code.claude.com) or [opencode](https://opencode.a
 
 ## What it reads
 
-While the model is on, it reads the homes of your searches by itself: the listing text, and some photos for what no text states. The best scores of all searches come first. It stops after 50 homes a day, and then a button lets it read 50 more. `readings_per_day` in `settings.toml` changes that number, and each search has a switch.
+While the model is on, it reads the homes of your searches by itself, in one reading per home: the texts of all the listings and up to 40 photos together, with the findings of its documents as evidence. The best scores of all searches come first. It stops after 50 homes a day, and then a button lets it read 50 more. `readings_per_day` in `settings.toml` changes that number, and each search has a switch, under "Reading" in its editor.
 
-It also reads the documents that you add to a home and the local plans that it fetches: see [compare and documents](compare-and-documents.md) and [registers](registers.md).
+Each fact of the reading names its evidence: a quote of a text, a photo, or a finding of a report. When the sources disagree, the fact shows the conflict, with the evidence on each side, and no value. A changed text, new photos or a new report make the reading old, so the home is read again.
+
+The documents of a home, the reports that you add and the fetched local plans, are a reading of their own: see [compare and documents](compare-and-documents.md) and [registers](registers.md).
 
 ## Ask a question
 

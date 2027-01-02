@@ -16,6 +16,10 @@ Without the file, the homes and the regions still show, on an empty background.
 
 To draw a region, press "Draw a region" or the key `d`. Then draw around the area with the mouse or a finger. Homes inside the line count.
 
+## Overlays
+
+Over the map you can switch on the overlays of the authorities: noise, soil contamination, flooding, protected nature and aerial photos. Boligradar fetches each from an open service and keeps a copy on this computer, so an area that you have seen works offline. The service sees which area you look at. A legend in the corner of the map names the marks. The aerial photos need the free key of Dataforsyningen: see [the keys](registers.md#the-keys).
+
 ## Travel times
 
 Travel times are calculated on your own computer too. Press "Download the road network" in a search, or run:

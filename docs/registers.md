@@ -2,9 +2,11 @@
 
 What the public registers add to a home: where it is, its buildings and land, its earlier sales, its local plans and its risks.
 
-## The key for public registers
+## The keys
 
-Boligradar finds each home in the official address register, to know where it is. This needs a free key for [Datafordeler](https://datafordeler.dk), where the state gives out its registers. Without a key, everything else works.
+Boligradar finds each home in the official address register, to know where it is. This needs a free key for [Datafordeler](https://datafordeler.dk), where the state gives out its registers. A second free key, for [Dataforsyningen](https://dataforsyningen.dk), adds the aerial photos of the map. Without a key, everything else works. The page "Keys" holds a card for each.
+
+### The key for public registers
 
 1. Create a user on [portal.datafordeler.dk](https://portal.datafordeler.dk/hjem). An e-mail address is enough. The [official guide](https://datafordeler.dk/media/jajckqtc/guide-til-brugeroprettelse-paa-datafordeler-administration.pdf) shows each step.
 2. Create an IT-system there, and an API key for it. Copy the key at once, because the site shows it only one time.
@@ -13,9 +15,17 @@ Boligradar finds each home in the official address register, to know where it is
 
 A key lasts 2 years. The page warns 30 days before it ends, and when it no longer works. When you replace a key, the old one stays in use until the new one works. "Test" also tells whether the key or the service is the problem.
 
-Each key lies in a file of its own in the data folder, which only you can read. The page shows only its last characters. A file `datafordeler-key` that you made by hand works as before.
-
 The same key gives the borders of your regions for the map. It also tells which postcodes a region touches that you draw on the map. Datafordeler gets the postcodes and municipalities of your searches, the roads where the homes are, and the shapes that you draw. It gets no budget, limit or score.
+
+### The key for aerial photos
+
+1. Create a user on dataforsyningen.dk. It is free.
+2. Under "API keys" on [auth.dataforsyningen.dk](https://auth.dataforsyningen.dk/manage/keys), create one and give it access to webservices. Copy the key at once, because the site shows it only one time.
+3. Add it on the "Keys" page, and name the day when you made it.
+
+A key of a user account lasts 14 days, and up to 2 years under an organisation. The page warns you when half of its life is over. Without the key, the map works as before, without aerial photos.
+
+Each key lies in a file of its own in the data folder, which only you can read. The page shows only its last characters. A file `datafordeler-key` that you made by hand works as before.
 
 ## Buildings and land
 
