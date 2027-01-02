@@ -34,7 +34,7 @@ export function ViewTools(props: Props) {
   const said = texts().list;
   const showsHidden = show === "hidden";
   const isMarked = mark !== null;
-  const views: [ ShownView, string, ReactNode ][] = [
+  const views: [ShownView, string, ReactNode][] = [
     ["map", said.views.map, <MapIcon key="map" />],
     ["table", said.views.table, <Table2 key="table" />],
     ["groups", said.views.groups, <Columns3 key="groups" />],

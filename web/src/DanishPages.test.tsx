@@ -105,7 +105,7 @@ describe("the other pages in Danish", () => {
     await user.keyboard("a");
     expect(await screen.findByRole("textbox", { name: "Dit spørgsmål" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Gør lille" })).toBeTruthy();
-    expect(screen.getByText(/Modellen er slået fra/)).toBeTruthy();
+    expect(screen.getByText(/Modellen er slukket/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Åbn Model" })).toBeTruthy();
     expect(screen.getByText("Fx: Hvilke tre har den bedste have til børn, og hvorfor?")).toBeTruthy();
   });

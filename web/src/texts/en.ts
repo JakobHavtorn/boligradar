@@ -1,14 +1,4 @@
-import type {
-  Group,
-  HomeType,
-  IfUnknown,
-  LoanType,
-  Op,
-  PlaceKind,
-  Show,
-  TravelMode,
-  WayMode,
-} from "../api";
+import type { Group, HomeType, IfUnknown, LoanType, Op, PlaceKind, Show, TravelMode, WayMode } from "../api";
 import type { Doubt } from "../ask";
 import type { TagColour } from "../server";
 

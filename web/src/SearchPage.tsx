@@ -144,9 +144,7 @@ export function SearchPage(props: Props) {
   const heading = (
     <>
       <h1 aria-live="polite">{count === undefined ? "…" : said.heading(count, show)}</h1>
-      {calculates && (
-        <small role="status">{said.calculates(calculates.done, calculates.total)}</small>
-      )}
+      {calculates && <small role="status">{said.calculates(calculates.done, calculates.total)}</small>}
     </>
   );
   const lost = homes && count !== undefined ? homes.length - count : 0;
@@ -171,9 +169,7 @@ export function SearchPage(props: Props) {
       count === 0 &&
       show === "matches" &&
       !homes && (
-        <p>
-          {evaluation.considered === 0 ? said.noneCollected : said.limitsHideAll(evaluation.considered)}
-        </p>
+        <p>{evaluation.considered === 0 ? said.noneCollected : said.limitsHideAll(evaluation.considered)}</p>
       )
     );
   const showMore = () => {
@@ -272,15 +268,7 @@ export function SearchPage(props: Props) {
             )}
             {more}
           </section>
-          <Edge
-            name="homes"
-            label={said.width}
-            of="homes"
-            side="right"
-            least={280}
-            normal={340}
-            most={720}
-          />
+          <Edge name="homes" label={said.width} of="homes" side="right" least={280} normal={340} most={720} />
           <MapPanel
             search={props.id}
             regions={search.regions}
