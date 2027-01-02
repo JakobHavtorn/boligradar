@@ -926,8 +926,37 @@ tbody tr:focus-visible {
   font-size: 13px;
 }
 
-.source-notes > summary {
+/* One line of a note over the results. A click, a tap or a key opens the details. */
+.note {
+  margin: 2px 0;
+}
+
+/* The line that needs the user to act stands out, as the warning of today does. */
+.note.act {
+  color: var(--brick);
+}
+
+.note > summary {
   font-weight: 400;
+  list-style: none;
+}
+
+.note > summary::-webkit-details-marker {
+  display: none;
+}
+
+.note > summary::after {
+  content: " +";
+  color: var(--deep);
+}
+
+.note[open] > summary::after {
+  content: " –";
+}
+
+.note > .note-details {
+  margin: 2px 0 4px 12px;
+  max-width: 75ch;
 }
 
 .coverage {

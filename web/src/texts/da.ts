@@ -543,6 +543,19 @@ const server: Texts["server"] = {
     `kunne læses: ${v3}. Den første fejl: ${v4}.`,
   "run.not_by_address": (v0, v1) => `Vi kunne ikke søge boliger efter adressen hos ${v0}: ${v1}.`,
   "run.changed_parts": (v0) => `Dele af annoncerne ser ændrede ud, så deres fakta kan mangle: ${v0}.`,
+  "warn.no_page": (v0, v1) => `Hos ${v0} er der ingen side til ${v1 === "1" ? "1 bolig" : `${v1} boliger`}.`,
+  "warn.site_down": (v0, v1) => `Siden hos ${v0} gav intet brugbart svar: ${v1}.`,
+  "warn.address_down": (v0, v1) => `Vi kunne ikke søge boliger efter adresse hos ${v0}: ${v1}.`,
+  "warn.may_lack": (v0, v1, v2, v3) =>
+    `${v0} af ${v1} boliger fra ${v2} kan mangle detaljer, fordi deres egen side ikke kunne læses. Den første fejl: ${v3}`,
+  "warn.changed_parts": (v0, v1) =>
+    `Hos ${v0} ser delen ${v1} af siderne ændret ud, så dens fakta kan mangle.`,
+  "warn.unread_list": (v0, v1, v2) =>
+    `Resultatlisten hos ${v0} har ${v1 === "1" ? "1 bolig" : `${v1} boliger`}, som vi ikke kunne læse: ${v2}.`,
+  "warn.not_gone":
+    "Ingen bolig er markeret som væk, fordi vi ikke kan se, hvilke boliger vi ikke kunne læse.",
+  "warn.fewer": (v0, v1, v2) =>
+    `${v0} viste ${v1} boliger, og ${v2} sidst. Ingen bolig er markeret som væk, medmindre den næste kørsel viser det samme.`,
 };
 
 export const da: Texts = {
@@ -1840,6 +1853,10 @@ export const da: Texts = {
         note: "»Find« spørger det officielle adresseregister. Intet andet sender adressen.",
       },
     },
+    reading: {
+      title: "Læsning",
+      text: "En model kan læse teksterne og fotoerne til boligerne i denne søgning, én ad gangen.",
+    },
   },
   /** Filerne, som siden kan hente til denne computer. */
   downloads: {
@@ -1930,6 +1947,7 @@ export const da: Texts = {
     close: "Luk",
     scoreNote: "Tallet i en cirkel er scoren. En stiplet kant betyder, at meget er ukendt. ",
     squaresNote: "En firkant tæller boliger, der ligger tæt.",
+    scoreKey: { known: "Kendt", unknown: "Ukendt, kan give point", estimate: "Estimat" },
     notOnMap: (count: number) => `${count} ${count === 1 ? "bolig er" : "boliger er"} ikke på kortet`,
     where: (count: number) => (count === 1 ? "Vi ved ikke, hvor den er." : "Vi ved ikke, hvor de er."),
     noBorder: (names: string) => `Ingen grænse at vise for ${names}.`,
@@ -2183,7 +2201,6 @@ export const da: Texts = {
     travel: "Transport",
     views: { name: "Visning", map: "Kort", table: "Tabel", groups: "Sammenlign" },
     showHidden: "Vis det, kravene skjuler",
-    scoreKey: { known: "Kendt", unknown: "Ukendt, kan give point", estimate: "Estimat" },
     sort: {
       label: "Sorter",
       score: "Score",
@@ -2294,11 +2311,7 @@ export const da: Texts = {
       from: "Boliger fra",
       noSource: "ingen kilde, fordi alle er slået fra i indstillingerne",
       now: "Indsaml nu",
-      notes: "Noter om kilderne",
-      problems: (count: number) => `, ${count === 1 ? "1 problem" : `${count} problemer`}`,
       checks: (done: number, all: number) => `Tjekker planer og risici omkring boligerne: ${done} af ${all}`,
-      holdsFor: "Dette gælder for",
-      regionsWord: "områder",
       starts: "Begynder at indsaml",
       progress: "Indsamling",
       homes: (count: number) => `${count} boliger`,
@@ -2311,6 +2324,26 @@ export const da: Texts = {
       forSale: (count: number) => `${count} til salg: `,
       soFar: (source: string, shown: number) => `${source} ${shown} indtil videre, ikke fuldstændig`,
       onlyThere: (only: number) => ` (${only} kun der)`,
+    },
+    notes: {
+      incomplete: (count: number) =>
+        `Indsamlingen blev ikke færdig for ${count === 1 ? "1 område" : `${count} områder`}`,
+      changedPage: (count: number) =>
+        `${
+          count === 1 ? "Siden for 1 bolig ser ændret ud" : `Siderne for ${count} boliger ser ændrede ud`
+        }, så nogle fakta kan mangle`,
+      siteDown: (sites: string) => `${sites} gav intet brugbart svar, så nogle sider blev ikke læst`,
+      severalSites: (count: number) => `${count} sider`,
+      unread: "Punkter i en resultatsliste kunne ikke læses, så boliger kan mangle",
+      fewer: (sites: string) =>
+        `Langt færre boliger end sidst hos ${sites}, så ingen bolig er markeret som væk`,
+      noPage: (count: number) =>
+        `${count === 1 ? "1 bolig har" : `${count} boliger har`} ingen side hos ejendomsmægleren`,
+      coverage: (count: number) =>
+        `Hvad hvert indeks viser i ${count === 1 ? "1 område" : `${count} områder`}`,
+      more: (count: number) => `${count} flere noter`,
+      holdsFor: "Dette gælder for",
+      regionsWord: "områder",
     },
     failures: {
       unknown: (label: string) => `${label} er ukendt, og denne søgning skjuler boliger, hvor den er ukendt`,

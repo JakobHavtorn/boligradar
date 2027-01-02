@@ -8,10 +8,10 @@ from boligradar.model import (
     ListingDetails,
     ListingFields,
     Problem,
-    Sentence,
     Status,
+    TextKey,
     UnreadableEntry,
-    in_english,
+    WarningKind,
 )
 from boligradar.sources.base import (
     PageChanged,
@@ -21,11 +21,6 @@ from boligradar.sources.base import (
     SourceUnavailable,
     WrongPage,
 )
-
-
-def said(warnings: tuple[Sentence, ...]) -> str:
-    """The warnings of a run as one English text, as the terminal writes them."""
-    return " ".join(in_english(one) for one in warnings)
 
 
 @pytest.fixture
@@ -119,20 +114,26 @@ def test_far_fewer_homes_mark_nothing_as_gone_until_it_happens_twice(run, homes)
     source.homes = [listing(0)]
     outcome = run(source)
     assert outcome.gone == 0
-    assert "12 last time" in said(outcome.warning)
+    [(warning)] = outcome.warnings
+    assert (warning.kind, warning.site, warning.homes) == (WarningKind.FEWER_HOMES, "fake", ())
+    assert warning.note.values == ("fake", "1", "12")
     assert run(source).gone == 11
 
 
 def test_one_bad_page_gives_a_warning_and_is_tried_again(run, homes):
     source = FakeSource(listing(1), listing(2))
     source.pages["1"] = PageChanged("the page", "the price")
-    warning = said(run(source).warning)
-    assert warning.startswith("1 of the 2 homes from fake may lack details")
-    assert homes.all()[0].address.street in warning
-    assert homes.all()[1].address.street not in warning
-    assert "the price" in warning
+    [(warning)] = run(source).warnings
+    assert warning.kind is WarningKind.CHANGED_PAGE
+    assert warning.homes == ("Prøvevej 1, 8000",)
+    assert warning.note.values == (
+        "1",
+        "2",
+        "fake",
+        "the page no longer looks as expected: the price is missing",
+    )
     source.pages.clear()
-    assert run(source).warning == ()
+    assert run(source).warnings == ()
     assert source.fetched == ["1", "2", "1"]
 
 
@@ -162,11 +163,21 @@ def partial(**fields):
 def test_a_changed_part_is_named_in_every_run_and_keeps_the_other_facts(run, homes):
     source = FakeSource(listing(1), listing(2), listing(3))
     source.pages = {"1": partial(build_year=1937), "2": partial(build_year=1950)}
-    assert "the economy (2 homes)" in said(run(source).warning)
+    [(warning)] = run(source).warnings
+    assert (warning.kind, warning.site, warning.homes) == (
+        WarningKind.CHANGED_PAGE,
+        "fake",
+        ("Prøvevej 1, 8000", "Prøvevej 2, 8000"),
+    )
+    assert warning.note.values == ("fake", "the economy")
     home = homes.all()[0]
     assert (home.fields.build_year, home.fields.owner_cost, home.is_read) == (1937, None, True)
     assert home.unreadable == {"owner_cost"}
-    assert "the economy (2 homes)" in said(run(source).warning)
+    [(warning)] = run(source).warnings
+    assert (warning.kind, warning.homes) == (
+        WarningKind.CHANGED_PAGE,
+        ("Prøvevej 1, 8000", "Prøvevej 2, 8000"),
+    )
 
 
 def test_a_page_with_a_problem_is_read_again_only_for_a_reason(run, homes):
@@ -180,7 +191,7 @@ def test_a_page_with_a_problem_is_read_again_only_for_a_reason(run, homes):
     assert source.fetched == ["1", "2", "1"]
     source.reader_version = 2
     source.pages.clear()
-    assert run(source).warning == ()
+    assert run(source).warnings == ()
     # A new reader can find more on every page, also on those without a problem.
     assert source.fetched == ["1", "2", "1", "1", "2"]
     run(source)
@@ -204,7 +215,9 @@ def test_a_home_that_cannot_be_read_is_skipped_and_never_gone(run, homes):
     source.homes = [listing(1), UnreadableEntry(external_id="2", reason="the city is missing")]
     outcome = run(source)
     assert (outcome.found, outcome.gone) == (2, 1)
-    assert "We could not read 1 of the homes in the result list: the city is missing" in said(outcome.warning)
+    [(warning)] = outcome.warnings
+    assert (warning.kind, warning.site, warning.homes) == (WarningKind.UNREAD_LIST, "fake", ())
+    assert warning.note.values == ("fake", "1", "the city is missing")
     assert statuses(homes) == [Status.FOR_SALE, Status.FOR_SALE, Status.GONE]
 
 
@@ -214,7 +227,12 @@ def test_a_skipped_home_without_an_id_means_that_no_home_is_gone(run, homes):
     source.homes = [listing(1), UnreadableEntry(external_id=None, reason="the ID is missing")]
     outcome = run(source)
     assert outcome.gone == 0
-    assert "No home is marked as gone" in said(outcome.warning)
+    assert [(one.kind, one.site, one.homes) for one in outcome.warnings] == [
+        (WarningKind.UNREAD_LIST, "fake", ()),
+        (WarningKind.UNREAD_LIST, "fake", ()),
+    ]
+    assert outcome.warnings[0].note.values == ("fake", "1", "the ID is missing")
+    assert outcome.warnings[1].note.key is TextKey.WARN_NOT_GONE
     assert statuses(homes) == [Status.FOR_SALE, Status.FOR_SALE]
 
 
@@ -235,7 +253,7 @@ def chain(number, **changes):
 def test_the_page_of_another_agent_is_a_second_listing_of_the_same_home(run, homes):
     index, agent = FakeSource(chain(1), listing(2)), FakeAgent(home_1=FakeAgent.page(price=2_900_000))
     outcome = run(index, agent)
-    assert (agent.asked, index.fetched, outcome.warning) == (["1"], ["2"], ())
+    assert (agent.asked, index.fetched, outcome.warnings) == (["1"], ["2"], ())
     home, _ = homes.all()
     entry, page = home.listings
     assert (entry.source, entry.own, entry.url) == ("fake", False, "https://source.example/1")
@@ -286,8 +304,13 @@ def test_a_home_that_returns_is_read_again(run, homes):
 
 
 def test_a_home_without_a_page_stays_as_it_is_and_is_counted(run, homes):
-    warning = run(FakeSource(chain(1), chain(2)), FakeAgent(home_1=None)).warning
-    assert said(warning) == "The site of chain has no page for 1 of the homes."
+    [(warning)] = run(FakeSource(chain(1), chain(2)), FakeAgent(home_1=None)).warnings
+    assert (warning.kind, warning.site, warning.homes) == (
+        WarningKind.NO_PAGE,
+        "chain",
+        ("Prøvevej 1, 8000",),
+    )
+    assert warning.note.values == ("chain", "1")
     first, second = homes.all()
     assert (first.is_read, first.status, first.fields) == (False, Status.FOR_SALE, chain(1).fields)
     assert second.is_read
@@ -303,9 +326,11 @@ def test_another_agent_that_fails_leaves_the_index_complete(run, homes, error, a
     agent = FakeAgent(**{f"home_{number}": error for number in range(1, 5)})
     outcome = run(index, agent)
     assert (len(agent.asked), outcome.found, outcome.gone) == (asked, 5, 1)
-    warning = said(outcome.warning)
-    assert f"The site of chain gave no usable answer: {error}" in warning
-    assert "We could not read 4 of the homes" in warning
+    [(warning)] = outcome.warnings
+    assert warning.kind is WarningKind.SITE_DOWN
+    assert warning.site == "chain"
+    assert warning.homes == tuple(f"Prøvevej {number}, 8000" for number in range(1, 5))
+    assert warning.note.values == ("chain", str(error))
     assert statuses(homes) == [Status.FOR_SALE] * 5 + [Status.GONE]
 
 
@@ -314,7 +339,12 @@ def test_a_price_from_the_index_counts_while_we_cannot_read_the_page(run, homes)
     run(index, agent)
     index.homes = [chain(1, price=2_800_000)]
     agent.pages["home_1"] = WrongPage("another home")
-    assert "1 of the 1 homes from chain may lack details" in said(run(index, agent).warning)
+    [(warning)] = run(index, agent).warnings
+    assert (warning.kind, warning.site, warning.homes) == (
+        WarningKind.CHANGED_PAGE,
+        "chain",
+        ("Prøvevej 1, 8000",),
+    )
     [home] = homes.all()
     assert (home.fields.price, home.fields.owner_cost) == (Decimal(2_800_000), Decimal(1900))
     assert (home.is_read, home.status) == (False, Status.FOR_SALE)
@@ -345,7 +375,7 @@ def unnamed(number, **changes):
 
 def test_a_home_without_a_known_agent_is_found_by_its_address(run, homes):
     index, agent = FakeSource(unnamed(1), listing(2)), FakeFinder({"Prøvevej 1": ["A7"]})
-    assert run(index, agent).warning == ()
+    assert run(index, agent).warnings == ()
     home, _ = homes.all()
     assert (home.fields.owner_cost, home.seller_listing.source) == (Decimal(1900), "finder")
     assert (agent.looked_for, agent.read_cases) == (["Prøvevej 1"], ["A7"])
@@ -372,7 +402,7 @@ def test_a_home_without_a_known_agent_is_found_by_its_address(run, homes):
 )
 def test_only_the_same_offer_at_the_address_counts(run, homes, other):
     index, agent = FakeSource(unnamed(1)), FakeFinder({"Prøvevej 1": ["old"]}, case_old=other)
-    assert run(index, agent).warning == ()
+    assert run(index, agent).warnings == ()
     [home] = homes.all()
     assert (home.seller_listing, home.status) == (None, Status.FOR_SALE)
     agent.at = {"Prøvevej 1": ["old", "new"]}
@@ -386,9 +416,9 @@ def test_a_site_that_fails_during_the_search_by_address_is_asked_once(run, homes
     agent = FakeFinder(SourceUnavailable("answered 500"))
     outcome = run(index, agent)
     assert (agent.looked_for, outcome.found) == (["Prøvevej 1"], 3)
-    assert said(outcome.warning) == (
-        "We could not look for homes by address on the site of finder: answered 500."
-    )
+    [(warning)] = outcome.warnings
+    assert (warning.kind, warning.site, warning.homes) == (WarningKind.SITE_DOWN, "finder", ())
+    assert warning.note.values == ("finder", "answered 500")
     assert statuses(homes) == [Status.FOR_SALE] * 3
 
 

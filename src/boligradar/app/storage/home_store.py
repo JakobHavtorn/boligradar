@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
 from datetime import UTC, datetime
 from itertools import groupby
@@ -284,8 +283,8 @@ class HomeStore:
                 save_photos(db, known["id"], details.photos)
             _record(db, known["home_id"], at)
 
-    def changed_parts(self, refs: Iterable[ListingRef]) -> Counter[str]:
-        """The parts that we could not read on the sellers' pages of these homes, with the number of homes."""
+    def changed_parts(self, refs: Iterable[ListingRef]) -> list[tuple[ListingRef, Problem]]:
+        """The parts that we could not read on the sellers' pages of these homes, with the homes."""
         with self._database.connect() as db:
             problems = {
                 ListingId(source=row["source"], external_id=row["external_id"]): _PROBLEMS.validate_json(
@@ -296,12 +295,12 @@ class HomeStore:
                     WHERE has_details AND problems != '[]'"""
                 )
             }
-        return Counter(
-            problem.part
+        return [
+            (ref, problem)
             for ref in refs
             if ref.seller_listing
             for problem in problems.get(ref.seller_listing, ())
-        )
+        ]
 
     def mark_gone(
         self,

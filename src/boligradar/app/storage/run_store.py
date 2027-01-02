@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from boligradar.app.storage import sentences
 from boligradar.app.storage.database import Database
-from boligradar.model import Area, HomeType, Sentence, TextKey, sentence
+from boligradar.model import Area, HomeType, Sentence, SourceWarning, TextKey, sentence
 
 # What the searches need: the home types to collect in each area.
 type Wanted = Mapping[Area, frozenset[HomeType]]
@@ -17,7 +17,9 @@ type Wanted = Mapping[Area, frozenset[HomeType]]
 class RunResult(NamedTuple):
     home_types: frozenset[HomeType]  # what the run asked for
     complete: bool
-    message: tuple[Sentence, ...]  # the error, or the warnings of a complete run
+    # The warnings of a run, each with its kind, site and homes, or the sentences of a run from before
+    # them, or the error of a failed run.
+    message: tuple[SourceWarning | Sentence, ...]
     # The end of the last complete run for the same home types, which can be an earlier one.
     last_complete: datetime | None
     finished: datetime  # the end of this run
@@ -42,15 +44,15 @@ class RunStore:
         run_id: int,
         at: datetime,
         found: int | None,
-        message: Sequence[Sentence] | None,
+        message: Sequence[Sentence | SourceWarning] | None,
         *,
         complete: bool,
         covered: bool = True,
     ) -> None:
         """`found` is None when the run did not reach the end of the result list.
 
-        `message` is the error, or the warnings of a complete run. `covered` is False when the index
-        cannot ask about the area.
+        `message` is the warnings of a complete run, each with its kind, site and homes, or the
+        sentences of a failed run. `covered` is False when the index cannot ask about the area.
         """
         with self._database.connect() as db:
             db.execute(
@@ -59,7 +61,7 @@ class RunStore:
                 (
                     at.isoformat(),
                     found,
-                    None if message is None else sentences.write(message),
+                    None if message is None else sentences.write_runs(message),
                     complete,
                     covered,
                     run_id,
@@ -92,7 +94,7 @@ class RunStore:
             (row["source"], Area.parse(row["area"])): RunResult(
                 frozenset(HomeType(name) for name in row["home_types"].split(",")),
                 bool(row["complete"]),
-                sentences.many(row["message"]) if row["message"] else (),
+                sentences.runs(row["message"]) if row["message"] else (),
                 datetime.fromisoformat(row["last_complete"]) if row["last_complete"] else None,
                 datetime.fromisoformat(row["finished"]),
                 bool(row["covered"]),

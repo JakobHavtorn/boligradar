@@ -296,7 +296,13 @@ describe("collecting", () => {
   const region = { name: "North", postcodes: ["8000"], municipalities: ["615"], drawing: null };
   const area = { kind: "postcode", code: "8000" } as const;
   const other = { kind: "municipality", code: "615" } as const;
-  const state = { source: "danbolig", last_complete: "2026-06-01T12:00:00Z", failed: false, message: [] };
+  const state = {
+    source: "danbolig",
+    last_complete: "2026-06-01T12:00:00Z",
+    failed: false,
+    warnings: [],
+    message: [],
+  };
   const raw = (text: string): { key: "raw"; values: string[] }[] => [{ key: "raw", values: [text] }];
 
   it("names the source and the age, and shows the errors of this search only", async () => {
@@ -306,11 +312,41 @@ describe("collecting", () => {
       { ...state, area: other, last_complete: null, failed: true, message: raw("answered 403") },
       { ...state, area: { ...area, code: "9999" }, failed: true, message: raw("not mine") },
     ];
-    show();
+    const user = show();
     expect(
       await screen.findByText(/^Homes from danbolig, collected 1 Jun.*, 1 not collected yet$/),
     ).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("danbolig, Horsens: answered 403");
+    const line = (await screen.findByRole("alert")).querySelector("summary");
+    expect(line?.textContent).toBe("Collecting did not finish for 1 area");
+    line?.focus();
+    await user.keyboard("{Enter}");
+    // The Said component marks the error as English, so the text spans several elements.
+    expect((await screen.findByRole("alert")).textContent).toContain("danbolig, Horsens: answered 403");
+  });
+
+  it("shows the sentences of a run from before the kinds as their own quiet lines", async () => {
+    const { collection } = fakeApi([search({ regions: [region] })]);
+    collection.areas = [
+      {
+        ...state,
+        area,
+        message: [{ key: "run.no_page", values: ["Nybolig", "2"] }],
+      },
+      {
+        ...state,
+        area: other,
+        message: [{ key: "run.no_page", values: ["Nybolig", "2"] }],
+      },
+    ];
+    const user = show();
+    // Both areas share the stored sentences, so they hold for both.
+    const line = (await screen.findByText("The site of Nybolig has no page for 2 of the homes.")).closest(
+      "summary",
+    );
+    expect(line).toBeTruthy();
+    line?.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText(/8000, Horsens/)).toBeTruthy();
   });
 
   it("starts by keyboard and shows the progress", async () => {
@@ -338,21 +374,31 @@ describe("collecting", () => {
     expect(screen.getByRole("button", { name: "Collect now" })).toBeTruthy();
   });
 
-  it("shows one warning for all the postcodes that have it", async () => {
+  it("shows one line of warning for all the postcodes, and counts each home once", async () => {
     const codes = Array.from({ length: 9 }, (_, at) => String(1050 + at));
     const inner = { ...region, postcodes: codes };
     const { collection } = fakeApi([search({ regions: [inner] })]);
-    const message = "home has no page for this postcode";
-    collection.areas = codes.map((code) => ({
-      ...state,
-      source: "home",
-      area: { ...area, code },
-      failed: true,
-      message: raw(message),
-    }));
-    show();
-    const warning = await screen.findByRole("alert");
-    expect(warning.textContent).toBe(`home: ${message}. This holds for 9 regions${codes.join(", ")}`);
+    // Both indexes miss the same home, so it counts once.
+    collection.areas = codes.flatMap((code) =>
+      ["danbolig", "home"].map((source) => ({
+        ...state,
+        source,
+        area: { ...area, code },
+        warnings: [
+          {
+            kind: "no_page" as const,
+            site: "Nybolig",
+            homes: [`Skovvej 1, ${code}`],
+            note: { key: "warn.no_page" as const, values: ["Nybolig", "1"] },
+          },
+        ],
+      })),
+    );
+    const user = show();
+    const line = (await screen.findByText("9 homes have no page at their estate agent")).closest("summary");
+    line?.focus();
+    await user.keyboard("{Enter}");
+    for (const code of codes) expect(screen.getByText(`Skovvej 1, ${code}`)).toBeTruthy();
   });
 
   it("says what each index has, and what only one of them has", async () => {
@@ -370,7 +416,10 @@ describe("collecting", () => {
         indexes: [danbolig, { source: "home", homes: 3, only_here: 0, is_complete: false }],
       },
     );
-    show();
+    const user = show();
+    const line = await screen.findByText("What each index shows in 2 regions");
+    line.focus();
+    await user.keyboard("{Enter}");
     const town = await screen.findByText("Town");
     expect(town.parentElement?.textContent).toBe(
       "Town 42 for sale: danbolig 41 (2 only there), home 40 (1 only there)",
@@ -379,6 +428,47 @@ describe("collecting", () => {
     expect(screen.getByText("Coast").parentElement?.textContent).toBe(
       "Coast 41 for sale: danbolig 41, home 3 so far, not complete",
     );
+  });
+
+  it("keeps the status to three lines, with the notes that need action first", async () => {
+    const { collection, coverage } = fakeApi([search({ regions: [region] })]);
+    collection.areas = [
+      {
+        ...state,
+        area,
+        warnings: [
+          {
+            kind: "changed_page" as const,
+            site: "Nybolig",
+            homes: ["Skovvej 1, 8000"],
+            note: { key: "warn.may_lack" as const, values: ["1", "2", "Nybolig", "no such part"] },
+          },
+          {
+            kind: "no_page" as const,
+            site: "Nybolig",
+            homes: ["Skovvej 1, 8000"],
+            note: { key: "warn.no_page" as const, values: ["Nybolig", "1"] },
+          },
+        ],
+      },
+    ];
+    coverage.push({
+      region: "North",
+      homes: 42,
+      indexes: [
+        { source: "danbolig", homes: 41, only_here: 2, is_complete: true },
+        { source: "home", homes: 40, only_here: 1, is_complete: true },
+      ],
+    });
+    const user = show();
+    // The note that needs action stands out; the rest follows in one line.
+    const act = (await screen.findByRole("alert")).querySelector("summary");
+    expect(act?.textContent).toContain("The page of 1 home looks changed, so some facts can be missing");
+    expect((await screen.findByText("2 more notes")).closest("details")?.open).toBe(false);
+    screen.getByText("2 more notes").focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("1 home has no page at their estate agent")).toBeTruthy();
+    expect(screen.getByText("What each index shows in 1 region")).toBeTruthy();
   });
 
   it("shows the homes of a run that ended before the page saw it", async () => {

@@ -509,6 +509,18 @@ const server: Record<TextKey, ServerText> = {
     `read: ${v3}. The first error: ${v4}.`,
   "run.not_by_address": (v0, v1) => `We could not look for homes by address on the site of ${v0}: ${v1}.`,
   "run.changed_parts": (v0) => `Parts of listing pages look changed, so their facts can be missing: ${v0}.`,
+  "warn.no_page": (v0, v1) => `The site of ${v0} has no page for ${v1 === "1" ? "1 home" : `${v1} homes`}.`,
+  "warn.site_down": (v0, v1) => `The site of ${v0} gave no usable answer: ${v1}.`,
+  "warn.address_down": (v0, v1) => `We could not look for homes by address on the site of ${v0}: ${v1}.`,
+  "warn.may_lack": (v0, v1, v2, v3) =>
+    `${v0} of ${v1} homes from ${v2} may lack details, because their own page could not be read. The first error: ${v3}`,
+  "warn.changed_parts": (v0, v1) =>
+    `On ${v0}, the part ${v1} of the pages looks changed, so its facts can be missing.`,
+  "warn.unread_list": (v0, v1, v2) =>
+    `The result list of ${v0} has ${v1 === "1" ? "1 home" : `${v1} homes`} that we could not read: ${v2}.`,
+  "warn.not_gone": "No home is marked as gone, because we cannot tell which homes we could not read.",
+  "warn.fewer": (v0, v1, v2) =>
+    `${v0} showed ${v1} homes, and ${v2} last time. No home is marked as gone unless the next run shows the same.`,
 };
 
 export const en = {
@@ -1823,6 +1835,10 @@ export const en = {
         note: "“Find” asks the official address register. Nothing else sends the address.",
       },
     },
+    reading: {
+      title: "Reading",
+      text: "A model can read the texts and photos of the homes of this search, one by one.",
+    },
   },
   /** The files that the page can download to this computer. */
   downloads: {
@@ -1914,6 +1930,7 @@ export const en = {
     close: "Close",
     scoreNote: "The number in a circle is the score. A dashed edge means that much is unknown. ",
     squaresNote: "A square counts homes that stand close together.",
+    scoreKey: { known: "Known", unknown: "Unknown, could add points", estimate: "Estimate" },
     notOnMap: (count: number) => `${count} ${count === 1 ? "home is" : "homes are"} not on the map`,
     where: (count: number): string =>
       count === 1 ? "We do not know where it is." : "We do not know where they are.",
@@ -2168,7 +2185,6 @@ export const en = {
     travel: "Travel",
     views: { name: "View", map: "Map", table: "Table", groups: "Compare" },
     showHidden: "Show what the limits hide",
-    scoreKey: { known: "Known", unknown: "Unknown, could add points", estimate: "Estimate" },
     sort: {
       label: "Sort",
       score: "Score",
@@ -2278,11 +2294,7 @@ export const en = {
       from: "Homes from",
       noSource: "no source, because all are off in the settings",
       now: "Collect now",
-      notes: "Notes on the sources",
-      problems: (count: number) => `, ${count === 1 ? "1 problem" : `${count} problems`}`,
       checks: (done: number, all: number) => `Checks plans and risks around the homes: ${done} of ${all}`,
-      holdsFor: "This holds for",
-      regionsWord: "regions",
       starts: "Starts to collect",
       progress: "Collection",
       homes: (count: number) => `${count} homes`,
@@ -2295,6 +2307,25 @@ export const en = {
       forSale: (count: number) => `${count} for sale: `,
       soFar: (source: string, shown: number) => `${source} ${shown} so far, not complete`,
       onlyThere: (only: number) => ` (${only} only there)`,
+    },
+    notes: {
+      incomplete: (count: number) =>
+        `Collecting did not finish for ${count === 1 ? "1 area" : `${count} areas`}`,
+      changedPage: (count: number) =>
+        `${
+          count === 1 ? "The page of 1 home looks changed" : `The pages of ${count} homes look changed`
+        }, so some facts can be missing`,
+      siteDown: (sites: string) => `${sites} gave no usable answer, so some pages were not read`,
+      severalSites: (count: number) => `${count} sites`,
+      unread: "Entries of a result list could not be read, so homes can be missed",
+      fewer: (sites: string) => `Far fewer homes than last time on ${sites}, so no home is marked gone`,
+      noPage: (count: number) =>
+        `${count === 1 ? "1 home has" : `${count} homes have`} no page at their estate agent`,
+      coverage: (count: number) =>
+        `What each index shows in ${count === 1 ? "1 region" : `${count} regions`}`,
+      more: (count: number) => `${count} more notes`,
+      holdsFor: "This holds for",
+      regionsWord: "regions",
     },
     failures: {
       unknown: (label: string) => `${label} is unknown, and this search hides homes where it is unknown`,

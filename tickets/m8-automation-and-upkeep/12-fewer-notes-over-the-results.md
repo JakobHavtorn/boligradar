@@ -4,9 +4,9 @@
 
 **Blocked by:** m8-17, m8-18
 
-**Status:** ready-for-agent
+**Status:** done
 
-Today, above the results, the page shows the legend, the time of the last collection, a failed local plan, the coverage of each region (`web/src/Coverage.tsx`), and a warning for each index and postcode (`web/src/CollectionBar.tsx`, from `src/boligradar/app/read_pages.py`), then the setting of the model. A search of Copenhagen gives about 15 lines, and most say "The site of X has no page for 1 home". They repeat the same fact for each index and each postcode, and the user can do nothing about most of them. The results start below the first screen on a narrow window.
+Today, above the results, the page shows the legend, the time of the last collection, a failed local plan, the coverage of each region (`web/src/Coverage.tsx`), and a warning for each index and postcode (`web/src/CollectionBar.tsx`, from `src/boligradar/app/collecting/read_pages.py`), then the setting of the model. A search of Copenhagen gives about 15 lines, and most say "The site of X has no page for 1 home". They repeat the same fact for each index and each postcode, and the user can do nothing about most of them. The results start below the first screen on a narrow window.
 
 Decided with the user on 2 January 2027, so no prototype round:
 
@@ -18,10 +18,10 @@ Decided with the user on 2 January 2027, so no prototype round:
 
 Then:
 
-- [ ] The server sends each warning with a kind, a site and the homes, not as a finished sentence, so that the page can group them
-- [ ] Above the results, the page shows at most three lines of status, whatever the number of postcodes
-- [ ] A note that needs the user to act stands out, as the orange line of today does. A note that only informs is quiet
-- [ ] The details of each note are one click or hover away, work by keyboard, and name the homes
-- [ ] The same home missing from two indexes counts once
-- [ ] On a narrow window, the first results show on the first screen
-- [ ] The browser tests check the short status and open the details
+- [x] The server sends each warning with a kind, a site and the homes, not as a finished sentence, so that the page can group them
+- [x] Above the results, the page shows at most three lines of status, whatever the number of postcodes
+- [x] A note that needs the user to act stands out, as the orange line of today does. A note that only informs is quiet
+- [x] The details of each note are one click or hover away, work by keyboard, and name the homes
+- [x] The same home missing from two indexes counts once
+- [x] On a narrow window, the first results show on the first screen
+- [x] The browser tests check the short status and open the details

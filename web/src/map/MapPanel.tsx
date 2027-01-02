@@ -207,6 +207,7 @@ export function MapPanel(props: Props) {
             {places?.some((place) => place.score) && said.scoreNote}
             {said.squaresNote}
           </small>
+          {places?.some((place) => place.score) && <ScoreKey />}
           {elsewhere.length > 0 && (
             <details>
               <summary>{said.notOnMap(elsewhere.length)}</summary>
@@ -243,3 +244,19 @@ function SoilCaseNote({ properties, onClose }: { properties: Record<string, unkn
     </div>
   );
 }
+
+/** Explains the marks of the homes on the map: solid is known, hatched is unknown, dashed is an estimate. */
+const ScoreKey = () => {
+  const said = texts().map.scoreKey;
+  return (
+    <span className="key">
+      <span>
+        <i className="solid" /> {said.known}
+      </span>
+      <span>
+        <i className="hatched" /> {said.unknown}
+      </span>
+      <span className="estimate">{said.estimate}</span>
+    </span>
+  );
+};

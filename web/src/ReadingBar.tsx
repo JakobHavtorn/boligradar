@@ -7,11 +7,10 @@ import { texts, write } from "./texts";
 interface Props {
   id: number;
   search: Search;
-  onChange: (search: Search) => void;
 }
 
-/** Lets a model read the homes of a search without a press, and says how far it is. */
-export function ReadingBar({ id, search, onChange }: Props) {
+/** Says how far the model is with reading the homes of a search. The setting stands in the editor. */
+export function ReadingBar({ id, search }: Props) {
   const { data: model } = useModel();
   const isOn = search.reads_texts;
   const { state, tryAgain } = useAutoReading(id, model?.is_on === true, isOn);
@@ -31,16 +30,6 @@ export function ReadingBar({ id, search, onChange }: Props) {
   );
   return (
     <div className="row reading-bar">
-      <label>
-        <input
-          type="checkbox"
-          checked={isOn}
-          onChange={() => {
-            onChange({ ...search, reads_texts: !isOn });
-          }}
-        />{" "}
-        {said.auto}
-      </label>
       <small role="status">
         {waiting > 0 ? said.waits(waiting) : skipped > 0 ? said.noneWaits : said.allRead}
         {`, ${said.today(read, limit)}`}

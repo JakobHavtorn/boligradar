@@ -843,8 +843,9 @@ class TextKey(StrEnum):
     ERROR_DOWNLOAD_FAULT = "error.download_fault", "The download stopped because of a fault: {}"
     ERROR_BACKUP_FAULT = "error.backup_fault", "The backup stopped because of a fault: {}"
 
-    # The warning of a run that collected homes, or why it ended early. The values are numbers, names and
-    # error texts, so both languages write them the same.
+    # The warnings of a run that collected homes, or why it ended early. The values are numbers, names and
+    # error texts, so both languages write them the same. A run stored these before m8-12 grouped them
+    # into warnings with a kind, so the page may still read them from a row of that time.
     RUN_STOPPED = "run.stopped", "Boligradar stopped before this run was complete."
     RUN_COULD_NOT_READ = (
         "run.could_not_read",
@@ -876,6 +877,36 @@ class TextKey(StrEnum):
     RUN_CHANGED_PARTS = (
         "run.changed_parts",
         "Parts of listing pages look changed, so their facts can be missing: {}.",
+    )
+
+    # The details of a warning about a source, by the kind that the warning names. The kind itself
+    # travels with the warning, so the page can group them.
+    WARN_NO_PAGE = "warn.no_page", "The site of {} has no page for {} homes."
+    WARN_SITE_DOWN = "warn.site_down", "The site of {} gave no usable answer: {}."
+    WARN_ADDRESS_DOWN = (
+        "warn.address_down",
+        "We could not look for homes by address on the site of {}: {}.",
+    )
+    WARN_MAY_LACK = (
+        "warn.may_lack",
+        "{} of {} homes from {} may lack details, because their own page could not be read. "
+        "The first error: {}",
+    )
+    WARN_CHANGED_PARTS = (
+        "warn.changed_parts",
+        "On {}, the part {} of the pages looks changed, so its facts can be missing.",
+    )
+    WARN_UNREAD_LIST = (
+        "warn.unread_list",
+        "The result list of {} has {} that we could not read: {}.",
+    )
+    WARN_NOT_GONE = (
+        "warn.not_gone",
+        "No home is marked as gone, because we cannot tell which homes we could not read.",
+    )
+    WARN_FEWER = (
+        "warn.fewer",
+        "{} showed {} homes, and {} last time. No home is marked as gone unless the next run shows the same.",
     )
 
     # Why work in the background waits.
@@ -972,6 +1003,36 @@ def in_english(one: Sentence) -> str:
     The page never uses this: it holds its own words in both languages.
     """
     return one.key.english.format(*one.values)
+
+
+class WarningKind(StrEnum):
+    """The kind of a warning about a source, so that the page can group them into notes.
+
+    The page shows one line per kind. The kinds that need the user to act stand out; `NO_PAGE` only
+    informs, because the seller's site can be right that the home is gone.
+    """
+
+    NO_PAGE = "no_page"  # the site of the seller has no page for a home. Informs.
+    CHANGED_PAGE = "changed_page"  # a page of a site could not be read, or a part of it looks changed. Act.
+    SITE_DOWN = "site_down"  # a site gave no usable answer, so its pages were not read. Act.
+    UNREAD_LIST = (
+        "unread_list"  # a result list has entries that we could not read, so homes can be missed. Act.
+    )
+    FEWER_HOMES = "fewer_homes"  # a source shows far fewer homes than last time. Act.
+
+
+class SourceWarning(Frozen):
+    """A note about one source of the collection, with what it is about.
+
+    The page groups the warnings by kind and by site, counts each home once, and shows one line per
+    kind with the details in a fold. `homes` holds each home as "street, postcode", as the page of
+    the home shows it.
+    """
+
+    kind: WarningKind
+    site: str  # the source whose pages or result list the warning is about
+    homes: tuple[str, ...] = ()
+    note: Sentence  # the details, as a key with its values
 
 
 def danish(number: Decimal | int) -> str:
