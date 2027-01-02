@@ -1,8 +1,9 @@
 import { Star, Tags as TagsIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Dialog } from "./Dialog";
 import { RemoveButton } from "./editor/RemoveButton";
+import { isSameTag, matchRule, matchedLetters } from "./tagMatch";
 import { TAG_COLOURS, type Tag, type TagColour, type Tags } from "./tags";
 import { texts } from "./texts";
 
@@ -71,26 +72,8 @@ export function TagMarks({ home, tags }: HomeProps) {
 /** The tags of the home on its page: take one away, add one that exists, or make a new one. */
 export function TagRow({ home, tags }: HomeProps) {
   const t = texts().tags;
-  const list = useId();
-  const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const own = tags.of(home.id).filter((tag) => !tag.is_favourite);
-  const others = tags.all.filter((tag) => !tag.is_favourite && !own.includes(tag));
-  const addTyped = async () => {
-    const name = typed.trim();
-    if (!name) return;
-    const known = tags.all.find((tag) => tag.name.toLocaleLowerCase() === name.toLocaleLowerCase());
-    setProblem("");
-    try {
-      const tag = known ?? (await tags.add({ name, colour: nextColour(tags.all) }));
-      tags.put(home.id, tag.id);
-      // The user may have typed the next tag already.
-      setTyped((now) => (now.trim() === name ? "" : now));
-    } catch (error) {
-      setProblem(t.cannotStore(error instanceof Error ? error.message : ""));
-    }
-  };
   return (
     <div className="tag-row" role="group" aria-label={t.tagsOf(home.street)}>
       {own.map((tag) => (
@@ -104,28 +87,7 @@ export function TagRow({ home, tags }: HomeProps) {
           />
         </span>
       ))}
-      <input
-        type="text"
-        className="tag-field"
-        list={list}
-        maxLength={40}
-        placeholder={t.add}
-        aria-label={t.addTo(home.street)}
-        value={typed}
-        onChange={(event) => {
-          setTyped(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          void addTyped();
-        }}
-      />
-      <datalist id={list}>
-        {others.map((tag) => (
-          <option key={tag.id} value={tag.name} />
-        ))}
-      </datalist>
+      <TagField home={home} tags={tags} />
       <button
         className="link"
         onClick={() => {
@@ -134,7 +96,7 @@ export function TagRow({ home, tags }: HomeProps) {
       >
         <TagsIcon aria-hidden /> {t.edit}
       </button>
-      {(problem || tags.error) && <p role="alert">{problem || t.cannotStore(tags.error?.message ?? "")}</p>}
+      {tags.error && <p role="alert">{t.cannotStore(tags.error.message)}</p>}
       {isEditing && (
         <TagDialog
           tags={tags}
@@ -144,6 +106,184 @@ export function TagRow({ home, tags }: HomeProps) {
         />
       )}
     </div>
+  );
+}
+
+/** One line in the list of the tag field: a tag that matches, or the making of a new one. */
+interface Line {
+  id: string;
+  node: ReactNode;
+  add: () => void;
+}
+
+/** The name of a tag with the letters that the typed text matched in bold. */
+function TagText({ name, typed }: { name: string; typed: string }) {
+  const marks = matchedLetters(typed, name);
+  if (!marks) return name;
+  const parts: { letters: string; isBold: boolean }[] = [];
+  Array.from(name).forEach((letter, at) => {
+    const part = parts.at(-1);
+    if (part && part.isBold === marks[at]) part.letters += letter;
+    else parts.push({ letters: letter, isBold: marks[at] ?? false });
+  });
+  return <>{parts.map((part, at) => (part.isBold ? <b key={at}>{part.letters}</b> : part.letters))}</>;
+}
+
+/**
+ * The field that adds a tag to a home. It shows the tags that match what the user has typed, as they
+ * type, by the rules of `tagMatch`. Enter takes the line that the arrows chose; with no line chosen,
+ * Enter adds the typed text, as it always did. The list stays open after a tag is added, for the next one.
+ */
+function TagField({ home, tags }: HomeProps) {
+  const t = texts().tags;
+  const list = useId();
+  const [typed, setTyped] = useState("");
+  const [problem, setProblem] = useState("");
+  const [isListOpen, setIsListOpen] = useState(false);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const own = tags.of(home.id).filter((tag) => !tag.is_favourite);
+  const others = tags.all.filter((tag) => !tag.is_favourite && !own.includes(tag));
+  const name = typed.trim();
+  const store = async (wasTyped: string, make: () => Tag | Promise<Tag>) => {
+    setProblem("");
+    try {
+      const tag = await make();
+      tags.put(home.id, tag.id);
+      // The user may have typed the next tag already.
+      setTyped((now) => (now.trim() === wasTyped ? "" : now));
+    } catch (error) {
+      setProblem(t.cannotStore(error instanceof Error ? error.message : ""));
+    }
+  };
+  // The tags that match, by rule and then by use; with nothing typed, every tag that the home does not have.
+  const matched =
+    name === ""
+      ? [...others].sort((a, b) => b.homes - a.homes)
+      : others
+          .map((tag) => ({ tag, rule: matchRule(name, tag.name) }))
+          .filter((one) => one.rule !== 0)
+          .sort((a, b) => a.rule - b.rule || b.tag.homes - a.tag.homes)
+          .map((one) => one.tag);
+  const isKnown = name !== "" && tags.all.some((tag) => isSameTag(name, tag.name));
+  const lines: Line[] = matched.map((tag) => ({
+    id: `${list}-${tag.id}`,
+    node: (
+      <>
+        <span className={`own-tag-dot ${tag.colour}`} aria-hidden />
+        <TagText name={tag.name} typed={name} />
+      </>
+    ),
+    add: () => {
+      void store(name, () => tag);
+    },
+  }));
+  // The making of a new one is the last line, and only when no tag has exactly the typed name.
+  if (!isKnown && name !== "")
+    lines.push({
+      id: `${list}-new`,
+      node: t.makeTag(name),
+      add: () => {
+        void store(name, () => tags.add({ name, colour: nextColour(tags.all) }));
+      },
+    });
+  const isOpen = isListOpen && lines.length > 0;
+  const chosenLine = isOpen && chosen !== null ? lines[chosen] : undefined;
+  const addTyped = () => {
+    if (name === "") return;
+    const known = tags.all.find((tag) => isSameTag(name, tag.name));
+    void store(name, known ? () => known : () => tags.add({ name, colour: nextColour(tags.all) }));
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (chosenLine) chosenLine.add();
+      else addTyped();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (isOpen) {
+        setIsListOpen(false);
+        setChosen(null);
+      } else {
+        setTyped(""); // The second Escape clears the field.
+      }
+      return;
+    }
+    if (!isOpen) return;
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    setChosen(
+      chosen === null
+        ? step === 1
+          ? 0
+          : lines.length - 1
+        : Math.min(lines.length - 1, Math.max(0, chosen + step)),
+    );
+  };
+  // The chosen line stays in sight when the list scrolls.
+  useEffect(() => {
+    document.getElementById(chosenLine?.id ?? "")?.scrollIntoView?.({ block: "nearest" });
+  }, [chosenLine?.id]);
+  return (
+    <>
+      <span className="tag-field-wrap">
+        <input
+          type="text"
+          className="tag-field"
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? list : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={chosenLine?.id}
+          maxLength={40}
+          placeholder={t.add}
+          aria-label={t.addTo(home.street)}
+          value={typed}
+          onFocus={() => {
+            setIsListOpen(true);
+          }}
+          onBlur={() => {
+            setIsListOpen(false);
+            setChosen(null);
+          }}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            setIsListOpen(true);
+            setChosen(null);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {isOpen && (
+          <ul className="tag-suggest" id={list} role="listbox" aria-label={t.matching}>
+            {lines.map((line, index) => (
+              // The keyboard works through the field, which moves the choice with the arrows and picks with Enter.
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+              <li
+                key={line.id}
+                id={line.id}
+                role="option"
+                aria-selected={index === chosen}
+                onMouseDown={(event) => {
+                  event.preventDefault(); // The field keeps the focus, so choosing does not close the list first.
+                }}
+                onClick={() => {
+                  line.add();
+                }}
+              >
+                {line.node}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+      <span role="status" className="visually-hidden">
+        {isOpen ? t.matches(matched.length) : ""}
+      </span>
+      {problem && <p role="alert">{problem}</p>}
+    </>
   );
 }
 
