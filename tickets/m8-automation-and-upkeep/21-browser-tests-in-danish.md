@@ -4,7 +4,7 @@
 
 **Blocked by:** m8-16, m8-17, m8-18
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A browser test chooses Danish and goes through the searches, the list, the map and a home
-- [ ] The same test runs on a narrow window, and no text runs out of its box
+- [x] A browser test chooses Danish and goes through the searches, the list, the map and a home
+- [x] The same test runs on a narrow window, and no text runs out of its box
