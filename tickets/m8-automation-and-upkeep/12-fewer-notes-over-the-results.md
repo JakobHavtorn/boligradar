@@ -2,18 +2,19 @@
 
 **What to build:** Over the map and the table of a search, the page shows a short status in one or two lines. The details stay one hover or click away.
 
-**Blocked by:** none
+**Blocked by:** m8-17, m8-18
 
-**Status:** needs-detail
+**Status:** ready-for-agent
 
 Today, above the results, the page shows the legend, the time of the last collection, a failed local plan, the coverage of each region (`web/src/Coverage.tsx`), and a warning for each index and postcode (`web/src/CollectionBar.tsx`, from `src/boligradar/app/read_pages.py`), then the setting of the model. A search of Copenhagen gives about 15 lines, and most say "The site of X has no page for 1 home". They repeat the same fact for each index and each postcode, and the user can do nothing about most of them. The results start below the first screen on a narrow window.
 
-To decide first, with a prototype (`prototype` skill):
+Decided with the user on 2 January 2027, so no prototype round:
 
-- Which notes need the user to act, and which only inform. Proposed: act on a changed page of a site, a failed local plan, and an incomplete collection; only inform on a missing page of an estate agent and on the coverage.
-- Where the details go. Ideas: one summary line, such as "12 homes have no page at their estate agent", with the list on hover or in a fold; a "Status" panel next to "Collect now"; the activity list of m8-08. Recommended: one line per kind of note, with the details in a fold.
-- How to group the warnings. Proposed: by kind and by site, not by index and postcode. Two indexes that miss the same home count it once.
-- Where the legend and the setting of the model go, for example the legend into the map and the model into the settings of the search.
+- **One line per kind of note, with the details in a fold.**
+- **The user must act on** a changed page of a site, a failed local plan, and an incomplete collection. **A missing page of an estate agent and the coverage only inform.**
+- **The warnings group by kind and by site,** not by index and postcode. Two indexes that miss the same home count it once.
+- **The legend goes into the map, and the setting of the model into the settings of the search.**
+- **Why the blockers:** the ticket rewrites the area above the results, whose texts m8-17 moves to `texts()`, and its warnings go out as keys with a kind, a site and the homes, the seam of m8-18.
 
 Then:
 
@@ -24,5 +25,3 @@ Then:
 - [ ] The same home missing from two indexes counts once
 - [ ] On a narrow window, the first results show on the first screen
 - [ ] The browser tests check the short status and open the details
-
-The texts change, so do this before or together with the language ticket m8-09.
