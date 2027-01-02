@@ -14,7 +14,7 @@ from boligradar.app.storage.correction_store import CorrectionStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.app.storage.settings import AT_ONCE
+from boligradar.app.storage.settings import AT_ONCE, ReadingsPerDay
 from boligradar.extraction.harness import HarnessError
 from boligradar.facts import fits
 from boligradar.model import FactValue, Sentence, TextKey, in_english, sentence
@@ -96,6 +96,12 @@ class AtOnceBody(BaseModel):
     homes: AT_ONCE  # how many homes the model may read at the same time
 
 
+class PerDayView(BaseModel):
+    """How many homes the model may read by itself each day."""
+
+    per_day: ReadingsPerDay
+
+
 def day_of_reading_routes(auto: AutoReader) -> APIRouter:
     routes = APIRouter(prefix="/api/readings")
 
@@ -118,6 +124,17 @@ def day_of_reading_routes(auto: AutoReader) -> APIRouter:
     def choose_at_once(body: AtOnceBody) -> None:
         """How many homes the model reads at the same time. The choice counts in place of the settings."""
         auto.choose_at_once(body.homes)
+
+    @routes.get("/per-day")
+    def get_per_day() -> PerDayView:
+        """What the user chose on the page, or else the setting."""
+        return PerDayView(per_day=auto.per_day)
+
+    @routes.put("/per-day")
+    def choose_per_day(body: PerDayView) -> PerDayView:
+        """The choice of the page counts in place of the setting, from now on."""
+        auto.choose_per_day(body.per_day)
+        return PerDayView(per_day=auto.per_day)
 
     return routes
 

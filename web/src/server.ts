@@ -1345,6 +1345,13 @@ export interface components {
             credit: string;
         };
         /**
+         * PerDayView
+         * @description How many homes the model may read by itself each day.
+         */
+        PerDayView: {
+            per_day: number;
+        };
+        /**
          * PerhapsGone
          * @description What a search does with a home that the site of its seller no longer shows, while an index lists it.
          * @enum {string}
@@ -2324,6 +2331,7 @@ export type PartView_SchoolDistricts_ = components['schemas']['PartView_SchoolDi
 export type PartView_Soil_ = components['schemas']['PartView_Soil_'];
 export type PartView_Valuation_ = components['schemas']['PartView_Valuation_'];
 export type PartView_WaterView_ = components['schemas']['PartView_WaterView_'];
+export type PerDayView = components['schemas']['PerDayView'];
 export type PerhapsGone = components['schemas']['PerhapsGone'];
 export type Photo = components['schemas']['Photo'];
 export type PictureView = components['schemas']['PictureView'];

@@ -75,7 +75,7 @@ class AutoReader:
         model: ModelDesk,
         desk: ReadingDesk,
         is_collecting: Callable[[], bool],
-        per_day: int,  # homes, until the user allows as many again
+        per_day: int,  # homes. The setting, for as long as the page chose nothing.
         clock: Callable[[], datetime] = now,
     ) -> None:
         self._homes = homes
@@ -88,7 +88,7 @@ class AutoReader:
         self._model = model
         self._desk = desk
         self._is_collecting = is_collecting
-        self.per_day = per_day
+        self._setting_per_day = per_day
         self._clock = clock
         self._lock = threading.Lock()  # one home at a time in the choice
         # The homes that we do not try again, with the inputs that they had. A home with new inputs counts
@@ -114,6 +114,19 @@ class AutoReader:
     def read_today(self) -> int:
         start = self._clock().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
         return self._readings.homes_since(start)
+
+    @property
+    def per_day(self) -> int:
+        """How many homes the model may read by itself each day: what the user chose on the page, or else the
+        setting. One press of the page adds this number to the limit of today."""
+        chosen = self._readings.chosen_per_day()
+        return self._setting_per_day if chosen is None else chosen
+
+    def choose_per_day(self, homes: int) -> None:
+        """The user chose on the page how many homes the model reads by itself each day. A higher number lets
+        the desk read on at once."""
+        self._readings.choose_per_day(homes)
+        self.wake()
 
     @property
     def limit(self) -> int:

@@ -149,6 +149,17 @@ def test_the_user_allows_as_many_again_for_one_day(database, save):
     assert setup.auto.limit == 1
 
 
+def test_the_page_chooses_how_many_homes_the_model_reads_each_day(database, save):
+    setup = Setup(database, save, limit=1)
+    setup.search(must=())
+    setup.auto.choose_per_day(0)
+    assert setup.auto.limit == 0
+    assert setup.auto.queue() == Queue(3, sentence(TextKey.REASON_DAY_LIMIT_HOMES, "0"))
+    setup.auto.choose_per_day(2)
+    assert setup.work() == [2, 1]  # The desk reads on at once, up to the new number.
+    assert ReadingStore(database).chosen_per_day() == 2  # The choice stays for the next start.
+
+
 def test_the_best_scores_of_all_searches_come_first(setup):
     setup.search(wishes=())  # its homes have no score
     dear = Wish(field="price", ideal=Decimal(3_000_000), worst=Decimal(0))
@@ -227,6 +238,18 @@ def test_the_page_sees_how_many_homes_wait(client, save, database):
     assert client.get("/api/readings").json() == expected
 
 
+def test_the_page_sets_how_many_homes_the_model_reads_each_day(client, database):
+    assert client.get("/api/readings/per-day").json() == {
+        "per_day": 50
+    }  # the setting, until the page chooses
+    assert client.put("/api/readings/per-day", json={"per_day": 80}).json() == {"per_day": 80}
+    assert client.get("/api/readings").json()["limit"] == 80  # the new cap counts at once
+    assert ReadingStore(database).chosen_per_day() == 80  # and it stays for the next start
+    for homes in (-1, 2001):
+        assert client.put("/api/readings/per-day", json={"per_day": homes}).status_code == 422
+    assert client.get("/api/readings/per-day").json() == {"per_day": 80}
+
+
 def test_a_new_question_of_the_household_reads_the_homes_again(database, save):
     setup = Setup(database, save)
     setup.search()
@@ -240,7 +263,7 @@ def test_the_waiting_homes_count_once_and_have_a_reason(setup):
     for _ in range(2):
         setup.search()
     assert setup.auto.queue() == Queue(2)
-    setup.auto.per_day = 0
+    setup.readings.choose_per_day(0)
     assert setup.auto.queue() == Queue(2, sentence(TextKey.REASON_DAY_LIMIT_HOMES, "0"))
     setup.is_collecting = True
     assert setup.auto.queue() == Queue(2, AFTER_COLLECTING)
