@@ -2,7 +2,7 @@ import httpx2
 
 from boligradar.registers.base import USER_AGENT
 from boligradar.registers.datafordeler import KeyState
-from boligradar.registers.dataforsyningen import Dataforsyningen
+from boligradar.registers.dataforsyningen import CHECK_SERVICE, ORTOFOTO, Dataforsyningen
 
 
 def client(*replies, token="a-token", clock=None):
@@ -33,9 +33,19 @@ def test_the_token_travels_in_a_header_and_never_in_a_link():
     assert service.key_state(try_now=True) is KeyState.WORKS
     (question,) = asked
     assert question.headers["token"] == "a-token"
-    assert question.url.params["service"] == "WMTS"
+    assert question.url.params["service"] == "WMS"
+    assert str(question.url).startswith(CHECK_SERVICE)
     assert "token" not in question.url.params
     assert question.headers["User-Agent"] == USER_AGENT
+
+
+def test_the_check_asks_an_open_service_and_the_tiles_the_aerial_one():
+    """The orthophoto service can be closed while the token is fine, so the card asks another."""
+    service, asked = client(capabilities(), httpx2.Response(200, content=b"a photo"))
+    assert service.key_state(try_now=True) is KeyState.WORKS
+    assert service.tile(10, 674, 1110) is not None
+    assert str(asked[0].url).startswith(CHECK_SERVICE)
+    assert str(asked[1].url).startswith(ORTOFOTO)
 
 
 def test_without_a_token_nothing_is_asked():

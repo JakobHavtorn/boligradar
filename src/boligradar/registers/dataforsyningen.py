@@ -30,6 +30,9 @@ from boligradar.registers.datafordeler import KeyState
 
 SITE = "https://api.dataforsyningen.dk"
 ORTOFOTO = f"{SITE}/wmts/orto_foraar"
+# The check of a token asks an open service of the same platform: the orthophoto service is listed
+# for the first quarter of 2027, so it may refuse every token while the token itself is fine.
+CHECK_SERVICE = f"{SITE}/wms/natur_friluftskort"
 _LAYER = "orto_foraar"
 _TILE_MATRIX_SET = "View1"
 # The service does not tell when a token expires, so we have to try it.
@@ -71,8 +74,11 @@ class Dataforsyningen:
         return other.key_state(try_now=True)
 
     def capabilities(self) -> httpx2.Response | None:
-        """Asks the smallest question of the service. It says whether the token works."""
-        return self._ask({"service": "WMTS", "version": "1.0.0", "request": "GetCapabilities"})
+        """Asks the smallest question of an open service of the same platform. It says whether the
+        token works, also while the aerial service itself is closed."""
+        return self._ask(
+            {"service": "WMS", "version": "1.3.0", "request": "GetCapabilities"}, url=CHECK_SERVICE
+        )
 
     def tile(self, level: int, row: int, column: int) -> httpx2.Response | None:
         """One aerial photo, or None when the service does not answer."""
@@ -91,7 +97,7 @@ class Dataforsyningen:
             }
         )
 
-    def _ask(self, question: dict[str, str]) -> httpx2.Response | None:
+    def _ask(self, question: dict[str, str], url: str = ORTOFOTO) -> httpx2.Response | None:
         """One question with the token, which goes in a header and never in a link that we write down."""
         token = self._read_token()
         if not token:
@@ -101,7 +107,7 @@ class Dataforsyningen:
             headers={"User-Agent": USER_AGENT, "token": token}, timeout=40, transport=self._transport
         ) as http:
             try:
-                reply = http.get(ORTOFOTO, params=question)
+                reply = http.get(url, params=question)
             except httpx2.HTTPError:
                 reply = None
         self._last_use = token, self._state(reply), self._clock()
