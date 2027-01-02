@@ -1874,6 +1874,8 @@ export const en = {
       streetsMissing: "The streets are missing",
       missing:
         "Download the map of Denmark to this computer, about 625 MB. After that, it works without the internet.",
+      source:
+        "© OpenStreetMap contributors, under the Open Database License (ODbL). The file is Denmark, cut out of the daily world map of Protomaps.",
     },
     roads: {
       name: "road network",

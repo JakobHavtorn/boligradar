@@ -1879,6 +1879,8 @@ export const da: Texts = {
       finishing: "Gemmer kortet",
       streetsMissing: "Gaderne mangler",
       missing: "Hent Danmarkskortet til denne computer, ca. 625 MB. Derefter virker det uden internet.",
+      source:
+        "© OpenStreetMap contributors, under licensen Open Database License (ODbL). Filen er Danmark, klippet ud af det daglige verdenskort fra Protomaps.",
     },
     roads: {
       name: "vejnettet",

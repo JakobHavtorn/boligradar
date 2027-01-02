@@ -15,10 +15,23 @@ function show() {
   return userEvent.setup();
 }
 
-async function openTimetables(user: ReturnType<typeof show>) {
+async function openPart(user: ReturnType<typeof show>, name: "Map" | "Timetables") {
   await user.click(await screen.findByRole("button", { name: "Data" }));
-  return within(within(screen.getByRole("dialog")).getByRole("region", { name: "Timetables" }));
+  return within(within(screen.getByRole("dialog")).getByRole("region", { name }));
 }
+
+const openTimetables = (user: ReturnType<typeof show>) => openPart(user, "Timetables");
+
+it("names the source and the licence of the map, like the other two files", async () => {
+  fakeApi([search()]);
+  const user = show();
+  const part = await openPart(user, "Map");
+  const line = part.getByText(
+    "© OpenStreetMap contributors, under the Open Database License (ODbL). The file is Denmark, cut out of the daily world map of Protomaps.",
+  );
+  expect(line.tagName).toBe("SMALL");
+  expect(part.getByRole("button", { name: "Download the map" })).toBeTruthy();
+});
 
 it("shows when the timetables were downloaded, and downloads newer ones", async () => {
   const { timetables } = fakeApi([search()]);
