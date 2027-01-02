@@ -1587,7 +1587,7 @@ export const en = {
       minutes: (minutes: number) => (minutes === 1 ? "1 minute" : `${minutes} minutes`),
       byHand: "Open the plan, save it, and add the file under Documents.",
       notOn: (byHand: string) =>
-        `A model can find the rules in a plan. ${byHand} Boligradar does not get it for you, because the server of the plans refuses programs. When the authority allows it for you, you can switch it on. README.md tells how.`,
+        `A model can find the rules in a plan. ${byHand} Boligradar does not get it for you, because the server of the plans refuses programs. When the authority allows it for you, you can switch it on. docs/registers.md tells how.`,
       fetchProblem: (problem: string, byHand: string) =>
         `The document of the plan could not be fetched: ${problem}. ${byHand}`,
       notHere: (byHand: string) =>
