@@ -14,6 +14,8 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
       <section aria-label={said.map}>
         <h3>{said.map}</h3>
         <MapFileBar file={map} />
+        {/* Only this window names the source of the map. On the map, its attribution control does. */}
+        {map.state && <small>{texts().downloads.map.source}</small>}
       </section>
       <section aria-label={said.roads}>
         <h3>{said.roads}</h3>

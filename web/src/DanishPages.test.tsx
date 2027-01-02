@@ -85,6 +85,11 @@ describe("the other pages in Danish", () => {
     const data = await open("Data");
     expect(data.getByRole("heading", { name: "Data" })).toBeTruthy();
     expect(data.getByRole("region", { name: "Køreplaner" })).toBeTruthy();
+    expect(
+      within(data.getByRole("region", { name: "Kort" })).getByText(
+        /Filen er Danmark, klippet ud af det daglige verdenskort fra Protomaps\./,
+      ),
+    ).toBeTruthy();
 
     cleanup();
     const shortcutsUser = show("/searches/1");
