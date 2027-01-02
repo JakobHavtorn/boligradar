@@ -18,6 +18,7 @@ import { risksOf } from "./risks";
 import { SalesSection } from "./SalesSection";
 import { ScoreDetails } from "./ScoreDetails";
 import { SurroundingsSection } from "./SurroundingsSection";
+import { texts } from "./texts";
 import { placeOf } from "./travel";
 import { upperFirst } from "./unknown";
 import { ValuationSection } from "./ValuationSection";
@@ -36,20 +37,20 @@ interface Props {
 export const homeParts = ({ search, house, fields, notes, onLabel, onOpen }: Props): PagePart[] => [
   {
     id: "the-home",
-    name: "The home",
+    name: texts().home.parts.names.theHome,
     short: describeHome(house),
     body: <HomeFacts house={house} fields={fields} />,
   },
   {
     id: "risks",
-    name: "Risks and rules",
+    name: texts().home.parts.names.risks,
     short: <RiskCount house={house} />,
     body: <SurroundingsSection house={house} />,
   },
   {
     id: "costs",
-    name: "Costs",
-    short: `${upperFirst(monthlyTotal(house))} a month`,
+    name: texts().home.parts.names.costs,
+    short: `${upperFirst(monthlyTotal(house))} ${texts().home.costs.aMonth}`,
     body: (
       <div className="columns">
         <div className="stacked">
@@ -66,13 +67,13 @@ export const homeParts = ({ search, house, fields, notes, onLabel, onOpen }: Pro
   },
   {
     id: "neighbourhood",
-    name: "Neighbourhood",
+    name: texts().home.parts.names.neighbourhood,
     short: describeNearest(house, fields),
     body: <NeighbourhoodSection search={search.id} house={house} fields={fields} />,
   },
   {
     id: "assessment",
-    name: "Assessment",
+    name: texts().home.parts.names.assessment,
     short: describeAssessments(house),
     body: (
       <div className="columns">
@@ -86,20 +87,20 @@ export const homeParts = ({ search, house, fields, notes, onLabel, onOpen }: Pro
   },
   {
     id: "viewing",
-    name: "Prepare a viewing",
-    short: "What to ask and to look at",
+    name: texts().home.parts.names.viewing,
+    short: texts().home.parts.viewingShort,
     body: <ViewingSection search={search.id} house={house} notes={notes} />,
   },
   {
     id: "documents",
-    name: "Documents",
-    short: countOf(house.documents.length, "document"),
+    name: texts().home.parts.names.documents,
+    short: texts().home.parts.counts.documents(house.documents.length),
     body: <DocumentSection house={house} />,
   },
   {
     id: "sources",
-    name: "Sources",
-    short: "Listings, texts, address",
+    name: texts().home.parts.names.sources,
+    short: texts().home.parts.sourcesShort,
     body: (
       <div className="columns">
         <ReadingSection house={house} fields={fields} onLabel={onLabel} />
@@ -113,41 +114,42 @@ export const homeParts = ({ search, house, fields, notes, onLabel, onOpen }: Pro
   },
 ];
 
-const countOf = (count: number, noun: string) =>
-  count === 0 ? `No ${noun} yet` : `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 function describeHome({ values }: House): string {
   const { living_area: area, plot_size: plot, build_year: built } = values;
   const size = area ?? plot;
-  return [typeof size === "number" && `${formatNumber(size)} m²`, built != null && `from ${built}`]
-    .filter(Boolean)
-    .join(", ");
+  return [
+    ...(typeof size === "number" ? [`${formatNumber(size)} m²`] : []),
+    ...(built != null ? [texts().home.parts.builtIn(String(built))] : []),
+  ].join(", ");
 }
 
 function RiskCount({ house }: { house: House }) {
+  const words = texts().home.parts;
   const warnings = house.red_flags.length;
   const unknown = risksOf(house).filter(({ state }) => state === "unknown").length;
   return (
     <>
-      {warnings > 0 && <span className="warned">{countOf(warnings, "warning")}</span>}
+      {warnings > 0 && <span className="warned">{words.counts.warnings(warnings)}</span>}
       {warnings > 0 && unknown > 0 && ", "}
-      {unknown > 0 && <span className="unknown">{unknown} not known</span>}
-      {warnings + unknown === 0 && "No warnings"}
+      {unknown > 0 && <span className="unknown">{words.notKnown(unknown)}</span>}
+      {warnings + unknown === 0 && words.noWarnings}
     </>
   );
 }
 
 function describeNearest({ near, travel }: House, fields: Map<string, Field>): string {
+  const words = texts().home.parts;
   const weekly = travel?.trips.reduce((total, trip) => total + trip.weekly, 0);
-  if (weekly) return `${formatNumber(Math.round(weekly))} min of trips a week`;
+  if (weekly) return words.minutesOfTrips(formatNumber(Math.round(weekly)));
   const nearest = near.filter(({ walk }) => walk !== null).toSorted((one, other) => one.km - other.km)[0];
-  if (!nearest) return "Distances";
+  if (!nearest) return words.distances;
   const field = fields.get(nearest.field);
   return `${field ? upperFirst(placeOf(field)) : nearest.name}, ${formatNumber(nearest.km)} km`;
 }
 
 function describeAssessments({ assessments, score }: House): string {
-  const points = score?.points == null ? "" : `Scores ${Math.round(score.points)}, `;
-  const count = countOf(assessments.length, "assessment");
+  const words = texts().home.parts;
+  const points = score?.points == null ? "" : words.scoresWith(String(Math.round(score.points)));
+  const count = words.counts.assessments(assessments.length);
   return points ? points + count.toLowerCase() : count;
 }

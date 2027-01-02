@@ -16,16 +16,17 @@ export function Failures({ failures, fields }: { failures: Failure[]; fields: Ma
 }
 
 function describe({ op, limit, value, is_least }: Failure, field: Field): string {
-  if (value === null) return `${field.label} is unknown, and this search hides homes where it is unknown`;
+  const words = texts().home.failures;
+  if (value === null) return words.unknown(field.label);
   const wanted = Array.isArray(limit) ? limit.join(", ") : limit === null ? "" : formatValue(field, limit);
   if (typeof value !== "number" || typeof limit !== "number" || op === "=") {
-    return `${field.label} is ${formatValue(field, value)}, not ${texts().ops[op]} ${wanted}`;
+    return words.isNot(field.label, formatValue(field, value), texts().ops[op], wanted);
   }
   const shown = roundUnlessEqual(value, limit, field);
   const distance = formatValue(field, Math.abs(shown - limit));
-  const side = op === "<=" ? "over" : "under";
-  const amount = `${is_least ? "at least " : ""}${formatValue(field, shown)}`;
-  return `${field.label} is ${amount}, which is ${distance} ${side} your limit of ${wanted}`;
+  const side = op === "<=" ? words.over : words.under;
+  const amount = is_least ? words.atLeast(formatValue(field, shown)) : formatValue(field, shown);
+  return words.misses(field.label, amount, distance, side, wanted);
 }
 
 /** Whole kroner, as on the rest of the page. A value just past its limit keeps its decimals. */

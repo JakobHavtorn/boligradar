@@ -1,6 +1,6 @@
 import { AnswerTable } from "./AnswerTable";
 import type { Field } from "./api";
-import { LOOKED_UP_IN_ALL, type AnswerPart, type Exchange, type NamedHome } from "./ask";
+import { lookedUpInAll, type AnswerPart, type Exchange, type NamedHome } from "./ask";
 import type { ShownPart } from "./AnswerText";
 import { ALL_SEARCHES } from "./chats";
 import { Conversation, type ConversationProps } from "./Conversation";
@@ -35,7 +35,7 @@ export function SearchConversation({ search, name, fields, onModel, onOpen, onSh
       name={name}
       fields={fields}
       example="Which three have the best garden for children, and why?"
-      nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
+      nameOf={(tool) => lookedUpInAll()[tool] ?? tool}
       sourceOf={sourceOf}
       showWords={withHomes(search, onOpen)}
       showBelow={(shown) => <BelowPart {...shown} search={search} fields={fields} onOpen={onOpen} />}
@@ -62,7 +62,7 @@ export function AllSearchesConversation({
       name="all searches"
       fields={fields}
       example="Which homes in all our searches are near a forest and within our budget?"
-      nameOf={(tool) => LOOKED_UP_IN_ALL[tool] ?? tool}
+      nameOf={(tool) => lookedUpInAll()[tool] ?? tool}
       sourceOf={sourceOf}
       showWords={withHomes(search, onOpen)}
       showBelow={(shown) => <BelowPart {...shown} search={search} fields={fields} onOpen={onOpen} />}

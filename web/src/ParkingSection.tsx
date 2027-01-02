@@ -1,26 +1,22 @@
 import type { House } from "./api";
 import { formatNumber } from "./format";
-
-const PLACES: Record<string, string> = {
-  integrated: "inside the house",
-  attached: "shares a wall with the house",
-  freestanding: "stands alone",
-};
+import { texts } from "./texts";
 
 /** Each garage and carport, with what the fields and the text say about it. */
 export function ParkingSection({ house: { covered_parking: all } }: { house: House }) {
   if (all.length === 0) return null;
+  const words = texts().home.parking;
   const apart = all.some((one) => one.is_stated) && all.some((one) => !one.is_stated);
   return (
     <section aria-labelledby="parking">
-      <h3 id="parking">Garages and carports</h3>
+      <h3 id="parking">{words.title}</h3>
       <table className="lines facts">
         <tbody>
           {all.map(({ kind, area, is_stated: isStated, facts }, index) => (
             <tr key={index}>
               <th scope="row">
-                {kind === "garage" ? "Garage" : "Carport"}
-                {!isStated && <small>Only the text names it</small>}
+                {kind === "garage" ? words.garage : words.carport}
+                {!isStated && <small>{words.onlyText}</small>}
                 {[...new Set(facts.map(({ quote }) => quote))].map((quote) => (
                   <q key={quote} lang="da">
                     {quote}
@@ -28,7 +24,11 @@ export function ParkingSection({ house: { covered_parking: all } }: { house: Hou
                 ))}
               </th>
               <td>
-                {area === null ? <span className="unknown">area not known</span> : `${formatNumber(area)} m²`}
+                {area === null ? (
+                  <span className="unknown">{words.areaNotKnown}</span>
+                ) : (
+                  `${formatNumber(area)} m²`
+                )}
                 {facts.slice(1).map((fact) => (
                   <small key={fact.key}>
                     <span className="read">{describe(fact.key, fact.value)}</span>
@@ -41,9 +41,7 @@ export function ParkingSection({ house: { covered_parking: all } }: { house: Hou
       </table>
       {apart && (
         <p>
-          <small>
-            The text and the listing do not name the same number of them, so one can be here twice.
-          </small>
+          <small>{words.apart}</small>
         </p>
       )}
     </section>
@@ -51,7 +49,9 @@ export function ParkingSection({ house: { covered_parking: all } }: { house: Hou
 }
 
 function describe(key: string, value: string | number | boolean): string {
-  if (key === "cars") return value === 1 ? "room for 1 car" : `room for ${value} cars`;
-  if (key === "ev_charger") return value ? "with a charger for a car" : "no charger for a car";
-  return PLACES[String(value)] ?? String(value);
+  const words = texts().home.parking;
+  if (key === "cars") return words.cars(value as number);
+  if (key === "ev_charger") return value ? words.charger.yes : words.charger.no;
+  const place = words.places[value as keyof typeof words.places];
+  return place ?? String(value);
 }

@@ -5,9 +5,9 @@ import { FieldValue } from "./FieldValue";
 import { formatNumber, formatValue } from "./format";
 import { newestRating, RATING_NAMES } from "./assessments";
 import { PointsBar, ScoreBar } from "./ScoreBar";
-import { isDistance, isTravelField, minutesOf, placeOf, WAY_NAMES } from "./travel";
+import { isDistance, isTravelField, minutesOf, placeOf, wayNames } from "./travel";
 import { upperFirst, whyNoAmount } from "./unknown";
-import { GROUP_NAMES } from "./wishes";
+import { groupNames } from "./wishes";
 
 /** What one home has in a row. `value` is what the user sees, to tell whether homes differ. */
 interface Cell {
@@ -73,7 +73,7 @@ function scoreSection(houses: House[]): RowSection {
     const content = <ScoreBar score={score} />;
     return score.points === null ? { state: "unknown", content } : known(text, content);
   });
-  const names = Object.entries(GROUP_NAMES).filter(([key]) =>
+  const names = Object.entries(groupNames()).filter(([key]) =>
     houses.some((house) => house.score_groups.some(({ group }) => group === key)),
   );
   const groups = names.map(([key, label]): BesideRow => ({
@@ -147,7 +147,7 @@ function travelSection(houses: House[], fields: Map<string, Field>): RowSection 
       const trip = house.travel?.trips.find((one) => one.name === name);
       if (!trip) return unknown(house.reasons.weekly_travel ?? "not known");
       if (!trip.way) return unknown("no route");
-      return known(`${minutesOf(trip.way.minutes)} ${WAY_NAMES[trip.way.mode]}`);
+      return known(`${minutesOf(trip.way.minutes)} ${wayNames()[trip.way.mode]}`);
     }),
   }));
   const distances = own.filter(isDistance).map((field): BesideRow => {

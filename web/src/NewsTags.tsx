@@ -1,5 +1,6 @@
 import type { Change } from "./api";
 import { formatNumber } from "./format";
+import { texts } from "./texts";
 
 /** What happened to a home since the user last pressed "Mark as seen". */
 export function NewsTags({ news }: { news: Change[] }) {
@@ -16,14 +17,15 @@ export function NewsTags({ news }: { news: Change[] }) {
 }
 
 function describe({ kind, amount }: Change): string {
+  const words = texts().home.news;
   switch (kind) {
     case "new":
-      return "New";
+      return words.new;
     case "back":
-      return "Back on the market";
+      return words.back;
     case "gone":
-      return "Gone";
+      return words.gone;
     case "price":
-      return `Price ${(amount ?? 0) < 0 ? "down" : "up"} ${formatNumber(Math.abs(amount ?? 0))} kr.`;
+      return words.price((amount ?? 0) >= 0, formatNumber(Math.abs(amount ?? 0)));
   }
 }

@@ -1,5 +1,6 @@
 import { Check, Columns3 } from "lucide-react";
 import { MOST_PICKS, type Picks } from "./picks";
+import { texts } from "./texts";
 
 interface Props {
   home: { id: number; street: string };
@@ -7,8 +8,9 @@ interface Props {
 }
 
 const titleOf = (isPicked: boolean, isFull: boolean) => {
-  if (isPicked) return "Take away from the picked homes (x)";
-  return isFull ? `${MOST_PICKS} homes are picked. Take one away first` : "Pick to compare (x)";
+  const words = texts().home.picks;
+  if (isPicked) return words.takeAway;
+  return isFull ? words.full(MOST_PICKS) : words.pick;
 };
 
 /** Picks a home in a list. It is no stop for Tab, because the key x does the same for the current home. */
@@ -19,7 +21,7 @@ export function PickBox({ home, picks }: Props) {
       type="checkbox"
       className="pick"
       tabIndex={-1}
-      aria-label={`Pick ${home.street} to compare`}
+      aria-label={texts().home.picks.pickAria(home.street)}
       title={titleOf(isPicked, picks.isFull)}
       checked={isPicked}
       disabled={!isPicked && picks.isFull}
@@ -36,9 +38,10 @@ export function PickBox({ home, picks }: Props) {
 /** Picks the one home that the page is about, or with `isInList` one of several with a button. */
 export function PickButton({ home, picks, isInList = false }: Props & { isInList?: boolean }) {
   const isPicked = picks.has(home.id);
+  const words = texts().home.picks;
   return (
     <button
-      aria-label={isInList ? `Pick ${home.street} to compare` : undefined}
+      aria-label={isInList ? words.pickAria(home.street) : undefined}
       aria-pressed={isPicked}
       disabled={!isPicked && picks.isFull}
       title={titleOf(isPicked, picks.isFull)}
@@ -50,11 +53,11 @@ export function PickButton({ home, picks, isInList = false }: Props & { isInList
         home.street
       ) : isPicked ? (
         <>
-          <Check /> Picked
+          <Check /> {words.picked}
         </>
       ) : (
         <>
-          <Columns3 /> Pick to compare
+          <Columns3 /> {words.pickButton}
         </>
       )}
     </button>
@@ -63,19 +66,18 @@ export function PickButton({ home, picks, isInList = false }: Props & { isInList
 
 /** Counts the picked homes on every page, also when a limit hides them or they are sold. */
 export function PickBar({ picks, onCompare }: { picks: Picks; onCompare: () => void }) {
+  const words = texts().home.picks;
   const count = picks.homes.length;
   if (count === 0) return null;
   return (
-    <section className="picks" aria-label="Picked homes">
+    <section className="picks" aria-label={words.pickedHomes}>
       <span role="status">
-        <b>
-          {count} {count === 1 ? "home" : "homes"} picked
-        </b>
-        {count === 1 && ". Pick another one to compare"}
-        {picks.isFull && ", the most that fit"}
+        <b>{words.pickedCount(count)}</b>
+        {count === 1 && words.pickAnother}
+        {picks.isFull && words.mostThatFit}
       </span>
       <button disabled={count < 2} onClick={onCompare}>
-        <Columns3 /> Compare side by side
+        <Columns3 /> {words.compare}
       </button>
       <button
         className="link"
@@ -83,7 +85,7 @@ export function PickBar({ picks, onCompare }: { picks: Picks; onCompare: () => v
           picks.replace([]);
         }}
       >
-        Clear
+        {words.clear}
       </button>
     </section>
   );

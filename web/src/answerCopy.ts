@@ -3,6 +3,7 @@ import type { Field } from "./api";
 import type { AnswerPart, Exchange } from "./ask";
 import { headingOf, shownValue } from "./AnswerTable";
 import { streetOf } from "./NamedText";
+import { texts } from "./texts";
 
 type Cells = string[][];
 
@@ -11,7 +12,7 @@ export function cellsOf({ table, comparison }: AnswerPart, fields: Map<string, F
   if (comparison) return [comparison.columns, ...comparison.rows];
   if (!table) return [];
   return [
-    ["Home", ...table.fields.map((key) => headingOf(key, fields.get(key)))],
+    [texts().home.answerTable.home, ...table.fields.map((key) => headingOf(key, fields.get(key)))],
     ...table.rows.map(({ home, values }) => [
       streetOf(home),
       ...table.fields.map((key, at) => shownValue(values[at] ?? null, fields.get(key))),

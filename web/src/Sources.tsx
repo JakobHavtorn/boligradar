@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import type { AnswerPart } from "./ask";
 import { keepInside } from "./Help";
+import { texts } from "./texts";
 
 /** What a part of an answer rests on. */
 export interface Source {
@@ -59,7 +60,7 @@ export function SourceLabel({ source, quote }: { source: Source; quote: string |
     <span className="source" ref={whole}>
       <button
         ref={button}
-        aria-label={`Source: ${source.label}`}
+        aria-label={texts().home.chat.sourceLabel(source.label)}
         aria-expanded={isOpen}
         aria-controls={id}
         onClick={() => {

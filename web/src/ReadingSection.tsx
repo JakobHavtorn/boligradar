@@ -4,6 +4,7 @@ import { formatDate, formatNumber, formatValue, sourceName } from "./format";
 import { markedParts } from "./marks";
 import { useModel } from "./model";
 import { SeenFacts } from "./SeenFacts";
+import { texts } from "./texts";
 import { lowerFirst, upperFirst } from "./unknown";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 /** What a model read in the text and saw in the photos. Each fact shows the words or the photo behind it. */
 export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: () => void }) {
   const { reading } = house;
+  const words = texts().home.reading;
   const { data: model } = useModel();
   const { mutate, isPending, error } = useReading(house.id);
   const isBusy = reading.state !== "idle";
@@ -22,11 +24,11 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
   const problem = error?.message ?? reading.problem;
   return (
     <section aria-labelledby="reading">
-      <h3 id="reading">What the text and the photos say</h3>
-      {reading.texts.length === 0 && <p>No listing of this home has a text that we have read.</p>}
+      <h3 id="reading">{words.title}</h3>
+      {reading.texts.length === 0 && <p>{words.noText}</p>}
       {(reading.texts.length > 0 || reading.photos.looked !== null || reading.corrections.length > 0) && (
         <details>
-          <summary>Each fact with the words or the photo behind it</summary>
+          <summary>{words.eachFact}</summary>
           {/* A link to the proof opens the details, because it points inside them. */}
           <div id="proof" className="stacked">
             {reading.texts.map((text) => (
@@ -45,13 +47,13 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
       )}
       {isBusy && (
         <p className="row" role="status">
-          {reading.state === "reading" ? "The model reads this home." : "This home waits for the model."}
+          {reading.state === "reading" ? words.readsNow : words.waits}
           <button
             onClick={() => {
               mutate("stop");
             }}
           >
-            Stop
+            {words.stop}
           </button>
         </p>
       )}
@@ -63,33 +65,27 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
               mutate("start");
             }}
           >
-            {isRead ? "Read this home again" : "Read this home"}
+            {isRead ? words.readAgain : words.read}
           </button>
           {isRead && (
             <small>
               {news.length > 0 ? (
                 <>
-                  <b className="tag">New</b> {upperFirst(news.join(", and "))}. The model reads only what is
-                  new.
+                  <b className="tag">{words.newTag}</b> {upperFirst(news.join(", and "))}.{words.readsOnlyNew}
                 </>
               ) : (
-                `Nothing is new since ${formatDate(lastRead(reading))}. The model then reads all of it again, and its answers can differ.`
+                words.nothingNew(formatDate(lastRead(reading)))
               )}
             </small>
           )}
-          {model && !model.is_on && <small>The model is off. Switch it on under Model, at the top.</small>}
+          {model && !model.is_on && <small>{texts().home.modelOff}</small>}
         </p>
       )}
       {problem && <p role="alert">{problem}</p>}
-      {isRead && (
-        <small>
-          A model read this, and it can be wrong. Boligradar checked that each quote is real. Nothing checks
-          what a model sees in a photo, so look at the photo too.
-        </small>
-      )}
+      {isRead && <small>{words.checked}</small>}
       {isRead && (
         <p>
-          <button onClick={onLabel}>Label this home</button>
+          <button onClick={onLabel}>{words.label}</button>
         </p>
       )}
     </section>
@@ -97,13 +93,12 @@ export function ReadingSection({ house, fields, onLabel }: Props & { onLabel: ()
 }
 
 /** What the model has not read or seen yet, in words. */
-function newsOf({ texts, has_new_text: hasNewText, photos }: House["reading"]): string[] {
-  const isTextNew = texts.some(({ read, is_old: isOld }) => !read || isOld);
+function newsOf({ texts: all, has_new_text: hasNewText, photos }: House["reading"]): string[] {
+  const words = texts().home.reading.news;
+  const isTextNew = all.some(({ read, is_old: isOld }) => !read || isOld);
   return [
-    ...(hasNewText
-      ? [isTextNew ? "a text is new or has changed" : "Boligradar looks for more in the texts now"]
-      : []),
-    ...(photos.has_new ? ["there is more to see in the photos"] : []),
+    ...(hasNewText ? [isTextNew ? words.newText : words.looking] : []),
+    ...(photos.has_new ? [words.photos] : []),
   ];
 }
 
@@ -116,11 +111,12 @@ const lastRead = ({ texts, photos }: House["reading"]): string =>
 
 function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; isOnly: boolean }) {
   const { read, facts, not_stated: notStated, unverified, changes } = text;
+  const words = texts().home.reading;
   return (
     <>
       {!isOnly && <h4>{sourceName(text.source)}</h4>}
-      {!read && !isOnly && <p>Not read yet.</p>}
-      {read && facts.length === 0 && <p>The text states none of the facts that we look for.</p>}
+      {!read && !isOnly && <p>{words.notReadYet}</p>}
+      {read && facts.length === 0 && <p>{words.noneOfTheFacts}</p>}
       {facts.length > 0 && (
         <table className="lines facts">
           <tbody>
@@ -132,34 +128,33 @@ function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; is
       )}
       {read && notStated.length > 0 && (
         <p>
-          <span className="unknown">Not in the text:</span> {notStated.map(lowerFirst).join(", ")}.
+          <span className="unknown">{words.notInText}</span> {notStated.map(lowerFirst).join(", ")}.
         </p>
       )}
       {unverified.length > 0 && (
         <p>
-          <span className="unknown">The model gave no real quote for:</span>{" "}
-          {unverified.map(lowerFirst).join(", ")}.
+          <span className="unknown">{words.noRealQuote}</span> {unverified.map(lowerFirst).join(", ")}.
         </p>
       )}
       {changes.map(({ since, removed, added }, index) => (
         <details key={index} open={index === 0}>
-          <summary>The agent has changed the text since {formatDate(since)}</summary>
+          <summary>{words.changedText(formatDate(since))}</summary>
           <ul className="text-changes">
             {removed.map((one) => (
               <li key={`- ${one}`}>
-                Removed: <del>{one}</del>
+                {words.removed} <del>{one}</del>
               </li>
             ))}
             {added.map((one) => (
               <li key={`+ ${one}`}>
-                Added: <ins>{one}</ins>
+                {words.added} <ins>{one}</ins>
               </li>
             ))}
           </ul>
         </details>
       ))}
       <details>
-        <summary>The whole text</summary>
+        <summary>{words.wholeText}</summary>
         <p className="note-text" lang="da">
           {markedParts(
             text.text,
@@ -172,7 +167,8 @@ function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; is
       {read && (
         <p>
           <small>
-            Read on {formatDate(read)} by {text.model}.{text.is_old && " The text has changed since."}
+            {texts().home.registers.readBy(formatDate(read), text.model ?? "")}
+            {text.is_old && words.textChanged}
           </small>
         </p>
       )}
@@ -181,6 +177,7 @@ function TextFacts({ house, fields, text, isOnly }: Props & { text: ReadText; is
 }
 
 function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Field | undefined }) {
+  const words = texts().home.reading;
   const attic = fact.key === "unused_attic" ? house.surroundings.buildings?.found?.used_attic : undefined;
   const isCorrected = house.reading.corrections.some(({ key }) => key === fact.key);
   const value = formatValue({ unit: field?.unit ?? "" }, fact.value);
@@ -190,16 +187,12 @@ function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Fiel
         {fact.label}
         <q lang="da">{fact.quote}</q>
         {attic !== undefined && (
-          <small>
-            {attic > 0
-              ? `The building register has ${formatNumber(attic)} m² of attic in use`
-              : "The building register has no attic in use"}
-          </small>
+          <small>{attic > 0 ? words.attic.yes(formatNumber(attic)) : words.attic.no}</small>
         )}
       </th>
       <td>
         {isCorrected ? <del>{value}</del> : <span className="read">{value}</span>}
-        {fact.confidence === "low" && <small>The model is not sure</small>}
+        {fact.confidence === "low" && <small>{words.notSure}</small>}
         {field && <FactForm home={house.id} field={field} value={fact.value} />}
       </td>
     </tr>
@@ -209,11 +202,12 @@ function FactRow({ fact, house, field }: { fact: Fact; house: House; field: Fiel
 /** What the user says about the facts. It counts, also when the model reads the text again. */
 function Corrections({ house, fields }: Props) {
   const { mutate } = useCorrection(house.id);
+  const words = texts().home.reading;
   const { corrections } = house.reading;
   if (corrections.length === 0) return null;
   return (
     <>
-      <h4>What you say</h4>
+      <h4>{words.whatYouSay}</h4>
       <table className="lines facts">
         <tbody>
           {corrections.map(({ key, label, value }) => (
@@ -221,17 +215,17 @@ function Corrections({ house, fields }: Props) {
               <th scope="row">{label}</th>
               <td>
                 {value === null ? (
-                  <span className="unknown">not what the model read</span>
+                  <span className="unknown">{words.notWhatModelRead}</span>
                 ) : (
                   formatValue({ unit: fields.get(key)?.unit ?? "" }, value)
                 )}
                 <button
-                  aria-label={`Take back what you say about ${label}`}
+                  aria-label={words.takeBackAria(label)}
                   onClick={() => {
                     mutate({ fact: key, value: undefined });
                   }}
                 >
-                  Take back
+                  {words.takeBack}
                 </button>
               </td>
             </tr>

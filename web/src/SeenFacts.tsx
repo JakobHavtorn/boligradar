@@ -1,17 +1,19 @@
 import type { Field, House, SeenFact } from "./api";
 import { FactForm } from "./FactForm";
 import { formatDate, formatValue } from "./format";
+import { texts } from "./texts";
 import { lowerFirst } from "./unknown";
 
 /** What a model saw in the photos, for the facts that no text states. Each fact shows its photo. */
 export function SeenFacts({ house, fields }: { house: House; fields: Map<string, Field> }) {
   const { offered, shown, looked, model, seen, not_seen: notSeen } = house.reading.photos;
+  const words = texts().home.reading.seen;
   if (!looked) return null;
   return (
     <>
-      <h4>From the photos</h4>
+      <h4>{words.title}</h4>
       <p>
-        <small>Less certain than the text. Select a photo to see it larger.</small>
+        <small>{words.lessCertain}</small>
       </p>
       {seen.length > 0 && (
         <ul className="seen-facts">
@@ -22,12 +24,12 @@ export function SeenFacts({ house, fields }: { house: House; fields: Map<string,
       )}
       {notSeen.length > 0 && (
         <p>
-          <span className="unknown">Not in the photos:</span> {notSeen.map(lowerFirst).join(", ")}.
+          <span className="unknown">{words.notInPhotos}</span> {notSeen.map(lowerFirst).join(", ")}.
         </p>
       )}
       <p>
         <small>
-          Seen on {formatDate(looked)} by {model}, in {shown} of {Math.max(offered, shown)} photos.
+          {texts().home.registers.seenBy(formatDate(looked), model ?? "", shown, Math.max(offered, shown))}
         </small>
       </p>
     </>
@@ -36,22 +38,23 @@ export function SeenFacts({ house, fields }: { house: House; fields: Map<string,
 
 function Seen({ fact, house, field }: { fact: SeenFact; house: House; field: Field | undefined }) {
   const { label, photo, caption, counts, confidence, quote } = fact;
+  const words = texts().home.reading.seen;
   const value = formatValue({ unit: field?.unit ?? "" }, fact.value);
   return (
     <li>
       {photo ? (
         <a href={photo} target="_blank" rel="noreferrer">
-          <img src={photo} alt={`What shows ${lowerFirst(label)}${caption ? `: ${caption}` : ""}`} />
+          <img src={photo} alt={`${words.whatShows} ${lowerFirst(label)}${caption ? `: ${caption}` : ""}`} />
         </a>
       ) : (
-        <span className="unknown">The photo is gone</span>
+        <span className="unknown">{words.photoGone}</span>
       )}
       <div>
         <span>{label}</span>
         <b>{counts ? <span className="read seen">{value}</span> : <del>{value}</del>}</b>
         {quote && <q lang="da">{quote}</q>}
-        {!counts && <small>Something better states this fact</small>}
-        {confidence === "low" && <small>The model is not sure</small>}
+        {!counts && <small>{words.somethingBetter}</small>}
+        {confidence === "low" && <small>{texts().home.reading.notSure}</small>}
         {field && counts && <FactForm home={house.id} field={field} value={fact.value} />}
       </div>
     </li>

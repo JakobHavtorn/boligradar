@@ -1,8 +1,9 @@
 import type { Amount, Field, Home, House } from "./api";
+import { texts } from "./texts";
 
 /** Why the value of this field is unknown. The server says so, for the page and the assistant alike. */
 export const whyUnknown = (field: Pick<Field, "key">, home: Pick<Home, "reasons">): string =>
-  home.reasons[field.key] ?? "not found";
+  home.reasons[field.key] ?? texts().home.reasons.notFound;
 
 /** These fields by name, with the reason why they are unknown, such as "price and rooms, not found". */
 export const missingFields = (keys: string[], home: Home, fields: Map<string, Field>): string =>
@@ -21,7 +22,7 @@ export function unknownByReason(keys: string[], home: Home, fields: Map<string, 
 }
 
 /** Why no register says anything about a home. */
-export const NOT_FOUND_IN_REGISTER = "Not checked, because the address register has not found this home.";
+export const notFoundInRegister = () => texts().home.notCheckedRegister;
 
 /** The assessments show the rating, and the garage and the carport have a line each. */
 const SHOWN_ELSEWHERE = ["own_rating", "covered_parking_area"];
@@ -34,7 +35,10 @@ export const isFactOfHome = ({ key, group }: Pick<Field, "key" | "group">) =>
 export const whyNoAmount = (
   { needs, why_unknown }: Pick<Amount, "needs" | "why_unknown">,
   home: Home,
-): string => why_unknown || (home.reasons[needs ?? ""] ?? (home.is_read ? "not found" : "not read yet"));
+): string =>
+  why_unknown ||
+  (home.reasons[needs ?? ""] ??
+    (home.is_read ? texts().home.reasons.notFound : texts().home.reasons.notReadYet));
 
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** Whether the home shares its building and plot with others. */

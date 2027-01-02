@@ -25,8 +25,8 @@ export function CostSection({ home, fields }: Props) {
   return (
     <section aria-labelledby="monthly">
       <h3 id="monthly">
-        {upperFirst(monthlyTotal(home))} a month
-        {isWithoutHeating && ", without heating"}
+        {upperFirst(monthlyTotal(home))} {texts().home.costs.aMonth}
+        {isWithoutHeating && texts().home.costs.withoutHeating}
       </h3>
       <div className="stack" aria-hidden="true">
         {costs.monthly.map(({ label, amount }) => (
@@ -50,7 +50,9 @@ export function CostSection({ home, fields }: Props) {
 
 /** Such as "at least 14.000 kr.", when a part is unknown. */
 export const monthlyTotal = ({ costs }: House) =>
-  `${costs.monthly_missing.length > 0 ? "at least " : ""}${kr(costs.monthly_known)}`;
+  costs.monthly_missing.length > 0
+    ? texts().home.costs.atLeast(kr(costs.monthly_known))
+    : kr(costs.monthly_known);
 
 function CostPart({ part, home, fields }: Props & { part: Amount }) {
   const field = part.needs === "owner_cost" ? fields.get(part.needs) : undefined;
@@ -108,6 +110,7 @@ function behind(
 
 function Loan({ costs }: { costs: House["costs"] }) {
   const words = texts().loan;
+  const home = texts().home.costs;
   const { terms, payment, payment_after: after, payment_changes_in: changesIn } = costs;
   const payments: [string, number | null][] =
     after !== null && changesIn !== null
@@ -120,18 +123,18 @@ function Loan({ costs }: { costs: House["costs"] }) {
     <>
       <Lines
         lines={[
-          ["The loan", costs.loan],
+          [home.theLoan, costs.loan],
           [mortgageLabel(costs.mortgage_share), costs.mortgage],
-          ["Bank loan", costs.bank_loan],
+          [home.bankLoan, costs.bank_loan],
           ...payments,
         ]}
       />
       <p>
-        {`${texts().loanTypes[terms.type]}, ${formatNumber(terms.rates.interest_rate)}%, ${terms.term_years} years. `}
+        {`${texts().loanTypes[terms.type]}, ${formatNumber(terms.rates.interest_rate)}%, ${home.years(terms.term_years)}. `}
         {rateOrigin(terms.rates)}
         {after !== null && ` ${words.counts}`}
       </p>
-      <p>It pays the price and these purchase costs, after your cash.</p>
+      <p>{home.paysPrice}</p>
       <Lines lines={costs.purchase.map(({ label, amount }) => [label, amount])} />
     </>
   );
@@ -152,7 +155,7 @@ function rateOrigin({ source, entered }: House["costs"]["terms"]["rates"]) {
 /** How we got to an estimate. */
 const Estimate = ({ lines }: { lines: EstimateLine[] }) => (
   <table className="lines">
-    <caption>Our estimate per year</caption>
+    <caption>{texts().home.costs.estimatePerYear}</caption>
     <tbody>
       {lines.map(({ label, yearly, reason }) => (
         <tr key={label}>
@@ -223,8 +226,10 @@ function OtherAmounts({ home, fields }: Props) {
   );
 }
 
-const mortgageLabel = (share: number | null) =>
-  share ? `Mortgage, at most ${formatNumber(share * 100)}% of the price` : "Mortgage, not for a share";
+const mortgageLabel = (share: number | null) => {
+  const words = texts().home.costs;
+  return share ? words.mortgageAtMost(`${formatNumber(share * 100)}`) : words.mortgageNoShare;
+};
 
 const Lines = ({ lines }: { lines: [label: string, amount: number | null][] }) => (
   <table className="lines">

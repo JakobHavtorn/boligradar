@@ -6,27 +6,29 @@ import type { House } from "./api";
 import { RemoveButton } from "./editor/RemoveButton";
 import { mailto } from "./mail";
 import type { NoteBook } from "./noteBook";
+import { texts } from "./texts";
 
 /** What the user writes about a home. */
 export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
   const { notes, change, addQuestions, error } = book;
   const [question, setQuestion] = useState("");
+  const words = texts().home.notes;
   const { questions } = notes;
   const open = questions.filter((one) => !one.is_answered).map((one) => one.text);
   const suggested = house.reading.questions.filter((text) => !questions.some((one) => one.text === text));
   return (
     <section aria-labelledby="notes">
-      <h3 id="notes">Your notes</h3>
+      <h3 id="notes">{words.yourNotes}</h3>
       <textarea
-        aria-label="Notes"
-        placeholder="What did you notice at the viewing?"
+        aria-label={words.notes}
+        placeholder={words.placeholder}
         rows={3}
         value={notes.text}
         onChange={(event) => {
           change({ text: event.target.value });
         }}
       />
-      <h3>Questions for the agent</h3>
+      <h3>{words.questions}</h3>
       {questions.length > 0 && (
         <ul className="questions">
           {questions.map((one, index) => (
@@ -44,7 +46,7 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
                 {one.text}
               </label>
               <RemoveButton
-                label={`Remove the question: ${one.text}`}
+                label={words.removeQuestion(one.text)}
                 onRemove={() => {
                   change({ questions: questions.toSpliced(index, 1) });
                 }}
@@ -54,17 +56,17 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
         </ul>
       )}
       {suggested.length > 0 && (
-        <ul className="questions" aria-label="Questions that the model suggests">
+        <ul className="questions" aria-label={words.suggested}>
           {suggested.map((text) => (
             <li key={text}>
               <span lang="da">{text}</span>
               <button
-                aria-label={`Add the question: ${text}`}
+                aria-label={words.addQuestion(text)}
                 onClick={() => {
                   addQuestions([text]);
                 }}
               >
-                Add
+                {words.add}
               </button>
             </li>
           ))}
@@ -81,18 +83,18 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
       >
         <input
           type="text"
-          aria-label="New question"
-          placeholder="How old is the roof?"
+          aria-label={words.newQuestion}
+          placeholder={words.newPlaceholder}
           value={question}
           onChange={(event) => {
             setQuestion(event.target.value);
           }}
         />
-        <button>Add</button>
+        <button>{words.add}</button>
       </form>
       {open.length > 0 && <WriteToAgent house={house} open={open} />}
-      {error && <p role="alert">Cannot store your notes. {error.message}</p>}
-      <small>Only on this computer.</small>
+      {error && <p role="alert">{words.cannotStore(error.message)}</p>}
+      <small>{words.onlyHere}</small>
     </section>
   );
 }
@@ -100,6 +102,7 @@ export function NoteSection({ house, book }: { house: House; book: NoteBook }) {
 /** The draft email to the agent with the open questions. The user sends it from their own mail program. */
 function WriteToAgent({ house, open }: { house: House; open: string[] }) {
   const { listing, street, postcode, city } = house;
+  const words = texts().home.agentMail;
   const address = `${street}, ${postcode} ${city}`;
   const named = `${address}${listing.case_number ? ` (sag ${listing.case_number})` : ""}`;
   const subject = `Spørgsmål til ${named}`;
@@ -114,18 +117,20 @@ function WriteToAgent({ house, open }: { house: House; open: string[] }) {
   ].join("\n");
   return (
     <p className="row">
-      <a href={mailto(listing.email, subject, body)}>Write to the agent</a>
+      <a href={mailto(listing.email, subject, body)}>{words.write}</a>
       <CopyMail subject={subject} body={body} />
       <small>
         {listing.email ? (
-          "Opens an email in Danish in your own mail program. Boligradar sends nothing."
+          <>
+            {words.questionsWithRecipient} {words.sendsNothing}
+          </>
         ) : (
           <>
-            Opens an email in Danish with no recipient, because we know no address of the agent.{" "}
+            {words.questionsWithoutRecipient}{" "}
             <a href={listing.url} target="_blank" rel="noreferrer">
-              Open the listing
+              {words.openListing}
             </a>{" "}
-            and write the address in your mail program. Boligradar sends nothing.
+            {words.writeAddress} {words.sendsNothing}
           </>
         )}
       </small>
@@ -135,22 +140,23 @@ function WriteToAgent({ house, open }: { house: House; open: string[] }) {
 
 /** Copies the subject and the body, for a mail program that takes no long mailto link. */
 function CopyMail({ subject, body }: { subject: string; body: string }) {
+  const words = texts().home.agentMail;
   const { mutate, isSuccess, error } = useMutation({
     mutationFn: () => navigator.clipboard.writeText([subject, "", body].join("\n")),
   });
   return (
     <>
       <button
-        aria-label="Copy the email"
-        title={isSuccess ? "Copied" : "Copy the email"}
+        aria-label={words.copy}
+        title={isSuccess ? words.copied : words.copy}
         onClick={() => {
           mutate();
         }}
       >
         {isSuccess ? <Check /> : <Copy />}
       </button>
-      {isSuccess && <span role="status">Copied.</span>}
-      {error && <small role="alert">The browser did not allow it. {error.message}</small>}
+      {isSuccess && <span role="status">{words.copiedStatus}</span>}
+      {error && <small role="alert">{words.refused(error.message)}</small>}
     </>
   );
 }

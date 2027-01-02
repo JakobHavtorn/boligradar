@@ -22,6 +22,7 @@ import type { OpenHome } from "./HomeLink";
 import { AllSearchesConversation, SearchConversation } from "./SearchConversation";
 import { Sidebar, type SidebarProps } from "./Sidebar";
 import { useEscapeInside, useShortcuts } from "./shortcuts";
+import { texts } from "./texts";
 import { useSpokenAnswers, useTalks, useTopic, type Talk } from "./talks";
 
 interface Props extends Omit<SidebarProps, "chosen"> {
@@ -163,11 +164,13 @@ export function Frame(props: Props) {
           <button
             className="primary ask"
             ref={askButton}
-            title={`Ask about ${topic.name} (a)`}
+            title={texts().home.chat.askTitle(topic.name)}
             onClick={askAboutPage}
           >
-            <MessageCircle /> Ask{" "}
-            <span className="ask-about">about {page.home === null ? "these homes" : "this home"}</span>
+            <MessageCircle /> {texts().home.chat.askWord}{" "}
+            <span className="ask-about">
+              {page.home === null ? texts().home.chat.aboutHomes : texts().home.chat.aboutHome}
+            </span>
           </button>
         )}
         <div className="visually-hidden" aria-live="polite" ref={spoken} />

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 import type { Checked } from "./api";
 import { formatDate } from "./format";
-import { NOT_FOUND_IN_REGISTER } from "./unknown";
+import { texts } from "./texts";
+import { notFoundInRegister } from "./unknown";
 
 /** One register, with its date and credit. Without an answer it says so, and nothing else. */
 export function RegisterPart({
@@ -24,11 +25,11 @@ export function RegisterPart({
         <>
           {children}
           <small>
-            Read {formatDate(answer.looked_up)}. {answer.credit}
+            {texts().home.registerPart.read(formatDate(answer.looked_up))}. {answer.credit}
           </small>
         </>
       ) : (
-        <p>{canCheck ? "Not checked yet." : NOT_FOUND_IN_REGISTER}</p>
+        <p>{canCheck ? texts().home.registerPart.notChecked : notFoundInRegister()}</p>
       )}
     </>
   );

@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from "react";
 
 import { houseQuery, type Field, type House, type StoredSearch } from "./api";
 import { likeness, sectionsOf, type RowSection } from "./besideRows";
-import { ASKING_PRICES } from "./comparison";
+import { askingPrices } from "./comparison";
 import { RemoveButton } from "./editor/RemoveButton";
 import { Failures } from "./Failures";
 
@@ -111,7 +111,7 @@ export function HomesPage({ search, ids, fields, onChange, onBack, onOpen }: Pro
       {houses.length > 0 && (
         <p>
           <small>
-            The price beside other homes: {ASKING_PRICES} The page of a home shows which homes these are.
+            The price beside other homes: {askingPrices()} The page of a home shows which homes these are.
           </small>
         </p>
       )}

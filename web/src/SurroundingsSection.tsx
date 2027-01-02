@@ -7,16 +7,17 @@ import { MoreLine } from "./MoreLine";
 import { tellerOf } from "./OtherValues";
 import { RedFlagList } from "./RedFlags";
 import {
-  NATURE_NAMES,
   natureNearby,
-  WATER_NAMES,
+  natureNames,
   risksOf,
-  STATE_NAMES,
+  stateNames,
+  waterNames,
   waterNotOnMap,
   type Risk,
 } from "./risks";
 import { noiseStep } from "./noise";
-import { isShared, lowerFirst, NOT_FOUND_IN_REGISTER, upperFirst } from "./unknown";
+import { texts } from "./texts";
+import { isShared, lowerFirst, notFoundInRegister, upperFirst } from "./unknown";
 
 /** The warnings, and what the registers say about the place of a home. Each line opens to show the details. */
 export function SurroundingsSection({ house }: { house: House }) {
@@ -50,14 +51,14 @@ export function SurroundingsSection({ house }: { house: House }) {
   return (
     <>
       <RedFlagList flags={flags} />
-      {!surroundings.can_check && <p>{NOT_FOUND_IN_REGISTER}</p>}
+      {!surroundings.can_check && <p>{notFoundInRegister()}</p>}
       <div className="risks">
         {risksOf(house).map(({ key, name, state, short }) => (
           <MoreLine
             key={key}
             name={
               <>
-                <i className={`sign ${state}`} role="img" aria-label={STATE_NAMES[state]} /> {name}
+                <i className={`sign ${state}`} role="img" aria-label={stateNames()[state]} /> {name}
               </>
             }
             value={<span className={state === "unknown" ? "unknown" : undefined}>{short}</span>}
@@ -65,7 +66,9 @@ export function SurroundingsSection({ house }: { house: House }) {
             {details[key] && (
               <>
                 {details[key]}
-                {surroundings[key] && <small>Read {formatDate(surroundings[key].looked_up)}.</small>}
+                {surroundings[key] && (
+                  <small>{texts().home.registerPart.read(formatDate(surroundings[key].looked_up))}.</small>
+                )}
               </>
             )}
           </MoreLine>
@@ -78,84 +81,70 @@ export function SurroundingsSection({ house }: { house: House }) {
 
 type WaterFound = NonNullable<NonNullable<Surroundings["water"]>["found"]>;
 
-const THREATS = { flood: "can be flooded", erosion: "can lose land to the sea" };
-
 function Water({ water: { hollow, threats, municipality_has_marks } }: { water: WaterFound }) {
+  const words = texts().home.risks.water;
   return (
     <>
       <p>{describeThreats(threats, municipality_has_marks)}</p>
       <p>
         {hollow
-          ? `In or beside a hollow, up to ${formatNumber(Math.round(hollow.depth * 100))} cm deep. ${formatNumber(hollow.rain)} mm of rain fills it.`
-          : "Not in a hollow where rain collects."}{" "}
-        The map of hollows does not know about drains and protection.
+          ? words.inHollow(String(Math.round(hollow.depth * 100)), formatNumber(hollow.rain))
+          : words.notInHollow}{" "}
+        {words.map}
       </p>
     </>
   );
 }
 
 function describeThreats(threats: WaterFound["threats"], hasMarks: boolean): string {
+  const words = texts().home.risks;
   if (threats.length > 0) {
-    return `The municipality has marked this place, because it ${threats.map((one) => THREATS[one]).join(" and ")}.`;
+    return words.water.municipalityMarked(threats.map((one) => words.threats[one]).join(" and "));
   }
-  return hasMarks
-    ? "The municipality has not marked this place for flooding or erosion."
-    : "The municipality has not marked any place for flooding or erosion, so this tells nothing about the home.";
+  return hasMarks ? words.water.placeNotMarked : words.water.nothingMarked;
 }
 
 type SoilFound = NonNullable<NonNullable<Surroundings["soil"]>["found"]>;
 
-const SOIL_STATUSES = { suspected: "suspected (V1)", documented: "documented (V2)" };
-const SOIL_NUANCES = {
-  f0: "F0: harmless for the use of house and garden",
-  f1: "F1: harmless when you follow simple advice",
-  f2: "F2: can harm, or needs a closer look",
-};
-
 function Soil({ soil: { cases, near, in_classified_area, report_url } }: { soil: SoilFound }) {
+  const words = texts().home.risks.soil;
   const onPlot = cases.filter((one) => one.on_plot);
   const nearby = cases.filter((one) => !one.on_plot);
   return (
     <>
       <p>
-        {onPlot.length > 0
-          ? "Registered on this land:"
-          : "This land is not registered. That does not mean clean, because nobody has looked at most plots."}
+        {onPlot.length > 0 ? words.onLand : words.notRegistered}
         {report_url && (
           <>
             {" "}
             <a href={report_url} target="_blank" rel="noreferrer">
-              Report of the authorities
+              {words.report}
             </a>
           </>
         )}
       </p>
       <SoilCases cases={onPlot} />
-      <p>{nearby.length > 0 ? `Registered within ${near} m:` : `Nothing else within ${near} m.`}</p>
+      <p>{nearby.length > 0 ? words.nearRegistered(near) : words.nearNothing(near)}</p>
       <SoilCases cases={nearby} />
-      {in_classified_area && (
-        <p>
-          The municipality classes this area as lightly contaminated, as in most towns. Soil that you remove
-          may need a test.
-        </p>
-      )}
+      {in_classified_area && <p>{words.classified}</p>}
     </>
   );
 }
 
 function SoilCases({ cases }: { cases: SoilCase[] }) {
   if (cases.length === 0) return null;
+  const words = texts().home.risks.soil;
   return (
     <ul className="plans">
       {cases.map(({ number, name, statuses, nuance, distance, on_plot }) => (
         <li key={number}>
-          {name || "Case without a name"}
+          {name || words.caseWithoutName}
           <small>
             {" "}
             {[
-              `${statuses.map((one) => SOIL_STATUSES[one]).join(" and ")}, case ${number}`,
-              nuance && SOIL_NUANCES[nuance],
-              !on_plot && `${formatNumber(distance)} m away`,
+              words.caseOf(statuses.map((one) => words.statuses[one]).join(" and "), number),
+              nuance && words.nuances[nuance],
+              !on_plot && words.away(formatNumber(distance)),
             ]
               .filter(Boolean)
               .join(", ")}
@@ -167,19 +156,21 @@ function SoilCases({ cases }: { cases: SoilCase[] }) {
 }
 
 function WaterNotOnMap({ house }: { house: House }) {
+  const words = texts().home.risks;
   return waterNotOnMap(house).map((type) => {
     const [teller] = house.stated[`${type}_on_plot`] ?? [];
     if (!teller) return null;
     return (
       <p key={type}>
-        {upperFirst(WATER_NAMES[type])} on the plot. Source: {lowerFirst(tellerOf(teller))}.
-        {teller.source !== null && " A model read this, so it can be wrong."}
+        {words.onPlot.source(upperFirst(waterNames()[type]), lowerFirst(tellerOf(teller)))}
+        {teller.source !== null && words.onPlot.modelRead}
       </p>
     );
   });
 }
 
 function OpenWaterList({ waters }: { waters: OpenWater[] }) {
+  const words = texts().home.risks.openWater;
   const isUnprotected = waters.some((one) => one.distance === 0 && !one.is_protected);
   return (
     <>
@@ -187,57 +178,45 @@ function OpenWaterList({ waters }: { waters: OpenWater[] }) {
         <ul className="plans">
           {waters.map((water, at) => (
             <li key={at}>
-              {upperFirst(WATER_NAMES[water.type])}, {placeOf(water)},{" "}
-              {water.is_protected ? "protected (§ 3)" : "not registered as protected"}
+              {upperFirst(waterNames()[water.type])}, {placeOf(water)}
+              {water.is_protected ? words.protected : words.notProtected}
             </li>
           ))}
         </ul>
       )}
-      {isUnprotected && (
-        <p>
-          Water that is not registered can still be protected, such as a lake from 100 m². Ask the
-          municipality before you change it.
-        </p>
-      )}
-      <p>A small garden pond is often missing on the map. A stream in a pipe is not shown.</p>
+      {isUnprotected && <p>{words.stillProtected}</p>}
+      <p>{words.pondMissing}</p>
     </>
   );
 }
 
 function placeOf({ type, distance, on_plot: size }: OpenWater): string {
-  if (distance > 0) return `${distance} m from the plot`;
-  return type === "lake" ? `${formatNumber(size)} m² of it on the plot` : "on the plot or at its edge";
+  const words = texts().home.risks.openWater;
+  if (distance > 0) return words.from(distance);
+  return type === "lake" ? words.lakeOnPlot(formatNumber(size)) : words.atEdge;
 }
 
 type NatureFound = NonNullable<NonNullable<Surroundings["nature"]>["found"]>;
 
 function Nature({ nature, isShared }: { nature: NatureFound; isShared: boolean }) {
+  const words = texts().home.risks;
   const { areas, has_stream: hasStream } = nature;
   const hasNature = areas.length > 0 || hasStream;
   const nearby = natureNearby(nature);
   return (
     <>
-      {isShared && <p>The homes of the building share this land.</p>}
+      {isShared && <p>{words.nature.sharedLand}</p>}
       {hasNature && (
         <ul className="plans">
           {areas.map(({ type, on_plot: size }, at) => (
-            <li key={at}>
-              {upperFirst(NATURE_NAMES[type])}, {formatNumber(size)} m² of it on the plot
-            </li>
+            <li key={at}>{words.nature.areaOnPlot(upperFirst(natureNames()[type]), formatNumber(size))}</li>
           ))}
-          {hasStream && <li>Stream (vandløb), on the plot or at its edge</li>}
+          {hasStream && <li>{words.streamOnPlot}</li>}
         </ul>
       )}
-      {hasNature && (
-        <p>
-          The law protects this nature (§ 3). To change it, such as to dig, drain or build, you need a permit
-          from the municipality.
-        </p>
-      )}
-      {nearby.length > 0 && <p>Near the plot, within 100 m: {nearby.join(", ")}.</p>}
-      <p>
-        The register is a guide. A small pond, a ditch, or nature that nobody registered can still be there.
-      </p>
+      {hasNature && <p>{words.nature.law}</p>}
+      {nearby.length > 0 && <p>{words.nature.near(nearby.join(", "))}</p>}
+      <p>{words.nature.guide}</p>
     </>
   );
 }
@@ -245,48 +224,48 @@ function Nature({ nature, isShared }: { nature: NatureFound; isShared: boolean }
 type NoiseFound = NonNullable<NonNullable<Surroundings["noise"]>["found"]>;
 
 function Noise({ noise: { road, all_roads_mapped, rail, airport } }: { noise: NoiseFound }) {
-  const quietRoad = all_roads_mapped
-    ? "below 55 dB"
-    : "not known, because the map has only large roads here, and none of them reaches the home";
+  const words = texts().home.risks.noise;
+  const quietRoad = all_roads_mapped ? words.below(55) : words.quietRoads;
   return (
     <>
       <ul className="plans">
-        <li>Roads: {describeNoise(road, quietRoad)}</li>
+        <li>{`${words.roads} ${describeNoise(road, quietRoad)}`}</li>
         <li>
-          Railways:{" "}
-          {describeNoise(rail, rail.nearby === null ? "nothing from the large railways" : "below 55 dB")}
+          {`${words.railways} ${describeNoise(
+            rail,
+            rail.nearby === null ? words.nothingFromRailways : words.below(55),
+          )}`}
         </li>
-        <li>Copenhagen Airport: {describeNoise(airport, "below 55 dB")}</li>
+        <li>{`${words.airport} ${describeNoise(airport, words.below(55))}`}</li>
       </ul>
-      <p>
-        Calculated for 2022, outside, at most 10 m from the address point of the home. A barrier or a railway
-        that lies lower can keep loud noise away from the house. The limits for homes are 58 dB from roads, 64
-        dB from railways and 55 dB from airports.
-      </p>
+      <p>{words.about}</p>
     </>
   );
 }
 
 function describeNoise({ day, night, nearby }: NoiseLevel, quiet: string): string {
+  const words = texts().home.risks.noise;
   const atHome =
     day === null && night === null
       ? quiet
-      : `${day === null ? "below 55 dB" : noiseStep(day)} over a day, ${night === null ? "below 50 dB" : noiseStep(night)} at night`;
-  return nearby !== null && nearby > (day ?? 0)
-    ? `${atHome}. The loudest spot within 50 m: ${noiseStep(nearby)}`
-    : atHome;
+      : words.atHome(
+          day === null ? words.below(55) : noiseStep(day),
+          night === null ? words.below(50) : noiseStep(night),
+        );
+  return nearby !== null && nearby > (day ?? 0) ? `${atHome}${words.loudest(noiseStep(nearby))}` : atHome;
 }
 
 type PlansFound = NonNullable<NonNullable<Surroundings["plans"]>["found"]>;
 
 function Plans({ plans: { adopted, proposed, nearby, near } }: { plans: PlansFound }) {
+  const words = texts().home.risks.plans;
   return (
     <>
-      {adopted.length === 0 && <p>No local plan holds for this place.</p>}
+      {adopted.length === 0 && <p>{words.none}</p>}
       <PlanList plans={adopted} />
-      {proposed.length > 0 && <p>Proposed for this place:</p>}
+      {proposed.length > 0 && <p>{words.proposed}</p>}
       <PlanList plans={proposed} />
-      <p>{nearby.length > 0 ? `Proposed within ${near} m:` : `No other proposal within ${near} m.`}</p>
+      <p>{nearby.length > 0 ? words.proposedNear(near) : words.noProposalNear(near)}</p>
       <PlanList plans={nearby} />
     </>
   );
@@ -316,42 +295,31 @@ function PlanList({ plans }: { plans: LocalPlan[] }) {
   );
 }
 
-const NOT_STATED = "not stated in the register, see the plan";
-const ZONES: Partial<Record<string, string>> = {
-  Byzone: "town (byzone)",
-  Landzone: "countryside (landzone)",
-  Sommerhusområde: "holiday homes (sommerhusområde)",
-};
-
 /** The numbers of a plan. The document has more rules, and the municipality decides. */
 function Rules({ rules }: { rules: PlanRules }) {
+  const words = texts().home.risks.plans.rules;
   const { share, floors, height, zone, part } = rules;
   const lines: [string, string | null][] = [
-    ["Most floor area, of the land (bebyggelsesprocent)", share === null ? null : `${formatNumber(share)}%`],
-    ["Most floors", floors === null ? null : formatNumber(floors)],
-    ["Greatest height", height === null ? null : `${formatNumber(height)} m`],
-    ["Zone", zone === null ? null : (ZONES[zone] ?? zone)],
+    [words.share, share === null ? null : `${formatNumber(share)}%`],
+    [words.floors, floors === null ? null : formatNumber(floors)],
+    [words.height, height === null ? null : `${formatNumber(height)} m`],
+    [words.zone, zone === null ? null : (words.zones[zone as "Byzone"] ?? zone)],
   ];
   return (
     <>
       <table className="lines">
-        {part !== null && <caption>Part {part} of the plan, where the home is</caption>}
+        {part !== null && <caption>{words.part(part)}</caption>}
         <tbody>
           {lines.map(([label, value]) => (
             <tr key={label}>
               <th scope="row">{label}</th>
-              <td>{value ?? <span className="unknown">{NOT_STATED}</span>}</td>
+              <td>{value ?? <span className="unknown">{words.notStated}</span>}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {rules.is_part_unknown && (
-        <p>
-          The plan has parts with their own rules, and the register does not tell which part has the home.
-          These numbers are of the whole plan.
-        </p>
-      )}
-      {rules.differs_by_use && <p>The plan has other numbers for some uses, such as terraced houses.</p>}
+      {rules.is_part_unknown && <p>{words.partUnknown}</p>}
+      {rules.differs_by_use && <p>{words.differsByUse}</p>}
     </>
   );
 }
@@ -365,31 +333,26 @@ function BuiltNow({ house }: { house: House }) {
   const { main, unit } = buildings?.found ?? {};
   const floors = main?.area ?? 0;
   // The floors of a building with several homes do not belong to this land alone.
-  const isShared = main?.living_area !== unit?.living_area;
+  const shared = main?.living_area !== unit?.living_area;
+  const words = texts().home.risks.plans.rules;
   return (
     <p>
-      {!isShared && land > 0 && floors > 0 && (
-        <>
-          The home has {formatNumber(floors)} m² of floors now (BBR) on {formatNumber(land)} m² of land
-          (Matriklen), or {Math.round((floors / land) * 100)}%. Garages and sheds are not in it, and can count
-          in part.{" "}
-        </>
+      {!shared && land > 0 && floors > 0 && (
+        <>{words.builtNow(formatNumber(floors), formatNumber(land), Math.round((floors / land) * 100))} </>
       )}
-      The plan can also set the share for a whole area, and older rules can hold beside it. The municipality
-      decides.
+      {words.rest}
     </p>
   );
 }
 
 function describePlan({ use, since, until }: LocalPlan): string {
-  const hearing = until && `hearing until ${formatDate(until)}`;
-  return [use, hearing ?? (since && `from ${formatDate(since)}`)].filter(Boolean).join(", ");
+  const words = texts().home.risks.plans;
+  const hearing = until && words.hearing(formatDate(until));
+  return [use, hearing ?? (since && words.from(formatDate(since)))].filter(Boolean).join(", ");
 }
 
 function describeHeritage(found: { is_listed: boolean; preservation_value: number | null }): string {
-  const value =
-    found.preservation_value === null
-      ? "It has no preservation value in the register."
-      : `Its preservation value is ${found.preservation_value}, where 1 is the highest and 9 the lowest.`;
-  return `The building is ${found.is_listed ? "listed (fredet)" : "not listed (fredet)"}. ${value}`;
+  const words = texts().home.risks.heritage;
+  const value = found.preservation_value === null ? words.none : words.value(found.preservation_value);
+  return words.sentence(found.is_listed, value);
 }

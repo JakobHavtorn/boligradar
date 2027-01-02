@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { Dialog } from "./Dialog";
 import type { House, ListingPhoto } from "./api";
+import { texts } from "./texts";
 
 /** The photos of the listing. The browser gets them from the site of the agent when the user opens the home. */
 export function PhotoSection({ house }: { house: House }) {
@@ -12,9 +13,9 @@ export function PhotoSection({ house }: { house: House }) {
   return (
     <section aria-labelledby="photos">
       <h2 id="photos" className="visually-hidden">
-        Photos
+        {texts().home.photos.title}
       </h2>
-      {photos.length === 0 && <p>The site of the agent did not give the photos. The listing has them.</p>}
+      {photos.length === 0 && <p>{texts().home.photos.failed}</p>}
       <ul className="photos">
         {photos.map((photo, at) => (
           <li key={photo.url}>
@@ -62,6 +63,7 @@ function LargePhoto({
   const [at, setAt] = useState(first);
   const shown = Math.min(at, photos.length - 1);
   const photo = photos[shown];
+  const words = texts().home.photos;
   const step = (by: number) => {
     setAt((shown + by + photos.length) % photos.length);
   };
@@ -80,11 +82,11 @@ function LargePhoto({
     };
   }, []);
   return (
-    <Dialog className="large-photo" aria-label="Photo" onClose={onClose}>
+    <Dialog className="large-photo" aria-label={words.photo} onClose={onClose}>
       {photo && <img src={photo.url} alt={nameOf(photo, shown)} referrerPolicy="no-referrer" />}
       <form method="dialog" className="row">
         <span role="status">
-          {shown + 1} of {photos.length}
+          {words.numberOf(shown + 1, photos.length)}
           {photo?.caption ? `, ${photo.caption}` : ""}
         </span>
         <button
@@ -93,7 +95,7 @@ function LargePhoto({
             step(-1);
           }}
         >
-          Previous photo
+          {words.previous}
         </button>
         <button
           type="button"
@@ -101,13 +103,13 @@ function LargePhoto({
             step(1);
           }}
         >
-          Next photo
+          {words.next}
         </button>
-        <button>Close</button>
+        <button>{words.close}</button>
       </form>
     </Dialog>
   );
 }
 
 const nameOf = ({ caption, is_floor_plan: isPlan }: ListingPhoto, at: number) =>
-  caption ?? `${isPlan ? "Floor plan" : "Photo"} ${at + 1}`;
+  caption ?? `${isPlan ? texts().home.photos.floorPlan : texts().home.photos.photo} ${at + 1}`;

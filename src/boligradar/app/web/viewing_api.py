@@ -73,7 +73,7 @@ def viewing_routes(searches: SearchStore, homes: HomeStore, desk: ViewingDesk) -
 
     @routes.get("/page")
     def get_page(search_id: int, home_id: int, as_file: bool = False) -> HTMLResponse:
-        """The page to print, or to put on a phone."""
+        """The page to print, or to put on a phone, in the language that the user chose."""
         made = desk.last(search_id, find(search_id, home_id).id)
         if made is None:
             raise HTTPException(404, "Nobody has prepared a viewing of this home.")
@@ -81,6 +81,6 @@ def viewing_routes(searches: SearchStore, homes: HomeStore, desk: ViewingDesk) -
         if as_file:
             name = re.sub(r"[^a-z0-9]+", "-", made.title.casefold()).strip("-")
             headers["Content-Disposition"] = f'attachment; filename="viewing-{name}.html"'
-        return HTMLResponse(write_page(made), headers=headers)
+        return HTMLResponse(write_page(made, desk.language()), headers=headers)
 
     return routes

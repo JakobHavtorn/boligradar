@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 
 import { send } from "./api";
 import type { Subject } from "./chats";
+import { texts } from "./texts";
 import type { ExchangeView, Part, QuestionBody, Table } from "./server";
 
 export type { Comparison, Doubt, NamedHome } from "./server";
@@ -50,27 +51,12 @@ export function useConversation(subject: Subject) {
   return { exchanges, error, ask, stop, forget };
 }
 
-/** What each tool looks up in all homes of a search, or of all searches. */
-export const LOOKED_UP_IN_ALL: Partial<Record<string, string>> = {
-  searches: "Your searches",
-  find_homes: "The homes of this search",
-  listing_texts: "The listing texts",
-  home: "All fields of a home",
-  household: "Your search",
-};
+/** What each tool looks up in all homes of a search, or of all searches, in the language of the page. */
+export const lookedUpInAll = (): Partial<Record<string, string>> => texts().home.chat.toolsInAll;
 
 /** What each tool looks up, its label in an answer, and the part of the page that shows the same. */
-export const LOOKED_UP: Partial<Record<string, { name: string; label: string; section: string }>> = {
-  home: { name: "All fields", label: "Fields", section: "the-home" },
-  listing_texts: { name: "The listing text", label: "Listing", section: "proof" },
-  photos: { name: "The photos", label: "Photo", section: "photos" },
-  costs: { name: "The costs", label: "Costs", section: "costs" },
-  documents: { name: "The documents", label: "Document", section: "documents" },
-  registers: { name: "Building, land, plans and risks", label: "Registers", section: "risks" },
-  distances: { name: "The neighbourhood", label: "Neighbourhood", section: "neighbourhood" },
-  similar_homes: { name: "Similar homes", label: "Similar homes", section: "similar" },
-  household: { name: "Your search and notes", label: "Your entries", section: "notes" },
-};
+export const lookedUp = (): Partial<Record<string, { name: string; label: string; section: string }>> =>
+  texts().home.chat.tools;
 
 const PRIVACY = "boligradar:ask-without-private";
 const PRIVACY_CHANGED = "boligradar:privacy";

@@ -1,6 +1,7 @@
 import type { Field, PlaceKind, StopPlace, Travel, TravelMode, Trip, WayMode } from "./api";
 import { formatNumber } from "./format";
 import { isNameFree, withNumber } from "./names";
+import { texts } from "./texts";
 
 /** The stop that is the home itself. */
 export const HOME = "home";
@@ -31,13 +32,8 @@ export const isDistance = ({ key }: Pick<Field, "key">) => PLACE_FIELD.test(key)
 /** The kind of place that a distance is about, such as "supermarket". */
 export const placeOf = ({ label }: Pick<Field, "label">) => label.replace("Distance to ", "");
 
-/** What the route planner knows. */
-export const WAY_NAMES: Record<WayMode, string> = {
-  bike: "by bike",
-  car: "by car",
-  walk: "on foot",
-  transit: "by public transport",
-};
+/** What the route planner knows, in the language of the page. */
+export const wayNames = (): Record<WayMode, string> => texts().home.trips.ways;
 
 /** "07:41:00" as "07:41". */
 export const clockOf = (time: string) => time.slice(0, 5);
@@ -45,7 +41,7 @@ export const clockOf = (time: string) => time.slice(0, 5);
 /** A time in whole minutes. Nothing takes no time. */
 export const minutesOf = (value: number) => `${formatNumber(Math.max(1, Math.round(value)))} min`;
 
-export const nameOfStop = (stop: string) => (stop === HOME ? "the home" : stop);
+export const nameOfStop = (stop: string) => (stop === HOME ? texts().home.trips.theHome : stop);
 
 /** Whether a place can have this name. `at` is the place itself, if it is there already. */
 export const canBeCalled = (places: StopPlace[], name: string, at: number | null = null) =>

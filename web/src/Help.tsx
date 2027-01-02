@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { texts } from "./texts";
+
 const MARGIN = 8;
 
 /** Moves a box to the left, as far as it would stand outside the window. */
@@ -38,7 +40,7 @@ export function Help({ of, sign = "?", children }: Props) {
     <span className="help" onMouseEnter={open} onMouseLeave={close}>
       <button
         type="button"
-        aria-label={`About ${of}`}
+        aria-label={texts().home.helpAbout(of)}
         aria-describedby={id}
         onFocus={open}
         onBlur={close}

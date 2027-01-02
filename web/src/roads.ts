@@ -7,10 +7,6 @@ import type { RoadsView, TimetablesView } from "./server";
 /** The road network on this computer, which travel times need. */
 export type RoadState = RoadsView;
 
-/** What a table of nearest places must say while the map alone tells where the daycares are. */
-export const FEW_DAYCARES =
-  "The map lacks about half of all daycares. Add a key for the public registers, and download the roads again.";
-
 /** The timetables of public transport, which are part of the road network. */
 export type TimetableState = TimetablesView;
 

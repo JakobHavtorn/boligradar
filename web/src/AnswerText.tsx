@@ -4,6 +4,7 @@ import { blocksOf, doubtsOf, splitLead, type Statement } from "./answerForm";
 import type { AnswerPart, Exchange } from "./ask";
 import { Help } from "./Help";
 import { SourceLabel, sourcesOf, type SourceOf } from "./Sources";
+import { texts } from "./texts";
 
 /** A part of an answer, in the answer that it belongs to. */
 export interface ShownPart {
@@ -66,7 +67,7 @@ export function AnswerText({ exchange, sourceOf, showWords, showBelow }: AnswerT
         );
       })}
       {doubts.length > 0 && (
-        <small className="doubt" role="note" aria-label="In doubt">
+        <small className="doubt" role="note" aria-label={texts().home.chat.inDoubt}>
           {doubts.map((doubt) => `${doubt}.`).join(" ")}
         </small>
       )}
@@ -80,7 +81,7 @@ function Doubted({ part, children }: { part: AnswerPart; children: ReactNode }) 
   return (
     <>
       <span className="doubted">{children}</span>
-      <Help of="this doubt" sign="!">
+      <Help of={texts().home.chat.thisDoubt} sign="!">
         {doubts.join(". ")}
       </Help>
     </>

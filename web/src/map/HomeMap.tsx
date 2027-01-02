@@ -3,6 +3,7 @@ import { useMapFile } from "./api";
 import { LazyMap } from "./LazyMap";
 import type { Fit } from "./MapCanvas";
 import type { Spot } from "./pins";
+import { texts } from "../texts";
 
 interface Props {
   search: number;
@@ -24,14 +25,15 @@ export function HomeMap({ search, house, spots, fits, pointed, onFit, onPoint }:
   const { state } = useMapFile();
   const { data: routes } = useRoutes(search, house);
   const { position, credit } = house.address;
-  if (!position) return <p>We do not know where the home is on a map.</p>;
+  const words = texts().home.maps;
+  if (!position) return <p>{words.noPosition}</p>;
   if (!state) return null;
   const { id, street, postcode, city, score } = house;
   const point: [number, number] = [position.longitude, position.latitude];
   return (
     <div className="home-map">
       <LazyMap
-        label={`Map with ${street}`}
+        label={words.with(street)}
         places={[{ id, street, postcode, city, score, point }]}
         regions={[]}
         spots={spots}
@@ -50,10 +52,10 @@ export function HomeMap({ search, house, spots, fits, pointed, onFit, onPoint }:
             onFit(fits === "homes" ? "all" : "homes");
           }}
         >
-          {fits === "homes" ? "Show all places" : "Show the home"}
+          {fits === "homes" ? words.showAll : words.showHome}
         </button>
       )}
-      {!state.installed && <small>Open the map of a search to download the streets.</small>}
+      {!state.installed && <small>{words.download}</small>}
     </div>
   );
 }

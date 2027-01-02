@@ -1,12 +1,12 @@
 import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 
 import { useAssessments, useCatalogue, type Assessment, type House, type Opinion } from "./api";
-import { keepMyName, RATING_NAMES, readMyName } from "./assessments";
+import { keepMyName, readMyName } from "./assessments";
 import { Choice } from "./Choice";
 import { formatDate } from "./format";
+import { texts } from "./texts";
 import { upperFirst } from "./unknown";
 
-const OPTIONS = RATING_NAMES.map((name, value) => ({ value, label: name, content: name }));
 const NOTHING: Opinion = { rating: null, text: "" };
 
 /** What people think of a home. Each assessment has the name of its writer, and one person can write several. */
@@ -20,7 +20,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
   const error = add.error ?? change.error ?? remove.error;
   return (
     <>
-      {house.assessments.length === 0 && <p>Nobody has assessed this home yet.</p>}
+      {house.assessments.length === 0 && <p>{texts().home.assessment.nobody}</p>}
       {house.assessments.length > 0 && (
         <ul className="assessments">
           {house.assessments.map((one) => (
@@ -28,7 +28,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
               {changing === one.id ? (
                 <OpinionForm
                   first={one}
-                  action="Save"
+                  action={texts().home.assessment.save}
                   onDone={(opinion) => {
                     change.mutate({ id: one.id, ...opinion });
                     setChanging(undefined);
@@ -44,7 +44,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
                     setChanging(one.id);
                   }}
                   onRemove={() => {
-                    if (window.confirm(`Remove this assessment by ${one.person}?`)) remove.mutate(one.id);
+                    if (window.confirm(texts().home.assessment.askRemove(one.person))) remove.mutate(one.id);
                   }}
                 />
               )}
@@ -55,7 +55,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
       <OpinionForm
         key={house.assessments.length}
         first={NOTHING}
-        action="Add assessment"
+        action={texts().home.assessment.add}
         isReady={person.trim() !== ""}
         onDone={(opinion) => {
           keepMyName(person.trim());
@@ -63,7 +63,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
         }}
       >
         <label>
-          Your name{" "}
+          {texts().home.assessment.yourName}
           <input
             type="text"
             list={names}
@@ -80,7 +80,7 @@ export function AssessmentSection({ search, house }: { search: number; house: Ho
           ))}
         </datalist>
       </OpinionForm>
-      {error && <p role="alert">Cannot store the assessment. {error.message}</p>}
+      {error && <p role="alert">{texts().home.assessment.cannotStore(error.message)}</p>}
     </>
   );
 }
@@ -95,21 +95,23 @@ function Written({
   onRemove: () => void;
 }) {
   const { person, rating, text, written, changed } = one;
-  const what = `the assessment by ${person}${written ? ` of ${formatDate(written)}` : ""}`;
+  const words = texts().home.assessment;
+  const ratings = texts().home.ratings;
+  const what = words.what(person, written ? formatDate(written) : "");
   return (
     <article aria-label={upperFirst(what)}>
       <p className="row">
         <b>{person}</b>
-        {rating !== null && <span className={`tag rated-${rating}`}>{RATING_NAMES[rating]}</span>}
+        {rating !== null && <span className={`tag rated-${rating}`}>{ratings[rating]}</span>}
         <small>
           {written && formatDate(written)}
-          {changed && `, changed ${formatDate(changed)}`}
+          {changed && words.changed(formatDate(changed))}
         </small>
-        <button className="link" aria-label={`Change ${what}`} onClick={onChange}>
-          Change
+        <button className="link" aria-label={`${words.change} ${what}`} onClick={onChange}>
+          {words.change}
         </button>
-        <button className="link" aria-label={`Remove ${what}`} onClick={onRemove}>
-          Remove
+        <button className="link" aria-label={`${words.remove} ${what}`} onClick={onRemove}>
+          {words.remove}
         </button>
       </p>
       {text && <p className="written">{text}</p>}
@@ -131,6 +133,8 @@ function OpinionForm({ first, action, isReady = true, onDone, onCancel, children
   const [rating, setRating] = useState(first.rating);
   const [text, setText] = useState(first.text);
   const saysSomething = rating !== null || text.trim() !== "";
+  const words = texts().home.assessment;
+  const options = texts().home.ratings.map((name, value) => ({ value, label: name, content: name }));
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (isReady && saysSomething) onDone({ rating, text: text.trim() });
@@ -140,9 +144,9 @@ function OpinionForm({ first, action, isReady = true, onDone, onCancel, children
       <div className="row">
         {children}
         <Choice
-          label="Do we want this home?"
+          label={words.doWeWant}
           className="buttons"
-          options={OPTIONS}
+          options={options}
           value={rating}
           onChange={(value) => {
             setRating(value === rating ? null : value);
@@ -150,8 +154,8 @@ function OpinionForm({ first, action, isReady = true, onDone, onCancel, children
         />
       </div>
       <textarea
-        aria-label="What do you think?"
-        placeholder="What do you think of it?"
+        aria-label={words.thoughts}
+        placeholder={words.thoughtsPlaceholder}
         rows={2}
         value={text}
         onChange={(event) => {
@@ -162,7 +166,7 @@ function OpinionForm({ first, action, isReady = true, onDone, onCancel, children
         <button disabled={!isReady || !saysSomething}>{action}</button>
         {onCancel && (
           <button type="button" className="link" onClick={onCancel}>
-            Cancel
+            {words.cancel}
           </button>
         )}
       </div>

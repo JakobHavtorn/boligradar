@@ -1,5 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { texts } from "./texts";
+
 export interface PagePart {
   id: string;
   /** The heading of the part, and its name in the list of contents. */
@@ -22,7 +24,7 @@ export function PageParts({ head, parts }: { head: ReactNode; parts: PagePart[] 
   }, []);
   return (
     <div className="with-contents">
-      <nav className="contents" aria-label="Parts of the page" ref={contents}>
+      <nav className="contents" aria-label={texts().home.partsOfPage} ref={contents}>
         {parts.map(({ id, name, short }) => (
           <a key={id} href={`#${id}`}>
             <b>{name}</b>
