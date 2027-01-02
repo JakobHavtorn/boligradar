@@ -1,6 +1,6 @@
 # 02: Draft an email to the agent with the open questions
 
-**What to build:** Each listing knows the local shop that sells the home, and the address of that shop. Below "Questions for the agent" on the page of a home, a link "Write to the agent" opens an email in the user's own mail program. The email lists the questions that are not answered yet. Boligradar sends nothing.
+**What to build:** Each agent has one contact address, from the "Kontakt" page of its site. Below "Questions for the agent" on the page of a home, a link "Write to the agent" opens an email in the user's own mail program. The email lists the questions that are not answered yet. Boligradar sends nothing.
 
 **Blocked by:** None
 
@@ -17,29 +17,39 @@ The household collects questions for the agent: its own, those that the model su
 - `house.listing.case_number` comes from the listings. `house.listing.agent` names the selling agent, such as "Nybolig" or "danbolig".
 - `house.listing.email` is the first email link on the agent's own listing page (`stated_email`, migration 0036). We have it for only 213 of 777 listings that we read. The pages of danbolig, LokalBolig and RealMæglerne have none.
 
-## The address of the shop that sells the home
+## One contact address per agent
 
-The email goes to the local shop that handles the sale, never to the head office of a chain. In Boligradar, the agent is the chain, such as Nybolig or danbolig, and a chain has many shops. So each listing also names its **shop**, and each shop has one address.
+Each agent gets one contact address, from the "Kontakt" page of its own site. Both emails use the address of the agent that sells the home. We no longer read an address from each listing.
 
-- **The listing's own address first.** When the listing page states an address (`stated_email`), it is usually that of the shop or of the person who handles the sale. Keep it, as today.
-- **Else the address of the shop.** The listing page names the shop. danbolig, for example, has `"brokerId": "098"` and `"brokerName": "danbolig Viby J - Højbjerg - Tranbjerg - Hasselager"` in its data, and the case number starts with the same number. The shop's own page on the chain's site states its address.
-- **Else no address.** The email opens with no recipient. Never the address of a head office.
+| Agent | Site |
+|---|---|
+| home | https://home.dk |
+| Nybolig | https://www.nybolig.dk |
+| danbolig | https://danbolig.dk |
+| EDC | https://www.edc.dk |
+| LokalBolig | https://www.lokalbolig.dk |
+| Estate | https://www.estate.dk |
+| RealMæglerne | https://www.realmaeglerne.dk |
+| &Living | https://andliving.dk |
+| Bjørn & Byskov | https://bjornbyskov.dk |
+| Nonbo & Eland | https://www.nonbo-eland.dk |
+| Lokalt Liebhaveri | https://lokaltliebhaveri.dk |
+| Lilienhoff | https://www.lilienhoff.dk |
+| Byens Bolig | https://www.byens-bolig.dk |
+| Gravelstone | https://www.gravelstone.dk |
 
-How:
-- A **shop** has the agent, its number or link on the chain's site, its name, its address, and the date that we read it. It lives in a table of its own. A listing refers to its shop.
-- The readers read the shop from the listing page. Each reader that can name the shop does so. A source without a shop on its pages keeps only the listing's own address.
-- The collector reads the page of a shop once, when a listing first names it, and again after 90 days. It follows the rules for collecting: robots.txt, one request at a time, and the pause. Tests use invented pages.
-- `ListingView.email` becomes the address of the listing, else of its shop. `ListingView` also gets the name of the shop, so that the note can say who the email goes to.
-- A chain with a single office, such as Byens Bolig or Gravelstone, is its own shop.
-
-First step: save one listing page and one shop page of each of the 14 agents in the scratchpad, never in the repository. Note in this ticket where each names the shop and its address. A source that names no shop says so here.
+- Look up each address once, by hand, on the "Kontakt" page. Write it in the code with the page and the date of the check, as `TermsCheck` does for the terms. No program reads these pages.
+- Keep only a general address of the business, such as `info@` or `kundeservice@`. Never the address of a person.
+- The address belongs to the agent, not to a reader: keep it in one table that `ListingView` reads by the agent's name. An agent without an address has `None`. A new reader adds its agent to the table, and a test checks that each reader's agent is in it.
+- Remove `stated_email` from the readers, `email` from `ListingDetails` and from `Listing`. A new migration drops `listings.email`. Bump no `reader_version` for this: the readers lose a field and read nothing new.
+- A chain such as Nybolig or danbolig has many shops, and its "Kontakt" address is usually a central one. The subject and the body name the address and the case number, so that the chain can pass the email on to the shop.
 
 ## Design
 
 - One function builds the `mailto:` link for both drafts, so that the reports and the questions write the same way. Move it out of `DocumentSection.tsx` to a module of its own, with a test.
 - Subject: `Spørgsmål til <street>, <postcode> <city>`, with ` (sag <case number>)` when known.
 - Body, in Danish: "Hej", a line that names the home, the open questions as a numbered list in the order of the page, and "Venlig hilsen". The user writes the name in the mail program. Answered questions stay out.
-- Without an address, the link is still there with an empty "To". The note says so, and links to the listing, as "Get the reports" does.
+- Without an address of the agent, the link is still there with an empty "To". The note says so, and links to the listing, as "Get the reports" does.
 - Without open questions, the link is not there.
 - A `mailto:` link can be too long for some mail programs. Beside the link, a "Copy" button puts the subject and body on the clipboard.
 - The privacy switch of m5-10 does not matter here: the user sees the email and sends it.
@@ -48,12 +58,11 @@ First step: save one listing page and one shop page of each of the 14 agents in 
 
 - [ ] "Write to the agent" below the questions opens a Danish email to the agent of the listing, with the open questions as a numbered list
 - [ ] Answered questions are not in the email. Without open questions there is no link
-- [ ] The ticket notes, for each of the 14 agents, where its pages name the shop and its address
-- [ ] Each reader that can name the shop of a listing does so, and a new migration adds the shops and the link from a listing to its shop
-- [ ] The collector reads the page of a new shop once, and again after 90 days, by the rules for collecting
-- [ ] Both emails, for the reports and for the questions, go to the listing's own address, else to its shop's. Never to a head office
-- [ ] The note names the shop that the email goes to
-- [ ] Without an address, the email has no recipient, and the note says why
+- [ ] Each of the 14 agents has the address of its "Kontakt" page, with the page and the date of the check, or `None` when that page has no address
+- [ ] Both emails, for the reports and for the questions, go to the address of the agent that sells the home
+- [ ] The readers no longer read an address from a listing, and a new migration drops `listings.email`
+- [ ] A test checks that the agent of each reader has an entry in the table
+- [ ] Without an address of the agent, the email has no recipient, and the note says why
 - [ ] "Copy" puts the subject and the body on the clipboard, and the page says that it did
 - [ ] The reports and the questions build their emails with the same function, and a test covers the link: encoding of spaces, line breaks and "æøå"
 - [ ] The page says that Boligradar sends nothing
