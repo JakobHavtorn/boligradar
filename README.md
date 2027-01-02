@@ -23,7 +23,7 @@
 - Scores each home against your limits, wishes and budget, with a picker that explains each field, and estimates the monthly cost of each type — [home types and costs](docs/home-types-and-costs.md)
 - Reads the public registers for buildings, land, earlier sales, plans and risks, with a free key — [registers](docs/registers.md)
 - Draws the homes on an offline map, with overlays of risks and aerial photos, and calculates travel times on your own computer — [map and travel](docs/map-and-travel.md)
-- Reads the texts and the photos of a home in one reading, with the findings of its reports as evidence; a conflict shows both sides — [the model](docs/model.md)
+- Reads the texts and the photos of a home in one reading, with the findings of its reports as evidence; a conflict shows both sides; several homes read at once, each source one home at a time — [the model](docs/model.md)
 - Compares homes and groups side by side — [compare and documents](docs/compare-and-documents.md)
 - Keeps your searches, budget and listings on your computer, with backups — [backups](docs/backups.md)
 

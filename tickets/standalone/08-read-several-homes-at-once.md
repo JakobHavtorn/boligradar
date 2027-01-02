@@ -4,7 +4,7 @@
 
 **Blocked by:** standalone-04
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Why
 
@@ -24,11 +24,11 @@ The rules for collecting ask for one request at a time **per source** (SPEC, "Ru
 
 ## Acceptance criteria
 
-- [ ] The rules hold: a test proves that two homes of one source never fetch at the same time, and that two homes of two sources can
-- [ ] Up to N homes move through the pipeline at once: while the model reads one, the photos of another download
-- [ ] The daily cap, the order of homes (best scores first) and the button for "as many again" work as before
-- [ ] A failed home does not block the pool; its problem is stored as today
-- [ ] The setting stands in settings.toml with a comment, and the page offers it where the model's settings are
-- [ ] Every other behaviour of the reading of standalone-04 is unchanged: the evidence checks, the sizes of the photos, the retries
-- [ ] Tests use invented homes, invented sources and the invented model; the tests of the pace (one at a time, the pause) stay and pass
-- [ ] The spec ("Rules for collecting" and the sections about the model) records the pool, with the reason that the pause is per source
+- [x] The rules hold: a test proves that two homes of one source never fetch at the same time, and that two homes of two sources can
+- [x] Up to N homes move through the pipeline at once: while the model reads one, the photos of another download
+- [x] The daily cap, the order of homes (best scores first) and the button for "as many again" work as before
+- [x] A failed home does not block the pool; its problem is stored as today
+- [x] The setting stands in settings.toml with a comment, and the page offers it where the model's settings are
+- [x] Every other behaviour of the reading of standalone-04 is unchanged: the evidence checks, the sizes of the photos, the retries
+- [x] Tests use invented homes, invented sources and the invented model; the tests of the pace (one at a time, the pause) stay and pass
+- [x] The spec ("Rules for collecting" and the sections about the model) records the pool, with the reason that the pause is per source

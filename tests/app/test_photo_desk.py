@@ -1,4 +1,5 @@
 import io
+import threading
 from datetime import timedelta
 
 import pytest
@@ -8,7 +9,7 @@ from tests.app.fake_source import FakeSource
 from tests.app.photo_setup import GARAGE, KITCHEN, PLAN, Setup, said, seen
 
 from boligradar.app.storage.home_store import now
-from boligradar.app.storage.photo_files import PhotoFiles
+from boligradar.app.storage.photo_files import PHOTOS_FOLDER, PhotoFiles, PhotosUnavailable
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.facts import own_fact
 from boligradar.model import in_english
@@ -172,3 +173,33 @@ def test_the_page_of_a_home_has_all_photos_of_the_listing(client, database, setu
     assert [(one["url"], one["caption"]) for one in page["photos"]] == [
         (one.url, one.caption) for one in (KITCHEN, GARAGE, PLAN)
     ]
+
+
+def test_another_program_waits_for_the_same_site(database, monkeypatch):
+    """Two programs get photos from one site; the site serves one of them at a time."""
+    monkeypatch.setattr("boligradar.app.storage.photo_files._TURN", 0.2)
+    inside, go, got = threading.Event(), threading.Event(), {}
+
+    class HeldSite:
+        def __call__(self, _: str) -> "HeldSite":
+            return self
+
+        def download(self, url: str) -> bytes:
+            inside.set()
+            assert go.wait(5)
+            return image()
+
+    first = PhotoFiles(database.folder / PHOTOS_FOLDER, HeldSite())
+
+    def held() -> None:
+        got["first"] = first.get([KITCHEN], lambda: None)
+
+    thread = threading.Thread(target=held)
+    thread.start()
+    assert inside.wait(5)
+    second = PhotoFiles(database.folder / PHOTOS_FOLDER, HeldSite())
+    with pytest.raises(PhotosUnavailable):
+        second.get([GARAGE], lambda: None)  # the same site as the other program holds
+    go.set()
+    thread.join(5)
+    assert [one.photo.url for one in got["first"].photos] == [KITCHEN.url]

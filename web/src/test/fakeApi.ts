@@ -14,7 +14,7 @@ import type { OwnQuestion } from "../ownQuestions";
 import type { AutoReading, Consent, ModelState, Offer } from "../model";
 import type { RoadState, TimetableState } from "../roads";
 import type { Job } from "../work";
-import type { OverlayView, TagBody, TagsView } from "../server";
+import type { OverlayView, TagBody, TagsView, DayOfReadingView } from "../server";
 import { vi } from "vitest";
 
 import type {
@@ -362,13 +362,14 @@ export function fakeApi(
   const apart: string[] = [];
   /** The places that the user chose for a home, and the legs on its map. */
   const chosen: [place: string, body: unknown][] = [];
-  const autoReading: AutoReading = {
+  const autoReading: AutoReading & Pick<DayOfReadingView, "at_once"> = {
     waiting: 0,
     skipped: 0,
     is_reading: false,
     read_today: 0,
     limit: 50,
     per_day: 50,
+    at_once: 3,
     problem: null,
     until: null,
   };
@@ -666,6 +667,10 @@ export function fakeApi(
     if (path === "/api/backup") return [200, backup];
     if (path === "/api/readings/more") {
       autoReading.limit += autoReading.per_day;
+      return [204, null];
+    }
+    if (path === "/api/readings/at-once") {
+      autoReading.at_once = (body as unknown as { homes: number }).homes;
       return [204, null];
     }
     if (path.endsWith("/readings")) return [200, autoReading];

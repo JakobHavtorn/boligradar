@@ -173,7 +173,17 @@ def create_api(
     news = NewsDesk(database, homes, assessor)
     languages = LanguageStore(database)
     model = ModelDesk(database, sign_ins)
-    reader = ReadingDesk(homes, home_readings, desk.questions, model, desk.photos)
+    readings = ReadingStore(database)
+    # The page can choose how many homes the model reads at the same time; without a choice the settings
+    # count.
+    reader = ReadingDesk(
+        homes,
+        home_readings,
+        desk.questions,
+        model,
+        desk.photos,
+        at_once=readings.at_once() or settings.model.readings_at_once,
+    )
     documents = DocumentDesk(
         homes,
         DocumentStore(database),
@@ -193,7 +203,7 @@ def create_api(
         homes,
         searches,
         assessor,
-        ReadingStore(database),
+        readings,
         home_readings,
         desk.photos,
         desk.questions,

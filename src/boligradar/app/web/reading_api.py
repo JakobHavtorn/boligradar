@@ -14,6 +14,7 @@ from boligradar.app.storage.correction_store import CorrectionStore
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
+from boligradar.app.storage.settings import AT_ONCE
 from boligradar.extraction.harness import HarnessError
 from boligradar.facts import fits
 from boligradar.model import FactValue, Sentence, TextKey, in_english, sentence
@@ -88,6 +89,11 @@ class DayOfReadingView(BaseModel):
     read_today: int
     limit: int
     per_day: int
+    at_once: int  # how many homes the model reads at the same time
+
+
+class AtOnceBody(BaseModel):
+    homes: AT_ONCE  # how many homes the model may read at the same time
 
 
 def day_of_reading_routes(auto: AutoReader) -> APIRouter:
@@ -100,12 +106,18 @@ def day_of_reading_routes(auto: AutoReader) -> APIRouter:
             read_today=auto.read_today(),
             limit=auto.limit,
             per_day=auto.per_day,
+            at_once=auto.at_once,
         )
 
     @routes.post("/more", status_code=204)
     def allow_more() -> None:
         """Raise the limit of today, for all searches together, once it is reached."""
         auto.allow_more()
+
+    @routes.put("/at-once", status_code=204)
+    def choose_at_once(body: AtOnceBody) -> None:
+        """How many homes the model reads at the same time. The choice counts in place of the settings."""
+        auto.choose_at_once(body.homes)
 
     return routes
 

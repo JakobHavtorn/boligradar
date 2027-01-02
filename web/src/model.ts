@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { send } from "./api";
 import { OWN_QUESTIONS } from "./ownQuestions";
 import { WORK } from "./work";
-import type { AccountView, AutoReadingView, ModelView, OfferView } from "./server";
+import type { AccountView, AutoReadingView, DayOfReadingView, ModelView, OfferView } from "./server";
 
 /** Who gets the data. */
 export type Account = AccountView;
@@ -67,8 +67,8 @@ export function useAutoReading(search: number, isModelOn: boolean, isOn: boolean
   return { state, tryAgain: mutate };
 }
 
-/** What the model read today, for all searches together. */
-export type DayOfReading = Pick<AutoReading, "waiting" | "read_today" | "limit" | "per_day">;
+/** What the model read today, for all searches together, and how many homes it reads at once. */
+export type DayOfReading = DayOfReadingView;
 
 export const useDayOfReading = (isModelOn: boolean) =>
   useQuery({
@@ -77,6 +77,15 @@ export const useDayOfReading = (isModelOn: boolean) =>
     enabled: isModelOn,
     refetchInterval: READS_EVERY,
   });
+
+/** Chooses how many homes the model reads at the same time. The choice counts in place of the settings. */
+export function useAtOnce() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (homes: number) => send("/api/readings/at-once", "PUT", { homes }),
+    onSettled: () => client.invalidateQueries({ queryKey: READINGS }),
+  });
+}
 
 /** Raises the limit of today by as many homes as a day has. The list of activity then says what runs. */
 export function useMoreReadings() {

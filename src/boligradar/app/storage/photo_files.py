@@ -1,13 +1,18 @@
-"""Keeps small copies of the photos that a model reads, on this computer only."""
+"""Keeps small copies of the photos that a model reads, on this computer only.
+
+The server and the tools of a model are programs of their own, and both get photos. So each site serves
+one home at a time, also between two programs, and a site that refused one of them has refused both.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import io
 import sqlite3
+import threading
 from collections.abc import Callable, Collection, Iterator, Sequence
-from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from contextlib import closing, contextmanager
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple, Protocol
 from urllib.parse import urlsplit
@@ -24,6 +29,7 @@ _LONGEST_SIDE = 1024
 _LONGEST_SIDE_OF_PLAN = 1536  # The words in a plan are small.
 _WAIT = timedelta(days=1)  # until we ask again for what a site did not give
 _SHARED = "waits.sqlite3"
+_TURNS = "turns"  # one lock file per site, so that only one program serves a site at a time
 _TURN = 120  # seconds that a program waits until another one has its photos
 _LONG_AGO = datetime.min.replace(tzinfo=UTC)
 _UNREADABLE = (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError)
@@ -54,9 +60,11 @@ class Got(NamedTuple):
 
 
 class PhotoFiles:
-    """The server and the tools of a model are programs of their own, and both get photos.
+    """The photos behind one folder, from the sites of the agents.
 
-    So they take turns, and a site that refused one of them has refused both.
+    Each site keeps its polite client and serves one home at a time: one request after the other, with
+    the pause, so several homes can download their photos at the same time when they come from several
+    sites.
     """
 
     def __init__(
@@ -69,6 +77,9 @@ class PhotoFiles:
         self._create_client = create_client
         self._clock = clock
         self._waits: dict[str, datetime] = {}  # until when we do not ask for a site or for one photo
+        self._clients: dict[str, tuple[date, PhotoClient]] = {}  # the client of each site, kept for a day
+        self._queues: dict[str, threading.Lock] = {}  # the turn of each site, one home at a time
+        self._guard = threading.Lock()  # the dictionaries above
 
     @staticmethod
     def name(url: str) -> str:
@@ -94,31 +105,23 @@ class PhotoFiles:
         return any(self._waits.get(key, self._clock()) > self._clock() for key in (url, _site(url)))
 
     def get(self, photos: Sequence[Photo], check: Callable[[], None]) -> Got:
-        """The photos that we have or can get, one at a time. `check` can stop it with an error.
+        """The photos that we have or can get, one home at a time per site. `check` can stop it with an
+        error.
 
-        Raises PhotosUnavailable when there are none.
+        Each site holds its turn while this home's photos download, so a site never serves two homes at
+        once. Raises PhotosUnavailable when there are none.
         """
         if all((self._folder / self.name(photo.url)).exists() for photo in photos):
             return self._get(photos, check)
         self._folder.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self._folder / _SHARED, timeout=_TURN, isolation_level=None)) as shared:
-            try:
-                shared.execute("BEGIN EXCLUSIVE")
-            except sqlite3.OperationalError as error:
-                raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_OTHER)) from error
-            shared.execute("CREATE TABLE IF NOT EXISTS waits (key TEXT PRIMARY KEY, until TEXT NOT NULL)")
-            for key, until in shared.execute("SELECT key, until FROM waits"):
-                self._waits[key] = max(datetime.fromisoformat(until), self._waits.get(key, _LONG_AGO))
+        self._read_waits()
+        with self._turns_of(photos):
             try:
                 return self._get(photos, check)
             finally:
-                waits = [(key, one.isoformat()) for key, one in self._waits.items() if one > self._clock()]
-                shared.execute("DELETE FROM waits")
-                shared.executemany("INSERT INTO waits VALUES (?, ?)", waits)
-                shared.execute("COMMIT")
+                self._write_waits()
 
     def _get(self, photos: Sequence[Photo], check: Callable[[], None]) -> Got:
-        clients: dict[str, PhotoClient] = {}
         found: list[StoredPhoto] = []
         missed: list[Photo] = []
         problem = ""
@@ -131,10 +134,13 @@ class PhotoFiles:
                     missed.append(photo)
                     continue
                 try:
-                    client = clients.get(site) or clients.setdefault(site, self._create_client(site))
-                    data = _made_smaller(client.download(photo.url), is_plan=photo.is_floor_plan)
+                    data = _made_smaller(
+                        self._client_of(site).download(photo.url), is_plan=photo.is_floor_plan
+                    )
                 except SourceBlocked as error:
                     self._waits[site] = self._clock() + _WAIT
+                    with self._guard:
+                        self._clients.pop(site, None)  # The next day starts with a new client.
                     problem = str(error)
                     missed.append(photo)
                     continue
@@ -156,6 +162,84 @@ class PhotoFiles:
             raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_PROBLEM, str(problem)))
         self._waits.update({photo.url: self._clock() + _WAIT for photo in missed})
         return Got(found, missed)
+
+    def _client_of(self, site: str) -> PhotoClient:
+        """The client of one site, kept for the day, so that its pause and its refusals hold for every
+        home.
+
+        A new day brings a new client, which reads robots.txt again.
+        """
+        with self._guard:
+            made, client = self._clients.get(site, (None, None))
+            today = self._clock().date()
+            if client is None or made != today:
+                client = self._create_client(site)
+                self._clients[site] = (today, client)
+            return client
+
+    def _queue_of(self, site: str) -> threading.Lock:
+        """The queue of one site: its homes' photos download one after the other, in turn."""
+        with self._guard:
+            return self._queues.setdefault(site, threading.Lock())
+
+    @contextmanager
+    def _turns_of(self, photos: Sequence[Photo]) -> Iterator[None]:
+        """The turn of every site behind these photos, taken in one order so that turns never wait on
+        each other.
+
+        Each site serves one home at a time: a second home of the same site waits here, and a program of
+        its own waits in the lock file. Two homes of two sites download at the same time.
+        """
+        sites = sorted({_site(photo.url) for photo in photos})
+        queues = [self._queue_of(site) for site in sites]
+        for queue in queues:
+            queue.acquire()
+        turns: list[sqlite3.Connection] = []
+        try:
+            for site in sites:
+                turn = sqlite3.connect(self._turn_file(site), timeout=_TURN, isolation_level=None)
+                try:
+                    turn.execute("BEGIN EXCLUSIVE")
+                except sqlite3.OperationalError as error:
+                    turn.close()
+                    raise PhotosUnavailable(sentence(TextKey.ERROR_PHOTOS_OTHER)) from error
+                turns.append(turn)
+            yield
+        finally:
+            for turn in turns:
+                turn.close()
+            for queue in queues:
+                queue.release()
+
+    def _turn_file(self, site: str) -> Path:
+        file = self._folder / _TURNS / f"{hashlib.sha256(site.encode()).hexdigest()[:16]}.lock"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        return file
+
+    def _read_waits(self) -> None:
+        """Take what other programs learned about sites and photos that wait."""
+        with closing(sqlite3.connect(self._folder / _SHARED, timeout=_TURN, isolation_level=None)) as shared:
+            shared.execute("CREATE TABLE IF NOT EXISTS waits (key TEXT PRIMARY KEY, until TEXT NOT NULL)")
+            for key, until in shared.execute("SELECT key, until FROM waits"):
+                self._waits[key] = max(datetime.fromisoformat(until), self._waits.get(key, _LONG_AGO))
+
+    def _write_waits(self) -> None:
+        """Share what we learned, and keep what another program learned meanwhile."""
+        waits = {key: one for key, one in self._waits.items() if one > self._clock()}
+        with closing(sqlite3.connect(self._folder / _SHARED, timeout=_TURN, isolation_level=None)) as shared:
+            try:
+                shared.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError:
+                # Another program shares its waits; ours count for this program until it can share them.
+                return
+            shared.execute("CREATE TABLE IF NOT EXISTS waits (key TEXT PRIMARY KEY, until TEXT NOT NULL)")
+            for key, until in shared.execute("SELECT key, until FROM waits"):
+                waits[key] = max(datetime.fromisoformat(until), waits.get(key, _LONG_AGO))
+            shared.execute("DELETE FROM waits")
+            shared.executemany(
+                "INSERT INTO waits VALUES (?, ?)", [(key, one.isoformat()) for key, one in waits.items()]
+            )
+            shared.execute("COMMIT")
 
     def keep_only(self, urls: Collection[str]) -> None:
         """Delete the files of all other photos."""

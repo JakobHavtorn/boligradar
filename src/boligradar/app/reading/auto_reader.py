@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+import threading
+from collections.abc import Callable, Collection, Iterator
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
@@ -56,7 +57,11 @@ class _Counted(NamedTuple):
 
 
 class AutoReader:
-    """Gives the desk homes to read, one at a time, while it has nothing that the user asked for."""
+    """Gives the desk homes to read, while it has nothing that the user asked for.
+
+    Several homes can run at the same time, but each one is given to one worker only: the homes that
+    run stay out until the desk says what became of them.
+    """
 
     def __init__(
         self,
@@ -85,10 +90,12 @@ class AutoReader:
         self._is_collecting = is_collecting
         self.per_day = per_day
         self._clock = clock
+        self._lock = threading.Lock()  # one home at a time in the choice
         # The homes that we do not try again, with the inputs that they had. A home with new inputs counts
         # again.
         self._skipped: dict[int, str] = {}
-        self._given: str = ""  # the fingerprint of the home that we gave last
+        # Each home that we gave and that still runs, with the inputs that it had.
+        self._given: dict[int, str] = {}
         self._failures = 0  # in a row
         self._pause: Pause | None = None
         self._counted: _Counted | None = None
@@ -119,6 +126,16 @@ class AutoReader:
             return
         self._readings.allow_more(self._clock().astimezone().date(), self.per_day)
         self.wake()
+
+    @property
+    def at_once(self) -> int:
+        """How many homes the model reads at the same time."""
+        return self._desk.at_once
+
+    def choose_at_once(self, homes: int) -> None:
+        """Store how many homes the model reads at the same time, and read by it from now on."""
+        self._readings.set_at_once(homes)
+        self._desk.set_at_once(homes)
 
     def unread(self, search_id: int, search: Search) -> Unread:
         homes = [home for _, home in self._ranked(search_id, search)]
@@ -154,52 +171,62 @@ class AutoReader:
         reached = sentence(TextKey.REASON_DAY_LIMIT_HOMES, str(limit))
         return Queue(waiting, reached if self.read_today() >= limit else None)
 
-    def next(self) -> int | None:
-        """The home to read now. None while something else comes first, or the limit of today is reached."""
+    def next(self, busy: Collection[int] = ()) -> int | None:
+        """The home to read now. None while something else comes first, or the limit of today is reached.
+
+        The homes that run now (`busy`, beside those that we gave) stay out, so that no home is read
+        twice. The homes that run count towards the limit of today, because their readings are on their
+        way.
+        """
         searches = {key: search for key, search in self._searches.all().items() if search.reads_texts}
         if not searches or self._is_collecting() or self.pause or not self._is_on():
             return None
-        if self.read_today() >= self.limit:
-            return None
-        ranked = [
-            one
-            for key, search in searches.items()
-            for one in self._ranked(key, search)
-            if not self._is_skipped(one[1])
-        ]
-        if not ranked:
-            return None
-        _, home = max(ranked, key=lambda one: one[0])
-        self._given = self._inputs(home).fingerprint
-        return home.id
+        with self._lock:
+            if self.read_today() + len(self._given) >= self.limit:
+                return None
+            ranked = [
+                one
+                for key, search in searches.items()
+                for one in self._ranked(key, search)
+                if one[1].id not in busy and one[1].id not in self._given and not self._is_skipped(one[1])
+            ]
+            if not ranked:
+                return None
+            _, home = max(ranked, key=lambda one: one[0])
+            self._given[home.id] = self._inputs(home).fingerprint
+            return home.id
 
     def done(self, home_id: int, error: Exception | None) -> None:
         """What became of a home that we gave."""
-        if error is None:
+        with self._lock:
+            given = self._given.pop(home_id, "")
+            if error is None:
+                self._failures = 0
+                return
+            if isinstance(error, ModelOff):
+                return
+            fault = error.fault if isinstance(error, HarnessError) else None
+            # A fault without an explanation can come from the text too, so this home must not block the
+            # others.
+            if fault in (*_ONE_HOME, Fault.FAILED, None):
+                self._skipped[home_id] = given
+            if isinstance(error, Stopped):
+                return
+            self._failures += 1
+            if fault in (*_ONE_HOME, None) and self._failures < _MOST_FAILURES:
+                return
+            until = error.until if isinstance(error, HarnessError) else None
             self._failures = 0
-            return
-        if isinstance(error, ModelOff):
-            return
-        fault = error.fault if isinstance(error, HarnessError) else None
-        # A fault without an explanation can come from the text too, so this home must not block the others.
-        if fault in (*_ONE_HOME, Fault.FAILED, None):
-            self._skipped[home_id] = self._given
-        if isinstance(error, Stopped):
-            return
-        self._failures += 1
-        if fault in (*_ONE_HOME, None) and self._failures < _MOST_FAILURES:
-            return
-        until = error.until if isinstance(error, HarnessError) else None
-        self._failures = 0
-        self._pause = Pause(
-            until or self._clock() + _PAUSE,
-            getattr(error, "why", None) or in_words(TextKey.ERROR_READING_FAULT, error),
-        )
+            self._pause = Pause(
+                until or self._clock() + _PAUSE,
+                getattr(error, "why", None) or in_words(TextKey.ERROR_READING_FAULT, error),
+            )
 
     def resume(self) -> None:
         """The user asks again, so no earlier fault counts."""
-        self._skipped.clear()
-        self._pause = None
+        with self._lock:
+            self._skipped.clear()
+            self._pause = None
         self.wake()
 
     def _is_on(self) -> bool:

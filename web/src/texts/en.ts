@@ -2133,6 +2133,9 @@ export const en = {
       today: "Today",
       read: (read: number, limit: number) => `${read} of ${limit} homes read`,
       waits: (count: number) => `, ${count} ${count === 1 ? "waits" : "wait"}`,
+      atOnce: "homes at once",
+      atOnceText:
+        "How many homes the model may read at the same time. Their photos download while it reads another home. Each source still sees one home at a time, one request after the other.",
       calls: (calls: number, dollars: string) =>
         `${calls} ${calls === 1 ? "call" : "calls"}, worth ${dollars} dollars at list price. With a subscription they count towards its limit instead.`,
       whatGoes: {

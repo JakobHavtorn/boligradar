@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import threading
+from collections.abc import Collection
 
 import pytest
 from tests.app.fake_harness import FakeHarness, FakeSignIns
@@ -112,8 +113,9 @@ class OneHome:
     def __init__(self, home_id: int) -> None:
         self.homes = [home_id]
 
-    def next(self) -> int | None:
-        return self.homes.pop() if self.homes else None
+    def next(self, busy: Collection[int] = ()) -> int | None:
+        self.homes = [one for one in self.homes if one not in busy]
+        return self.homes.pop(0) if self.homes else None
 
     def done(self, home_id: int, error: Exception | None) -> None:
         assert error is None
