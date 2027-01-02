@@ -140,9 +140,3 @@ def test_the_link_keeps_the_hyphen_of_the_case_number():
     )
     assert reader.read(home) is None
     assert client.asked == ["https://www.realmaeglerne.dk/bolig/123-4567-proevevej-7"]
-
-
-def test_the_page_gives_the_email_address_of_the_agent():
-    with_mail = page(text='<p>Skriv til <a href="mailto:Aarhus@Maegler.example?subject=x">os</a>.</p>')
-    assert read(with_mail).email == "aarhus@maegler.example"
-    assert read(page()).email is None

@@ -843,7 +843,6 @@ class ListingDetails(Frozen):
     photos: tuple[Photo, ...] = ()
     url: str | None = None  # the link of the page, when it is not the link in the result list
     is_sold: bool | None = None  # None when the page does not say
-    email: str | None = None  # the address of the agent, when the page states one
     problems: tuple[Problem, ...] = ()
 
     @property
@@ -957,7 +956,6 @@ class Listing(Frozen):
     first_seen: datetime
     updated: datetime  # when a stored value last changed
     case_number: str | None = None  # of the selling agent, as the index shows it
-    email: str | None = None  # of the selling agent, as its page states it
 
 
 def _rank(listing: Listing) -> tuple[int, float]:

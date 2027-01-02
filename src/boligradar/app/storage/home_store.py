@@ -55,7 +55,7 @@ _SELECT = """
            homes.street, homes.postcode, homes.city, homes.home_type,
            listings.id, listings.source, listings.url, listings.own, listings.agent, listings.status,
            listings.fields, listings.text, listings.has_details, listings.problems, listings.first_seen,
-           listings.updated, listings.case_number, listings.email,
+           listings.updated, listings.case_number,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas,
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
@@ -263,7 +263,7 @@ class HomeStore:
                 status = Status.FOR_SALE
             db.execute(
                 """UPDATE listings SET url = ?, status = ?, fields = ?, text = ?, has_details = 1,
-                                       problems = ?, reader_version = ?, email = ?
+                                       problems = ?, reader_version = ?
                 WHERE id = ?""",
                 (
                     details.url or known["url"],
@@ -272,7 +272,6 @@ class HomeStore:
                     text,
                     _PROBLEMS.dump_json(details.problems).decode(),
                     reader_version,
-                    details.email,
                     known["id"],
                 ),
             )
@@ -572,5 +571,4 @@ def _listing(row: sqlite3.Row) -> Listing:
         first_seen=datetime.fromisoformat(row["first_seen"]),
         updated=datetime.fromisoformat(row["updated"]),
         case_number=row["case_number"],
-        email=row["email"],
     )

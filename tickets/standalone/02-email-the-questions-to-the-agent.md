@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Why
 
@@ -56,15 +56,15 @@ Each agent gets one contact address, from the "Kontakt" page of its own site. Bo
 
 ## Acceptance criteria
 
-- [ ] "Write to the agent" below the questions opens a Danish email to the agent of the listing, with the open questions as a numbered list
-- [ ] Answered questions are not in the email. Without open questions there is no link
-- [ ] Each of the 14 agents has the address of its "Kontakt" page, with the page and the date of the check, or `None` when that page has no address
-- [ ] Both emails, for the reports and for the questions, go to the address of the agent that sells the home
-- [ ] The readers no longer read an address from a listing, and a new migration drops `listings.email`
-- [ ] A test checks that the agent of each reader has an entry in the table
-- [ ] Without an address of the agent, the email has no recipient, and the note says why
-- [ ] "Copy" puts the subject and the body on the clipboard, and the page says that it did
-- [ ] The reports and the questions build their emails with the same function, and a test covers the link: encoding of spaces, line breaks and "æøå"
-- [ ] The page says that Boligradar sends nothing
-- [ ] Links and the button work by keyboard
-- [ ] Tests use invented homes and addresses
+- [x] "Write to the agent" below the questions opens a Danish email to the agent of the listing, with the open questions as a numbered list
+- [x] Answered questions are not in the email. Without open questions there is no link
+- [x] Each of the 14 agents has the address of its "Kontakt" page, with the page and the date of the check, or `None` when that page has no address
+- [x] Both emails, for the reports and for the questions, go to the address of the agent that sells the home
+- [x] The readers no longer read an address from a listing, and a new migration drops `listings.email`
+- [x] A test checks that the agent of each reader has an entry in the table
+- [x] Without an address of the agent, the email has no recipient, and the note says why
+- [x] "Copy" puts the subject and the body on the clipboard, and the page says that it did
+- [x] The reports and the questions build their emails with the same function, and a test covers the link: encoding of spaces, line breaks and "æøå"
+- [x] The page says that Boligradar sends nothing
+- [x] Links and the button work by keyboard
+- [x] Tests use invented homes and addresses

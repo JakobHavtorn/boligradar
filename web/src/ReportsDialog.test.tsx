@@ -128,14 +128,17 @@ describe("asking the agent for the reports", () => {
     expect(mail.searchParams.get("body")).toContain("(sag 1234567(123))");
   });
 
-  it("has no email without an address", () => {
+  it("has no recipient when we know no address of the agent", () => {
     fakeApi([search()]);
     render(
       <QueryClientProvider client={new QueryClient()}>
         <DocumentSection house={house(row(1))} />
       </QueryClientProvider>,
     );
-    expect(screen.queryByRole("link", { name: "Write to the agent" })).toBeNull();
-    expect(screen.getByText(/Its page states no email address/)).toBeTruthy();
+    const mail = new URL(screen.getByRole("link", { name: "Write to the agent" }).getAttribute("href") ?? "");
+    expect(mail.pathname).toBe("");
+    expect(mail.searchParams.get("subject")).toContain("Tilstandsrapport og elinstallationsrapport");
+    expect(screen.getByText(/we know no address of the agent/)).toBeTruthy();
+    expect(screen.getByText(/Boligradar sends nothing/)).toBeTruthy();
   });
 });

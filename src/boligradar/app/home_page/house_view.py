@@ -55,6 +55,7 @@ from boligradar.search.market import compared_area
 from boligradar.search.municipalities import MUNICIPALITIES
 from boligradar.search.score import Score
 from boligradar.search.search import Search
+from boligradar.sources.contacts import contact_email
 from boligradar.travel.nearest import Nearest
 
 
@@ -297,7 +298,7 @@ class ListingView(BaseModel):
     own: bool  # whether the source sells the home itself, and so has its details
     agent: str | None
     posted: date | None
-    email: str | None  # of the selling agent, when its page states one
+    email: str | None  # the general contact address of the selling agent, from the table of agents
     case_number: str | None  # of the selling agent, as an index shows it
 
     @classmethod
@@ -309,7 +310,7 @@ class ListingView(BaseModel):
             own=listing.own,
             agent=listing.agent,
             posted=home.fields.posted,
-            email=next((one.email for one in home.ranked if one.own and one.email), None),
+            email=contact_email(listing.agent),
             case_number=next((one.case_number for one in home.ranked if one.case_number), None),
         )
 
