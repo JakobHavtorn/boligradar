@@ -3385,6 +3385,50 @@ mark {
   max-width: 160px;
 }
 
+/* The suggestions of the tag field, under it. */
+.tag-field-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.tag-suggest {
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  left: 0;
+  display: grid;
+  gap: 1px;
+  width: max-content;
+  min-width: 100%;
+  max-width: 300px;
+  /* Eight lines of the list; the rest scroll. */
+  max-height: 206px;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--land);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 22%);
+  list-style: none;
+}
+
+.tag-suggest li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.tag-suggest li[aria-selected="true"] {
+  background: var(--chosen);
+}
+
 .star-box,
 .star-button {
   color: var(--mute);

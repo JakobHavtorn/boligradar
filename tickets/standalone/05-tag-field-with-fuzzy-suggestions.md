@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Why
 
@@ -31,12 +31,21 @@
 
 ## Acceptance criteria
 
-- [ ] While the user types, a list shows the tags that the home does not have, filtered and ranked by the matching rules above
-- [ ] The matching is fuzzy: it forgives case, accents and one wrong letter, keeps "æ", "ø" and "å", and has tests for each rule and its order
-- [ ] Each line shows the colour of its tag, and the matched letters in bold
-- [ ] "Make the tag “…”" is the last line when no tag has exactly that name
-- [ ] The field follows the WAI-ARIA combobox pattern. A screen reader hears the chosen line and the number of matches
-- [ ] Down, Up, Enter, Escape and Tab work as above, and the whole flow works by keyboard only
-- [ ] The `<datalist>` is gone
-- [ ] The texts are in English and Danish
-- [ ] Tests use invented tags
+- [x] While the user types, a list shows the tags that the home does not have, filtered and ranked by the matching rules above
+- [x] The matching is fuzzy: it forgives case, accents and one wrong letter, keeps "æ", "ø" and "å", and has tests for each rule and its order
+- [x] Each line shows the colour of its tag, and the matched letters in bold
+- [x] "Make the tag “…”" is the last line when no tag has exactly that name
+- [x] The field follows the WAI-ARIA combobox pattern. A screen reader hears the chosen line and the number of matches
+- [x] Down, Up, Enter, Escape and Tab work as above, and the whole flow works by keyboard only
+- [x] The `<datalist>` is gone
+- [x] The texts are in English and Danish
+- [x] Tests use invented tags
+
+## What differs from the plan
+
+The work began from a short brief; this full plan reached the base while it ran, and the build was then brought to it. What still differs:
+
+- **Rule 5 matches the start of the name**, not only the whole name: "gsrde" finds "Garden" while the name is still being typed. The plan names the change but not what it stands against, and the start serves the field better.
+- **The favourite tag is never in the list.** The plan says "all tags that the home does not have yet"; the star is the control for the favourite, so the field leaves it out.
+- **The eight visible lines are a fixed height in CSS** (`max-height` for about eight lines at the type size of the list). jsdom cannot test layout, so no test pins it; the chosen line scrolls into view.
+- **The page of a home is today the only place with the field.** No row or card has one, so no other place serves the component yet.
