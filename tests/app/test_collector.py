@@ -24,7 +24,7 @@ from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
 from boligradar.app.storage.site_store import Checking, SiteCheck
 from boligradar.app.web.api import Services, create_api
-from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status, in_english, unkeyed
+from boligradar.model import DEFAULT_HOME_TYPES, Area, HomeType, Status, WarningKind, in_english, unkeyed
 from boligradar.registers.base import NotFound, Unavailable
 from boligradar.search.search import Region, Search
 from boligradar.sources.base import AreaNotCovered, SourceBlocked, SourceUnavailable
@@ -273,6 +273,36 @@ def test_a_home_is_in_the_list_before_the_run_is_complete(client, collector, sou
     collector.wait(5)
 
 
+def test_a_warning_reaches_the_page_with_its_kind_site_and_homes(client, collector, source, database):
+    source.pages["1"] = None
+    client.post("/api/searches", json={"name": "A", "regions": [{"name": "One", "postcodes": ["8000"]}]})
+    collector.wait(5)
+    [area] = client.get("/api/collection").json()["areas"]
+    assert (area["failed"], area["message"]) == (False, [])
+    assert area["warnings"] == [
+        {
+            "kind": "no_page",
+            "site": "fake",
+            "homes": ["Prøvevej 1, 8000"],
+            "note": {"key": "warn.no_page", "values": ["fake", "1"]},
+        }
+    ]
+    # A run from the time of stored sentences shows them as their own lines, in the chosen language.
+    with database.connect() as db:
+        db.execute('UPDATE runs SET message = \'[{"key": "run.no_page", "values": ["fake", "1"]}]\'')
+    [area] = client.get("/api/collection").json()["areas"]
+    assert (area["failed"], area["warnings"]) == (False, [])
+    assert area["message"] == [{"key": "run.no_page", "values": ["fake", "1"]}]
+    # A run from before the keys holds one English text, which stays as it is.
+    with database.connect() as db:
+        db.execute("UPDATE runs SET message = 'The site of fake has no page for 1 home.'")
+    [area] = client.get("/api/collection").json()["areas"]
+    assert area["warnings"] == []
+    assert area["message"] == [
+        {"key": "raw", "values": ["The site of fake has no page for 1 home."]},
+    ]
+
+
 def test_a_source_that_blocks_gets_no_more_requests_until_the_user_asks(client, collector, source, database):
     collector.collect_all({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)
@@ -357,9 +387,9 @@ def test_an_agent_that_blocks_gets_no_more_requests_until_the_user_asks(database
     for area in (FIRST, SECOND):
         result = results[("fake", area)]
         assert result.complete
-        assert "The site of chain gave no usable answer: answered 403" in " ".join(
-            in_english(one) for one in result.message
-        )
+        [(warning)] = result.message
+        assert (warning.kind, warning.site) == (WarningKind.SITE_DOWN, "chain")
+        assert "answered 403" in warning.note.values
     assert len(agent.asked) == 1
     collector.collect_all({FIRST: DEFAULT_HOME_TYPES})
     collector.wait(5)

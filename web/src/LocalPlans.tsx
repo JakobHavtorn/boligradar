@@ -15,7 +15,7 @@ const READS_EVERY = 5_000;
 const LOOKS_EVERY = 60_000;
 const SECONDS_EACH = 12;
 
-function useLocalPlans() {
+export function useLocalPlans() {
   const client = useQueryClient();
   const { data: state } = useQuery({
     queryKey: PLANS,

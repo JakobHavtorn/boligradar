@@ -7,7 +7,6 @@ import { MarkChoice } from "./MarkChoice";
 import { NewsBar } from "./NewsBar";
 import { texts } from "./texts";
 import type { View } from "./view";
-
 export type ShownView = View | "groups";
 
 interface Props {
@@ -43,7 +42,6 @@ export function ViewTools(props: Props) {
     <>
       <div className="row tools">
         {heading}
-        {search.wishes.length > 0 && !showsHidden && <ScoreKey />}
         <span className="row" role="group" aria-label={said.views.name}>
           {views.map(([one, name, icon]) => (
             <button
@@ -84,19 +82,3 @@ export function ViewTools(props: Props) {
     </>
   );
 }
-
-/** Explains the marks: solid is known, hatched is unknown, dashed is an estimate. */
-const ScoreKey = () => {
-  const said = texts().list.scoreKey;
-  return (
-    <span className="key">
-      <span>
-        <i className="solid" /> {said.known}
-      </span>
-      <span>
-        <i className="hatched" /> {said.unknown}
-      </span>
-      <span className="estimate">{said.estimate}</span>
-    </span>
-  );
-};

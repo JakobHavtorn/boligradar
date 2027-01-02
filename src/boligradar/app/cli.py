@@ -181,8 +181,8 @@ def _collect(
                 print(f"\n{source} gave no usable answer: {result}", file=sys.stderr)
                 continue
             print(f"\r{source}, {area}: {result.found} homes, {result.gone} gone.           ")
-            for one in result.warning:
-                print(in_english(one), file=sys.stderr)
+            for warning in result.warnings:
+                print(in_english(warning.note), file=sys.stderr)
     except AlreadyCollecting as error:
         print(error, file=sys.stderr)
         return 1

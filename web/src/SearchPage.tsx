@@ -188,7 +188,7 @@ export function SearchPage(props: Props) {
         <section className="live" aria-label={said.homes}>
           {heading}
           <CollectionBar id={props.id} search={search} municipalities={props.catalogue.municipalities} />
-          <ReadingBar id={props.id} search={search} onChange={onChange} />
+          <ReadingBar id={props.id} search={search} />
           {error && <p role="alert">{error.message}</p>}
           <SortChoice
             fields={fields}
@@ -236,7 +236,7 @@ export function SearchPage(props: Props) {
         onMark={setMark}
         onOpen={onOpen}
       />
-      <ReadingBar id={props.id} search={search} onChange={onChange} />
+      <ReadingBar id={props.id} search={search} />
       {nothing}
     </>
   );

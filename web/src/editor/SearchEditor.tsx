@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
 import { HOME_TYPES } from "../format";
+import { useModel } from "../model";
 import { freeName, isNameFree } from "../names";
 import { isLessBetter } from "../wishes";
 import { BudgetSection } from "./BudgetSection";
@@ -36,6 +37,7 @@ export function SearchEditor(props: Props) {
   const editor = useRef<HTMLElement>(null);
   const focusNext = useRef<string | null>(null);
   const said = texts().editor;
+  const { data: model } = useModel();
 
   // A new box takes the focus, so that the user can type its value at once.
   useEffect(() => {
@@ -225,6 +227,21 @@ export function SearchEditor(props: Props) {
       />
 
       <OwnQuestionSection />
+
+      {model?.is_on && (
+        <Section title={said.reading.title} text={said.reading.text}>
+          <label>
+            <input
+              type="checkbox"
+              checked={search.reads_texts}
+              onChange={() => {
+                onChange({ ...search, reads_texts: !search.reads_texts });
+              }}
+            />{" "}
+            {texts().list.reading.auto}
+          </label>
+        </Section>
+      )}
     </main>
   );
 }

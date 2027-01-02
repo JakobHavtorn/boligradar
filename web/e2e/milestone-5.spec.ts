@@ -138,16 +138,18 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
   const { account } = (await (await request.get("/api/model")).json()) as { account: object };
   await request.put("/api/model/consent", { data: account });
 
-  await page.goto(`/searches/${id}`);
+  await page.goto(`/searches/${id}/edit`);
   const box = page.getByRole("checkbox", { name: /reads the texts of these homes by itself/ });
   await box.press("Space");
   await expect(box).toBeChecked();
+  await page.goto(`/searches/${id}`);
   // The demo has more homes than the daily limit.
   const state = page.getByRole("status").filter({ hasText: "read today" });
   await expect(state).toContainText("50 read today, at most 50 today. It continues tomorrow", {
     timeout: 60_000,
   });
   await expect(page.getByRole("button", { name: "Read 50 more today" })).toBeVisible();
+  await page.goto(`/searches/${id}/edit`);
   await box.press("Space");
   await expect(box).not.toBeChecked();
 

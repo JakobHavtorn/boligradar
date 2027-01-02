@@ -10,9 +10,9 @@ from pydantic import BaseModel
 from boligradar.app.collecting.collector import Activity, Collector
 from boligradar.app.collecting.coverage import RegionCoverage, coverage
 from boligradar.app.storage.home_store import HomeStore
-from boligradar.app.storage.run_store import RunStore
+from boligradar.app.storage.run_store import RunResult, RunStore
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.model import Area, Sentence, TextKey, sentence
+from boligradar.model import Area, Sentence, SourceWarning, TextKey, sentence
 
 
 class ActivityView(BaseModel):
@@ -34,6 +34,8 @@ class AreaView(BaseModel):
     area: Area
     last_complete: datetime | None
     failed: bool
+    warnings: list[SourceWarning]  # the warnings of the last run, by kind and site, when it completed
+    # The sentences of a run from before the warnings kept their kind, or the error of a failed run.
     message: list[Sentence]
 
 
@@ -53,6 +55,24 @@ class CollectionView(BaseModel):
     register_problem: Sentence | None  # why some addresses, borders or places have not been looked up
     sources: list[str]
     areas: list[AreaView]
+
+
+def _of_result(result: RunResult | None, source: str, area: Area) -> AreaView:
+    """How the last run went, with its warnings and its older sentences apart.
+
+    A run from before the warnings kept their kind, site and homes stored finished sentences; the page
+    shows those as their own lines, until the next run stores its warnings again.
+    """
+    if result is None:
+        return AreaView(source=source, area=area, last_complete=None, failed=False, warnings=[], message=[])
+    return AreaView(
+        source=source,
+        area=area,
+        last_complete=result.last_complete,
+        failed=not result.complete,
+        warnings=[one for one in result.message if isinstance(one, SourceWarning)],
+        message=[one for one in result.message if isinstance(one, Sentence)],
+    )
 
 
 def collection_routes(
@@ -76,15 +96,7 @@ def collection_routes(
                 result = results.get((source, area))
                 if result and not home_types <= result.home_types:
                     result = None
-                areas.append(
-                    AreaView(
-                        source=source,
-                        area=area,
-                        last_complete=result.last_complete if result else None,
-                        failed=result is not None and not result.complete,
-                        message=list(result.message) if result else [],
-                    )
-                )
+                areas.append(_of_result(result, source, area))
         return CollectionView(
             is_running=collector.is_running,
             activity=ActivityView.of(activity) if activity else None,

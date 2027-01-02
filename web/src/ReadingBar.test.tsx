@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { ReadingBar } from "./ReadingBar";
 import { fakeApi, search, words } from "./test/fakeApi";
@@ -10,22 +10,18 @@ function show(changes: Partial<ReturnType<typeof fakeApi>["autoReading"]>, isOn 
   const { model, autoReading } = fakeApi([search()]);
   model.is_on = isModelOn;
   Object.assign(autoReading, changes);
-  const onChange = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReadingBar id={1} search={search({ reads_texts: isOn })} onChange={onChange} />
+      <ReadingBar id={1} search={search({ reads_texts: isOn })} />
     </QueryClientProvider>,
   );
-  return onChange;
 }
 
-it("switches on for one search, and says how many homes wait", async () => {
-  const onChange = show({ waiting: 12, read_today: 3 }, false);
+it("says how many homes wait", async () => {
+  show({ waiting: 12, read_today: 3 }, false);
   expect((await screen.findByRole("status")).textContent).toBe(
     "12 homes wait, 3 read today, at most 50 today",
   );
-  await userEvent.click(screen.getByRole("checkbox"));
-  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ reads_texts: true }));
 });
 
 it("says why it stops", async () => {
@@ -54,5 +50,5 @@ it("does not say that all are read when one failed", async () => {
 it("is not there while the model is off", async () => {
   show({}, true, false);
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
 });
