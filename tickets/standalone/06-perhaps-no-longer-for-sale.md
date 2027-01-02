@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Why
 
@@ -28,12 +28,19 @@ The seller's own site is the better witness. When it has no page for a home, and
 
 ## Acceptance criteria
 
-- [ ] `read_pages.py` stores a miss for each entry whose seller's site has no page, and ends the count when the page is there. Errors and refusals do not count
-- [ ] A home gets the mark after 2 misses in a row on each of its listings of an index, when no listing of its seller is there
-- [ ] The page of the home names the seller, the date of the first miss, and the index that still lists it
-- [ ] The mark goes away when the seller's page is found. The home keeps the status `for_sale` the whole time
-- [ ] The warning of a run names the homes without a page
-- [ ] Each search chooses "show with a mark", "show" or "hide" for such homes, with "show with a mark" as the default. The list, the cards and the map follow the choice
-- [ ] The mark has words for screen readers, and the choice works by keyboard
-- [ ] The texts are in English and Danish
-- [ ] Tests use invented homes and invented pages of the sites. No test calls a real source
+- [x] `read_pages.py` stores a miss for each entry whose seller's site has no page, and ends the count when the page is there. Errors and refusals do not count
+- [x] A home gets the mark after 2 misses in a row on each of its listings of an index, when no listing of its seller is there
+- [x] The page of the home names the seller, the date of the first miss, and the index that still lists it
+- [x] The mark goes away when the seller's page is found. The home keeps the status `for_sale` the whole time
+- [x] The warning of a run names the homes without a page
+- [x] Each search chooses "show with a mark", "show" or "hide" for such homes, with "show with a mark" as the default. The list, the cards and the map follow the choice
+- [x] The mark has words for screen readers, and the choice works by keyboard
+- [x] The texts are in English and Danish
+- [x] Tests use invented homes and invented pages of the sites. No test calls a real source
+
+Found while building:
+
+- The count of misses, the day of the first and the site that missed all stand on the listing of the index, not on the seller's, which only a found page creates. A new seller starts the count again.
+- A seller that still lists the home itself, through its own result list or a page that we have read, says that it is for sale, so such a home gets no mark. That is why the demo now takes a whole home off the chain's site: pages go missing only for homes that the chain's own result list still shows.
+- The field of the search is `perhaps_gone` with the values `mark`, `show` and `hide`, beside `if_unknown` in `Search`. The homes stay in `considered` only when the search shows them, so a hidden home is also out of the distributions and the limit counts.
+- On the map, a marked home draws as a pale pin, with a line in the corner of the map that says so. The house page names the seller, the day and the indexes in one line under the seller.

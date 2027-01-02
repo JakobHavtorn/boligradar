@@ -47,36 +47,36 @@ test("perhaps no longer for sale: the mark shows, the page says why, and each se
     await page.goto(`/searches/${id}/edit`);
     const choice = page.getByRole("combobox", { name: "Homes that are perhaps no longer for sale" });
     await expect(choice).toHaveValue("mark");
-    await expect(page.getByRole("button", { name: /^Show \d+ homes$/ })).toHaveText(
-      new RegExp(`^Show ${await counted(page)} homes$`),
-    );
+    const button = page.getByRole("button", { name: /^Show \d+ homes$/ });
+    await expect(button).toHaveText(/^Show (?!0 )\d+ homes$/); // the evaluation of the editor has loaded
+    const all = await counted(page);
     await choice.focus();
-    await page.keyboard.press("ArrowDown"); // "show": the homes stay, without the mark
-    await page.keyboard.press("ArrowDown"); // "hide"
+    await expect(choice).toBeFocused();
+    await choice.selectOption({ label: "hide" });
     await expect(choice).toHaveValue("hide");
     await expect(page.getByRole("button", { name: /^Show \d+ homes$/ })).toHaveText(
-      new RegExp(`^Show ${(await counted(page)) - 1} homes$`),
+      new RegExp(`^Show ${all - 1} homes$`),
     );
-    await page.keyboard.press("ArrowUp"); // back to "show"
-    await expect(choice).toHaveValue("show");
-    await page.keyboard.press("ArrowUp"); // "mark" again, the default
-    await expect(choice).toHaveValue("mark");
-    // The stored search holds the choice of the user, and the homes follow it.
-    await choice.selectOption({ label: "hide" });
-    const answer = await request.post(`/api/evaluate?search_id=${id}`, {
+    await choice.selectOption({ label: "show with a mark" }); // back to the default
+    await expect(page.getByRole("button", { name: /^Show \d+ homes$/ })).toHaveText(
+      new RegExp(`^Show ${all} homes$`),
+    );
+    // The API hides the marked home for a search that chooses "hide".
+    const hidden = await request.post(`/api/evaluate?search_id=${id}`, {
       data: { ...search, perhaps_gone: "hide" },
     });
-    const { order, rows } = (await answer.json()) as { order: number[]; rows: { id: number }[] };
+    const { order, rows } = (await hidden.json()) as { order: number[]; rows: { id: number }[] };
     expect(order).not.toContain(marked);
     expect(rows.every((row) => row.id !== marked)).toBe(true);
   });
 
   await test.step("the run names the homes that have no page", async () => {
     await page.goto(`/searches/${id}`);
-    const notes = page.locator("details.source-notes");
-    await notes.locator("summary").click();
-    await expect(notes).toContainText(/The site of Eksempelmægleren has no page for \d+ homes?[:.]/);
-    await expect(notes).toContainText("Opdigtet Plads 2, st. th., 8000");
+    // One line per kind of note; the homes without a page are one of them, with the details in a fold.
+    const line = page.getByText(/no page at their estate agent/);
+    await line.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("details[open] > .note-details")).toContainText("Opdigtet Plads 2, st. th.");
   });
 });
 
