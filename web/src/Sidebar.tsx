@@ -1,4 +1,4 @@
-import { PanelLeft, PanelLeftClose } from "lucide-react";
+import { PanelLeft, PanelLeftClose, Star } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { StoredSearch } from "./api";
@@ -7,6 +7,7 @@ import { ChatPlaces } from "./ChatPlaces";
 import { Edge } from "./Edge";
 import { useShortcuts } from "./shortcuts";
 import { SidebarItem } from "./SidebarItem";
+import { useTags } from "./tags";
 import type { Talk } from "./talks";
 import { WindowBack } from "./WindowBack";
 import { LanguageChoice } from "./LanguageChoice";
@@ -21,6 +22,8 @@ export interface SidebarProps {
   /** The buttons that open a window. */
   windows: ReactNode;
   onSearch: (search: StoredSearch) => void;
+  /** Opens the favourites of the search of the page. */
+  onFavourites: () => void;
 }
 
 interface Props extends SidebarProps {
@@ -37,8 +40,19 @@ const KEY = "boligradar:sidebar";
  * Collapsed, it shows icons, and the styles open it over the page on hover and on keyboard focus.
  * Kept open, it takes its width from the page.
  */
-export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onTalk, onAskAll }: Props) {
+export function Sidebar({
+  searches,
+  chosen,
+  start,
+  windows,
+  onSearch,
+  onFavourites,
+  talks,
+  onTalk,
+  onAskAll,
+}: Props) {
   const [isKept, setIsKept] = useState(() => localStorage.getItem(KEY) === "kept");
+  const favourite = useTags().favourite;
   const toggle = () => {
     localStorage.setItem(KEY, isKept ? "collapsed" : "kept");
     setIsKept(!isKept);
@@ -73,6 +87,13 @@ export function Sidebar({ searches, chosen, start, windows, onSearch, talks, onT
               />
             ))}
           </nav>
+        )}
+        {favourite && searches.length > 0 && (
+          <SidebarItem
+            icon={<Star aria-hidden />}
+            name={said.favourites(favourite.homes)}
+            onClick={onFavourites}
+          />
         )}
         <ChatPlaces
           talks={talks}

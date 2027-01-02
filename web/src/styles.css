@@ -494,6 +494,11 @@ tbody tr:focus-visible {
   color: var(--brick);
 }
 
+/* Why a home shows although the search does not count it. */
+.outside-mark {
+  color: var(--mute);
+}
+
 .read-mark svg {
   width: 0.9em;
   height: 0.9em;

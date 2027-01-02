@@ -2,7 +2,8 @@ import type { Field, GroupBy, Search } from "./api";
 import { NumberField } from "./editor/NumberField";
 import { FieldOptions } from "./FieldOptions";
 import { leastOf } from "./format";
-import { REGION } from "./groups";
+import { REGION, TAG } from "./groups";
+import { texts } from "./texts";
 
 const MOST_BORDERS = 3;
 
@@ -37,6 +38,7 @@ export function GroupChoice({ label, search, fields, groupBy, borders, canBeNone
         >
           {canBeNone && <option value="">Nothing</option>}
           {search.regions.length > 0 && <option value={REGION}>Region</option>}
+          <option value={TAG}>{texts().tags.tags}</option>
           <FieldOptions fields={[...fields.values()]} />
         </select>
       </label>

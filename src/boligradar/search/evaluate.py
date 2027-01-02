@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from enum import Enum
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from boligradar.model import IfUnknown
 from boligradar.search.distribution import Distribution, distribution
 from boligradar.search.fields import FIELDS, Answer, Field, NotApplicable, Subject, Value, is_known
 from boligradar.search.score import Score, score
-from boligradar.search.search import BEST_SCORE, SCORE, Limit, Op, Search, Sort
+from boligradar.search.search import BEST_SCORE, SCORE, TAG, Limit, Op, Search, Sort
+
+OUTSIDE_REGIONS = "regions"  # why the search does not count a home: its regions do not hold it
+OUTSIDE_HOME_TYPES = "home_type"  # ... or it does not ask for the type of the home
+type Outside = Literal["regions", "home_type"]  # the two values above, for the API to state
 
 
 class Verdict(Enum):
@@ -37,6 +41,7 @@ class Match(NamedTuple):
     # The limited fields that are unknown for this home and that the user wants to hear about.
     unknown: list[str]
     is_place_unknown: bool  # The home may be outside the drawn region that it counts for.
+    outside: str | None = None  # why the search does not count this home. None when it does
 
 
 class LimitEffect(NamedTuple):
@@ -70,10 +75,16 @@ def evaluate(
     subjects: Iterable[Subject],
     fields: Mapping[str, Field] = FIELDS,
     hidden: bool = False,
+    keep_all: bool = False,
+    marks: Mapping[int, Sequence[str]] | None = None,
 ) -> Evaluation:
-    """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead."""
+    """Apply a search. With `hidden`, the matches are the homes that the limits rule out instead.
+
+    With `keep_all`, every home is a match, however the limits, the regions or the home types judge it.
+    `marks` names the marks of each home, such as its tags, so that the search can sort by them.
+    """
     limits = all_limits(search)
-    considered = [subject for subject in subjects if is_considered(search, subject)]
+    considered = [subject for subject in subjects if keep_all or is_considered(search, subject)]
     wishes = search.scored_wishes
     keys = dict.fromkeys([limit.field for limit in limits] + [wish.field for wish in search.wishes])
     values = {key: [fields[key].read(subject) for subject in considered] for key in keys}
@@ -84,11 +95,20 @@ def evaluate(
     matches = []
     for number, subject in enumerate(considered):
         own = [column[number] for column in verdicts]
-        if any(_rules_out(limit, verdict) for limit, verdict in zip(limits, own, strict=True)) == hidden:
+        if (
+            keep_all
+            or any(_rules_out(limit, verdict) for limit, verdict in zip(limits, own, strict=True)) == hidden
+        ):
             wished = [values[wish.field][number] for wish in wishes]
             own_score = score(search, wished, fields)
             matches.append(
-                Match(subject, own_score, _flagged(limits, own), _is_place_unknown(search, subject))
+                Match(
+                    subject,
+                    own_score,
+                    _flagged(limits, own),
+                    _is_place_unknown(search, subject),
+                    outside=why_outside(search, subject),
+                )
             )
     effects = [
         LimitEffect(
@@ -99,7 +119,7 @@ def evaluate(
     ]
     return Evaluation(
         considered=len(considered),
-        matches=_sorted(search, matches, fields),
+        matches=_sorted(search, matches, fields, marks),
         regions=[sum(region.contains(one.home) is True for one in considered) for region in search.regions],
         limits=effects,
         distributions={key: distribution(fields[key], column) for key, column in values.items()},
@@ -122,10 +142,19 @@ def failures(search: Search, subject: Subject) -> list[Failure]:
 
 
 def is_considered(search: Search, subject: Subject) -> bool:
+    return why_outside(search, subject) is None
+
+
+def why_outside(search: Search, subject: Subject) -> str | None:
+    """Why the search does not count this home among its homes. None when it does.
+
+    A home whose place we do not know stays, with a mark, because a region may still hold it.
+    """
     if subject.home.home_type not in search.home_types:
-        return False
-    # A home whose place we do not know stays, with a mark.
-    return not search.regions or any(region.contains(subject.home) is not False for region in search.regions)
+        return OUTSIDE_HOME_TYPES
+    if search.regions and not any(region.contains(subject.home) is not False for region in search.regions):
+        return OUTSIDE_REGIONS
+    return None
 
 
 def _is_place_unknown(search: Search, subject: Subject) -> bool:
@@ -182,7 +211,12 @@ def score_of(search: Search, subject: Subject) -> Score | None:
     return score(search, [fields[wish.field].read(subject) for wish in search.scored_wishes], fields)
 
 
-def _sorted(search: Search, matches: list[Match], fields: Mapping[str, Field]) -> list[Match]:
+def _sorted(
+    search: Search,
+    matches: list[Match],
+    fields: Mapping[str, Field],
+    marks: Mapping[int, Sequence[str]] | None = None,
+) -> list[Match]:
     """In the chosen order. Homes without a known value or a score come last, in both directions."""
     sort = search.sort
     if sort.field in (SCORE, BEST_SCORE):
@@ -194,6 +228,9 @@ def _sorted(search: Search, matches: list[Match], fields: Mapping[str, Field]) -
             if match.score is None or match.score.value is None:
                 return None
             return match.score.value if sort.field == SCORE else match.score.best
+        if sort.field == TAG:
+            own = marks.get(match.subject.home.id, ()) if marks else ()
+            return min(own, default=None)  # the alphabetically first mark decides
         field = fields[sort.field]
         value = field.read(match.subject)
         if not is_known(value):

@@ -89,6 +89,7 @@ export const da: Texts = {
     import: "Importér",
     fileOfSearch: "Fil med en søgning",
     notASearch: (file: string) => `${file} er ikke en søgning fra Boligradar.`,
+    favourites: (count: number) => (count > 0 ? `Favoritter (${count})` : "Favoritter"),
   },
   doubts: {
     unknown_number: (numbers: string[]) =>
@@ -124,6 +125,19 @@ export const da: Texts = {
     none: "Ingen etiketter endnu ud over favoritten.",
     close: "Luk",
     cannotStore: (reason: string) => `Kan ikke gemme etiketten. ${reason}`,
+  },
+  marks: {
+    show: "Vis",
+    all: "Alle boliger",
+    favourites: "Favoritter",
+    key: "Vælg favoritter eller en etiket (o)",
+    noFavourites: "Ingen bolig er favorit endnu. Stjernen på en bolig gør den til det.",
+    noTag: (name: string) => `Ingen bolig har etiketten "${name}" endnu.`,
+    noTags: "Ingen etiketter",
+    outside: {
+      regions: "Ikke i søgningens områder",
+      home_type: "Ikke en boligtype, som søgningen spørger efter",
+    },
   },
   speech: {
     inDoubt: (doubt: string) => `Usikkert: ${doubt}.`,

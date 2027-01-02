@@ -26,6 +26,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.search_store import SearchStore
 from boligradar.app.storage.settings import Settings
+from boligradar.app.storage.tag_store import TagStore
 from boligradar.model import Status
 from boligradar.search.evaluate import evaluate
 from boligradar.search.fields import Field as SearchField
@@ -51,6 +52,7 @@ def search_routes(
     travel: TravelDesk,
     questions: OwnQuestionStore,
     measuring: MeasureDesk,
+    tags: TagStore,
 ) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
@@ -60,6 +62,11 @@ def search_routes(
         if found := problems(search, fields, settings.people):
             raise HTTPException(422, f"This search cannot be used: {'; '.join(found)}.")
         return fields
+
+    def marks() -> dict[int, tuple[str, ...]]:
+        """The name of each tag of each home, so that the search can sort and group by them."""
+        names = {tag.id: tag.name for tag in tags.all()}
+        return {home: tuple(names[one] for one in own) for home, own in tags.of_homes().items()}
 
     def collect_new(search: Search) -> None:
         """Another search can need more home types in the same areas, and one run collects them all."""
@@ -110,23 +117,37 @@ def search_routes(
         show: Show = Show.MATCHES,
         search_id: int | None = None,
         homes_only: Annotated[list[int], Query()] = [],  # noqa: B006
+        tag: int | None = None,
     ) -> EvaluationView:
         """Apply a search that the user may still be editing, without storing it.
 
         The assessments and the news belong to the stored search `search_id`. With `homes_only`, the
-        other matches stay out of the answer, and the limits still count.
+        other matches stay out of the answer, and the limits still count. With `tag`, the answer holds
+        only the homes with that tag, however the search judges them, because the user chose them.
         """
         fields = check(search)
         answered = travel.answered
         found = {} if search_id is None else news.of(search_id)
+        own = marks()
+        if tag is not None:
+            chosen = tags.homes_of(tag)
+            if chosen is None:
+                raise HTTPException(404, "There is no such tag.")
+            marked = [one for one in (homes.get(home) for home in chosen) if one is not None]
+            evaluation = assessor.evaluate(marked, search, search_id, fields, keep_all=True, marks=own)
+            return EvaluationView.of(
+                search, evaluation, [], found, rows, travel.progress_since(answered), only_news=False
+            )
         for_sale, gone = [], []
         for home in homes.all():
             if home.status is Status.FOR_SALE:
                 for_sale.append(home)
             elif home.id in found:
                 gone.append(home)
-        evaluation = assessor.evaluate(for_sale, search, search_id, fields, hidden=show is Show.HIDDEN)
-        gone_matches = assessor.evaluate(gone, search, search_id, fields).matches
+        evaluation = assessor.evaluate(
+            for_sale, search, search_id, fields, hidden=show is Show.HIDDEN, marks=own
+        )
+        gone_matches = assessor.evaluate(gone, search, search_id, fields, marks=own).matches
         return EvaluationView.of(
             search,
             evaluation,
@@ -159,10 +180,10 @@ def search_routes(
         found = {} if search_id is None else news.of(search_id)
         for_sale = [home for home in homes.all() if home.status is Status.FOR_SALE]
         subjects = assessor.assess(for_sale, search, search_id, fields)
-        matches = evaluate(search, subjects, fields, show is Show.HIDDEN).matches
+        matches = evaluate(search, subjects, fields, show is Show.HIDDEN, marks=marks()).matches
         if show is Show.NEWS:
             matches = having_news(matches, found)
-        groups = group_homes(search, subjects, matches, by, borders, fields)
+        groups = group_homes(search, subjects, matches, by, borders, fields, marks())
         return GroupingView.of(search, groups, found, rows, only, travel.progress_since(answered))
 
     return routes

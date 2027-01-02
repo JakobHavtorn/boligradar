@@ -188,6 +188,7 @@ export const row = (id: number, changes: Partial<Row> = {}): Row => ({
   may_be_twice: false,
   unknown: [],
   failures: [],
+  outside: null,
   ...changes,
 });
 
@@ -651,8 +652,14 @@ export function fakeApi(
     if (path.startsWith("/api/evaluate")) {
       evaluated.push(body);
       asked = new URL(path, "http://localhost").searchParams.get("show");
-      const only = new URL(path, "http://localhost").searchParams.getAll("homes_only").map(Number);
-      return [200, evaluationOf(body, only.length > 0 ? rows.filter(({ id }) => only.includes(id)) : rows)];
+      const query = new URL(path, "http://localhost").searchParams;
+      const only = query.getAll("homes_only").map(Number);
+      // With a tag, only its homes show, however the search judges them.
+      const tag = Number(query.get("tag"));
+      const chosen =
+        Number.isFinite(tag) && tag > 0 ? rows.filter((one) => tagged.homes[one.id]?.includes(tag)) : null;
+      const shown = chosen ?? (only.length > 0 ? rows.filter(({ id }) => only.includes(id)) : rows);
+      return [200, evaluationOf(body, shown, chosen !== null)];
     }
     if (path.endsWith("/seen")) {
       for (const one of rows) one.news = [];
@@ -712,9 +719,9 @@ export function fakeApi(
   };
 }
 
-function evaluationOf(body: Search, rows: Row[]): Evaluation {
-  const here = rows.filter((one) => one.status === "for_sale");
-  const gone = rows.filter((one) => one.status !== "for_sale");
+function evaluationOf(body: Search, rows: Row[], marked = false): Evaluation {
+  const here = marked ? rows : rows.filter((one) => one.status === "for_sale");
+  const gone = marked ? [] : rows.filter((one) => one.status !== "for_sale");
   const spread = { counts: [1, 0, 2], unknown: 0, not_applicable: 0, low: 0, high: 300 };
   return {
     considered: rows.length,
@@ -745,8 +752,13 @@ function answerTags(tagged: TagsView, path: string, method: string, body: unknow
   if (kind === "homes") {
     const [home, tag] = [Number(first), Number(second)];
     const before = tagged.homes[home] ?? [];
-    tagged.homes[home] =
-      method === "PUT" ? [...new Set([...before, tag])] : before.filter((one) => one !== tag);
+    const after = method === "PUT" ? [...new Set([...before, tag])] : before.filter((one) => one !== tag);
+    if (after.length !== before.length) {
+      tagged.tags = tagged.tags.map((one) =>
+        one.id === tag ? { ...one, homes: one.homes + (after.length - before.length) } : one,
+      );
+    }
+    tagged.homes[home] = after;
     return [204];
   }
   if (method === "GET") return [200, tagged];

@@ -16,6 +16,8 @@ import { moveTo, ROWS, TOP, type ListPlace } from "./place";
 import { SortChoice } from "./SortChoice";
 import { sumUp } from "./summary";
 import { TableView } from "./TableView";
+import { useTags } from "./tags";
+import { texts } from "./texts";
 import { useDebounced } from "./useDebounced";
 import { storeView, useView } from "./view";
 import { ViewTools, type ShownView } from "./ViewTools";
@@ -43,6 +45,10 @@ export function SearchPage(props: Props) {
   const isEditing = route.view === "edit";
   const groupBy = route.view === "edit" ? null : (route.groupBy ?? null);
   const homes = route.view === "list" && "homes" in route ? route.homes : undefined;
+  // The tag whose homes the page shows, in the address, so that a reload and the back button keep it.
+  const mark = route.view === "list" && !("homes" in route) ? (route.mark ?? null) : null;
+  const tags = useTags();
+  const isMarked = mark !== null;
   const chosenView = useView();
   // The address decides, and only a table has groups below each other.
   const view: ShownView = route.view === "groups" ? "groups" : groupBy ? "table" : chosenView;
@@ -80,13 +86,14 @@ export function SearchPage(props: Props) {
     }
     if (editorPlace.current !== null) onEdit(true);
   };
-  const show = isEditing || view === "groups" || homes ? "matches" : place.show;
+  const show = isEditing || view === "groups" || homes || isMarked ? "matches" : place.show;
   const { data: evaluation, error } = useEvaluation(
     props.id,
     useDebounced(search, 60),
     place.rows,
     show,
     homes,
+    mark ?? undefined,
   );
   useShortcuts({
     ...(!drawing && {
@@ -127,6 +134,11 @@ export function SearchPage(props: Props) {
     onPlace({ ...TOP, show: chosen });
     if (homes) showAll();
   };
+  const setMark = (chosen: number | null) => {
+    // The homes of a mark stand on their own, so the choice leaves the groups behind.
+    onPlace(TOP);
+    goTo({ view: "list", search: props.id, mark: chosen });
+  };
   const calculates = evaluation?.calculates;
   const heading = (
     <>
@@ -153,13 +165,25 @@ export function SearchPage(props: Props) {
       <button onClick={showAll}>Show all homes</button>
     </div>
   );
-  const nothing = evaluation && count === 0 && show === "matches" && !homes && (
-    <p>
-      {evaluation.considered === 0
-        ? "There are no collected homes in these regions."
-        : `The limits hide all ${evaluation.considered} homes in these regions.`}
-    </p>
-  );
+  const nothing =
+    evaluation && count === 0 && !homes && isMarked ? (
+      <p>
+        {mark === tags.favourite?.id
+          ? texts().marks.noFavourites
+          : texts().marks.noTag(tags.all.find((one) => one.id === mark)?.name ?? "")}
+      </p>
+    ) : (
+      evaluation &&
+      count === 0 &&
+      show === "matches" &&
+      !homes && (
+        <p>
+          {evaluation.considered === 0
+            ? "There are no collected homes in these regions."
+            : `The limits hide all ${evaluation.considered} homes in these regions.`}
+        </p>
+      )
+    );
   const showMore = () => {
     onPlace({ ...place, rows: place.rows + ROWS });
   };
@@ -218,8 +242,10 @@ export function SearchPage(props: Props) {
         heading={heading}
         view={drawing ? "map" : view}
         show={show}
+        mark={mark}
         onView={chooseView}
         onShow={setShow}
+        onMark={setMark}
         onOpen={onOpen}
       />
       <ReadingBar id={props.id} search={search} onChange={onChange} />
@@ -314,6 +340,12 @@ export function SearchPage(props: Props) {
           )
         ) : (
           <>
+            <SortChoice
+              fields={fields}
+              sort={search.sort}
+              hasScores={search.wishes.length > 0}
+              onSort={setSort}
+            />
             <TableView
               id={props.id}
               search={search}

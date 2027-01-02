@@ -96,7 +96,7 @@ export type StoredSearch = SearchView;
  * A home as the API sends it. A value of `null` is unknown, which is different from "no". When its field is in
  * `not_applicable`, the home cannot have a value.
  */
-export type Home = Omit<RowView, "news" | "score" | "may_be_twice" | "unknown" | "failures">;
+export type Home = Omit<RowView, "news" | "score" | "may_be_twice" | "unknown" | "failures" | "outside">;
 
 export type RedFlag = RedFlagView;
 
@@ -292,12 +292,22 @@ export const useHouse = (search: number, home: number) => useQuery(houseQuery(se
 
 /** The homes for a search. While a new answer is on its way, the old one stays. */
 /** With `homes`, only those of them that match. The old answer stays only while it is about the same homes. */
-export function useEvaluation(id: number, search: Search, rows: number, show: Show, homes?: number[]) {
+/** With `mark`, the tag of the user that the homes must have. They show however the search judges them. */
+export function useEvaluation(
+  id: number,
+  search: Search,
+  rows: number,
+  show: Show,
+  homes?: number[],
+  mark?: number,
+) {
   const chosen = homes?.join(",") ?? "";
+  const tag = mark ?? 0;
   return useQuery({
-    queryKey: ["evaluation", id, search, rows, show, chosen],
+    queryKey: ["evaluation", id, search, rows, show, chosen, tag],
     queryFn: () => {
       const query = new URLSearchParams({ rows: String(rows), show, search_id: String(id) });
+      if (mark !== undefined) query.set("tag", String(mark));
       for (const home of homes ?? []) query.append("homes_only", String(home));
       return send<Evaluation>(`/api/evaluate?${query}`, "POST", search);
     },

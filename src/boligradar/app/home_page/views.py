@@ -17,7 +17,14 @@ from boligradar.costs.financing import LoanRates, LoanSettings
 from boligradar.extraction.accuracy import Accuracy
 from boligradar.model import MOST_INTEREST_ONLY_YEARS, HomeType, LoanType, Point, Status, plain_number
 from boligradar.search.distribution import Distribution
-from boligradar.search.evaluate import BUDGET_FIELDS, Evaluation, LimitEffect, Match, failures
+from boligradar.search.evaluate import (
+    BUDGET_FIELDS,
+    Evaluation,
+    LimitEffect,
+    Match,
+    Outside,
+    failures,
+)
 from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject, Value
 from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
 from boligradar.search.market import Basis
@@ -281,6 +288,9 @@ class RowView(HomeView):
     may_be_twice: bool  # another home in the database may be the same one
     unknown: list[str]  # the labels of what we could not check for this home
     failures: list[FailureView]
+    # Why the search does not count this home, such as because its regions no longer hold it. None when
+    # it counts. The page shows a chosen home whatever the answer is.
+    outside: Outside | None = None
 
     @classmethod
     def of_match(cls, search: Search, match: Match, news: Sequence[Change]) -> RowView:
@@ -292,6 +302,7 @@ class RowView(HomeView):
             unknown=[match.subject.fields[key].label for key in match.unknown]
             + ["Place"] * match.is_place_unknown,
             failures=FailureView.all_of(search, match.subject),
+            outside=match.outside,
         )
 
 

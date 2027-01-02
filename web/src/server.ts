@@ -1130,6 +1130,8 @@ export interface components {
             is_shown: boolean;
             combined_from: number | null;
         };
+        /** @enum {string} */
+        Outside: "regions" | "home_type";
         /**
          * OwnQuestionView
          * @description A question, with the answers of the homes for sale that a search asks for.
@@ -1593,6 +1595,7 @@ export interface components {
             may_be_twice: boolean;
             unknown: string[];
             failures: components["schemas"]["FailureView"][];
+            outside: components["schemas"]["Outside"] | null;
         };
         /**
          * Sale
@@ -2163,6 +2166,7 @@ export type OpenWaters = components['schemas']['OpenWaters'];
 export type Opinion = components['schemas']['Opinion'];
 export type OptionView = components['schemas']['OptionView'];
 export type OtherListingView = components['schemas']['OtherListingView'];
+export type Outside = components['schemas']['Outside'];
 export type OwnQuestionView = components['schemas']['OwnQuestionView'];
 export type Parcel = components['schemas']['Parcel'];
 export type ParkingKind = components['schemas']['ParkingKind'];

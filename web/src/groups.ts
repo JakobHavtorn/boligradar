@@ -1,7 +1,9 @@
 import type { Field, GroupBy, HomeGroup, Search, Show } from "./api";
 import { formatValue } from "./format";
+import { texts } from "./texts";
 
 export const REGION = "region";
+export const TAG = "tag";
 
 /** What to compare by when the user has not chosen: the regions, when there are several. */
 export const usualGroupBy = (search: Search): GroupBy => ({
@@ -10,8 +12,9 @@ export const usualGroupBy = (search: Search): GroupBy => ({
 });
 
 /** The name of a group, without the name of the field. */
-export function groupName(group: HomeGroup, field: Field | undefined): string {
+export function groupName(group: HomeGroup, field: Field | undefined, by: string = ""): string {
   const { membership, value, low, high } = group;
+  if (by === TAG && membership === "unknown") return texts().marks.noTags;
   if (membership === "unknown") return field ? "Not known" : "Place not known";
   if (membership === "not_applicable") return "Does not apply";
   if (value !== null) return typeof value === "boolean" ? (value ? "Yes" : "No") : value;

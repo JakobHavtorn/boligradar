@@ -46,6 +46,7 @@ export function GroupsView(props: Props) {
           search={search}
           groups={data.groups}
           field={fields.get(groupBy.by)}
+          by={groupBy.by}
           fields={fields}
           startAt={startAt}
           picks={picks}

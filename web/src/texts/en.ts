@@ -96,6 +96,7 @@ export const en = {
     import: "Import",
     fileOfSearch: "File with a search",
     notASearch: (file: string) => `${file} is not a search from Boligradar.`,
+    favourites: (count: number) => (count > 0 ? `Favourites (${count})` : "Favourites"),
   },
   doubts: {
     unknown_number: (numbers: string[]) =>
@@ -138,6 +139,19 @@ export const en = {
     none: "No tags yet besides the favourite.",
     close: "Close",
     cannotStore: (reason: string) => `Cannot store the tag. ${reason}`,
+  },
+  marks: {
+    show: "Show",
+    all: "All homes",
+    favourites: "Favourites",
+    key: "Choose favourites or a tag (o)",
+    noFavourites: "No home is a favourite yet. The star on a home makes it one.",
+    noTag: (name: string) => `No home has the tag "${name}" yet.`,
+    noTags: "No tags",
+    outside: {
+      regions: "Not in the regions of this search",
+      home_type: "Not a home type that this search asks for",
+    },
   },
   speech: {
     inDoubt: (doubt: string) => `In doubt: ${doubt}.`,
