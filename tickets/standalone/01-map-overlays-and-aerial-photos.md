@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** needs-detail
+**Status:** ready-for-agent
 
 ## Why
 
@@ -18,16 +18,18 @@ The page of a home already says whether it has noise, soil contamination, water 
 | Soil contamination (V1, V2) | DKJord of Danmarks Miljøportal, `jord.miljoeportal.dk/geo/wfs` | Shapes (WFS) | None |
 | Flooding: hollows that fill with rain, and areas that the municipality marked | MiljøGIS and Plandata.dk, WFS | Shapes | None |
 | Protected nature (§ 3) | Danmarks Arealinformation, WFS | Shapes | None |
-| Aerial photos (ortofoto) | Dataforsyningen, WMTS | Pictures | A free key of Dataforsyningen. Is it the same as the key of Datafordeler? |
+| Aerial photos (ortofoto) | Dataforsyningen, WMTS | Pictures | A free token of Dataforsyningen, its own — not the key of Datafordeler. See decision 4 |
 
 These are aerial photos, not satellite images. Satellite images that are free, such as Sentinel-2, have 10 m per pixel, which is too coarse to see a garden.
 
-## Open questions
+## Decisions
 
-1. **The map is local** ("Web page" in the spec): the page gets nothing from the internet, and a content security policy keeps it so. Overlays and aerial photos come from the authorities. Proposal: the server fetches each tile or shape, keeps a copy, and the page gets it from `/api/...`. So the policy stays, a key stays on the server, and an area seen before works offline. The page says that the overlay needs the internet, and that the authority sees which area the server asks for. Is that right?
-2. **Pace:** the rules for collecting ask for one request at a time with a pause of about 3 seconds. They are written for the sites of agents. A map needs about 20 tiles at once. Do the rules count for open services of the authorities? If they do, an overlay shows only the area around the homes, fetched ahead of time.
-3. **Aerial photos:** which key does Dataforsyningen want, and do its terms allow a copy on the computer? Without a key, the map has no aerial photos and no switch for them.
-4. **The shapes of the soil and the nature layers** are large. Fetch them for the visible area only, from a zoom level where the map shows streets?
+The user answered the open questions on 2 January 2027.
+
+1. **The server fetches, the page stays local.** Each tile or shape comes from the server at `/api/...`: the server fetches it from the authority and keeps a copy. The content security policy holds, a key stays on the server, and an area seen before works offline. The page says that the overlay needs the internet, and that the authority sees which area the server asks for.
+2. **The rules for collecting do not count for the open services of the authorities.** They are written for the sites of agents. The server fetches the tiles of the visible area together when the user switches an overlay on.
+3. **Shapes come for the visible area,** from a zoom level where the map shows streets. A layer small enough is fetched whole, once, and kept, so the whole country works offline. A full national copy of a tile layer is gigabytes at street zoom: tiles are cached as they are seen, and the server can fetch the regions of the searches ahead of time in the background.
+4. **Aerial photos need their own token of Dataforsyningen.** It is not the key of Datafordeler: the two services have separate keys, checked on 2 January 2027 on [dataforsyningen.dk/help](https://dataforsyningen.dk/help) and [datafordeler.dk](https://datafordeler.dk/drift/meddelelser). The data is open, with credit, so a copy on the computer is allowed. Since 30 November 2026 a token lasts 14 days on a user account, and up to 2 years under an organisation. When the token is missing or expired, the map has no aerial photos and no switch for them. The user makes the token when this ticket is built. The services live at `https://api.dataforsyningen.dk/wms/<name>` and `/wmts/<name>`: the type is part of the path, and the old form without it answers 403 to any token. Verified with a 200 on `wms/natur_friluftskort` with the token of the user, 2 January 2027.
 
 ## Acceptance criteria
 
@@ -40,7 +42,7 @@ These are aerial photos, not satellite images. Satellite images that are free, s
 - [ ] When an overlay cannot load, the map says so and keeps working. It never looks like "no risk here". An area outside an overlay is "not shown", never "nothing"
 - [ ] When the map has aerial photos, a switch chooses them or the drawn map. Without them, there is no switch
 - [ ] All the controls work by keyboard
-- [ ] Every overlay and the aerial photos follow the answers to the open questions. The spec ("Web page" and "Public data") records them, with the terms of each service and the date we read them
+- [ ] Every overlay and the aerial photos follow the decisions above. The spec ("Web page" and "Public data") records them, with the terms of each service and the date we read them
 - [ ] Tests use invented tiles and shapes, and never call a real service
 
 ## Notes
