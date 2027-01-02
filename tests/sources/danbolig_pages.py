@@ -60,6 +60,43 @@ FACTS = {
     "Grundareal": "1.402 m²",
 }
 URL = "https://danbolig.dk/bolig/aarhus/8000/villa/0550000001-055/"
+
+# The shop that handles the sale of the invented home. The employee card holds its data, and the page
+# links the page of the shop.
+SHOP_NUMBER = "055"
+SHOP_NAME = "danbolig Prøveby"
+SHOP_LINK = "https://danbolig.dk/ejendomsmaegler/praeveby/"
+
+
+def employee_card(broker_id=SHOP_NUMBER, broker_name=SHOP_NAME, slug="praeveby"):
+    """The card of the employee names the shop, its number and the slug of its page."""
+    employee = {
+        "address": "Prøvevej 1",
+        "brokerId": broker_id,
+        "brokerName": broker_name,
+        "city": "Aarhus C",
+        "email": "m@danbolig.dk",
+        "name": "M. Mægler",
+        "url": slug,
+        "zipCode": "8000",
+    }
+    return f"<o-employee-card :employee='{json.dumps(employee)}'></o-employee-card>"
+
+
+SHOP_CARD = employee_card()
+
+
+def shop_page(name=SHOP_NAME, email="praeveby@danbolig.dk"):
+    """The page of the shop, which holds the shop in its linked data."""
+    shop = {
+        "@type": "RealEstateAgent",
+        "name": name,
+        "email": email,
+        "address": {"@type": "PostalAddress", "streetAddress": "Prøvevej 1"},
+    }
+    return f'<html><body><script type="application/ld+json">{json.dumps(shop)}</script></body></html>'
+
+
 ECONOMY = {"Kontantpris": "2.195.000 kr.", "Ejerudgift": "2.841 kr."}
 
 
@@ -108,6 +145,7 @@ def listing_page(
     facilities=(),
     photos=PHOTOS,
     gallery=(),
+    shop=SHOP_CARD,
 ):
     blocks = [
         {"@type": ["product"], "description": text},
@@ -123,4 +161,4 @@ def listing_page(
     tables = _table("Boligfakta", facts) + (_table("Økonomi", economy) if economy else "")
     tables += _facilities(facilities) if facilities else ""
     link = f'<link rel="canonical" href="{url}" />'
-    return f"<html>{link}{scripts}{tables}{photos}</html>"
+    return f"<html>{link}{scripts}{shop}{tables}{photos}</html>"

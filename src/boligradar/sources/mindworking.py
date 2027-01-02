@@ -20,6 +20,7 @@ from boligradar.model import (
     ListingDetails,
     ListingFields,
     ListingRef,
+    ListingShop,
     ParkingKind,
     Photo,
     Problem,
@@ -51,6 +52,9 @@ class MindworkingAgent:
 
     name: str
     site: str
+    # A chain with a single office is its own shop: its pages name no shop, and the general address of the
+    # agent counts as the address of the shop.
+    is_single_office = False
     terms = TermsCheck(
         checked=date(2026, 12, 27),
         result="No terms for use of the website found, through the links on its pages and in its sitemap. "
@@ -71,7 +75,9 @@ class MindworkingAgent:
             raise ValueError(f"{self.name} has pages for its own homes only")
         case = ref.seller_listing.external_id
         link = self._sitemap.find(case)
-        return parse_listing(self._client.get(link), link, case, ref.address) if link else None
+        if link is None:
+            return None
+        return parse_listing(self._client.get(link), link, case, ref.address, type(self))
 
     def cases_at(self, address: Address) -> list[str]:
         return self._sitemap.cases_at(address)
@@ -80,6 +86,7 @@ class MindworkingAgent:
 class LokaltLiebhaveri(MindworkingAgent):
     name = "Lokalt Liebhaveri"
     site = "https://lokaltliebhaveri.dk"
+    is_single_office = True
 
 
 class AndLiving(MindworkingAgent):
@@ -100,6 +107,7 @@ class BjornByskov(MindworkingAgent):
 class Gravelstone(MindworkingAgent):
     name = "Gravelstone"
     site = "https://www.gravelstone.dk"
+    is_single_office = True
 
 
 class NonboEland(MindworkingAgent):
@@ -107,7 +115,9 @@ class NonboEland(MindworkingAgent):
     site = "https://www.nonbo-eland.dk"
 
 
-def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDetails:
+def parse_listing(
+    text: str, url: str, case: str, address: Address, agent: type[MindworkingAgent] = MindworkingAgent
+) -> ListingDetails:
     """The facts on the page of this case, and the parts of the page that look changed."""
     try:
         page = _Case.of(text)
@@ -116,8 +126,10 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
         raise WrongPage("the page does not say in a known way which home it shows") from error
     if not is_this_home:
         raise WrongPage("the page shows another home")
-    read, problems = read_facts(page, _FACTS)
-    body, pictures, is_sold = read.pop("text", None), read.pop("photos", ()), None
+    facts = _FACTS if agent.is_single_office else _FACTS | {"shop": _shop}
+    read, problems = read_facts(page, facts)
+    body, pictures, shop = read.pop("text", None), read.pop("photos", ()), read.pop("shop", None)
+    is_sold = None
     try:
         is_sold = yes_or_no(page.get("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
@@ -128,6 +140,7 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
         photos=pictures,
         url=url,
         is_sold=is_sold,
+        shop=shop,
         problems=problems,
     )
 
@@ -186,6 +199,11 @@ def _coordinate(page: _Case, name: str) -> float | None:
 def _posted(page: _Case) -> date | None:
     posted = page.get("firstListingDate")
     return date.fromisoformat(posted) if posted else None
+
+
+def _shop(page: _Case) -> ListingShop:
+    """The department that handles the sale, by its number on the chain's site."""
+    return ListingShop(number=str(page.get("departmentId")))
 
 
 def _text(page: _Case) -> str | None:

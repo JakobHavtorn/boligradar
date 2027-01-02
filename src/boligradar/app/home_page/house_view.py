@@ -42,6 +42,7 @@ from boligradar.model import (
     Position,
     Sale,
     Sentence,
+    Shop,
     Status,
     TextKey,
     sentence,
@@ -301,21 +302,38 @@ class ListingView(BaseModel):
     own: bool  # whether the source sells the home itself, and so has its details
     agent: str | None
     posted: date | None
-    email: str | None  # the general contact address of the selling agent, from the table of agents
+    email: str | None  # of the shop that handles the sale, or of an agent with a single office
+    shop: str | None  # the name of the shop that the email goes to, when we know it
     case_number: str | None  # of the selling agent, as an index shows it
 
     @classmethod
     def of(cls, home: Home) -> ListingView:
         listing = _main_listing(home)
+        email, shop = _recipient(listing.shop, listing.agent)
         return cls(
             source=listing.source,
             url=listing.url,
             own=listing.own,
             agent=listing.agent,
             posted=home.fields.posted,
-            email=contact_email(listing.agent),
+            email=email,
+            shop=shop,
             case_number=next((one.case_number for one in home.ranked if one.case_number), None),
         )
+
+
+def _recipient(shop: Shop | None, agent: str | None) -> tuple[str | None, str | None]:
+    """The address that an email to the agent goes to, and whose it is.
+
+    The address of the shop that handles the sale comes first. A listing whose source names no shop falls
+    back to the general address of its agent: its source does so only when the agent has a single office, so
+    the email never goes to the head office of a chain. A shop whose page we could not read states no
+    address, and the email opens with no recipient.
+    """
+    if shop is not None:
+        return shop.email, shop.name
+    contact = contact_email(agent)
+    return (contact, agent) if contact else (None, None)
 
 
 class AddressView(BaseModel):

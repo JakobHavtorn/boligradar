@@ -234,6 +234,7 @@ export const house = (home: Row, changes: Partial<House> = {}): House => ({
     agent: null,
     posted: null,
     email: null,
+    shop: null,
     case_number: null,
   },
   other_listings: [],

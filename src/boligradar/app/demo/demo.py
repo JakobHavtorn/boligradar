@@ -39,6 +39,7 @@ from boligradar.model import (
     ListingFields,
     ListingId,
     ListingRef,
+    ListingShop,
     LocalPlan,
     Nature,
     NatureArea,
@@ -60,6 +61,7 @@ from boligradar.model import (
     Property,
     RegisteredAddress,
     Roof,
+    ShopFacts,
     Site,
     Soil,
     SoilCase,
@@ -90,6 +92,10 @@ _PRICES_PER_M2 = {"8000": 42_000, "8700": 24_000, "5700": 20_000, "5600": 14_000
 _STREETS = ["Prøvevej", "Opdigtet Allé", "Eksempelstien", "Fantasivænget", "Modelbakken"]
 _CHAIN = "Eksempelmægleren"  # the agent whose own pages we can read
 _AGENTS = ["Opdigtet Bolig", _CHAIN]
+# The shops of the invented chain, by the last part of the link to their pages. Every second home goes to
+# the next one, and each page of a shop states the address of the shop.
+_CHAIN_SITE = "https://example.com"
+_SHOPS = {"vest": (_CHAIN, "Eksempelmægleren Vest"), "oest": (_CHAIN, "Eksempelmægleren Øst")}
 _ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
 _APARTMENTS = 200_000  # the numbers of the apartments start here
 _OTHER_TYPES = 300_000  # the numbers of the holiday homes, the cooperative homes and the plots start here
@@ -166,7 +172,15 @@ class InventedAgent:
             price -= 50_000
         fields = details.fields.model_copy(update={"price": price, "living_area": ref.fields.living_area})
         url = f"https://example.com/chain/{number}"
-        return details.model_copy(update={"fields": fields, "url": url, "is_sold": number % 13 == 0})
+        return details.model_copy(
+            update={"fields": fields, "url": url, "is_sold": number % 13 == 0, "shop": _shop(number)}
+        )
+
+    def read_shop(self, link: str) -> ShopFacts:
+        """The page of one of the invented shops states its name and its own address."""
+        town = link.rpartition("/")[2]
+        name = _SHOPS[town][1]
+        return ShopFacts(name=name, email=f"{town}@eksempelmaegleren.example")
 
 
 class InventedRegister:
@@ -598,6 +612,16 @@ def _invented_facts(number: int, *, is_apartment: bool = False) -> str:
     if number % 5 == 0 and not is_apartment:
         stated.append("I haven er der en lille havedam.")
     return " ".join(stated)
+
+
+def _shop(number: int) -> ListingShop:
+    """The invented shop that handles the sale of a home of the chain."""
+    town = "vest" if number % 2 == 0 else "oest"
+    return ListingShop(
+        number="10" if town == "vest" else "20",
+        link=f"{_CHAIN_SITE}/forretninger/{town}",
+        name=_SHOPS[town][1],
+    )
 
 
 def _invent(number: int, seed: int, today: date) -> tuple[ListingRef, ListingDetails]:

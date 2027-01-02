@@ -10,6 +10,8 @@ from collections.abc import Callable, Collection, Iterable, Iterator
 from datetime import date, datetime
 from typing import Any, NamedTuple
 
+from selectolax.lexbor import LexborHTMLParser
+
 from boligradar.model import (
     Address,
     Area,
@@ -20,9 +22,11 @@ from boligradar.model import (
     ListingFields,
     ListingId,
     ListingRef,
+    ListingShop,
     ParkingKind,
     Photo,
     Problem,
+    ShopFacts,
     UnreadableEntry,
 )
 from boligradar.sources.base import (
@@ -47,11 +51,13 @@ from boligradar.sources.sitemap import PageClient, Sitemap
 from boligradar.sources.values import (
     UNEXPECTED_FORM,
     energy_label,
+    first_block,
     floor_in,
     is_same_address,
     json_number,
     json_whole,
     plain_text,
+    shop_facts,
     street_in,
     yes_or_no,
 )
@@ -227,6 +233,10 @@ class HomeAgent:
         link = ref.url if ref.own else self._sitemap.find(case)
         return parse_listing(self._client.get(link), link, case, ref.address) if link else None
 
+    def read_shop(self, link: str) -> ShopFacts:
+        """The name and the address of the shop on its page on the chain's site."""
+        return shop_facts(LexborHTMLParser(self._client.get(link)), email="contactPoint.email")
+
 
 def parse_results(text: str) -> ResultPage:
     """One page of homes for sale in a place."""
@@ -339,14 +349,36 @@ def parse_listing(text: str, url: str, case: str, address: Address) -> ListingDe
         is_sold = yes_or_no(page.get("isSold"))
     except (PageChanged, *UNEXPECTED_FORM):
         problems.append(Problem(part='"isSold"', facts=()))
+    shop, problems = _read_shop(text, problems)
     return ListingDetails(
         fields=ListingFields(**fields),
         text=body,
         photos=pictures,
         url=url,
         is_sold=is_sold,
+        shop=shop,
         problems=tuple(problems),
     )
+
+
+def _read_shop(text: str, problems: list[Problem]) -> tuple[ListingShop | None, list[Problem]]:
+    """The shop that handles the sale. A broken part costs only this fact."""
+    try:
+        return _shop(text), problems
+    except (PageChanged, *UNEXPECTED_FORM):
+        problems.append(Problem(part="the shop of the listing", facts=("shop",)))
+        return None, problems
+
+
+def _shop(text: str) -> ListingShop:
+    """The shop from the linked data of the page, which holds its number, its name and its page."""
+    seller = first_block(LexborHTMLParser(text), "RealEstateListing")["offers"]["seller"]
+    if not isinstance(seller, dict) or seller.get("@type") != "RealEstateAgent":
+        raise LookupError("the seller is no shop")
+    link = seller["url"]
+    if not isinstance(link, str) or not link.startswith(f"{SITE}/"):
+        raise LookupError("the link of the shop")
+    return ListingShop(number=str(seller["branchCode"]), link=link, name=seller.get("name") or None)
 
 
 _LISTING_PAGE = "home's listing page"

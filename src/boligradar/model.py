@@ -1613,6 +1613,36 @@ class Photo(Frozen):
     is_floor_plan: bool = False
 
 
+class ListingShop(Frozen):
+    """The shop that handles a sale, as a listing page names it.
+
+    A shop has a number on the chain's site, a link to its page, or both. A chain with a single office is its
+    own shop: its pages name no shop, and the general address of the agent counts as the shop's.
+    """
+
+    number: str | None = None  # the shop's number on the chain's site
+    link: str | None = None  # the page of the shop on the chain's site
+    name: str | None = None  # what the listing page calls the shop
+
+
+class Shop(Frozen):
+    """A shop of a chain that handles the sale of one or more homes."""
+
+    agent: str
+    number: str | None = None  # the shop's number on the chain's site
+    link: str | None = None  # the page of the shop on the chain's site
+    name: str | None = None  # what its page or a listing page calls it
+    email: str | None = None  # its own general address. None until we read one.
+    read: datetime | None = None  # when we last tried to read its page. None when it names none.
+
+
+class ShopFacts(Frozen):
+    """What the page of a shop states about the shop."""
+
+    name: str | None = None
+    email: str | None = None  # the general address of the shop, never one of a person
+
+
 class ListingDetails(Frozen):
     """What the selling agent's page about a home states."""
 
@@ -1621,6 +1651,7 @@ class ListingDetails(Frozen):
     photos: tuple[Photo, ...] = ()
     url: str | None = None  # the link of the page, when it is not the link in the result list
     is_sold: bool | None = None  # None when the page does not say
+    shop: ListingShop | None = None  # the shop that handles the sale. None when the page names none.
     problems: tuple[Problem, ...] = ()
 
     @property
@@ -1734,6 +1765,7 @@ class Listing(Frozen):
     first_seen: datetime
     updated: datetime  # when a stored value last changed
     case_number: str | None = None  # of the selling agent, as the index shows it
+    shop: Shop | None = None  # the shop of the agent that handles the sale, when we know one
 
 
 def _rank(listing: Listing) -> tuple[int, float]:

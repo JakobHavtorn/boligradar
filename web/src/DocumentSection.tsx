@@ -84,7 +84,9 @@ function AskForReports({ house }: { house: House }) {
       </a>
       <a href={mail}>{mailWords.write}</a>
       <small>
-        {listing.email ? mailWords.reportsWithRecipient : mailWords.reportsWithoutRecipient}{" "}
+        {listing.email
+          ? mailWords.reportsWithRecipient(listing.shop ?? listing.agent)
+          : mailWords.reportsWithoutRecipient}{" "}
         {mailWords.sendsNothing} {words.saveUnderReports}
       </small>
     </p>

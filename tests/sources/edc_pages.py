@@ -57,7 +57,34 @@ def _table(rows):
     return {"title": "Fakta", "items": items}
 
 
-def listing_page(home=HOME, economy=ECONOMY, data=None):
+# The linked data names the shop that handles the sale as the seller of the home, and links its page.
+SHOP_NUMBER = "1234"  # the number of the invented shop, as on the pages of EDC
+SHOP_LINK = "https://www.edc.dk/ejendomsmaegler/aarhus/praeveby"
+
+
+def offer_data(name="EDC Prøveby", link=SHOP_LINK):
+    """The seller in the linked data of a listing page."""
+    return {"@type": "Offer", "seller": {"@type": "RealEstateAgent", "name": name, "url": link}}
+
+
+OFFER = offer_data()
+
+
+def shop_page(name="EDC Prøveby", email="1234@edc.dk"):
+    """The page of one of the shops, which holds the shop in a data block that names its module."""
+    block = {
+        "moduleName": "ContactInformation",
+        "name": name,
+        "address": "Prøvevej 1",
+        "city": "8000 Aarhus C",
+        "email": email,
+    }
+    other = {"moduleName": "SomethingElse", "name": "Ikke butikken"}
+    scripts = "".join(f'<script type="application/json">{json.dumps(one)}</script>' for one in (other, block))
+    return f"<html><body>{scripts}</body></html>"
+
+
+def listing_page(home=HOME, economy=ECONOMY, data=None, offer=OFFER):
     shell = {
         "vm": view() if data is None else data,
         "caseFactsCarousel": {"facts": _table(home)},
@@ -80,4 +107,5 @@ def listing_page(home=HOME, economy=ECONOMY, data=None):
     start = (
         "<script>(self.__next_f=self.__next_f||[]).push([0])</script><script>self.__next_f.push([0])</script>"
     )
-    return f'<html><body><img alt="Garage"><p>Carport</p>{start}{scripts}</body></html>'
+    linked = f'<script type="application/ld+json">{json.dumps(offer)}</script>'
+    return f'<html><body><img alt="Garage"><p>Carport</p>{linked}{start}{scripts}</body></html>'

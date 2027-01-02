@@ -110,10 +110,15 @@ describe("reports in a watched folder", () => {
 });
 
 describe("asking the agent for the reports", () => {
-  it("opens the page of the agent, and an email in Danish when the page states an address", () => {
+  it("opens the page of the agent, and an email in Danish to the shop that handles the sale", () => {
     fakeApi([search()]);
     const home = house(row(1));
-    const listing = { ...home.listing, email: "salg@maegler.example", case_number: "1234567(123)" };
+    const listing = {
+      ...home.listing,
+      email: "salg@maegler.example",
+      shop: "danbolig Prøveby",
+      case_number: "1234567(123)",
+    };
     render(
       <QueryClientProvider client={new QueryClient()}>
         <DocumentSection house={{ ...home, listing }} />
@@ -126,9 +131,11 @@ describe("asking the agent for the reports", () => {
       "Tilstandsrapport og elinstallationsrapport for Prøvevej 1",
     );
     expect(mail.searchParams.get("body")).toContain("(sag 1234567(123))");
+    // The note names the shop that the email goes to, never the head office of the chain.
+    expect(screen.getByText(/to danbolig Prøveby/)).toBeTruthy();
   });
 
-  it("has no recipient when we know no address of the agent", () => {
+  it("has no recipient when we know no address of the shop that sells the home", () => {
     fakeApi([search()]);
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -138,7 +145,7 @@ describe("asking the agent for the reports", () => {
     const mail = new URL(screen.getByRole("link", { name: "Write to the agent" }).getAttribute("href") ?? "");
     expect(mail.pathname).toBe("");
     expect(mail.searchParams.get("subject")).toContain("Tilstandsrapport og elinstallationsrapport");
-    expect(screen.getByText(/we know no address of the agent/)).toBeTruthy();
+    expect(screen.getByText(/we know no address of the shop that sells this home/)).toBeTruthy();
     expect(screen.getByText(/Boligradar sends nothing/)).toBeTruthy();
   });
 });

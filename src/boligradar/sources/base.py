@@ -6,7 +6,15 @@ from collections.abc import Iterator
 from datetime import date
 from typing import NamedTuple, Protocol, runtime_checkable
 
-from boligradar.model import Address, Area, HomeType, ListingDetails, ListingRef, UnreadableEntry
+from boligradar.model import (
+    Address,
+    Area,
+    HomeType,
+    ListingDetails,
+    ListingRef,
+    ShopFacts,
+    UnreadableEntry,
+)
 
 
 class TermsCheck(NamedTuple):
@@ -54,6 +62,19 @@ class AddressFinder(PageReader, Protocol):
 
     def cases_at(self, address: Address) -> list[str]:
         """The agent's own numbers of the listings at this address. Some can be old."""
+        ...
+
+
+@runtime_checkable
+class ShopReader(PageReader, Protocol):
+    """A reader whose site has a page for each shop, with the address of the shop."""
+
+    def read_shop(self, link: str) -> ShopFacts:
+        """What the page of a shop states: its name and its own general address.
+
+        The page is the one that a listing links. Raises the errors of `read`; a changed part of the page
+        is `PageChanged`, not a missing shop.
+        """
         ...
 
 

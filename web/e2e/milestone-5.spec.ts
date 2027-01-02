@@ -309,7 +309,10 @@ test("a page for a viewing opens, and its questions join the list", async ({ pag
   await expect(sheet.locator("body")).toContainText("When was the roof replaced?");
 });
 
-test("the open questions become a Danish email to the agent", async ({ page, request }) => {
+test("the open questions become a Danish email to the shop that sells the home", async ({
+  page,
+  request,
+}) => {
   const search = { name: "Questions", regions: [{ name: "Aarhus", postcodes: ["8000"] }] };
   const created = await request.post("/api/searches", { data: search });
   const { id } = (await created.json()) as { id: number };
@@ -319,25 +322,52 @@ test("the open questions become a Danish email to the agent", async ({ page, req
     return ((await answer.json()) as { rows: { id: number }[] }).rows;
   };
   await expect.poll(async () => (await homes()).length, { timeout: 40_000 }).toBeGreaterThan(0);
-  const [home] = await homes();
 
-  await page.goto(`/searches/${id}/homes/${home?.id}`);
+  // A home of the invented chain names its shop, with an address of its own. A home of the invented
+  // single-office agent has neither, so its draft names no recipient.
+  const listingOf = async (home: number) =>
+    (
+      (await (await request.get(`/api/searches/${id}/homes/${home}`)).json()) as {
+        listing: { email: string | null; shop: string | null };
+      }
+    ).listing;
+  const rows = await homes();
+  const listings = new Map<number, { email: string | null; shop: string | null }>();
+  for (const row of rows) listings.set(row.id, await listingOf(row.id));
+  const [shopHome, listing] = [...listings.entries()].find(([, one]) => one.email) ?? [];
+  const ownHome = [...listings.keys()].find((one) => !listings.get(one)?.email);
+
+  // The email goes to the shop that handles the sale, and the note names it.
+  await page.goto(`/searches/${id}/homes/${shopHome}`);
   const notes = page.getByRole("region", { name: "Your notes" });
   const question = notes.getByRole("textbox", { name: "New question" });
   await question.fill("How old is the roof?");
   await question.press("Enter");
   const mail = notes.getByRole("link", { name: "Write to the agent" });
   const params = new URL((await mail.getAttribute("href")) ?? "").searchParams;
-  // The invented agent of the demo has no contact address, so the draft names no recipient.
   expect(params.get("subject")).toContain("Spørgsmål til ");
   expect(params.get("body")).toContain("\n1. How old is the roof?");
-  await expect(notes.getByText(/we know no address of the agent/)).toBeVisible();
-  await expect(notes.getByRole("link", { name: "Open the listing" })).toBeVisible();
+  // The address of the draft is the address of the shop, never the head office of the chain.
+  expect(new URL((await mail.getAttribute("href")) ?? "").pathname).toBe(listing?.email);
+  if (listing?.shop) {
+    await expect(notes.getByText(new RegExp(`to ${listing.shop}`))).toBeVisible();
+  }
   await expect(notes.getByText(/Boligradar sends nothing/)).toBeVisible();
-  await expect(notes.getByRole("button", { name: "Copy the email" })).toBeVisible();
 
-  await notes.getByRole("checkbox", { name: "How old is the roof?" }).press("Space");
-  await expect(mail).toBeHidden(); // every question is answered, so there is nothing to ask
+  // Without a shop and without a general address, the email opens with no recipient, and the note says why.
+  await page.goto(`/searches/${id}/homes/${ownHome}`);
+  const without = page.getByRole("region", { name: "Your notes" });
+  await without.getByRole("textbox", { name: "New question" }).fill("How old is the roof?");
+  await without.getByRole("textbox", { name: "New question" }).press("Enter");
+  const empty = new URL(
+    (await without.getByRole("link", { name: "Write to the agent" }).getAttribute("href")) ?? "",
+  ).searchParams;
+  expect(empty.get("subject")).toContain("Spørgsmål til ");
+  await expect(without.getByText(/we know no address of the shop that sells this home/)).toBeVisible();
+  await expect(without.getByRole("link", { name: "Open the listing" })).toBeVisible();
+
+  await without.getByRole("checkbox", { name: "How old is the roof?" }).press("Space");
+  await expect(without.getByRole("link", { name: "Write to the agent" })).toBeHidden();
 });
 
 test("a question about all homes gives links, and picks homes to compare", async ({ page, request }) => {
