@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { collect } from "./collect";
+import { addField } from "./fields";
 
 /** What the model adds. The demo has an invented model, so nothing leaves the computer. */
 test("a model reads the text of a home", async ({ page, request }) => {
@@ -152,7 +153,7 @@ test("a model reads the homes of a search by itself", async ({ page, request }) 
 
   // What a model read can be a limit, and a hidden home says which one it was.
   await page.goto(`/searches/${id}/edit`);
-  await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Roof replaced" });
+  await addField(page, "Add a limit", "Roof replaced");
   await page.getByRole("textbox", { name: "Roof replaced at least" }).fill("2015");
   await page.getByRole("button", { name: /^Show \d+ homes$/ }).press("Enter");
   await page.getByRole("button", { name: "Show what the limits hide" }).press("Enter");
@@ -259,7 +260,7 @@ test("the household asks its own question of every home", async ({ page, request
   await expect(section.getByRole("group", { name: "Question: Dog room" })).toContainText("for a reading");
 
   // The answer is a field, so it can be a limit.
-  await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Dog room" });
+  await addField(page, "Add a limit", "Dog room");
   await expect(page.getByRole("region", { name: "Must have" })).toContainText("Dog room");
   await section.getByRole("button", { name: "Remove the question Dog room" }).press("Enter");
   await expect(section.getByRole("alertdialog")).toContainText("This search uses it: Own question");

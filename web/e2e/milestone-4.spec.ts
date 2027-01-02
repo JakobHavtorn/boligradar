@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { collect } from "./collect";
+import { addField } from "./fields";
 
 /** What travel adds: a place by its address, one that Boligradar chooses, a trip, and homes ranked by time. */
 test("a trip ranks the homes by the time that it takes each week", async ({ page, request }) => {
@@ -26,7 +27,7 @@ test("a trip ranks the homes by the time that it takes each week", async ({ page
   await trip.getByRole("button", { name: "Add the way back" }).click();
   await expect(travel.getByRole("group", { name: "Trip Home to Office, back" })).toBeVisible();
 
-  await page.getByLabel("Add a wish").selectOption({ label: "Weekly travel" });
+  await addField(page, "Add a wish", "Weekly travel");
   const homes = page.getByRole("region", { name: "Homes" });
   const minutes = async () => {
     const answer = await request.get(`/api/searches`);

@@ -35,7 +35,7 @@ from boligradar.search.evaluate import (
     Outside,
     failures,
 )
-from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject, Value
+from boligradar.search.fields import Answer, Field, Group, Kind, NotApplicable, Subject, Value, help_parts
 from boligradar.search.groups import Grouping, HomeGroup, Median, Membership
 from boligradar.search.market import Basis
 from boligradar.search.municipalities import MUNICIPALITIES
@@ -79,6 +79,7 @@ class FieldView(BaseModel):
     is_whole: bool  # whether a number is always whole
     compared_with: Basis | None  # for a percentage above or below other homes
     note: Sentence  # what the user must know to read the value
+    help: list[Sentence]  # what it measures, its source, and whether it is an estimate, for choosing it
     is_of_one_type: bool  # whether only one type of home can have a value
     only_in_text: bool  # whether only a model that reads a text can give the value
     accuracy: list[
@@ -105,6 +106,7 @@ class FieldView(BaseModel):
             is_whole=field.is_whole,
             compared_with=field.compared_with,
             note=field.note,
+            help=list(help_parts(field)),
             is_of_one_type=field.only_for is not None,
             only_in_text=field.is_only_from_model,
             accuracy=[measured[one][field.key].in_words(_STATES[one]) for one in media],

@@ -54,6 +54,7 @@ const number = (key: string, label: string, changes: Partial<Field> = {}): Field
   is_whole: false,
   compared_with: null,
   note: none,
+  help: [words(`About ${label}`), words("The listing states it.")],
   only_in_text: false,
   is_of_one_type: false,
   accuracy: [],
@@ -845,7 +846,7 @@ function evaluationOf(body: Search, rows: Row[], marked = false): Evaluation {
     budget: { loan: { ruled_out: 1, unknown: 0 }, monthly_cost: { ruled_out: 5, unknown: 2 } },
     calculates: null,
     limits: body.must.map(() => ({ ruled_out: 4, unknown: 2 })),
-    distributions: Object.fromEntries([...body.must, ...body.wishes].map((one) => [one.field, spread])),
+    distributions: Object.fromEntries(CATALOGUE.fields.map((one) => [one.key, spread])),
   };
 }
 
