@@ -26,8 +26,8 @@ Then:
 - [x] Dates, months and lists follow the language. Numbers keep the Danish format in both
 - [x] New answers, viewings and suggestions of the model are in the chosen language, whatever the language of the question. The remarks of a reading: m8-20
 - [x] An answer from before keeps its language, and the page does not pay a model to translate it
-- [ ] Quotes stay exactly as they are in the source, and carry `lang="da"`. The check of the quotes and numbers works in both languages. In m8-20
-- [ ] Questions for the estate agent are always in Danish. In English, the translation stands beside them, as in a viewing. A viewing does so. An answer: m8-20
+- [x] Quotes stay exactly as they are in the source, and carry `lang="da"`. The check of the quotes and numbers works in both languages. In m8-20
+- [x] Questions for the estate agent are always in Danish. In English, the translation stands beside them, as in a viewing. A viewing does so. An answer: m8-20
 - [x] What the household writes, such as notes and names of searches, is never translated
 - [x] The glossary has one Danish term for each English one, such as "owner cost" and "ejerudgift". Both languages use it
 - [ ] CI fails when a text is missing in one of the languages, or stands in a component by itself. A missing text fails the type check. A text in a component fails the lint for the converted files, and for all files after m8-17

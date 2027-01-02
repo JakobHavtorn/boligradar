@@ -12,7 +12,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import NamedTuple
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 from pydantic_core import from_json
 
 from boligradar.extraction.harness import Fault, HarnessError, Json, Question, ToolServer
@@ -23,8 +23,8 @@ from boligradar.extraction.reading import is_proven
 from boligradar.facts import FactKind, FactType
 from boligradar.model import FactValue, Language, Photo
 
-PROMPT_VERSION = "10"
-SCHEMA_VERSION = "7"
+PROMPT_VERSION = "11"
+SCHEMA_VERSION = "8"
 _TEXTS = "listing_texts"
 SCORE = "score_of_100"  # The key under which a tool gives the score of a home.
 _DOCUMENTS = "documents"
@@ -79,7 +79,8 @@ only from what your tools return.
   numbers, and use the numbers that it returns.
 - "The text is not read yet" means that no model has read it. Then look in `listing_texts` yourself.
 - When nothing that you have says it, say that nobody states it. "Unknown" and "not checked" are never "no".
-  Then write one question in Danish that the household can send to the estate agent in `question_for_agent`.
+  Then write one question that the household can send to the estate agent in `question_for_agent`: the
+  question in Danish in `danish`, and the same in English in `english`.
 - When numbers stand beside each other, such as the costs now and with another loan, add one `comparison` to a
   part. `columns` are its headings, and the first one names what the rows are. Each row has a cell for each
   column, with the unit. Use at most 4 columns and 8 rows. The text of that part says in one sentence what it
@@ -157,6 +158,31 @@ class _Fact(BaseModel):
     value: FactValue
 
 
+class _AgentQuestion(BaseModel):
+    """What the model gives: the question in both languages."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    danish: str
+    english: str
+
+
+class QuestionForAgent(BaseModel):
+    """A question for the estate agent, who speaks Danish. The English stands beside it on an English page.
+
+    An answer from before this form holds only the Danish one.
+    """
+
+    danish: str
+    english: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _only_danish(cls, data: object) -> object:
+        """An answer from before wrote one question, in Danish."""
+        return {"danish": data} if isinstance(data, str) else data
+
+
 class _Table(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -200,7 +226,7 @@ class _Answer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     parts: list[_Part]
-    question_for_agent: str | None = None  # only in an answer about one home
+    question_for_agent: _AgentQuestion | None = None  # only in an answer about one home
     follow_ups: list[str] = []
 
 
@@ -285,7 +311,7 @@ class Answer(NamedTuple):
     """An answer after the checks."""
 
     parts: list[Part]
-    question_for_agent: str | None
+    question_for_agent: QuestionForAgent | None
     follow_ups: tuple[str, ...]
 
 
@@ -548,7 +574,12 @@ def read_answer(answer: Json, evidence: Evidence) -> Answer:
         raise HarnessError(Fault.BAD_REPLY, "The model gave no answer that we can read.") from error
     asked = dict.fromkeys(one.strip() for one in read.follow_ups if one.strip())
     parts = [_check(part, evidence) for part in read.parts]
-    return Answer(parts, read.question_for_agent, tuple(asked)[:_MOST_FOLLOW_UPS])
+    question = (
+        QuestionForAgent(danish=read.question_for_agent.danish, english=read.question_for_agent.english)
+        if read.question_for_agent
+        else None
+    )
+    return Answer(parts, question, tuple(asked)[:_MOST_FOLLOW_UPS])
 
 
 def read_draft(draft: str, evidence: Evidence) -> list[Part]:

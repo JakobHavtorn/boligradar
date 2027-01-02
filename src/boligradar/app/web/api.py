@@ -151,10 +151,15 @@ def create_api(
     desk = HomeDesk.of(database, settings, roads, services.photo_client)
     searches, homes, readings, assessor = desk.searches, desk.homes, desk.readings, desk.assessor
     news = NewsDesk(database, homes, assessor)
+    languages = LanguageStore(database)
     model = ModelDesk(database, sign_ins)
     reader = ReadingDesk(homes, readings, desk.questions, model, desk.photos)
     documents = DocumentDesk(
-        homes, DocumentStore(database), DocumentFiles(database.folder / DOCUMENTS_FOLDER), model
+        homes,
+        DocumentStore(database),
+        DocumentFiles(database.folder / DOCUMENTS_FOLDER),
+        model,
+        language=languages.get,
     )
     measuring = MeasureDesk(LabelStore(database), homes, desk.questions, desk.photos, model)
     auto = AutoReader(
@@ -181,7 +186,9 @@ def create_api(
         is_on=settings.is_enabled(local_plans.NAME),
     )
 
-    document_reader = DocumentReader(database, homes, documents, model, settings.model.plans_per_day)
+    document_reader = DocumentReader(
+        database, homes, documents, model, settings.model.plans_per_day, language=languages.get
+    )
 
     def after_collecting() -> None:
         auto.wake()
@@ -233,7 +240,6 @@ def create_api(
     )
     api.include_router(home_routes(database, desk, news, reader, documents))
     topics = Topics(desk, database.folder, is_demo=is_demo)
-    languages = LanguageStore(database)
     api.include_router(language_routes(languages))
     api.include_router(tag_routes(tags))
     questions = QuestionDesk(

@@ -17,7 +17,7 @@ from boligradar.app.storage.document_store import DocumentStore, ReportAbout
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.app.storage.reading_store import Versions
 from boligradar.app.work import Task, Tasks, in_words
-from boligradar.documents import DOCUMENT_TYPES, DocumentType
+from boligradar.documents import DOCUMENT_TYPES, DocumentType, label_of
 from boligradar.extraction.documents import PROMPT_VERSION, SCHEMA_VERSION, read_document
 from boligradar.extraction.harness import Event, HarnessError, Picture, Question, Reply
 from boligradar.model import (
@@ -26,6 +26,7 @@ from boligradar.model import (
     DocumentReading,
     Home,
     HomeDocument,
+    Language,
     PlanRules,
     ReportPart,
 )
@@ -56,12 +57,14 @@ class DocumentDesk:
         files: DocumentFiles,
         model: ModelDesk,
         clock: Callable[[], datetime] = now,
+        language: Callable[[], Language | None] = lambda: None,
     ) -> None:
         self.files = files
         self._homes = homes
         self._store = store
         self._model = model
         self._clock = clock
+        self._language = language  # the chosen one, read for each reading
         self._lock = threading.Lock()
         self._readings = Tasks[int]("documents")
         self._progress: dict[int, DocumentProgress] = {}
@@ -210,7 +213,8 @@ class DocumentDesk:
 
         pages = self.files.pages(document.id)
         type_, known = _asked(home, document.kind)
-        found = read_document(type_, pages, known, ask, draw if has_pictures else None, report)
+        asked_in = self._language()
+        found = read_document(type_, pages, known, ask, draw if has_pictures else None, report, asked_in)
         look()
         self._store.add_reading(
             document.id,
@@ -221,16 +225,19 @@ class DocumentDesk:
                 findings=found.findings,
                 unread=found.unread,
                 unproven=found.unproven,
-                context=context_of(home, document.kind),
+                context=context_of(home, document.kind, asked_in),
             ),
         )
 
 
-def context_of(home: Home, kind: DocumentKind) -> str:
-    """A hash of all that we ask about a document of this home, without the document."""
+def context_of(home: Home, kind: DocumentKind, language: Language | None = None) -> str:
+    """A hash of all that we ask about a document of this home, without the document.
+
+    The language counts, because it decides the language of the remarks.
+    """
     type_, known = _asked(home, kind)
-    topics = [(one.label, one.ask) for one in type_.topics]
-    asked = json.dumps([*_VERSIONS, type_.label, type_.ask, topics, known])
+    topics = [(label_of(one, language), one.ask) for one in type_.topics]
+    asked = json.dumps([*_VERSIONS, type_.label, type_.ask, topics, known, str(language)])
     return hashlib.sha256(asked.encode()).hexdigest()
 
 

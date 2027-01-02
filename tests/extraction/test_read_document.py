@@ -3,7 +3,7 @@ import pytest
 from boligradar.documents import DOCUMENT_TYPES
 from boligradar.extraction.documents import MOST_PAGES, Page, read_document
 from boligradar.extraction.harness import Fault, HarnessError, Picture, Reply
-from boligradar.model import DocumentKind, Unread
+from boligradar.model import DocumentKind, Language, Unread
 
 CONDITION = DOCUMENT_TYPES[DocumentKind.CONDITION]
 ELECTRICAL = DOCUMENT_TYPES[DocumentKind.ELECTRICAL]
@@ -35,10 +35,16 @@ class Asked:
         self.drawn.append(page)
         return Picture(b"%d" % page, "image/jpeg")
 
-    def read(self, *texts, type_=CONDITION, draws=False):
+    def read(self, *texts, type_=CONDITION, draws=False, language=None):
         pages = [Page(number, text) for number, text in enumerate(texts, start=1)]
         return read_document(
-            type_, pages, "type: house", self, self.draw if draws else None, self.reported.append
+            type_,
+            pages,
+            "type: house",
+            self,
+            self.draw if draws else None,
+            self.reported.append,
+            language,
         )
 
 
@@ -234,3 +240,32 @@ def test_a_document_with_topics_gives_findings_about_only_those():
     assert "grade" not in str(question.schema)
     with_other = Asked([{"about": "Weather", "quote": rule, "page": 1}])
     assert with_other.read(rule, type_=plan).unread == {1: Unread.BAD_REPLY}
+
+
+def test_a_remark_follows_the_chosen_language():
+    asked = Asked([remark("Der er huller i undertaget", 1, "K3", "K3", about="Roof")])
+    [one] = asked.read(ROOF, language=Language.ENGLISH).findings
+    assert one.about == "Roof"
+    [question] = asked.questions
+    assert "Write `about` in English" in question.system
+    assert "'Roof' or 'Cellar, outer wall'" in question.system
+    danish = Asked([remark("Der er huller i undertaget", 1, "K3", "K3", about="Tag")])
+    [one] = danish.read(ROOF, language=Language.DANISH).findings
+    assert one.about == "Tag"
+    [question] = danish.questions
+    assert "Write `about` in Danish" in question.system
+    assert "'Tag' or 'Kælder, ydervæg'" in question.system
+
+
+def test_a_topic_document_names_its_topics_in_the_chosen_language():
+    plan = DOCUMENT_TYPES[DocumentKind.PLAN]
+    rule = "§ 6.2 Hegn mod vej skal være levende hegn i en højde af højst 1,8 m."
+    asked = Asked([{"about": "Hegn og hække", "quote": rule, "page": 1}])
+    [one] = asked.read(rule, type_=plan, language=Language.DANISH).findings
+    assert one.about == "Hegn og hække"
+    [question] = asked.questions
+    assert "- Hegn og hække: " in question.system
+    assert "Hegn og hække" in str(question.schema)
+    # A label of the other language is no answer of this reading.
+    with_other = Asked([{"about": "Fences and hedges", "quote": rule, "page": 1}])
+    assert with_other.read(rule, type_=plan, language=Language.DANISH).unread == {1: Unread.BAD_REPLY}

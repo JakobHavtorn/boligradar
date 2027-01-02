@@ -14,7 +14,7 @@ from boligradar.app.reading.model_desk import ModelOff
 from boligradar.app.storage.exchange_store import ALL_SEARCHES, About, AnswerState, Exchange
 from boligradar.app.storage.home_store import HomeStore
 from boligradar.app.storage.search_store import SearchStore
-from boligradar.extraction.answering import Part
+from boligradar.extraction.answering import Part, QuestionForAgent
 from boligradar.extraction.harness import HarnessError
 
 
@@ -32,7 +32,7 @@ class ExchangeView(BaseModel):
     looked_up: list[str]  # the tools, in the order of their first use
     parts: list[Part]
     remarks: list[str]  # how many homes state a fact
-    question_for_agent: str | None
+    question_for_agent: QuestionForAgent | None
     follow_ups: list[str]  # what the household can ask next
     model: str | None
     is_old: bool  # whether the data that the answer rests on has changed since

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from boligradar.model import DocumentKind
+from boligradar.model import DocumentKind, Language
 
 
 class Grade(NamedTuple):
@@ -27,8 +27,14 @@ class Grade(NamedTuple):
 class Topic(NamedTuple):
     """Something that a document can have a rule or a decision about."""
 
-    label: str
+    label: str  # in English
+    danish: str  # the label in Danish, which a remark names in Danish
     ask: str
+
+
+def label_of(topic: Topic, language: Language | None) -> str:
+    """The topic's label in the chosen language: the Danish one, or English without a choice."""
+    return topic.danish if language is Language.DANISH else topic.label
 
 
 class DocumentType(NamedTuple):
@@ -101,31 +107,79 @@ _ELECTRICAL = (
 )
 
 _PLAN = (
-    Topic("Share of the plot", "bebyggelsesprocent: how much floor area the plan allows on a plot"),
-    Topic("Floors", "the most floors that a home may have"),
-    Topic("Height", "the greatest height of a home"),
-    Topic("Roof", "rules about the roof: material, colour, slope, dormers, solar panels"),
-    Topic("Outer walls and windows", "rules about facades, colours and windows, also for an old home"),
-    Topic("Fences and hedges", "rules about hegn, hedges and walls to neighbours and roads"),
-    Topic("Garages, carports and sheds", "where they may stand, how large and how high they may be"),
-    Topic("Parking", "how many places each home must have, and where"),
-    Topic("Living all year", "whether people may or must live there all year, or only in holidays"),
-    Topic("Use", "what the home may be used for, such as a business at home or letting"),
-    Topic("Owners' association", "the duty to be a member, and what the members must pay for or keep up"),
+    Topic(
+        "Share of the plot",
+        "Bebyggelsesprocent",
+        "bebyggelsesprocent: how much floor area the plan allows on a plot",
+    ),
+    Topic("Floors", "Etager", "the most floors that a home may have"),
+    Topic("Height", "Højde", "the greatest height of a home"),
+    Topic("Roof", "Tag", "rules about the roof: material, colour, slope, dormers, solar panels"),
+    Topic(
+        "Outer walls and windows",
+        "Ydervægge og vinduer",
+        "rules about facades, colours and windows, also for an old home",
+    ),
+    Topic("Fences and hedges", "Hegn og hække", "rules about hegn, hedges and walls to neighbours and roads"),
+    Topic(
+        "Garages, carports and sheds",
+        "Garager, carporte og skure",
+        "where they may stand, how large and how high they may be",
+    ),
+    Topic("Parking", "Parkering", "how many places each home must have, and where"),
+    Topic(
+        "Living all year",
+        "Bolig hele året",
+        "whether people may or must live there all year, or only in holidays",
+    ),
+    Topic("Use", "Anvendelse", "what the home may be used for, such as a business at home or letting"),
+    Topic(
+        "Owners' association",
+        "Grundejerforening",
+        "the duty to be a member, and what the members must pay for or keep up",
+    ),
 )
 _ASSOCIATION = (
-    Topic("Shared debt", "loans of the association, and what falls on this home or on each share"),
-    Topic("Planned works", "works that are decided, proposed or needed, such as a new roof or new pipes"),
-    Topic("Rise in the fees", "a rise that is decided, proposed or expected, and extra payments"),
-    Topic("Economy", "a deficit, few savings, members who do not pay, or a remark of the accountant"),
-    Topic("Pets", "rules about keeping animals"),
-    Topic("Letting", "rules about letting the home or a room"),
-    Topic("Changes to the home", "rules about rebuilding, bathrooms, kitchens and walls"),
-    Topic("Disputes and damage", "a court case, a complaint, damp, mould or damage in the building"),
+    Topic(
+        "Shared debt", "Fælles gæld", "loans of the association, and what falls on this home or on each share"
+    ),
+    Topic(
+        "Planned works",
+        "Planlagte arbejder",
+        "works that are decided, proposed or needed, such as a new roof or new pipes",
+    ),
+    Topic(
+        "Rise in the fees",
+        "Stigning i udgifterne",
+        "a rise that is decided, proposed or expected, and extra payments",
+    ),
+    Topic(
+        "Economy",
+        "Økonomi",
+        "a deficit, few savings, members who do not pay, or a remark of the accountant",
+    ),
+    Topic("Pets", "Kæledyr", "rules about keeping animals"),
+    Topic("Letting", "Udlejning", "rules about letting the home or a room"),
+    Topic(
+        "Changes to the home", "Ændringer af boligen", "rules about rebuilding, bathrooms, kitchens and walls"
+    ),
+    Topic(
+        "Disputes and damage",
+        "Twister og skader",
+        "a court case, a complaint, damp, mould or damage in the building",
+    ),
 )
 _ENERGY = (
-    Topic("Proposal", "a proposal to save energy, with the price and the saving that the report states"),
-    Topic("Heating", "how the home is heated now, and the use of energy that the report calculates"),
+    Topic(
+        "Proposal",
+        "Forslag",
+        "a proposal to save energy, with the price and the saving that the report states",
+    ),
+    Topic(
+        "Heating",
+        "Opvarmning",
+        "how the home is heated now, and the use of energy that the report calculates",
+    ),
 )
 _ASK_RULES = (
     "Find each rule about one of the topics below that can matter to the owner of this one home. Leave out "
@@ -135,8 +189,7 @@ _ASK_TOPICS = "Find each passage about one of the topics below that a buyer of t
 
 _ASK_REMARKS = (
     "Find each remark of the inspector about damage or a fault. Give the part of the home that it is about "
-    "in `about`, in Danish, such as 'Tag' or 'Kælder, ydervæg'. Leave out what the seller says, the parts "
-    "without a remark, and the general explanations."
+    "in `about`. Leave out what the seller says, the parts without a remark, and the general explanations."
 )
 
 DOCUMENT_TYPES = {

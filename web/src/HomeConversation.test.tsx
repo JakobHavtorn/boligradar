@@ -112,7 +112,10 @@ it("shows each part with what it rests on, and with what is in doubt", async () 
   ]);
   // The label at the end of a statement opens the quote. Escape closes it, and only it.
   await user.click(await screen.findByRole("button", { name: "Source: Listing" }));
-  expect(screen.getByText("Taget er fra 2015").tagName).toBe("Q");
+  // The answer is in English, and the quote stays in Danish, as in its source.
+  const quote = screen.getByText("Taget er fra 2015");
+  expect(quote.tagName).toBe("Q");
+  expect(quote.getAttribute("lang")).toBe("da");
   expect(screen.getByRole("link").getAttribute("href")).toBe("/searches/1/homes/1#proof");
   await user.keyboard("{Escape}");
   expect(screen.queryByText("Taget er fra 2015")).toBeNull();
@@ -179,12 +182,88 @@ it("says what the model looks at, and can stop it", async () => {
 });
 
 it("adds a question that nobody can answer to the list for the agent", async () => {
-  const { user, notes } = show([exchange({ question_for_agent: "Hvor gammelt er taget?" })]);
+  const { user, notes } = show([
+    exchange({
+      question_for_agent: { danish: "Hvor gammelt er taget?", english: "How old is the roof?" },
+    }),
+  ]);
   await user.click(await screen.findByRole("button", { name: "Add to your questions" }));
   expect(await screen.findByText("It is on your list.")).toBeTruthy();
   await waitFor(() => {
     expect(notes()?.questions).toEqual([{ text: "Hvor gammelt er taget?", is_answered: false }]);
   });
+});
+
+it("keeps the question for the agent in Danish, with the English beside it on an English page", async () => {
+  const question = { danish: "Hvor gammelt er taget?", english: "How old is the roof?" };
+  // The page keeps the last language, so that its first paint is already in it.
+  localStorage.setItem("boligradar:language", "da");
+  const danish = fakeApi([search()]);
+  danish.language.code = "da";
+  danish.asking.exchanges = [exchange({ question: "What does it cost?", question_for_agent: question })];
+  openChat({ search: 1, home: 1 });
+  const inDanish = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <HomeConversation
+        search={1}
+        home={1}
+        name="Prøvevej 1"
+        fields={FIELDS}
+        onOpen={vi.fn()}
+        onModel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  const danishQuestion = await inDanish.findByText("Hvor gammelt er taget?");
+  expect(danishQuestion.getAttribute("lang")).toBe("da");
+  expect(inDanish.queryByText("How old is the roof?")).toBeNull();
+  inDanish.unmount();
+
+  localStorage.setItem("boligradar:language", "en");
+  const english = fakeApi([search()]);
+  english.asking.exchanges = [exchange({ question: "What does it cost?", question_for_agent: question })];
+  openChat({ search: 1, home: 1 });
+  const inEnglish = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <HomeConversation
+        search={1}
+        home={1}
+        name="Prøvevej 1"
+        fields={FIELDS}
+        onOpen={vi.fn()}
+        onModel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await inEnglish.findByText("Hvor gammelt er taget?")).toBeTruthy();
+  expect(inEnglish.getByText("How old is the roof?")).toBeTruthy();
+});
+
+it("shows a question from before in Danish, also on an English page", async () => {
+  // An answer from before this change holds only the Danish question, so no English stands beside it.
+  localStorage.setItem("boligradar:language", "en");
+  const english = fakeApi([search()]);
+  english.asking.exchanges = [
+    exchange({
+      question: "What does it cost?",
+      question_for_agent: { danish: "Hvor gammelt er taget?", english: null },
+    }),
+  ];
+  openChat({ search: 1, home: 1 });
+  const shown = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <HomeConversation
+        search={1}
+        home={1}
+        name="Prøvevej 1"
+        fields={FIELDS}
+        onOpen={vi.fn()}
+        onModel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await shown.findByText("Hvor gammelt er taget?")).toBeTruthy();
+  expect(shown.queryByText("How old is the roof?")).toBeNull();
 });
 
 it("asks nothing while the model is off", async () => {

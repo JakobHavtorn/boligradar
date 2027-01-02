@@ -16,10 +16,11 @@ from boligradar.app.demo.demo import InventedRoads
 from boligradar.app.home_page.home_desk import HomeDesk
 from boligradar.app.reading.model_desk import ModelDesk, ModelOff
 from boligradar.app.storage.database import Database
-from boligradar.app.storage.exchange_store import About, AnswerState, ExchangeStore, LookUp
+from boligradar.app.storage.exchange_store import About, AnswerState, Exchange, ExchangeStore, LookUp
 from boligradar.app.storage.home_store import now
 from boligradar.app.storage.own_question_store import OwnQuestionStore
 from boligradar.app.storage.settings import Settings
+from boligradar.extraction.answering import QuestionForAgent
 from boligradar.extraction.harness import Draft, Fault, HarnessError, ToolAnswer, ToolUse
 from boligradar.facts import own_fact
 from boligradar.model import HomeType, Language
@@ -162,7 +163,7 @@ def test_the_command_only_reads(database, home):
 
 ANSWER = {
     "parts": [{"text": "It costs 16.450 kr.", "quote": None, "tool": "costs", "fact": None}],
-    "question_for_agent": "Hvor gammelt er taget?",
+    "question_for_agent": {"danish": "Hvor gammelt er taget?", "english": "How old is the roof?"},
 }
 
 
@@ -207,9 +208,29 @@ def test_an_answer_shows_each_part_after_its_check(asking):
     ]
     done = latest(desk)
     assert (done.state, done.parts[0].doubts) == (AnswerState.DONE, ())
-    assert done.question_for_agent == "Hvor gammelt er taget?"
+    assert done.question_for_agent == QuestionForAgent(
+        danish="Hvor gammelt er taget?", english="How old is the roof?"
+    )
     assert harness.asked == ["claude-opus-5-5"]
     assert desk.conversation(About(2, 1)) == []
+
+
+def test_an_answer_from_before_keeps_its_only_danish_question(asking):
+    """An answer from before this change holds one question, in Danish, and keeps it."""
+    desk, _, _ = asking
+    desk._exchanges.add(
+        HOME,
+        Exchange(
+            question="How old is the roof?",
+            at=now(),
+            is_private_open=True,
+            state=AnswerState.DONE,
+            question_for_agent="Hvor gammelt er taget?",
+        ),
+    )
+    [one] = desk.conversation(HOME)
+    assert one.question_for_agent == QuestionForAgent(danish="Hvor gammelt er taget?")
+    assert one.question_for_agent.english is None
 
 
 def test_a_number_from_a_listing_text_needs_a_quote(asking):

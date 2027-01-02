@@ -11,6 +11,7 @@ from boligradar.extraction.answering import (
     Evidence,
     Form,
     Part,
+    QuestionForAgent,
     homes_question_about,
     question_about,
     read_answer,
@@ -355,3 +356,32 @@ def test_a_chosen_language_decides_the_language_of_the_answer():
     assert question_about("Hvor gammelt er taget?", tools, today).prompt.endswith(
         "The question. Answer in its language:\nHvor gammelt er taget?"
     )
+
+
+def test_the_question_for_the_agent_is_in_danish_and_in_english():
+    tools = ToolServer("boligradar", ("boligradar", "tools"), ("costs",))
+    question = question_about("How old is the roof?", tools, date(2026, 12, 30))
+    assert "question in Danish in `danish`, and the same in English in `english`" in question.system
+    answer = {
+        "parts": [],
+        "question_for_agent": {"danish": "Hvor gammelt er taget?", "english": "How old is the roof?"},
+    }
+    assert read_answer(answer, EVIDENCE).question_for_agent == QuestionForAgent(
+        danish="Hvor gammelt er taget?", english="How old is the roof?"
+    )
+    with pytest.raises(HarnessError):  # The agent gets both languages, also on a Danish page.
+        read_answer({"parts": [], "question_for_agent": {"danish": "Hvor gammelt er taget?"}}, EVIDENCE)
+
+
+def test_the_checks_of_quotes_and_numbers_pass_in_danish_and_in_english():
+    """An answer in either language rests on the same invented home, and passes the same checks."""
+
+    # An English answer, with the quote of the Danish text as in its source.
+    english = check("The roof is from 2015.", "Taget er fra 2015", "listing_texts")
+    assert (english.quote, english.doubts, english.numbers) == ("Taget er fra 2015", (), ())
+    assert check("With 200,000 kr. more, it costs 16,450 kr. a month.").doubts == ()
+
+    # A Danish answer, with the same quote and numbers in the Danish format.
+    danish = check("Taget er fra 2015.", "Taget er fra 2015", "listing_texts")
+    assert (danish.quote, danish.doubts, danish.numbers) == ("Taget er fra 2015", (), ())
+    assert check("Med 200.000 kr. mere koster den 16.450 kr. om måneden.").doubts == ()
