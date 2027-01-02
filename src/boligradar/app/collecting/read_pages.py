@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 
 from boligradar.app.storage.home_store import HomeStore
-from boligradar.model import ListingDetails, ListingId, ListingRef, Status
+from boligradar.model import ListingDetails, ListingId, ListingRef, Sentence, Status, TextKey, sentence
 from boligradar.sources.base import (
     AddressFinder,
     PageMissing,
@@ -34,7 +34,7 @@ class PageReading:
         refs: Sequence[ListingRef],
         at: datetime,
         report: Callable[[int, int], None],
-    ) -> list[str]:
+    ) -> list[Sentence]:
         """Read the pages of new and changed homes, and return warnings.
 
         `report` gets the number of pages that are done, and the number of all pages.
@@ -58,14 +58,12 @@ class PageReading:
             done += len(waiting[name])
             report(done, pages)
         if parts := homes.changed_parts(refs):
-            warnings.append(
-                f"Parts of listing pages look changed, so their facts can be missing: {counted(parts)}."
-            )
+            warnings.append(sentence(TextKey.RUN_CHANGED_PARTS, counted(parts)))
         return warnings
 
     def _with_sellers(
         self, homes: HomeStore, refs: Sequence[ListingRef], at: datetime
-    ) -> tuple[list[ListingRef], list[str]]:
+    ) -> tuple[list[ListingRef], list[Sentence]]:
         """Name the seller's listing of homes whose index does not tell it, and return warnings.
 
         It looks for the address on the sites of all agents that list their homes with an address.
@@ -78,7 +76,7 @@ class PageReading:
                 ref = known or ref.model_copy(update={"seller_listing": self._find_seller(homes, ref, at)})
             found.append(ref)
         warnings = [
-            f"We could not look for homes by address on the site of {name}: {error}."
+            sentence(TextKey.RUN_NOT_BY_ADDRESS, name, str(error))
             for name, error in self.stopped.items()
             if name not in failed_before
         ]
@@ -113,7 +111,7 @@ class PageReading:
         sold: int,
         at: datetime,
         report: Callable[[int], None],
-    ) -> list[str]:
+    ) -> list[Sentence]:
         """Read the pages of one site. A refusal, or three pages in a row that fail, stops the site."""
         failures: list[tuple[ListingRef, SourceError]] = []
         missing = in_a_row = read = 0
@@ -137,18 +135,21 @@ class PageReading:
             report(number)
         warnings = []
         if missing:
-            warnings.append(f"The site of {name} has no page for {count_homes(missing)}.")
+            warnings.append(sentence(TextKey.RUN_NO_PAGE, name, str(missing)))
         if waiting and name in self.stopped:
             left = len(waiting) - read - missing
-            warnings.append(
-                f"The site of {name} gave no usable answer: {self.stopped[name]}. "
-                f"We could not read the {'page' if left == 1 else 'pages'} of {count_homes(left)}."
-            )
+            warnings.append(sentence(TextKey.RUN_NO_ANSWER, name, str(self.stopped[name]), str(left)))
         elif failures:
             streets = ", ".join(ref.address.street for ref, _ in failures)
             warnings.append(
-                f"{len(failures)} of {count_homes(sold)} from {name} may lack details, because their own "
-                f"page could not be read: {streets}. The first error: {failures[0][1]}."
+                sentence(
+                    TextKey.RUN_MAY_LACK,
+                    str(len(failures)),
+                    str(sold),
+                    name,
+                    streets,
+                    str(failures[0][1]),
+                )
             )
         return warnings
 
@@ -169,4 +170,5 @@ def counted(numbers: Counter[str]) -> str:
 
 
 def count_homes(number: int) -> str:
+    """The English words of a count, inside the value of a warning. The page writes its own words."""
     return "1 home" if number == 1 else f"{number} homes"

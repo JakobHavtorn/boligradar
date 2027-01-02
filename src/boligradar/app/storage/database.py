@@ -17,17 +17,25 @@ class DatabaseTooNew(Exception):
 
 
 def migrations() -> list[tuple[int, str]]:
-    """All migrations as (version, SQL), in order."""
+    """All migrations as (version, SQL), by their number, lowest first.
+
+    A number can be missing, because a sibling branch of the stack owns it. Two migrations with one
+    number, on the other hand, would both run, so that is a fault.
+    """
     files = [
         f
         for f in resources.files("boligradar.app").joinpath("migrations").iterdir()
         if f.name.endswith(".sql")
     ]
     found = sorted((int(f.name.split("_")[0]), f.read_text(encoding="utf-8")) for f in files)
-    versions = [version for version, _ in found]
-    if versions != list(range(1, len(found) + 1)):
-        raise RuntimeError(f"migrations must be numbered 1, 2, 3 without gaps, found {versions}")
+    if len({version for version, _ in found}) != len(found):
+        raise RuntimeError(f"two migrations have the same number: {[version for version, _ in found]}")
     return found
+
+
+def newest() -> int:
+    """The highest number of a migration that this program knows."""
+    return migrations()[-1][0]
 
 
 class AlreadyCollecting(Exception):
@@ -45,7 +53,7 @@ class Database:
         self._file = file
         self._address = f"{file.absolute().as_uri()}?mode={'ro' if read_only else 'rwc'}"
         if read_only:
-            if self.version != len(migrations()):
+            if self.version != newest():
                 raise RuntimeError(f"{file} has version {self.version}")
         else:
             file.parent.mkdir(parents=True, exist_ok=True)
@@ -84,15 +92,21 @@ class Database:
         return ChangeWatch(self._address)
 
     def _migrate(self) -> None:
+        """Apply each migration whose number the database does not have yet, lowest first.
+
+        A database can hold a number that this branch does not know, such as the migration of a
+        sibling, and the numbers below it still run only when they are due.
+        """
         with self.connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
             current: int = db.execute("PRAGMA user_version").fetchone()[0]
-        steps = migrations()
-        if current > len(steps):
-            raise DatabaseTooNew(f"{self._file} has version {current}, but this program knows {len(steps)}")
-        if 0 < current < len(steps):
+        if current > newest():
+            raise DatabaseTooNew(f"{self._file} has version {current}, but this program knows {newest()}")
+        if 0 < current < newest():
             back_up(self._file, Reason.MIGRATION, datetime.now(UTC))  # When this fails, nothing is migrated.
-        for version, sql in steps[current:]:
+        for version, sql in migrations():
+            if version <= current:
+                continue
             with self.connect() as db:
                 db.executescript(f"BEGIN; {sql}; PRAGMA user_version = {version}; COMMIT;")
 

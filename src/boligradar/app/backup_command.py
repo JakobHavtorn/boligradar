@@ -15,7 +15,7 @@ from boligradar.app.storage.backup import (
     back_up,
     put_back,
 )
-from boligradar.app.storage.database import migrations
+from boligradar.app.storage.database import newest
 from boligradar.app.storage.home_store import now
 
 _WHY = {
@@ -55,7 +55,7 @@ def restore(database: Path, place: Path | None, number: int | None) -> int:
         print(f"There is no backup with number {number}.", file=sys.stderr)
         return 1
     chosen = found[number - 1]
-    before = put_back(chosen, source, database, len(migrations()), now())
+    before = put_back(chosen, source, database, newest(), now())
     print(f"Your data is as it was on {_moment(chosen)}.")
     if before:
         print(f"What you had until now is in {before.folder}")

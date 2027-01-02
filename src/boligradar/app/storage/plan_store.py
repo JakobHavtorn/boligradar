@@ -5,13 +5,15 @@ from __future__ import annotations
 from datetime import datetime
 from typing import NamedTuple
 
+from boligradar.app.storage import sentences
 from boligradar.app.storage.database import Database
+from boligradar.model import Sentence
 
 
 class PlanFile(NamedTuple):
     url: str
     at: datetime
-    problem: str | None  # why there is no file
+    problem: Sentence | None  # why there is no file
     has_text: bool
 
 
@@ -27,20 +29,23 @@ class PlanStore:
             row["url"]: PlanFile(
                 row["url"],
                 datetime.fromisoformat(row["at"]),
-                row["problem"],
+                sentences.one(row["problem"]) if row["problem"] else None,
                 bool(row["has_text"]),
             )
             for row in rows
         }
 
-    def save(self, url: str, at: datetime, problem: str | None = None, *, has_text: bool = False) -> None:
+    def save(
+        self, url: str, at: datetime, problem: Sentence | None = None, *, has_text: bool = False
+    ) -> None:
         """What became of the last request for a link."""
+        text = None if problem is None else problem.model_dump_json()
         with self._database.connect() as db:
             db.execute(
                 """INSERT INTO plan_files (url, at, problem, has_text) VALUES (?, ?, ?, ?)
                 ON CONFLICT (url) DO UPDATE SET at = excluded.at, problem = excluded.problem,
                     has_text = excluded.has_text""",
-                (url, at.isoformat(), problem, has_text),
+                (url, at.isoformat(), text, has_text),
             )
 
     def forget_problems(self) -> None:

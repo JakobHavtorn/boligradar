@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Dialog } from "./Dialog";
 import { formatDate } from "./format";
+import { write } from "./texts";
 import {
   useReportChanges,
   useReportFolder,
@@ -97,7 +98,7 @@ function WaitingReport({ file, homes }: { file: WaitingFile; homes: HomeChoice[]
     <article className="waiting-report" aria-label={file.name}>
       <h3>{file.name}</h3>
       {suggestion.problem ? (
-        <p className="unknown">{said.cannot(suggestion.problem)}</p>
+        <p className="unknown">{said.cannot(write(suggestion.problem))}</p>
       ) : (
         <p>
           {suggested.length > 0 ? said.names(suggested.map(addressOf).join(" and ")) : said.namesNone}{" "}

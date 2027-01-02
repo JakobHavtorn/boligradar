@@ -25,6 +25,7 @@ from boligradar.model import (
     ListingFields,
     RegisteredAddress,
     Status,
+    in_english,
 )
 from boligradar.registers.base import Found
 from boligradar.search.search import Region, Search
@@ -496,7 +497,7 @@ def test_an_area_that_one_index_does_not_cover_stops_nothing(world):
     list(collect_round(sources, [visit], world.database, lambda _: None, stopped, world.clock))
     assert (stopped, len(world.homes.all())) == ({}, 1)
     result = RunStore(world.database).results()["a", AREA]
-    assert (result.complete, result.message) == (False, "no such postcode")
+    assert (result.complete, in_english(result.message[0])) == (False, "no such postcode")
 
 
 def test_coverage_counts_what_each_index_shows(world):

@@ -32,7 +32,7 @@ class PlanClient(Protocol):
 
 class Failed(NamedTuple):
     url: str
-    problem: str
+    problem: Sentence
 
 
 class PlanProgress(NamedTuple):
@@ -205,7 +205,8 @@ class PlanFetcher:
             data = self._client.fetch(url)
             text = has_text(data)
         except (PageMissing, FileRefused, NotReadable) as error:
-            self._store.save(url, self._clock(), str(error))
+            problem = error.why if isinstance(error, NotReadable) else unkeyed(str(error))
+            self._store.save(url, self._clock(), problem)
             return
         except SourceBlocked as error:
             self._is_blocked, self._problem = True, unkeyed(str(error))

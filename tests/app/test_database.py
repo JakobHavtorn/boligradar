@@ -5,13 +5,13 @@ import pytest
 from tests.app.fake_source import AREA, listing
 from tests.homes import carport, garage
 
-from boligradar.app.storage.database import Database, DatabaseTooNew, migrations
+from boligradar.app.storage.database import Database, DatabaseTooNew, migrations, newest
 from boligradar.app.storage.home_store import HomeStore, now
 from boligradar.model import ListingFields
 
 
 def test_new_database_has_the_latest_version(database):
-    assert database.version == len(migrations())
+    assert database.version == newest()
 
 
 def test_opening_again_keeps_the_homes(tmp_path):
@@ -28,6 +28,20 @@ def test_database_from_a_newer_program_is_refused(tmp_path):
     db.close()
     with pytest.raises(DatabaseTooNew):
         Database(file)
+
+
+def test_the_migration_of_a_sibling_number_still_runs(tmp_path):
+    """A database can hold a number that this branch does not know, because a sibling branch of the
+    stack owns it. The migrations above that number still run; none is skipped."""
+    file = tmp_path / "homes.sqlite3"
+    below = [one for one in migrations() if one[0] < newest()]
+    with sqlite3.connect(file) as db:
+        for version, sql in below:
+            db.executescript(f"{sql}; PRAGMA user_version = {version};")
+        # A sibling branch applied its own migration, which this branch does not have.
+        db.execute(f"PRAGMA user_version = {below[-1][0] + 1}")
+    db.close()
+    assert Database(file).version == newest()
 
 
 @pytest.mark.parametrize(

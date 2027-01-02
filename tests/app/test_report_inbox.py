@@ -142,7 +142,7 @@ def test_a_report_that_the_user_adds_has_its_period_too(client, folder, database
 def test_a_file_that_is_no_pdf_says_why(client, folder):
     (folder / "broken.pdf").write_bytes(b"not a pdf")
     [waiting] = client.get("/api/reports/waiting").json()["files"]
-    assert "no PDF file that we can open" in waiting["suggestion"]["problem"]
+    assert waiting["suggestion"]["problem"] == {"key": "error.not_a_pdf", "values": []}
 
 
 def test_an_apartment_asks_which_part_and_the_report_whose_period_starts_last_counts(

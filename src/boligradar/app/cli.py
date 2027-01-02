@@ -67,7 +67,7 @@ from boligradar.app.storage.settings import (
 from boligradar.app.storage.site_store import look_up_sites
 from boligradar.app.web.api import PAGE_FOLDER, Services, create_api
 from boligradar.basemap.download import DownloadError, download_map
-from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType
+from boligradar.model import DEFAULT_HOME_TYPES, Area, AreaKind, HomeType, in_english
 from boligradar.registers.addresses import AddressRegister
 from boligradar.registers.borders import BorderRegister
 from boligradar.registers.datafordeler import Datafordeler
@@ -181,16 +181,16 @@ def _collect(
                 print(f"\n{source} gave no usable answer: {result}", file=sys.stderr)
                 continue
             print(f"\r{source}, {area}: {result.found} homes, {result.gone} gone.           ")
-            if result.warning:
-                print(result.warning, file=sys.stderr)
+            for one in result.warning:
+                print(in_english(one), file=sys.stderr)
     except AlreadyCollecting as error:
         print(error, file=sys.stderr)
         return 1
     if problem := look_up_all(registers, database, now):
-        print(problem, file=sys.stderr)
+        print(in_english(problem), file=sys.stderr)
     combine_homes(database, now)
     if problem := look_up_sites(registers.sites, database, now):
-        print(problem, file=sys.stderr)
+        print(in_english(problem), file=sys.stderr)
     return int(failed)
 
 
