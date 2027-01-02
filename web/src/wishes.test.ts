@@ -24,6 +24,7 @@ const field = (changes: Partial<Field>): Field => ({
   is_uncertain: false,
   is_estimate: false,
   needs: [],
+  help: [],
   ...changes,
 });
 const more: Wish = { ...newWish(field({})), ideal: 180, worst: 100 };

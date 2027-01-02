@@ -2,14 +2,13 @@ import { PenLine, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { Catalogue, Evaluation, Field, HomeType, Limit, Region, Search } from "../api";
-import { FieldOptions } from "../FieldOptions";
 import { HOME_TYPES } from "../format";
 import { freeName, isNameFree } from "../names";
 import { isLessBetter } from "../wishes";
-import { AddMenu } from "./AddMenu";
 import { BudgetSection } from "./BudgetSection";
 import { DescribeBox } from "./DescribeBox";
 import { downloadSearch } from "./download";
+import { FieldPicker, countsOf } from "./FieldPicker";
 import { LimitBox } from "./LimitBox";
 import { OwnQuestionSection } from "./OwnQuestionSection";
 import { RegionBox } from "./RegionBox";
@@ -179,17 +178,16 @@ export function SearchEditor(props: Props) {
         title={said.limit.mustHave}
         text={said.limit.hidesEach}
         action={
-          <AddMenu
+          <FieldPicker
             label={said.limit.add}
-            onAdd={(key) => {
-              const field = fields.get(key);
-              if (!field) return;
+            fields={fields}
+            added={search.must.map((one) => one.field)}
+            known={countsOf(evaluation?.distributions)}
+            onAdd={(field) => {
               focusNext.current = ".limits .box";
               setLimits([...search.must, newLimit(field)]);
             }}
-          >
-            <FieldOptions fields={[...fields.values()]} />
-          </AddMenu>
+          />
         }
       >
         <div className="boxes limits">

@@ -126,6 +126,142 @@ class TextKey(StrEnum):
     FIELD_DAYLIGHT = "field.daylight", "Daylight"
     FIELD_BEDROOM_LAYOUT = "field.bedroom_layout", "Bedrooms are"
 
+    # What each field measures, with its unit, so that the user can choose it before adding it.
+    HELP_PRICE = "help.price", "The price that the seller asks for, in kroner."
+    HELP_TECHNICAL_PRICE = (
+        "help.technical_price",
+        "The technical price of the share: its price, plus its part of the debt of the association, minus "
+        "its part of its assets, in kroner.",
+    )
+    HELP_PRICE_PER_M2 = "help.price_per_m2", "The price of each m² of living area."
+    HELP_PLOT_PRICE_PER_M2 = "help.plot_price_per_m2", "The price of each m² of the plot."
+    HELP_PRICE_VS_SIMILAR = (
+        "help.price_vs_similar",
+        "How far the price per m² is above or below the median of similar homes, in percent.",
+    )
+    HELP_PRICE_VS_POSTCODE = (
+        "help.price_vs_postcode",
+        "How far the price per m² is above or below the median of homes of the same kind in the "
+        "postcode, in percent.",
+    )
+    HELP_OWNER_COST = (
+        "help.owner_cost",
+        "The monthly owner cost (ejerudgift): what the listing states, or our estimate when it states none.",
+    )
+    HELP_ASSOCIATION_FEE = (
+        "help.association_fee",
+        "The monthly fee to the association, which is part of the owner cost.",
+    )
+    HELP_MONTHLY_COST = (
+        "help.monthly_cost",
+        "What the home costs each month: loan payment, owner cost, maintenance and heating, in kroner.",
+    )
+    HELP_LOAN = (
+        "help.loan",
+        "The loan that the price and the purchase costs need, minus your cash, in kroner.",
+    )
+    HELP_MAINTENANCE = (
+        "help.maintenance",
+        "What the home needs for upkeep each month, estimated from its age and its parts, in kroner.",
+    )
+    HELP_HEATING_COST = (
+        "help.heating_cost",
+        "What the heating of the home costs each month, estimated from its size, its energy label and "
+        "its heating, in kroner.",
+    )
+    HELP_DAYS_ON_MARKET = "help.days_on_market", "How many days the home has been for sale."
+    HELP_LIVING_AREA = "help.living_area", "The living area of the home, in m²."
+    HELP_PLOT_SIZE = "help.plot_size", "The size of the plot, in m²."
+    HELP_IS_FOR_ALL_YEAR = (
+        "help.is_for_all_year",
+        "Which kind of home the plot is for: all year or a holiday home.",
+    )
+    HELP_ROOMS = "help.rooms", "How many rooms the home has, as the listing counts them."
+    HELP_BATHROOMS = "help.bathrooms", "How many bathrooms the home has."
+    HELP_TOILETS = "help.toilets", "How many toilets the home has."
+    HELP_FLOORS = "help.floors", "How many floors the home has."
+    HELP_FLOOR = "help.floor", "Which floor the home is on. The ground floor is 0."
+    HELP_HAS_LIFT = "help.has_lift", "Whether the building has a lift."
+    HELP_HAS_COVERED_PARKING = "help.has_covered_parking", "Whether the home has a garage or a carport."
+    HELP_OWN_RATING = (
+        "help.own_rating",
+        "The average of your own ratings of the home: 2 for yes, 1 for maybe, 0 for no.",
+    )
+    HELP_GARAGE_AREA = "help.garage_area", "The area of the garages of the home, in m²."
+    HELP_CARPORT_AREA = "help.carport_area", "The area of the carports of the home, in m²."
+    HELP_COVERED_PARKING_AREA = (
+        "help.covered_parking_area",
+        "The area of all garages and carports together, in m².",
+    )
+    HELP_BUILD_YEAR = "help.build_year", "The year in which the home was built."
+    HELP_REBUILT_YEAR = (
+        "help.rebuilt_year",
+        "The year in which the home was rebuilt or extended, when it states one.",
+    )
+    HELP_ENERGY_LABEL = "help.energy_label", "The energy label of the home, from A2020 to G."
+    HELP_HEATING = "help.heating", "What heats the home."
+    HELP_ROOF = "help.roof", "What covers the roof of the building."
+    HELP_BASEMENT_AREA = "help.basement_area", "The area of the basement, in m²."
+    HELP_ROAD_NOISE = "help.road_noise", "How much noise the road makes in the daytime, in dB."
+    HELP_LAKE_ON_PLOT = "help.lake_on_plot", "Whether a lake or a pond lies on the plot."
+    HELP_LAKE_NEARBY = "help.lake_nearby", "Whether a lake or a pond lies within 100 m of the home."
+    HELP_STREAM_ON_PLOT = "help.stream_on_plot", "Whether a stream runs through the plot."
+    HELP_STREAM_NEARBY = "help.stream_nearby", "Whether a stream runs within 100 m of the home."
+    HELP_NATURE_SHARE = "help.nature_share", "How much of the plot is protected nature, in percent."
+    HELP_NATURE_NEARBY = (
+        "help.nature_nearby",
+        "Whether protected nature lies on the plot or within 100 m of it.",
+    )
+    HELP_WEEKLY_TRAVEL = (
+        "help.weekly_travel",
+        "The minutes that your household travels in a week, over all trips.",
+    )
+    HELP_LONGEST_TRIP = "help.longest_trip", "How many minutes the longest trip takes."
+    HELP_SHOP_DISTANCE = "help.shop_distance", "How far the nearest supermarket is, in km."
+    HELP_SCHOOL_DISTANCE = "help.school_distance", "How far the nearest school is, in km."
+    HELP_DAYCARE_DISTANCE = "help.daycare_distance", "How far the nearest daycare is, in km."
+    HELP_STATION_DISTANCE = "help.station_distance", "How far the nearest station is, in km."
+    HELP_PARK_DISTANCE = "help.park_distance", "How far the nearest park is, in km."
+    HELP_FOREST_DISTANCE = "help.forest_distance", "How far the nearest forest is, in km."
+    HELP_COAST_DISTANCE = "help.coast_distance", "How far the coast is, in km."
+    HELP_LAKE_DISTANCE = "help.lake_distance", "How far the nearest lake is, in km."
+    HELP_CONDITION = "help.condition", "How the whole home looks, from what the text and the photos show."
+    HELP_ROOF_YEAR = "help.roof_year", "The year in which the roof was replaced or fully renovated."
+    HELP_WINDOWS_YEAR = "help.windows_year", "The year in which the windows were replaced."
+    HELP_KITCHEN_YEAR = "help.kitchen_year", "The year in which the kitchen was renewed."
+    HELP_BATHROOM_YEAR = "help.bathroom_year", "The year in which the bathroom was renewed."
+    HELP_BEDROOMS = "help.bedrooms", "How many bedrooms the home has."
+    HELP_HOME_OFFICE = "help.home_office", "Whether the home has a room for an office."
+    HELP_GUEST_ROOM = "help.guest_room", "Whether the home has a room for guests."
+    HELP_OPEN_KITCHEN = "help.open_kitchen", "Whether the kitchen is open to the living room."
+    HELP_UTILITY_ROOM = "help.utility_room", "Whether the home has a utility room (bryggers)."
+    HELP_ON_ONE_FLOOR = "help.on_one_floor", "Whether all rooms of the home are on one floor."
+    HELP_GARDEN_DIRECTION = "help.garden_direction", "Which way the garden or its terrace faces."
+    HELP_PRIVATE_GARDEN = "help.private_garden", "Whether others cannot look into the garden."
+    HELP_UNUSED_ATTIC = "help.unused_attic", "Whether the home has an attic that you could make into a room."
+    HELP_VIEW = "help.view", "What the home looks out on."
+    HELP_BALCONY = "help.balcony", "Whether the home has a balcony or a terrace of its own."
+    HELP_BALCONY_DIRECTION = "help.balcony_direction", "Which way the balcony faces."
+    HELP_WITHOUT_LIABILITY = "help.without_liability", "Whether the seller takes no liability for faults."
+    HELP_GARAGE_PLACEMENT = "help.garage_placement", "Where the garage or the carport of the home stands."
+    HELP_KITCHEN_STATE = "help.kitchen_state", "How the kitchen looks."
+    HELP_BATHROOM_STATE = "help.bathroom_state", "How the bathroom looks. With several, the worst one."
+    HELP_FLOOR_COVERING = "help.floor_covering", "What covers most floors of the rooms."
+    HELP_FINISH = "help.finish", "The quality of the materials and the work."
+    HELP_ROOF_STATE = "help.roof_state", "How the covering of the roof looks."
+    HELP_DAYLIGHT = "help.daylight", "How much daylight the living rooms get."
+    HELP_BEDROOM_LAYOUT = "help.bedroom_layout", "Where the bedrooms are."
+
+    # The rest of what the page shows about a field: its source, and whether it is an estimate.
+    HELP_SOURCE_LISTING = "help.source_listing", "The listing states it."
+    HELP_SOURCE_CALCULATION = "help.source_calculation", "Boligradar calculates it."
+    HELP_SOURCE_BUILDINGS = "help.source_buildings", "From the building register (BBR)."
+    HELP_SOURCE_NOISE = "help.source_noise", "From the noise map."
+    HELP_SOURCE_NATURE = "help.source_nature", "From the register of protected nature (§ 3)."
+    HELP_SOURCE_WATER = "help.source_water", "From the map of lakes and streams."
+    HELP_ESTIMATE = "help.estimate", "It is an estimate."
+    HELP_OWN = "help.own", "Your own question: {}"
+
     # What the user must know to read the value of a field.
     NOTE_IS_FOR_ALL_YEAR = "note.is_for_all_year", "No means a plot for a holiday home."
     NOTE_ROAD_NOISE = (

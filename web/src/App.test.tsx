@@ -20,6 +20,12 @@ function show(path = "/", view = "table") {
 const focusedRow = () => document.activeElement?.querySelector("b")?.textContent;
 const box = (name: string) => within(screen.getByRole("group", { name }));
 
+/** Adds a field through the picker: open it, narrow the list to one field, and take the marked one. */
+async function pick(user: ReturnType<typeof userEvent.setup>, label: string, name: string) {
+  await user.click(await screen.findByRole("button", { name: `${label}…` }));
+  await user.type(await screen.findByRole("combobox", { name: label }), `${name}{Enter}`);
+}
+
 describe("the list of homes", () => {
   it("shows the fields in Danish number format, and says what is unknown", async () => {
     fakeApi([search()], [row(1, { unknown: [words("Rooms")] })]);
@@ -1347,7 +1353,7 @@ describe("the editor", () => {
   it("adds a limit, puts the focus in its field, and stores the value", async () => {
     const { stored } = fakeApi([search()]);
     const user = show("/searches/1/edit");
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a limit" }), "price");
+    await pick(user, "Add a limit", "Price");
     const field = await screen.findByRole("textbox", { name: "Price at most" });
     expect(document.activeElement).toBe(field);
     await user.keyboard("4500000{Enter}");
@@ -1365,7 +1371,7 @@ describe("the editor", () => {
   it("adds a wish, sorts by score, and sets weights by keyboard", async () => {
     const { stored } = fakeApi([search()]);
     const user = show("/searches/1/edit");
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Add a wish" }), "living_area");
+    await pick(user, "Add a wish", "Living area");
     const best = await screen.findByRole("textbox", { name: "Living area: full points" });
     expect(document.activeElement).toBe(best);
     await user.clear(best);
@@ -1547,21 +1553,30 @@ it("says so when a home does not exist", async () => {
 it("sorts the fields of every menu by name, within each section", async () => {
   fakeApi([search()]);
   const user = show("/searches/1/edit");
-  const names = (menu: HTMLElement) =>
-    within(menu)
+  // A menu of the page shows the name of a field; the picker also shows its help under it.
+  const names = (scope: HTMLElement) =>
+    within(scope)
       .getAllByRole("option")
-      .map((option) => option.textContent);
+      .map((option) => option.querySelector("b")?.textContent ?? option.textContent);
   const sorted = (all: (string | null)[]) => all.toSorted((a, b) => (a ?? "").localeCompare(b ?? "", "en"));
-  const limits = names(await screen.findByRole("combobox", { name: "Add a limit" }));
-  expect(limits.length).toBeGreaterThan(5);
-  expect(limits).toEqual(sorted(limits));
-  const groups = within(screen.getByRole("combobox", { name: "Add a wish" })).getAllByRole("group");
+  const open = async (label: string) => {
+    await user.click(await screen.findByRole("button", { name: `${label}…` }));
+    return await screen.findByRole("listbox", { name: label });
+  };
+  const limits = await open("Add a limit");
+  expect(names(limits).length).toBeGreaterThan(5);
+  for (const group of within(limits).getAllByRole("group"))
+    expect(names(group)).toEqual(sorted(names(group)));
+  await user.keyboard("{Escape}");
+  const wishes = await open("Add a wish");
+  const groups = within(wishes).getAllByRole("group");
   expect(groups.length).toBeGreaterThan(1);
   for (const group of groups) expect(names(group)).toEqual(sorted(names(group)));
-  expect(names(screen.getByRole("combobox", { name: "Sort" }))).toEqual(["Tags", ...limits]);
+  await user.keyboard("{Escape}");
+  expect(names(screen.getByRole("combobox", { name: "Sort" }))).toEqual(["Tags", ...sorted(names(limits))]);
   await user.keyboard("{Escape}");
   const [nothing, ...rest] = names(await screen.findByRole("combobox", { name: "Group by" }));
-  expect([nothing, rest]).toEqual(["Nothing", ["Tags", ...limits]]);
+  expect([nothing, rest]).toEqual(["Nothing", ["Tags", ...sorted(names(limits))]]);
 });
 
 it("keeps the searches apart from the ways to start a new one", async () => {

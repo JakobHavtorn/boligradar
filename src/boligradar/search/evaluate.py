@@ -54,7 +54,8 @@ class Evaluation(NamedTuple):
     matches: list[Match]
     regions: list[int]  # considered homes in each region, in the same order as in the search
     limits: list[LimitEffect]  # one for each limit in `all_limits`, in the same order
-    distributions: dict[str, Distribution]  # for each field that the search uses, over the considered homes
+    # For every field, so that the page can show how many homes have a known value. Over the considered homes.
+    distributions: dict[str, Distribution]
 
 
 BUDGET_FIELDS = ("loan", "monthly_cost")
@@ -86,7 +87,9 @@ def evaluate(
     limits = all_limits(search)
     considered = [subject for subject in subjects if keep_all or is_considered(search, subject)]
     wishes = search.scored_wishes
-    keys = dict.fromkeys([limit.field for limit in limits] + [wish.field for wish in search.wishes])
+    keys = dict.fromkeys(
+        [limit.field for limit in limits] + [wish.field for wish in search.wishes] + list(fields)
+    )
     values = {key: [fields[key].read(subject) for subject in considered] for key in keys}
     verdicts = [
         [judge(limit, value, one) for value, one in zip(values[limit.field], considered, strict=True)]

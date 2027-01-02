@@ -629,6 +629,88 @@ tbody tr:focus-visible {
   white-space: nowrap;
 }
 
+/* The picker that adds a field to the search. Closed, it is one button of the size of a menu. */
+.field-picker {
+  position: relative;
+}
+
+.field-picker-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 4px;
+  width: min(340px, calc(100vw - 28px));
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 14%);
+}
+
+.picker-list {
+  max-height: min(300px, 45vh);
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.picker-list > [role="group"] {
+  list-style: none;
+}
+
+.picker-group {
+  padding: 5px 8px 2px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.picker-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker-option {
+  display: grid;
+  gap: 1px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.picker-option:is(:hover, .is-at) {
+  background: var(--soft);
+}
+
+.picker-line {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.picker-known {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.picker-none {
+  padding: 6px 8px;
+  color: var(--mute);
+  list-style: none;
+}
+
+.picker-details {
+  display: block;
+  min-height: 19px;
+  padding: 5px 2px 0;
+  border-top: 1px solid var(--line);
+}
+
 .travel-roads {
   display: grid;
   gap: 4px;

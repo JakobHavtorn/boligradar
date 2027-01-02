@@ -1,10 +1,9 @@
 import type { CSSProperties } from "react";
 
 import type { Evaluation, Field, Group, Search } from "../api";
-import { FieldOptions } from "../FieldOptions";
 import { texts } from "../texts";
 import { groupNames, newWish, NORMAL_WEIGHT, withWishes } from "../wishes";
-import { AddMenu } from "./AddMenu";
+import { FieldPicker, countsOf } from "./FieldPicker";
 import { Section } from "./Section";
 import { WeightDots } from "./WeightDots";
 import { WishBox } from "./WishBox";
@@ -27,34 +26,21 @@ export function WishSection({ search, fields, evaluation, onChange, onAdd }: Pro
   const groups = (Object.keys(groupNames()) as Group[])
     .map((group) => ({ group, own: wishes.filter(({ field }) => field.group === group) }))
     .filter(({ own }) => own.length > 0);
-  const wished = new Set(search.wishes.map((wish) => wish.field));
   return (
     <Section
       title={texts().editor.wishes.title}
       text={texts().editor.wishes.text}
       action={
-        <AddMenu
+        <FieldPicker
           label={texts().editor.wishes.add}
-          onAdd={(key) => {
-            const field = fields.get(key);
-            if (!field) return;
+          fields={fields}
+          added={search.wishes.map((wish) => wish.field)}
+          known={countsOf(evaluation?.distributions)}
+          onAdd={(field) => {
             onAdd(field);
             onChange(withWishes(search, [...search.wishes, newWish(field)]));
           }}
-        >
-          {(Object.keys(groupNames()) as Group[]).map((group) => {
-            const free = [...fields.values()].filter(
-              (field) => field.group === group && !wished.has(field.key),
-            );
-            return (
-              free.length > 0 && (
-                <optgroup key={group} label={groupNames()[group]}>
-                  <FieldOptions fields={free} />
-                </optgroup>
-              )
-            );
-          })}
-        </AddMenu>
+        />
       }
     >
       <div className="boxes wishes">

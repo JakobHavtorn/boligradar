@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { addField } from "./fields";
+
 /** The path that the user takes through milestone 1, from an empty tool to the news of a later day. */
 test("two different searches, from the first region to the news of a later run", async ({ page }) => {
   const errors: string[] = [];
@@ -25,14 +27,21 @@ test("two different searches, from the first region to the news of a later run",
     await fill(page, "Per month at most", "20000");
     await expect.poll(() => count(page)).toBeLessThan(all);
     const inBudget = await count(page);
-    await page.getByRole("combobox", { name: "Add a limit" }).selectOption({ label: "Living area" });
+    // The picker says what each field measures, and how many homes it is known for, before the user adds it.
+    await page.getByRole("button", { name: "Add a limit…" }).click();
+    const list = page.getByRole("listbox", { name: "Add a limit" });
+    await page.getByRole("combobox", { name: "Add a limit" }).fill("living area");
+    const area = list.getByRole("option", { name: /^Living area/ });
+    await expect(area).toContainText("The living area of the home, in m².");
+    await expect(area).toHaveAttribute("aria-label", /Known for \d+ of \d+ homes\./);
+    await page.getByRole("combobox", { name: "Add a limit" }).press("Enter");
     await fill(page, "Living area at least", "110");
     await expect.poll(() => count(page)).toBeLessThan(inBudget);
   });
 
   await test.step("wishes rank the homes", async () => {
     for (const wish of ["Living area", "Build year"]) {
-      await page.getByRole("combobox", { name: "Add a wish" }).selectOption({ label: wish });
+      await addField(page, "Add a wish", wish);
     }
     await expect(live(page).getByRole("combobox", { name: "Sort" })).toHaveValue("score");
     await expect.poll(async () => (await scores(page)).length).toBeGreaterThan(3);

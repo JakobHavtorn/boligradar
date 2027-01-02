@@ -80,6 +80,18 @@ def test_the_catalogue_lists_fields_and_municipalities(client):
     catalogue = client.get("/api/catalogue").json()
     assert {"price", "price_per_m2", "days_on_market"} <= {field["key"] for field in catalogue["fields"]}
     assert catalogue["municipalities"]["751"] == "Aarhus"
+    # Each field carries the help that says what it measures, so that the user can choose before adding.
+    for field in catalogue["fields"]:
+        assert "empty" not in [part["key"] for part in field["help"]], field["key"]
+
+
+def test_the_answer_counts_how_many_homes_know_each_field(client, save):
+    save(1, price=2_000_000, living_area=100)
+    save(2, price=3_000_000, living_area=110)
+    # The living area is no part of the search, and its count is still there, for choosing a field.
+    result = client.post("/api/evaluate", json=CHEAP).json()
+    spread = result["distributions"]["living_area"]
+    assert (sum(spread["counts"]), spread["unknown"], spread["not_applicable"]) == (2, 0, 0)
 
 
 def test_the_map_gets_every_home_that_fits_also_without_a_point(client, save):

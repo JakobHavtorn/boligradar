@@ -5,6 +5,7 @@ import pytest
 from tests.buildings import buildings
 from tests.homes import carport, garage, subject
 
+from boligradar.facts import own_fact
 from boligradar.model import (
     Heating,
     HomeType,
@@ -16,8 +17,10 @@ from boligradar.model import (
     OpenWater,
     OpenWaters,
     OpenWaterType,
+    TextKey,
+    in_english,
 )
-from boligradar.search.fields import FIELDS, NOT_APPLICABLE
+from boligradar.search.fields import FIELDS, NOT_APPLICABLE, fields_with, help_parts
 
 
 @pytest.mark.parametrize(
@@ -142,3 +145,44 @@ def test_a_lake_and_a_stream_on_the_plot_and_near_it():
     some = OpenWaters(waters=(water(OpenWaterType.LAKE, 0), water(OpenWaterType.STREAM, 60)))
     assert read(some) == [True, True, False, True]
     assert read(some, HomeType.APARTMENT) == [NOT_APPLICABLE, True, NOT_APPLICABLE, True]
+
+
+def test_every_field_has_help_that_says_what_it_measures():
+    own = own_fact("Cargo bike", "Is there room for a cargo bike?")
+    for field in fields_with([own]).values():
+        assert field.help.key is not TextKey.EMPTY, field.key
+        assert in_english(field.help), field.key
+
+
+def test_the_help_of_an_own_question_holds_the_question():
+    own = own_fact("Cargo bike", "Is there room for a cargo bike?")
+    assert in_english(fields_with([own])[own.key].help) == (
+        "Your own question: Is there room for a cargo bike?"
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "source"),
+    [
+        ("price", "The listing states it."),
+        ("has_lift", "The listing states it."),
+        ("price_per_m2", "Boligradar calculates it."),
+        ("days_on_market", "Boligradar calculates it."),
+        ("heating", "From the building register (BBR)."),
+        ("road_noise", "From the noise map."),
+        ("nature_share", "From the register of protected nature (§ 3)."),
+        ("lake_nearby", "From the map of lakes and streams."),
+        ("condition", "A model reads this in the text of the listing, so it can be wrong."),
+        ("daylight", "A model sees this in the photos of the listing. That is less certain than a text."),
+    ],
+)
+def test_the_help_of_a_field_names_its_source(key, source):
+    assert in_english(help_parts(FIELDS[key])[1]) == source
+
+
+def test_the_help_of_an_estimate_says_so():
+    assert [in_english(part) for part in help_parts(FIELDS["monthly_cost"])[1:]] == [
+        "Boligradar calculates it.",
+        "It is an estimate.",
+    ]
+    assert len(help_parts(FIELDS["price"])) == 2
