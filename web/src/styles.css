@@ -1874,7 +1874,7 @@ tbody tr.group-row:hover {
 }
 
 /* The button for the order stays beside the choice. */
-:is(.map-side, .live) .row:has(> label > select) {
+.row.sort {
   flex-wrap: nowrap;
 }
 
@@ -2114,6 +2114,12 @@ div.more-line::after,
   text-align: center;
 }
 
+/* The name keeps its word, however narrow the window is; the value wraps. */
+div.more-line > :first-child,
+.more-line > summary > :first-child {
+  flex: none;
+}
+
 .more-line > summary::after {
   content: "+";
 }
@@ -2205,6 +2211,11 @@ th .help > button {
 .quiet {
   color: var(--mute);
   font-weight: 400;
+}
+
+/* The way to a place wraps under the distance, so that a long sentence does not push the page wide. */
+.lines.nearest td {
+  white-space: normal;
 }
 
 .nearest tr.pointed {

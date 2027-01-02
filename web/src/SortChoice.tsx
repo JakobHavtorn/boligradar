@@ -16,7 +16,7 @@ const SCORES = ["score", "best_score"] as const;
 export function SortChoice({ fields, sort, hasScores, onSort }: Props) {
   const said = texts().list.sort;
   return (
-    <div className="row">
+    <div className="row sort">
       <label className="row">
         {said.label}
         <select
