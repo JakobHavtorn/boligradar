@@ -1,10 +1,10 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from tests.homes import ids, subject
 
-from boligradar.model import HomeType, IfUnknown, unkeyed
+from boligradar.model import HomeType, IfUnknown, MissingPage, PerhapsGone, unkeyed
 from boligradar.search.evaluate import evaluate, failures
 from boligradar.search.fields import FIELDS, Field, Group, Kind
 from boligradar.search.search import Limit, Op, Region, Search, Sort
@@ -93,6 +93,28 @@ def test_each_limit_counts_the_homes_that_it_alone_rules_out():
     result = evaluate(search(limit("rooms", Op.AT_LEAST, 4), limit("price", Op.AT_MOST, 5)), homes)
     assert [effect.ruled_out for effect in result.limits[:2]] == [2, 1]
     assert ids(result) == [3]
+
+
+def test_a_home_gets_the_mark_only_after_two_misses_in_a_row():
+    """What `Home.perhaps_gone` says, and that the default choice of a search shows such homes."""
+    first_miss = datetime(2026, 5, 20, tzinfo=UTC)
+    gone = subject(1, own=False, is_read=False, misses=2, first_miss=first_miss, missed_by="Nybolig")
+    unsure = subject(2, own=False, is_read=False, misses=1, first_miss=first_miss, missed_by="Nybolig")
+    listed = subject(3, own=False, is_read=False)
+    assert gone.home.perhaps_gone == MissingPage(seller="Nybolig", since=first_miss, indexes=("source 1",))
+    assert unsure.home.perhaps_gone is None  # one miss alone says nothing
+    assert listed.home.perhaps_gone is None
+    assert ids(evaluate(search(), [gone, unsure, listed])) == [1, 2, 3]
+
+
+def test_the_search_hides_or_shows_a_home_that_is_perhaps_no_longer_for_sale():
+    first_miss = datetime(2026, 5, 20, tzinfo=UTC)
+    gone = subject(1, own=False, is_read=False, misses=2, first_miss=first_miss, missed_by="Nybolig")
+    for choice in (PerhapsGone.MARK, PerhapsGone.SHOW):
+        assert ids(evaluate(Search(name="Test", perhaps_gone=choice), [gone])) == [1]
+    hidden = Search(name="Test", perhaps_gone=PerhapsGone.HIDE)
+    assert ids(evaluate(hidden, [gone])) == []
+    assert ids(evaluate(hidden, [gone], keep_all=True)) == [1]  # the user chose it by its tag
 
 
 def test_calculated_fields():

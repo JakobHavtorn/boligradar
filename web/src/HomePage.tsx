@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEvaluation, useHouse, type Field, type House, type StoredSearch } from "./api";
 import { Failures } from "./Failures";
-import { formatDate, sourceName } from "./format";
+import { formatDate, formatList, sourceName } from "./format";
 import { useNoteBook } from "./noteBook";
 import { homeParts } from "./homeParts";
 import { KeyFacts } from "./KeyFacts";
@@ -118,6 +118,7 @@ function Head({ house, fields, tags }: { house: House; fields: Map<string, Field
         <p>
           {house.postcode} {house.city}, {texts().homeTypes[house.home_type].toLowerCase()}
           {house.status !== "for_sale" && `, ${texts().statuses[house.status] ?? house.status}`}
+          {house.perhaps_gone && `, ${texts().perhapsGone.toLowerCase()}`}
         </p>
       </div>
       {house.score && <ScoreBar score={house.score} />}
@@ -126,8 +127,16 @@ function Head({ house, fields, tags }: { house: House; fields: Map<string, Field
       <TagRow home={house} tags={tags} />
       <Failures failures={house.failures} fields={fields} />
       <Seller house={house} />
+      {house.missing_page && <MissingPageLine missing={house.missing_page} />}
     </div>
   );
+}
+
+/** Why the home is perhaps no longer for sale, under the seller that the line names. */
+function MissingPageLine({ missing }: { missing: NonNullable<House["missing_page"]> }) {
+  const said = texts().home.perhapsGoneSince;
+  const indexes = formatList(missing.indexes.map(sourceName));
+  return <p>{said(sourceName(missing.seller), formatDate(missing.since), indexes)}</p>;
 }
 
 /** Who sells the home, with the link to the listing. */

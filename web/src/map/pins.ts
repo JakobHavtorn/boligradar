@@ -26,13 +26,18 @@ export const byAddress = (one: Place, other: Place) => order.compare(addressOf(o
 /**
  * The name of the picture for a home. Homes with the same look share it.
  * A home without a score is a dot when the search has no wishes, and a "?" when no wish is known.
- * A favourite has a star.
+ * A favourite has a star, and a home that is perhaps no longer for sale is pale.
  */
-export function pinOf({ score, isFavourite = false }: Pick<Placed, "score" | "isFavourite">): string {
+export function pinOf({
+  score,
+  isFavourite = false,
+  perhaps_gone = false,
+}: Pick<Placed, "score" | "isFavourite"> & { perhaps_gone?: boolean }): string {
   const star = isFavourite ? " star" : "";
-  if (!score) return `pin dot${star}`;
+  const pale = perhaps_gone ? " perhaps" : "";
+  if (!score) return `pin dot${star}${pale}`;
   const points = score.points === null ? "?" : Math.round(score.points);
-  return `pin ${points}${score.best - (score.points ?? 0) > MUCH_UNKNOWN ? " dashed" : ""}${star}`;
+  return `pin ${points}${score.best - (score.points ?? 0) > MUCH_UNKNOWN ? " dashed" : ""}${star}${pale}`;
 }
 
 export const homeFeatures = (places: Placed[]) => ({
@@ -108,16 +113,19 @@ export function drawPin(name: string, colours: Colours, scale: number): ImageDat
   const whole = size + 2 * margin;
   const pen = canvas(whole, whole, scale);
   pen.translate(margin, margin);
+  // A home that is perhaps no longer for sale draws pale, so that it stands out less than the others.
+  const pale = marks.includes("perhaps") ? 0.45 : 1;
   const score = Number(text);
   const strength = text === "dot" ? 1 : Number.isNaN(score) ? 0 : 0.12 + 0.88 * (score / 100);
   pen.beginPath();
   pen.arc(size / 2, size / 2, size / 2 - 2, 0, 2 * Math.PI);
+  pen.globalAlpha = pale;
   pen.fillStyle = colours.land;
   pen.fill();
-  pen.globalAlpha = strength;
+  pen.globalAlpha = strength * pale;
   pen.fillStyle = colours.deep;
   pen.fill();
-  pen.globalAlpha = 1;
+  pen.globalAlpha = pale;
   pen.lineWidth = dashed ? 2 : 1;
   pen.strokeStyle = text === "dot" ? colours.land : colours.deep;
   if (dashed) {

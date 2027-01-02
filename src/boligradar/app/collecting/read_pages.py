@@ -207,6 +207,7 @@ class PageReading:
             else:
                 if details is None:
                     without_page.append(ref)
+                    homes.save_miss(ref, name, at)
                 else:
                     homes.save_details(ref, details, reader.reader_version, at)
                     self._save_shop(ref.seller_listing, details, name, reader, at)

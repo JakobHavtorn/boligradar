@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Literal, NamedTuple
 
-from boligradar.model import IfUnknown
+from boligradar.model import IfUnknown, PerhapsGone
 from boligradar.search.distribution import Distribution, distribution
 from boligradar.search.fields import FIELDS, Answer, Field, NotApplicable, Subject, Value, is_known
 from boligradar.search.score import Score, score
@@ -85,7 +85,11 @@ def evaluate(
     `marks` names the marks of each home, such as its tags, so that the search can sort by them.
     """
     limits = all_limits(search)
-    considered = [subject for subject in subjects if keep_all or is_considered(search, subject)]
+    considered = [
+        subject
+        for subject in subjects
+        if keep_all or (is_considered(search, subject) and not hides(search, subject))
+    ]
     wishes = search.scored_wishes
     keys = dict.fromkeys(
         [limit.field for limit in limits] + [wish.field for wish in search.wishes] + list(fields)
@@ -146,6 +150,14 @@ def failures(search: Search, subject: Subject) -> list[Failure]:
 
 def is_considered(search: Search, subject: Subject) -> bool:
     return why_outside(search, subject) is None
+
+
+def hides(search: Search, subject: Subject) -> bool:
+    """Whether the search hides a home that is perhaps no longer for sale.
+
+    A home that the user chose by its tag still shows, however the search judges it.
+    """
+    return search.perhaps_gone is PerhapsGone.HIDE and subject.home.perhaps_gone is not None
 
 
 def why_outside(search: Search, subject: Subject) -> str | None:

@@ -96,6 +96,10 @@ _AGENTS = ["Opdigtet Bolig", _CHAIN]
 # the next one, and each page of a shop states the address of the shop.
 _CHAIN_SITE = "https://example.com"
 _SHOPS = {"vest": (_CHAIN, "Eksempelmægleren Vest"), "oest": (_CHAIN, "Eksempelmægleren Øst")}
+# Homes that the chain took off its site, while the invented index still lists them. After two runs, they
+# get the mark "Perhaps no longer for sale": the chain no longer shows them, so it cannot say that they
+# are for sale, and no other site of their seller exists.
+_TAKEN_OFF = {200_068}  # an apartment in 8000, of the chain "Eksempelmægleren"
 _ONLY_CHAIN = 100_000  # the numbers of the homes that only the chain shows start here
 _APARTMENTS = 200_000  # the numbers of the apartments start here
 _OTHER_TYPES = 300_000  # the numbers of the holiday homes, the cooperative homes and the plots start here
@@ -143,9 +147,19 @@ class InventedAgent:
 
     def search(self, area: Area, home_types: set[HomeType]) -> Iterator[ListingRef]:
         for number, (ref, _) in self._homes.items():
-            is_shown = int(number) % 6 != 0
-            if is_shown and ref.address.postcode == area.code and ref.home_type in home_types:
+            if (
+                self._is_listed(int(number))
+                and ref.address.postcode == area.code
+                and ref.home_type in home_types
+            ):
                 yield self._entry(ref)
+
+    def _is_listed(self, number: int) -> bool:
+        """Whether the chain's own result list shows this home, as `search` decides.
+
+        The homes of the other types (from `_OTHER_TYPES` on) are not the chain's, so it never lists them.
+        """
+        return number < _OTHER_TYPES and number % 6 != 0 and number not in _TAKEN_OFF
 
     def _entry(self, ref: ListingRef) -> ListingRef:
         """The same home in this index, which gives its own numbers to the homes of other agents."""
@@ -165,7 +179,11 @@ class InventedAgent:
         assert ref.seller_listing is not None
         ref, details = self._homes[ref.seller_listing.external_id]
         number = int(ref.external_id)
-        if number % 11 == 0:
+        # Every eleventh home that the chain's own result list still shows has no page, and so has each
+        # home that the chain took off its site. A home that the result list does not show always has its
+        # page: only the homes of `_TAKEN_OFF` are taken off the site, and they alone get the mark of a
+        # home that is perhaps no longer for sale.
+        if (number % 11 == 0 and self._is_listed(number)) or number in _TAKEN_OFF:
             return None
         price = ref.fields.price
         if price is not None and number % 3 == 0:

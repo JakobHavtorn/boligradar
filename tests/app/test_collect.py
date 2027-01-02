@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -7,6 +8,7 @@ from boligradar.app.storage.home_store import HomeStore
 from boligradar.model import (
     ListingDetails,
     ListingFields,
+    MissingPage,
     Problem,
     Status,
     TextKey,
@@ -314,6 +316,77 @@ def test_a_home_without_a_page_stays_as_it_is_and_is_counted(run, homes):
     first, second = homes.all()
     assert (first.is_read, first.status, first.fields) == (False, Status.FOR_SALE, chain(1).fields)
     assert second.is_read
+
+
+def test_a_home_without_a_page_gets_the_mark_after_two_runs_in_a_row(run, homes):
+    index, agent = FakeSource(chain(1), chain(2)), FakeAgent(home_1=None)
+    run(index, agent)
+    assert homes.all()[0].perhaps_gone is None  # one miss alone says nothing
+    run(index, agent)
+    first, second = homes.all()
+    assert (first.status, first.is_read) == (Status.FOR_SALE, False)  # the mark is no status
+    assert first.perhaps_gone == MissingPage(
+        seller="chain", since=datetime(2026, 1, 1, tzinfo=UTC), indexes=("fake",)
+    )
+    assert second.perhaps_gone is None
+
+
+def test_a_page_that_the_site_gives_again_ends_the_mark(run, homes):
+    index, agent = FakeSource(chain(1)), FakeAgent(home_1=None)
+    run(index, agent)
+    run(index, agent)
+    assert homes.all()[0].perhaps_gone is not None
+    agent.pages["home_1"] = FakeAgent.page()
+    run(index, agent)
+    [home] = homes.all()
+    assert (home.perhaps_gone, home.is_read, home.listings[0].misses) == (None, True, 0)
+
+
+def test_a_page_that_cannot_be_read_is_no_miss(run, homes):
+    index = FakeSource(chain(1), chain(2))
+    agent = FakeAgent(home_1=SourceUnavailable("no answer"), home_2=None)
+    run(index, agent)
+    run(index, agent)
+    first, second = homes.all()
+    assert (first.perhaps_gone, first.listings[0].misses) == (None, 0)
+    assert second.perhaps_gone is not None
+
+
+def test_a_home_whose_page_was_read_gets_no_mark_even_when_the_page_goes(run, homes):
+    index, agent = FakeSource(chain(1)), FakeAgent()
+    run(index, agent)  # the page is read, so the home has the listing of its seller
+    agent.pages["home_1"] = None
+    index.homes = [chain(1, price=2_800_000)]  # the entry changes, so we read the page again
+    run(index, agent)
+    run(index, agent)
+    [home] = homes.all()
+    assert (home.listings[0].misses, home.seller_listing is not None) == (2, True)
+    assert home.perhaps_gone is None
+
+
+def test_a_home_that_its_seller_still_lists_gets_no_mark(run, homes):
+    source = FakeSource(listing(1), listing(2))
+    source.pages["1"] = None  # the seller's own site has no page, but its own result list still shows it
+    run(source)
+    run(source)
+    first, second = homes.all()
+    assert (first.listings[0].misses, first.status) == (2, Status.FOR_SALE)
+    assert first.perhaps_gone is None
+    assert second.perhaps_gone is None
+
+
+def test_a_new_seller_starts_the_count_of_misses_again(database, save):
+    store = HomeStore(database)
+    save(1)
+    at, later = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
+    ref = listing(1)
+    store.save_miss(ref, "chain", at)
+    store.save_miss(ref, "chain", later)
+    [entry] = store.all()[0].listings
+    assert (entry.misses, entry.first_miss, entry.missed_by) == (2, at, "chain")
+    store.save_miss(ref, "other", later)
+    [entry] = store.all()[0].listings
+    assert (entry.misses, entry.first_miss, entry.missed_by) == (1, later, "other")
 
 
 @pytest.mark.parametrize(

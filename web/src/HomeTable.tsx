@@ -110,6 +110,7 @@ export function HomeTable({ groups, fields, sort, startAt, picks, onSort, onOpen
                     {row.postcode} {row.city}
                   </small>
                   <StatusMark row={row} />
+                  <PerhapsMark row={row} />
                   <RedFlagMarks flags={row.red_flags} />
                   <NewsTags news={row.news} />
                   <TagMarks home={row} tags={tags} />
@@ -191,6 +192,12 @@ export function ReadMark({ row }: { row: Row }) {
 export function StatusMark({ row }: { row: Row }) {
   if (row.status === "for_sale") return null;
   return <span className="tag gone">{texts().statuses[row.status] ?? row.status}</span>;
+}
+
+/** Says that the site of the seller no longer shows the home, while an index still lists it. */
+export function PerhapsMark({ row }: { row: Row }) {
+  if (!row.perhaps_gone) return null;
+  return <span className="tag perhaps">{texts().perhapsGone}</span>;
 }
 
 /** Says why the search does not count the home: its regions, or the type that it asks for. */

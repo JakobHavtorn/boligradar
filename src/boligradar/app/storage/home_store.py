@@ -57,6 +57,7 @@ _SELECT = """
            listings.id, listings.source, listings.url, listings.own, listings.agent, listings.status,
            listings.fields, listings.text, listings.has_details, listings.problems, listings.first_seen,
            listings.updated, listings.case_number,
+           listings.misses, listings.first_miss, listings.missed_by,
            (SELECT group_concat(area) FROM listing_areas WHERE listing_id = listings.id) AS areas,
            (SELECT group_concat(other_id) FROM possible_duplicates WHERE home_id = homes.id) AS duplicates,
            (SELECT group_concat(iif(home_id = homes.id, other_id, home_id)) FROM kept_apart
@@ -281,7 +282,30 @@ class HomeStore:
             )
             if "photos" not in details.unreadable:
                 save_photos(db, known["id"], details.photos)
+            # A page that the site gives ends the count of misses on the listing of the index.
+            db.execute(
+                "UPDATE listings SET misses = 0, first_miss = NULL, missed_by = NULL"
+                " WHERE source = ? AND external_id = ?",
+                (ref.source, ref.external_id),
+            )
             _record(db, known["home_id"], at)
+
+    def save_miss(self, ref: ListingRef, seller: str, at: datetime) -> None:
+        """Count that the site of `seller` had no page for the home of this entry of an index.
+
+        The count and the time of the first stand on the listing of the index, not on the seller's, which
+        only a found page creates. A new seller starts the count again, because the old one said nothing
+        about the new page. Nothing of this is a change of the home, so its history shows nothing.
+        """
+        with self._database.connect() as db:
+            db.execute(
+                """UPDATE listings
+                   SET misses = iif(missed_by = ?, misses, 0) + 1,
+                       first_miss = iif(missed_by = ?, first_miss, ?),
+                       missed_by = ?
+                   WHERE source = ? AND external_id = ?""",
+                (seller, seller, at.isoformat(), seller, ref.source, ref.external_id),
+            )
 
     def changed_parts(self, refs: Iterable[ListingRef]) -> list[tuple[ListingRef, Problem]]:
         """The parts that we could not read on the sellers' pages of these homes, with the homes."""
@@ -576,6 +600,9 @@ def _listing(row: sqlite3.Row) -> Listing:
         updated=datetime.fromisoformat(row["updated"]),
         case_number=row["case_number"],
         shop=_shop(row),
+        misses=row["misses"],
+        first_miss=datetime.fromisoformat(row["first_miss"]) if row["first_miss"] else None,
+        missed_by=row["missed_by"],
     )
 
 

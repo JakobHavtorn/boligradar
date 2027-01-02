@@ -630,6 +630,7 @@ export interface components {
             city: string;
             home_type: components["schemas"]["HomeType"];
             status: components["schemas"]["Status"];
+            perhaps_gone: boolean;
             is_read: boolean;
             read_by_model: boolean;
             values: {
@@ -663,6 +664,7 @@ export interface components {
             reading: components["schemas"]["ReadingView"];
             documents: components["schemas"]["DocumentView"][];
             is_calculating: boolean;
+            missing_page: components["schemas"]["MissingPageView"] | null;
             stated: {
                 [key: string]: components["schemas"]["StatedView"][];
             };
@@ -952,6 +954,16 @@ export interface components {
          * @enum {string}
          */
         Membership: "known" | "unknown" | "not_applicable";
+        /**
+         * MissingPageView
+         * @description Why the home is perhaps no longer for sale: the site of its seller has no page for it.
+         */
+        MissingPageView: {
+            seller: string;
+            /** Format: date-time */
+            since: string;
+            indexes: string[];
+        };
         /**
          * Mode
          * @enum {string}
@@ -1283,6 +1295,12 @@ export interface components {
             credit: string;
         };
         /**
+         * PerhapsGone
+         * @description What a search does with a home that the site of its seller no longer shows, while an index lists it.
+         * @enum {string}
+         */
+        PerhapsGone: "mark" | "show" | "hide";
+        /**
          * Photo
          * @description A picture on a listing page. We store its address, and get the file only to read it.
          */
@@ -1323,6 +1341,7 @@ export interface components {
             city: string;
             point: components["schemas"]["Point"] | null;
             score: components["schemas"]["ScoreView"] | null;
+            perhaps_gone: boolean;
         };
         PlainValue: components["schemas"]["KnownValue"] | null;
         /**
@@ -1601,6 +1620,7 @@ export interface components {
             city: string;
             home_type: components["schemas"]["HomeType"];
             status: components["schemas"]["Status"];
+            perhaps_gone: boolean;
             is_read: boolean;
             read_by_model: boolean;
             values: {
@@ -1674,6 +1694,7 @@ export interface components {
             travel: components["schemas"]["Travel"];
             sort: components["schemas"]["Sort"];
             reads_texts: boolean;
+            perhaps_gone: components["schemas"]["PerhapsGone"];
         };
         /** SearchView */
         SearchView: {
@@ -2215,6 +2236,7 @@ export type MapView = components['schemas']['MapView'];
 export type MedianView = components['schemas']['MedianView'];
 export type Medium = components['schemas']['Medium'];
 export type Membership = components['schemas']['Membership'];
+export type MissingPageView = components['schemas']['MissingPageView'];
 export type Mode = components['schemas']['Mode'];
 export type ModelView = components['schemas']['ModelView'];
 export type Name = components['schemas']['Name'];
@@ -2257,6 +2279,7 @@ export type PartView_SchoolDistricts_ = components['schemas']['PartView_SchoolDi
 export type PartView_Soil_ = components['schemas']['PartView_Soil_'];
 export type PartView_Valuation_ = components['schemas']['PartView_Valuation_'];
 export type PartView_WaterView_ = components['schemas']['PartView_WaterView_'];
+export type PerhapsGone = components['schemas']['PerhapsGone'];
 export type Photo = components['schemas']['Photo'];
 export type PhotosView = components['schemas']['PhotosView'];
 export type PictureView = components['schemas']['PictureView'];

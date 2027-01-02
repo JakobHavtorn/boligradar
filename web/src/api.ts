@@ -66,6 +66,7 @@ export type {
   Op,
   OpenWater,
   Opinion,
+  PerhapsGone,
   PlanRules,
   Region,
   Sale,

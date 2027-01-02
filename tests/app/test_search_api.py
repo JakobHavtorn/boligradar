@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from tests.app.fake_source import FakeAgent, FakeSource, listing
+
 from boligradar.model import HomeType, ListingFields
 
 CHEAP = {
@@ -29,6 +31,19 @@ def test_evaluating_gives_the_homes_and_what_each_limit_does(client, save):
     assert result["rows"][0]["unknown"] == [{"key": "field.rooms", "values": []}]
     assert result["limits"][0] == {"ruled_out": 1, "unknown": 0}
     assert sum(result["distributions"]["price"]["counts"]) == 2
+
+
+def test_a_search_can_hide_a_home_that_is_perhaps_no_longer_for_sale(client, run):
+    index = FakeSource(listing(1, seller="chain"), listing(2))
+    agent = FakeAgent(home_1=None)  # the site of the seller of the first home has no page for it
+    run(index, agent)
+    run(index, agent)
+    shown = client.post("/api/evaluate", json={"name": "All"}).json()
+    assert [row["perhaps_gone"] for row in shown["rows"]] == [True, False]
+    assert shown["places"][0]["perhaps_gone"] is True
+    hidden = client.post("/api/evaluate", json={"name": "All", "perhaps_gone": "hide"}).json()
+    assert hidden["order"] == [2]
+    assert all(place["perhaps_gone"] is False for place in hidden["places"])
 
 
 def test_the_estimates_come_with_the_homes(client, save):

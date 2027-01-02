@@ -12,6 +12,7 @@ import { downloadSearch } from "./download";
 import { FieldPicker, countsOf } from "./FieldPicker";
 import { LimitBox } from "./LimitBox";
 import { OwnQuestionSection } from "./OwnQuestionSection";
+import { PerhapsGoneChoice } from "./PerhapsGoneChoice";
 import { RegionBox } from "./RegionBox";
 import { Section } from "./Section";
 import { TextField } from "./TextField";
@@ -180,16 +181,24 @@ export function SearchEditor(props: Props) {
         title={said.limit.mustHave}
         text={said.limit.hidesEach}
         action={
-          <FieldPicker
-            label={said.limit.add}
-            fields={fields}
-            added={search.must.map((one) => one.field)}
-            known={countsOf(evaluation?.distributions)}
-            onAdd={(field) => {
-              focusNext.current = ".limits .box";
-              setLimits([...search.must, newLimit(field)]);
-            }}
-          />
+          <span className="row">
+            <PerhapsGoneChoice
+              value={search.perhaps_gone}
+              onChange={(perhaps_gone) => {
+                onChange({ ...search, perhaps_gone });
+              }}
+            />
+            <FieldPicker
+              label={said.limit.add}
+              fields={fields}
+              added={search.must.map((one) => one.field)}
+              known={countsOf(evaluation?.distributions)}
+              onAdd={(field) => {
+                focusNext.current = ".limits .box";
+                setLimits([...search.must, newLimit(field)]);
+              }}
+            />
+          </span>
         }
       >
         <div className="boxes limits">

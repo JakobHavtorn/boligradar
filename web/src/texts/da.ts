@@ -1,4 +1,4 @@
-import type { Group, Show } from "../api";
+import type { Group, PerhapsGone, Show } from "../api";
 import type { Texts } from "./en";
 
 /** The texts of the page in Danish. The terms follow `GLOSSARY.md`. */
@@ -583,6 +583,13 @@ export const da: Texts = {
     sold: "Solgt",
     gone: "Ikke længere til salg",
   },
+  /** Mærket på en bolig, som sælgerens side ikke længere viser, mens en boligportal stadig viser den. */
+  perhapsGone: "Måske ikke længere til salg",
+  perhapsGoneChoices: {
+    mark: "vis med et mærke",
+    show: "vis",
+    hide: "skjul",
+  } satisfies Record<PerhapsGone, string>,
   loanTypes: {
     fixed: "Fast rente",
     f5: "F5",
@@ -771,6 +778,9 @@ export const da: Texts = {
       tryLink: (source: string) => `prøv linket fra ${source}`,
       whichCanFail: "som kan fejle",
     },
+    /** Linjen under sælgeren: hvorfor boligen måske ikke længere er til salg. */
+    perhapsGoneSince: (seller: string, since: string, indexes: string) =>
+      `${seller} har ikke denne bolig på sin hjemmeside siden ${since}. Den vises stadig hos ${indexes}.`,
     partsOfPage: "Dele af siden",
     parts: {
       names: {
@@ -1767,6 +1777,8 @@ export const da: Texts = {
       rule: (label: string) => `${label}: regel`,
       remove: (label: string) => `Fjern kravet om ${label}`,
       noLimit: "Intet krav",
+      /** Hvad der skal ske med boliger, som sælgerens side ikke længere viser, mens en portal viser dem. */
+      perhapsGone: "Boliger der måske ikke længere er til salgs",
     },
     notKnown: (count: number) => `${count} ukendte:`,
     doesNotApplyTo: (count: number) => `gælder ikke for ${count}`,
@@ -1951,6 +1963,8 @@ export const da: Texts = {
     scoreNote: "Tallet i en cirkel er scoren. En stiplet kant betyder, at meget er ukendt. ",
     squaresNote: "En firkant tæller boliger, der ligger tæt.",
     scoreKey: { known: "Kendt", unknown: "Ukendt, kan give point", estimate: "Estimat" },
+    /** Kun når kortet har en sådan bolig. */
+    perhapsNote: " En bleg prik er måske ikke længere til salg.",
     notOnMap: (count: number) => `${count} ${count === 1 ? "bolig er" : "boliger er"} ikke på kortet`,
     where: (count: number) => (count === 1 ? "Vi ved ikke, hvor den er." : "Vi ved ikke, hvor de er."),
     noBorder: (names: string) => `Ingen grænse at vise for ${names}.`,
